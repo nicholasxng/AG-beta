@@ -1,0 +1,6 @@
+{
+  "name": "CareerAgent",
+  "description": "An AI-powered career coach, recruiter matching engine, and resume tailoring lab to supercharge your job search narrative.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

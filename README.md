@@ -1,11 +1,85 @@
-<div align="center">
+# CareerAgent ── Your Personal Job Search Agency Suite
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+CareerAgent is a high-fidelity, full-stack workflow orchestrator configured to act as your very own, personal elite recruiting agency. Instead of navigating disorganized portals and cold-mailing recruiters, this application streamlines the end-to-end hunting process into a human-in-the-loop candidate development pipeline.
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## 🌟 The Agency Workflow
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+CareerAgent coordinates three distinct, highly integrated specialized agents:
 
-</div>
+```
+  📁 Base Resume
+       │
+       ▼
+ 🩺 [1. CAREER COACH]  ────────► Dynamic Interview (Interactive Chat)
+       │                         │
+       ▼                         ▼
+ 📝 Profile Canvas     ═════════► Strategic Profile Sync (95%+ Readiness)
+       │
+       ▼
+ 🌐 [2. RECRUITER AGENT] ──────► Multi-source Web Crawlers (Preset Intervals)
+       │                         │
+       ▼                         ▼
+ 🎯 Curated Match Board ◄════════╝ Company Deep-Dives & Clarifying Qs
+       │
+       ▼ (Pass to Writer)
+ ✍️ [3. RESUME LAB WRITER] ────► ATS-Beating Dynamic Diff Analysis & Rewriting
+```
+
+### 1. The Executive Career Coach
+*   **Resume Ingestion Engine**: Drag-and-drop structural parser scans your historical credentials, immediately aligning your technical competency clusters.
+*   **Conversational Profiler**: Conducts a focused diagnostic interview to extract high-impact performance metrics, technical architecture decisions, and team leadership traits.
+*   **Dynamic Profile Canvas**: Keeps a real-time ledger of your updated credentials, readiness score, and automated AI-verified milestone notations.
+
+### 2. The Smart Recruiter Web Crawler
+*   **Crawl Automation**: Scans aggregated tech boards (e.g., LinkedIn, Indeed, TechCrunch) on on-demand triggers or customizable preset intervals (Daily, Real-time, Weekly).
+*   **Relevance Rating**: Scores roles based on cultural preferences and technical stacks, displaying clear bullet points on *Why You Fit*.
+*   **Clarifying Questions**: Prompts you to fill in specific profile gaps identified in target job descriptions to boost your matching rate (+8% Match applied dynamically upon responding).
+
+### 3. The ATS Resume Lab Writer
+*   **Real-time Tailoring**: Automatically feeds match parameters and credentials into the Resume Tailoring engine, performing contextual re-drafts via the Gemini-powered `/api/tailor/resume` backend.
+*   **Interactive Diff Panel**: Displays clear comparison panels highlighting suggested updates, original phrasing, and expert ATS parsing logic.
+*   **Granular Integration Control**: Accept or reject suggestions button-by-button, modifying raw experience bullets in real-time.
+
+---
+
+## 🛠️ Stack & Infrastructure Architecture
+
+*   **Frontend**: React (Vite), Tailwind CSS, Lucide Icons, and `@motion/react` layout transitions.
+*   **Backend**: Express Server (`server.ts`) hosting API proxy endpoints and serving compiled static builds in production.
+*   **Models & SDKs**: `@google/genai` TypeScript SDK (leveraging `gemini-3.5-flash`), featuring fallback safety handlers when offline.
+*   **Design Framework**: Custom Amber Slate design pairing elegant "Epilogue" display typography with system "JetBrains Mono" indicator metrics.
+
+---
+
+## 🚀 Dev Setup & Executions
+
+1. **Install Dependencies**:
+   ```bash
+   npm install
+   ```
+
+2. **Configure Environment Variables**:
+   Create a local `.env` matching `.env.example`:
+   ```env
+   GEMINI_API_KEY=your-api-key-here
+   ```
+
+3. **Start Development Server**:
+   Launches the dual Express-Vite middleware on port `3000`:
+   ```bash
+   npm run dev
+   ```
+
+4. **Verify Health & Type Integrity**:
+   Run our configured static analysis toolchain to ensure type safety:
+   ```bash
+   npm run lint
+   ```
+
+5. **Build for Production**:
+   Compiles frontend assets to `dist/` and compiles the Node backend entrypoint into `dist/server.cjs` via `esbuild`:
+   ```bash
+   npm run build
+   ```

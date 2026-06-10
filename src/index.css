@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Epilogue:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Custom Amber Theme Colors */
+  --color-brand-background: #fff8f3;
+  --color-brand-on-background: #201b13;
+  --color-brand-surface: #fcf9f8;
+  --color-brand-surface-dim: #dcd9d9;
+  --color-brand-surface-bright: #fcf9f8;
+  --color-brand-surface-lowest: #ffffff;
+  --color-brand-surface-low: #f6f3f2;
+  --color-brand-surface-container: #f1eded;
+  --color-brand-surface-high: #ebe7e7;
+  --color-brand-surface-highest: #e5e1e1;
+  --color-brand-on-surface: #1d1b1a;
+  --color-brand-on-surface-variant: #4b4644;
+  --color-brand-outline: #7c7673;
+  --color-brand-outline-variant: #cdc5c2;
+  
+  --color-brand-primary: #dfa129;
+  --color-brand-on-primary: #ffffff;
+  --color-brand-primary-container: #ffe0ab;
+  --color-brand-on-primary-container: #261a00;
+  
+  --color-brand-secondary: #6c5d3f;
+  --color-brand-on-secondary: #ffffff;
+  --color-brand-secondary-container: #f6e1bb;
+  --color-brand-on-secondary-container: #251a04;
+  
+  --color-brand-tertiary: #4a6547;
+  --color-brand-on-tertiary: #ffffff;
+  --color-brand-tertiary-container: #ccebc5;
+  --color-brand-on-tertiary-container: #072109;
+
+  --color-brand-surface-variant: #ede1d3;
+}
+
+/* Scrollbar customizations */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cdc5c2; /* outline-variant */
+  border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #7c7673; /* outline */
+}
+
+/* Typing indicator micro-animation */
+.typing-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background-color: #4b4644;
+  border-radius: 50%;
+  animation: bounce 1.4s infinite ease-in-out both;
+}
+.typing-dot:nth-child(1) { animation-delay: -0.32s; }
+.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+@keyframes bounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
+}
+
+html, body {
+  background-color: var(--color-brand-background);
+  color: var(--color-brand-on-background);
+}

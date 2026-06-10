@@ -1,0 +1,56 @@
+export interface Message {
+  id: string;
+  sender: 'coach' | 'user';
+  text: string;
+  timestamp: string;
+  isTyping?: boolean;
+}
+
+export interface TimelineItem {
+  id: string;
+  role: string;
+  company: string;
+  period: string;
+  aiNote?: string;
+  active?: boolean;
+  completed?: boolean;
+}
+
+export interface Profile {
+  name: string;
+  extractedSummary: string;
+  skills: string[];
+  experience: TimelineItem[];
+  readinessScore: number;
+}
+
+export interface JobMatch {
+  id: string;
+  title: string;
+  company: string;
+  salary: string;
+  location: string;
+  tags: string[];
+  matchScore: number;
+  whyItFits: string[];
+  missingInfoQuestion: string;
+  userResponse?: string;
+  isInterested?: boolean;
+}
+
+export interface ResumeEdit {
+  id: string;
+  heading: 'High Impact' | 'Metrics Added' | 'Leadership';
+  text: string;
+  originalText: string;
+  suggestedText: string;
+  atsLogic: string;
+  accepted?: boolean;
+}
+
+export interface ResumeData {
+  role: string;
+  company: string;
+  period: string;
+  bullets: string[];
+}
