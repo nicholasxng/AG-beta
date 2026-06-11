@@ -32,7 +32,7 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 ### 5. Code & Test Quality
 - **Testing Standard**: Vitest is our standard test framework. You MUST write and run tests for EVERY new feature and change.
 - **Unit Tests**: Test individual utility functions (like `link_checker.ts`) and mock complex dependencies (like LLM API calls) when testing LangGraph StateMachine compilation and transitions.
-- **Feature/Integration Tests**: The infrastructure supports feature testing. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for frontend components. Avoid full browser-based E2E frameworks (like Playwright/Cypress) as container OS dependencies for headless browsers may be limited; rely on robust DOM/API integration tests instead.
+- **Feature/Integration Tests**: The infrastructure supports feature testing. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for frontend components. Use `Playwright` for full browser-based End-to-End (E2E) testing.
 - **Full-Stack Execution**: Always ensure development commands (`npm run dev`/`npm run build`) are respected, and Express correctly proxies requests to backend routes.
 
 ### 6. DevOps & Continuous Verification
@@ -49,3 +49,8 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - When a request begins with `/plan`, enter **Planning Mode**. 
 - In this mode, default to asking clarifying questions until you are 100% sure you understand the user's request. 
 - Do NOT implement code changes while in Planning Mode; focus entirely on fleshing out the architecture, behavior, and design through discussion.
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+<!-- SPECKIT END -->

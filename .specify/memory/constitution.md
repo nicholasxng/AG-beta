@@ -1,0 +1,53 @@
+<!--
+Sync Impact Report:
+- Version change: N/A -> 1.0.0
+- Modified principles:
+  - Initialized: LangGraph Workflow Purity
+  - Initialized: LLM Engineering Rigor
+  - Initialized: Graceful Degradation & Resilience
+  - Initialized: Continuous Refactoring & Decomposition
+  - Initialized: Continuous Validation (Test-Driven Discipline)
+  - Initialized: State Management & Render Optimization
+- Added sections: Core Principles, Constraints & Technology, Governance
+- Removed sections: N/A
+- Templates requiring updates:
+  - ✅ .specify/templates/plan-template.md
+-->
+
+# AG-beta Constitution
+<!-- Project Governance and Core Engineering Principles -->
+
+## Core Principles
+
+### I. LangGraph Workflow Purity
+All orchestration MUST rely on LangGraph's native state schema and conditional edges. Ad-hoc routing hacks (like parsing log strings) are strictly prohibited. The Human-in-the-Loop paradigm MUST be enforced using checkpointers (`MemorySaver`) to pause/resume execution safely.
+
+### II. LLM Engineering Rigor
+Maintain structured JSON schemas for data exchange between agents. Upstream context MUST be explicitly passed downstream via targeted prompts to avoid AI confabulation or guessing from raw text blobs.
+
+### III. Graceful Degradation & Resilience
+External dependencies (such as Job URLs) MUST be pre-validated using active status checking (e.g., HTTP HEAD) before invoking LLM workflows. Failovers MUST be explicitly surfaced to the user.
+
+### IV. Continuous Refactoring & Decomposition
+Prevent Monoliths by actively identifying and decomposing excessively large components (like a 1000+ line `App.tsx`) into smaller, focused functional components and custom hooks. Formalize Services & APIs by extracting raw `fetch` calls, Firebase logic, and side-effects out of components. Normalize State to minimize duplicated logic and prop-drilling.
+
+### V. Continuous Validation (Test-Driven Discipline)
+Vitest is the mandatory standard test framework. Tests MUST be written and run for EVERY new feature and change. Treat tool executions like a CI pipeline: verify behavior locally (`npx vitest run ...`) immediately after modifying logic. Pre-Completion Linting & Type Checking (`lint_applet`, `npx tsc --noEmit`) MUST pass before a feature is considered complete. Full-Stack Execution (`npm run dev`) must be respected.
+
+### VI. State Management & Render Optimization
+Prevent Context Bottlenecks by avoiding injecting high-frequency changing state (progress ticks, streaming logs) into global React Contexts. Isolate Ephemeral State into isolated vanilla stores (e.g. `ProgressStore`) and consume strictly via focused hooks (`useProgressStore`) in relevant components.
+
+## Constraints & Technology
+The current technology stack serves as the foundational constraint, though it is subject to periodic human architecture review:
+- React (Vite) frontend with Tailwind CSS
+- Express backend for LangGraph orchestration
+- Firebase Firestore for data persistence
+- Google Sheets/Docs for reading jobs and writing resumes
+
+## Governance
+
+- **Human Commits**: All Git commits are managed exclusively by the human user. Agents MUST NOT autonomously merge or commit code.
+- **Test Reports**: AI agents MUST present a clear test report to the user after each change, before prompting the user to commit.
+- **Architecture Reviews**: Stack enforcement is not infinitely rigid; the architecture will be reviewed periodically by the human user and this constitution updated as necessary.
+
+**Version**: 1.0.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-06-10
