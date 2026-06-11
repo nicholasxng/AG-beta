@@ -1,0 +1,132 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { WorkflowService, DEFAULT_FALLBACK_MODEL } from './WorkflowService';
+import { createWorkflow } from '../agents/workflow';
+import { isLinkTrulyActive } from '../lib/link_checker';
+
+vi.mock('../agents/workflow');
+vi.mock('../lib/link_checker');
+
+describe('WorkflowService', () => {
+  let mockWorkflow: any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockWorkflow = {
+      invoke: vi.fn(),
+      getState: vi.fn().mockResolvedValue({ values: { llmConfig: { model: 'old-model' } } }),
+      updateState: vi.fn()
+    };
+    vi.mocked(createWorkflow).mockReturnValue(mockWorkflow);
+  });
+
+  describe('buildLLMConfig', () => {
+    it('applies default fallback model if missing', () => {
+      const config = WorkflowService.buildLLMConfig({ model: 'gemini-1.5-pro' });
+      expect(config.fallbackModel).toBe(DEFAULT_FALLBACK_MODEL);
+    });
+
+    it('preserves existing fallback model', () => {
+      const config = WorkflowService.buildLLMConfig({ 
+        model: 'gemini-1.5-pro',
+        fallbackModel: 'custom-fallback' 
+      });
+      expect(config.fallbackModel).toBe('custom-fallback');
+    });
+
+    it('attaches onChunk handler if provided', () => {
+      const onChunk = vi.fn();
+      const config = WorkflowService.buildLLMConfig({}, onChunk);
+      expect(config.onChunk).toBe(onChunk);
+    });
+  });
+
+  describe('validateJobLinks', () => {
+    it('marks jobs with inactive links', async () => {
+      vi.mocked(isLinkTrulyActive).mockImplementation(async (link: string) => {
+        if (link === 'bad') return { active: false, reason: '404' };
+        return { active: true };
+      });
+
+      const jobs = [
+        { title: 'A', link: 'good' },
+        { title: 'B', link: 'bad' },
+        { title: 'C' } // no link
+      ] as any[];
+
+      const validated = await WorkflowService.validateJobLinks(jobs);
+      
+      expect(validated[0].inactive).toBeUndefined();
+      expect(validated[1].inactive).toBe(true);
+      expect(validated[1].inactiveReason).toBe('404');
+      expect(validated[2].inactive).toBeUndefined();
+    });
+  });
+
+  describe('startAssessment', () => {
+    it('validates jobs and invokes workflow', async () => {
+      vi.mocked(isLinkTrulyActive).mockResolvedValue({ active: true });
+      const onChunk = vi.fn();
+
+      await WorkflowService.startAssessment({
+        background: 'bg',
+        jobs: [{ title: 'Job 1', link: 'http://test.com' }] as any[],
+        llmConfig: { model: 'test-model' },
+        threadId: 'thread-1',
+        onChunk
+      });
+
+      expect(isLinkTrulyActive).toHaveBeenCalledWith('http://test.com');
+      expect(mockWorkflow.invoke).toHaveBeenCalledWith(
+        expect.objectContaining({
+          background: 'bg',
+          jobs: expect.arrayContaining([expect.objectContaining({ title: 'Job 1' })]),
+          llmConfig: expect.objectContaining({
+            model: 'test-model',
+            fallbackModel: DEFAULT_FALLBACK_MODEL,
+            onChunk
+          }),
+        }),
+        { configurable: { thread_id: 'thread-1' } }
+      );
+      expect(mockWorkflow.getState).toHaveBeenCalled();
+    });
+  });
+
+  describe('resumeWorkflow', () => {
+    it('updates state and invokes workflow', async () => {
+      await WorkflowService.resumeWorkflow({
+        threadId: 'thread-2',
+        stateUpdates: { some: 'update' }
+      });
+
+      expect(mockWorkflow.updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 'thread-2' } },
+        { some: 'update' }
+      );
+      expect(mockWorkflow.invoke).toHaveBeenCalledWith(
+        null,
+        { configurable: { thread_id: 'thread-2' } }
+      );
+    });
+
+    it('updates llmConfig correctly', async () => {
+      const onChunk = vi.fn();
+      await WorkflowService.resumeWorkflow({
+        threadId: 'thread-3',
+        llmConfig: { model: 'new-model' },
+        onChunk
+      });
+
+      expect(mockWorkflow.updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 'thread-3' } },
+        {
+          llmConfig: expect.objectContaining({
+            model: 'new-model',
+            fallbackModel: DEFAULT_FALLBACK_MODEL,
+            onChunk
+          })
+        }
+      );
+    });
+  });
+});

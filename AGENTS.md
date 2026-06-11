@@ -49,3 +49,8 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - When a request begins with `/plan`, enter **Planning Mode**. 
 - In this mode, default to asking clarifying questions until you are 100% sure you understand the user's request. 
 - Do NOT implement code changes while in Planning Mode; focus entirely on fleshing out the architecture, behavior, and design through discussion.
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+<!-- SPECKIT END -->

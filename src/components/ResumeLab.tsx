@@ -62,11 +62,29 @@ export default function ResumeLab({
     >
       {/* Top action bar */}
       <header className="h-16 px-6 border-b border-brand-outline-variant shrink-0 bg-brand-surface/75 backdrop-blur-md z-10 flex justify-between items-center bg-brand-surface-lowest">
-        <div className="flex items-center gap-3">
-          <FileEdit size={18} className="text-brand-primary" />
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 border-r border-brand-outline-variant pr-4">
+            <FileEdit size={18} className="text-brand-primary" />
+            <div>
+              <h1 className="text-sm font-bold uppercase tracking-wider text-brand-on-surface">Resume Lab Workspace</h1>
+              <p className="text-xxs font-bold text-brand-on-surface-variant uppercase tracking-wider">Tailoring professional experience narratives</p>
+            </div>
+          </div>
           <div>
-            <h1 className="text-sm font-bold uppercase tracking-wider text-brand-on-surface">Resume Lab Workspace</h1>
-            <p className="text-xxs font-bold text-brand-on-surface-variant uppercase tracking-wider">Tailoring professional experience narratives</p>
+            <label className="cursor-pointer bg-brand-surface hover:bg-brand-surface-container border border-brand-outline-variant text-brand-on-surface hover:text-brand-primary px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider transition-colors inline-block">
+              Upload PDF
+              <input 
+                type="file" 
+                accept=".pdf,.doc,.docx" 
+                className="hidden" 
+                onChange={(e) => {
+                   if (e.target.files && e.target.files.length > 0) {
+                      // Trigger a dummy load, as requested "we just need the feature working. don't actually put any data in yet."
+                      console.log("Resume uploaded:", e.target.files[0].name);
+                   }
+                }}
+              />
+            </label>
           </div>
         </div>
         

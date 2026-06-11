@@ -1,0 +1,79 @@
+import { createWorkflow } from "../agents/workflow";
+import { isLinkTrulyActive } from "../lib/link_checker";
+import type { Job } from "../types";
+import type { LLMConfig } from "../lib/llm";
+
+export const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash";
+
+type ChunkHandler = (chunk: string) => void;
+
+export class WorkflowService {
+  static buildLLMConfig(llmConfig: any, onChunk?: ChunkHandler): LLMConfig {
+    return {
+      ...llmConfig,
+      fallbackModel: llmConfig?.fallbackModel || DEFAULT_FALLBACK_MODEL,
+      geminiApiKey: process.env.GEMINI_API_KEY,
+      ...(onChunk ? { onChunk } : {}),
+    };
+  }
+
+  static async validateJobLinks(jobs: Job[]): Promise<Job[]> {
+    return Promise.all(jobs.map(async (job) => {
+      if (job.link) {
+        const linkStatus = await isLinkTrulyActive(job.link);
+        if (!linkStatus.active) {
+          return { ...job, inactive: true, inactiveReason: linkStatus.reason };
+        }
+      }
+      return job;
+    }));
+  }
+
+  static async startAssessment(params: {
+    background: string;
+    jobs: Job[];
+    llmConfig: any;
+    threadId: string;
+    onChunk?: ChunkHandler;
+  }) {
+    const validatedJobs = await this.validateJobLinks(params.jobs);
+    const workflow = createWorkflow();
+    const config = { configurable: { thread_id: params.threadId } };
+    
+    await workflow.invoke({
+      background: params.background,
+      jobs: validatedJobs,
+      llmConfig: this.buildLLMConfig(params.llmConfig, params.onChunk),
+      logs: ["Starting assessment..."],
+    }, config);
+    
+    return workflow.getState(config);
+  }
+
+  static async resumeWorkflow(params: {
+    threadId: string;
+    stateUpdates?: any;
+    llmConfig?: any;
+    onChunk?: ChunkHandler;
+  }) {
+    const workflow = createWorkflow();
+    const config = { configurable: { thread_id: params.threadId } };
+    
+    if (params.stateUpdates) {
+      await workflow.updateState(config, params.stateUpdates);
+    }
+    
+    if (params.llmConfig) {
+      const currentState = await workflow.getState(config);
+      await workflow.updateState(config, {
+        llmConfig: {
+          ...currentState.values.llmConfig,
+          ...this.buildLLMConfig(params.llmConfig, params.onChunk),
+        }
+      });
+    }
+    
+    await workflow.invoke(null, config);
+    return workflow.getState(config);
+  }
+}

@@ -1,0 +1,123 @@
+export const fetchModelsApi = async () => {
+  const res = await fetch('/api/models');
+  if (!res.ok) {
+    throw new Error('Failed to fetch models');
+  }
+  const data = await res.json();
+  return data;
+};
+
+export const fetchJobsApi = async (sheetId: string, accessToken: string) => {
+  const jobsRes = await fetch('/api/sheets/jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sheetId, accessToken })
+  });
+  const data = await jobsRes.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const readGoogleDocApi = async (documentId: string, accessToken: string) => {
+  const res = await fetch('/api/docs/read', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ documentId, accessToken })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const createGoogleDocApi = async (title: string, content: string, accessToken: string) => {
+  const res = await fetch('/api/docs/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, content, accessToken })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+async function readSSEStream(response: Response, onChunk: (chunk: string) => void): Promise<any> {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('No reader found in stream');
+  
+  const decoder = new TextDecoder("utf-8");
+  let result = null;
+  let streamDone = false;
+  let receivedDone = false;
+  let buffer = "";
+  
+  while (!streamDone && !receivedDone) {
+    const { value, done: readerDone } = await reader.read();
+    streamDone = readerDone;
+    
+    if (value) {
+      buffer += decoder.decode(value, { stream: true });
+      let newlineIndex;
+      
+      while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, newlineIndex).trim();
+        buffer = buffer.slice(newlineIndex + 1);
+        
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.substring(6));
+            if (data.type === 'chunk') {
+              onChunk(data.text);
+            } else if (data.type === 'done') {
+              receivedDone = true;
+              result = data.result;
+            } else if (data.type === 'error') {
+              throw new Error(data.error);
+            }
+          } catch(e: any) {
+             if (e.message !== "Unexpected end of JSON input" && !e.message.includes("is not valid JSON")) {
+               throw e;
+             }
+          }
+        }
+      }
+    }
+  }
+  return result;
+}
+
+export const startWorkflowStreamingApi = async (
+  payload: any,
+  signal: AbortSignal,
+  onChunk: (chunk: string) => void
+) => {
+  const response = await fetch('/api/workflow/start?stream=true', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify(payload)
+  });
+  return readSSEStream(response, onChunk);
+};
+
+export const resumeWorkflowStreamingApi = async (
+  payload: any,
+  onChunk: (chunk: string) => void
+) => {
+  const response = await fetch('/api/workflow/resume?stream=true', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  return readSSEStream(response, onChunk);
+};
+
+export const resumeWorkflowJsonApi = async (payload: any) => {
+  const res = await fetch('/api/workflow/resume', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const result = await res.json();
+  if (result.error) throw new Error(result.error);
+  return result;
+};
