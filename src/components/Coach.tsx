@@ -18,6 +18,7 @@ import {
   FileText
 } from 'lucide-react';
 import { Profile, Message } from '../types';
+import { useWorkflowState } from '../hooks/useAgentWorkflow';
 
 interface CoachProps {
   profile: Profile;
@@ -27,6 +28,7 @@ interface CoachProps {
 }
 
 export default function Coach({ profile, onUpdateProfile, messages, onUpdateMessages }: CoachProps) {
+  const { background, assessedJobs, generatedResume } = useWorkflowState();
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isEditingSummary, setIsEditingSummary] = useState(false);
@@ -125,17 +127,22 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
     setIsTyping(true);
 
     try {
-      const response = await fetch('/api/coach/chat', {
+      const response = await fetch('/api/chat/coach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: [...messages, newUserMessage],
-          currentProfile: profile
+          currentProfile: profile,
+          workflowContext: { background, assessedJobs, generatedResume }
         })
       });
 
       const data = await response.json();
       setIsTyping(false);
+
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "Failed to fetch response");
+      }
 
       if (data.reply) {
         onUpdateMessages(prev => [...prev, {
