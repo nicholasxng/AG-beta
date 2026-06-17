@@ -1,0 +1,91 @@
+# Implementation Plan: [FEATURE]
+
+**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+
+**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
+
+**Note**: This template is filled in by the `/speckit-plan` command. See `.specify/templates/plan-template.md` for the execution workflow.
+
+## Summary
+
+Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.docx` resume, which is extracted by a low-cost Gemini model via a LangGraph orchestration backend. The extracted profile is presented on a frontend "profile canvas", and the Account Partner initiates a real-time token-streamed chat to verify the data and gather missing context (intangibles, motivations, etc.). We will adapt existing UI components (`OnboardingModal`, `LoadingAnimation`) from `/AG-temp` and style them according to the `DESIGN.md` Amber Tech Narrative.
+
+## Technical Context
+
+<!--
+  ACTION REQUIRED: Replace the content in this section with the technical details
+  for the project. The structure here is presented in advisory capacity to guide
+  the iteration process.
+-->
+
+**Language/Version**: TypeScript (Node/Vite React)
+
+**Primary Dependencies**: React, Tailwind CSS, LangGraph (JS), Express, @google/genai
+
+**Storage**: Firebase Firestore (for final profile save), MemorySaver (for LangGraph state)
+
+**Testing**: Vitest
+
+**Target Platform**: Web Browsers
+
+**Project Type**: Web Application
+
+**Performance Goals**: < 15s initial resume extraction, real-time token streaming for chat
+
+**Constraints**: Must rigorously adhere to `DESIGN.md` (Amber Tech Narrative) and reuse `/AG-temp` components.
+
+**Scale/Scope**: End-to-end onboarding workflow (Frontend Modal + Canvas + Backend LangGraph Graph)
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+- [x] Does this rely on native LangGraph schemas (No ad-hoc routing hacks)?
+- [x] Are JSON schemas used for agent data exchange?
+- [x] Are external dependencies pre-validated (Graceful degradation)?
+- [x] Does this decompose large components and normalize state?
+- [x] Are Vitest tests planned for all new features?
+- [x] Are ephemeral states isolated outside of global React context?
+- [x] Is this feature scoped surgically to allow multiple check-ins per day?
+- [x] Are UI components adhering strictly to DESIGN.md?
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/[###-feature]/
+├── plan.md              # This file (/speckit-plan command output)
+├── research.md          # Phase 0 output (/speckit-plan command)
+├── data-model.md        # Phase 1 output (/speckit-plan command)
+├── quickstart.md        # Phase 1 output (/speckit-plan command)
+├── contracts/           # Phase 1 output (/speckit-plan command)
+└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+```
+
+### Source Code (repository root)
+
+```text
+src/
+├── agents/             # LangGraph definitions
+│   └── onboardingWorkflow.ts
+├── api/                # Express backend routes
+│   └── onboarding.ts
+├── components/         # Reusable UI components from /AG-temp
+│   ├── OnboardingModal.tsx
+│   ├── LoadingAnimation.tsx
+│   ├── ProfileCanvas.tsx
+│   └── ChatInterface.tsx
+├── hooks/
+│   └── useOnboarding.ts
+├── lib/
+│   └── apiClient.ts
+```
+
+**Structure Decision**: Utilizing the existing single-project web app structure (Express + Vite React concurrently). The `agents` folder will house the LangGraph definitions, while `components` will hold the adapted `/AG-temp` UI.
+
+## Complexity Tracking
+
+## Complexity Tracking
+
+No violations.

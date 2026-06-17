@@ -63,5 +63,5 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-[plan.md](file:///d:/Oahu/AG-beta/specs/001-auto-applier-workflow/plan.md)
+[plan.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/AGY-1-account-partner-onboarding/plan.md)
 <!-- SPECKIT END -->
