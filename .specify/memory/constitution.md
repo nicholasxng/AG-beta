@@ -1,8 +1,8 @@
 <!--
 Sync Impact Report:
-- Version change: 1.0.0 -> 1.1.0
+- Version change: 1.1.0 -> 1.2.0
 - Modified principles:
-  - Added: Surgical Feature Branching & Frequent Check-ins
+  - Added: Design System Adherence
 - Added sections: N/A
 - Removed sections: N/A
 - Templates requiring updates:
@@ -36,6 +36,9 @@ Prevent Context Bottlenecks by avoiding injecting high-frequency changing state 
 ### VII. Surgical Feature Branching & Frequent Check-ins
 Features MUST be broken out surgically and branches checked in multiple times a day. Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
 
+### VIII. Design System Adherence
+All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in the project's `DESIGN.md` (Amber Tech Narrative). Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
+
 ## Constraints & Technology
 The current technology stack serves as the foundational constraint, though it is subject to periodic human architecture review:
 - React (Vite) frontend with Tailwind CSS
@@ -49,4 +52,4 @@ The current technology stack serves as the foundational constraint, though it is
 - **Test Reports**: AI agents MUST present a clear test report to the user after each change, before prompting the user to commit.
 - **Architecture Reviews**: Stack enforcement is not infinitely rigid; the architecture will be reviewed periodically by the human user and this constitution updated as necessary.
 
-**Version**: 1.1.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-06-17
+**Version**: 1.2.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-06-17

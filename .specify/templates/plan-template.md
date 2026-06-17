@@ -47,6 +47,7 @@
 - [ ] Are Vitest tests planned for all new features?
 - [ ] Are ephemeral states isolated outside of global React context?
 - [ ] Is this feature scoped surgically to allow multiple check-ins per day?
+- [ ] Are UI components adhering strictly to DESIGN.md?
 
 ## Project Structure
 

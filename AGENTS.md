@@ -47,6 +47,10 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - **Continuous Integration**: Features MUST be broken out surgically and branches checked in multiple times a day.
 - **Minimize Drift**: Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
 
+### 9. Design System Adherence
+- **Strict Compliance**: All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in `DESIGN.md` (Amber Tech Narrative).
+- **Core Aesthetics**: Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
+
 <!-- 
 
 ## Workflow & Communication - reserved for AI Studio use only
