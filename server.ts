@@ -3,12 +3,14 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import apiRoutes from "./src/api/routes.ts";
+import morgan from "morgan";
 
 dotenv.config();
 
 export async function createApp() {
   const app = express();
   
+  app.use(morgan("dev")); // Added HTTP request logging
   app.use(express.json());
 
   // API Routes

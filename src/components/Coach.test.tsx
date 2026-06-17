@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Coach from './Coach';
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -16,9 +16,11 @@ vi.mock('../hooks/useAgentWorkflow', () => ({
   }))
 }));
 
-global.fetch = vi.fn() as any;
-
 describe('Coach', () => {
+  beforeEach(() => {
+    global.fetch = vi.fn() as any;
+  });
+
   it('renders and calls fetch on send', async () => {
     (global.fetch as any).mockResolvedValueOnce({
       json: async () => ({ reply: "Hello from mock coach" })

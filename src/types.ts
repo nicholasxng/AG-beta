@@ -54,3 +54,31 @@ export interface ResumeData {
   period: string;
   bullets: string[];
 }
+
+export type Step = 'setup' | 'assessment' | 'resume' | 'application';
+
+export interface Job {
+  title: string;
+  company?: string;
+  url?: string;
+  description?: string;
+  [key: string]: any;
+}
+
+export interface Assessment {
+  score: number;
+  explanation: string;
+  [key: string]: any;
+}
+
+export interface ApplicationMapping {
+  [key: string]: any;
+}
+
+export interface AgentConfig {
+  model: string;
+  fallbackModel: string;
+  temperature: number;
+  thinkingLevel?: string | number;
+  [key: string]: any;
+}
