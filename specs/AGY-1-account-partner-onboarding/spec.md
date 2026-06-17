@@ -1,0 +1,110 @@
+# Feature Specification: account-partner-onboarding
+
+**Feature Branch**: `[001-agy-1]`
+
+**Created**: 2026-06-17
+
+**Status**: Draft
+
+**Input**: User description: "first user journey for this app. user logs in, if it's their first time or there is no resume stored for their profile, present a modal to upload their resume (.pdf or .docx). the account partner agent will ingest the resume and build a profile of the user in the backend, and present the summary in the front end in the "profile canvas" (refer to the mock data as reference of what to present). At the same time and meet-and-greet session will take place where the agent will start a chat by asking if the information is correct or not. The user will take this opportunity to clarify or make corrections. if no changes, then the user can set something in the affirmative to move on. the account partner then can ask clarifying questions to understand the user beyond the resume. there are no preset questions, and the goal is to work until the account partners is satisfied that it knows the user as well as a teammate of a few years. once the chat is concluded, the account partner can read back their profile/understanding of the users experience, skills, intangibles, motivations, and what they're looking for in their next role.  re-use any components from /AG-temp that you find may help. I have a gemini key in .env, use that, and select the lowest cost model to start. rename career coach to account partner."
+
+## Clarifications
+
+### Session 2026-06-17
+- Q: How should the working draft of the user profile be managed and persisted during the chat session? → A: Maintain working draft in LangGraph state, then persist to a single Firestore document at the end of the chat.
+- Q: How should the LLM responses be delivered to the chat UI during this interaction? → A: Streamed token-by-token with explicit fallback, retry mechanisms, and user-facing error messages if the stream hangs or fails.
+- Q: If the initial resume extraction fails completely, how should the system proceed? → A: Present an empty profile canvas for manual entry, then automatically resume the normal LLM extraction workflow on the manually provided text.
+- Q: How should loading or processing states be presented to the user? → A: Show a status animation whenever loading or processing occurs within a component.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Resume Upload & Initial Profile Generation (Priority: P1)
+
+When a new user logs into the application for the first time, they need to provide their baseline professional background so the Account Partner can start assisting them.
+
+**Why this priority**: Without a resume, the Account Partner agent has no context to begin a meaningful interaction. This is the required first step of the journey.
+
+**Independent Test**: Can be fully tested by logging in with a new account, observing the upload modal, uploading a sample PDF, and verifying that the "profile canvas" populates with the extracted data.
+
+**Acceptance Scenarios**:
+
+1. **Given** a new user with no stored resume logs in, **When** the dashboard loads, **Then** a modal is presented prompting them to upload a `.pdf` or `.docx` resume.
+2. **Given** the upload modal is visible, **When** the user uploads a valid resume document, **Then** the system ingests it and populates the "profile canvas" with an extracted summary of their background.
+
+---
+
+### User Story 2 - Account Partner Meet & Greet Verification (Priority: P1)
+
+Once the resume is processed, the Account Partner initiates a chat to verify the extracted information with the user and gather deeper context.
+
+**Why this priority**: Resumes only tell part of the story and OCR/LLM extraction isn't perfect. Verification ensures data accuracy and builds the human-agent relationship.
+
+**Independent Test**: Can be fully tested by reviewing the initial chat message, providing corrections or confirmations via chat, and observing the agent's dynamic follow-up questions.
+
+**Acceptance Scenarios**:
+
+1. **Given** the profile canvas is populated, **When** the user looks at the chat interface, **Then** the Account Partner has sent an initial message asking the user to verify the extracted information.
+2. **Given** the verification prompt, **When** the user provides corrections via chat, **Then** the Account Partner acknowledges the changes and updates its internal understanding of the user.
+3. **Given** the verification is complete, **When** the user confirms the profile is accurate, **Then** the Account Partner dynamically generates follow-up questions to understand the user's intangibles and motivations.
+
+---
+
+### User Story 3 - Final Profile Synthesis (Priority: P2)
+
+After the interactive interview concludes, the Account Partner reads back a comprehensive understanding of the user to confirm alignment.
+
+**Why this priority**: It closes the onboarding loop, demonstrating to the user that the AI agent fully understands their professional background, goals, and working style.
+
+**Independent Test**: Can be fully tested by concluding the chat interview and verifying that the agent provides a holistic summary covering all required dimensions.
+
+**Acceptance Scenarios**:
+
+1. **Given** an ongoing meet-and-greet chat, **When** the Account Partner determines it has gathered sufficient context (akin to a teammate of a few years), **Then** the agent formally concludes the interview phase.
+2. **Given** the interview has concluded, **When** the final message is sent, **Then** the Account Partner provides a read-back summary detailing the user's experience, skills, intangibles, motivations, and target next role.
+
+### Edge Cases
+
+- What happens when a user uploads an invalid file type or a corrupted document?
+- If the initial LLM extraction fails (e.g. timeout or malformed PDF), the system gracefully falls back to an empty profile canvas. Once the user manually enters text, the normal extraction workflow resumes.
+- If the chat stream hangs or fails midway, the system must detect the timeout, surface a user-friendly error message, and provide a retry mechanism to regenerate the response without losing session state.
+- What happens if the user closes the browser midway through the meet-and-greet chat?
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: System MUST detect users who do not have a stored resume upon login.
+- **FR-002**: System MUST present a resume upload modal accepting only `.pdf` and `.docx` file formats for users without a resume.
+- **FR-003**: System MUST extract structured professional information from the uploaded resume using the configured LLM.
+- **FR-003.1**: If document ingestion fails, the system MUST present an empty profile canvas to allow manual text entry, and then resume the LLM extraction workflow on the manually entered text.
+- **FR-004**: System MUST display the extracted profile summary in a dedicated "profile canvas" section on the frontend.
+- **FR-005**: System MUST initiate an interactive chat session ("meet and greet") where the Account Partner agent asks the user to verify the extracted information. Responses MUST be streamed token-by-token to the UI for real-time responsiveness.
+- **FR-005.1**: System MUST implement timeouts, retry mechanisms, and graceful error messages if the LLM generation hangs or fails during the chat session.
+- **FR-006**: System MUST allow the user to make corrections to their profile data via natural language chat.
+- **FR-007**: System MUST dynamically generate clarifying questions based on the user's specific profile to deepen understanding (no pre-scripted generic questions).
+- **FR-008**: System MUST conclude the chat by providing a comprehensive summary of the user's experience, skills, intangibles, motivations, and target career goals.
+- **FR-009**: The agent persona MUST be named "Account Partner" across all UI surfaces (renamed from "Career Coach").
+- **FR-010**: The backend MUST utilize a low-cost Gemini model for initial chat and extraction processing, authenticating via the `.env` key.
+- **FR-011**: System MUST display a status animation whenever a component is actively loading or processing data.
+
+### Key Entities
+
+- **User Profile**: Represents the user's professional identity, containing extracted resume data, verified experience, skills, intangibles, motivations, and career goals. (Persisted as a single Firestore document at the end of the chat, maintained in LangGraph state during the session)
+- **Chat Session**: The active dialog thread between the user and the Account Partner, storing conversation history and agent state.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: 100% of users without a resume are successfully prompted with the upload modal upon login.
+- **SC-002**: Resume extraction correctly populates the profile canvas and is available for user review within 15 seconds of upload.
+- **SC-003**: Users successfully modify incorrect profile data via natural language chat in at least 90% of correction attempts.
+- **SC-004**: The system successfully generates a comprehensive final summary containing all 5 required dimensions (experience, skills, intangibles, motivations, next role) at the conclusion of the chat.
+
+## Assumptions
+
+- Users have stable internet connectivity to maintain the chat session.
+- Authentication functionality (login) is already in place or will be handled by existing standard mechanisms.
+- The `gemini` API key is correctly configured and valid in the `.env` file.
+- The UI components from `/AG-temp` can be adapted to fit the current application architecture.
+- LangGraph orchestration will be used to manage the agent states and interrupts during the interview.
