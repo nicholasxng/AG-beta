@@ -43,12 +43,18 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - **Prevent Context Bottlenecks**: Avoid injecting high-frequency changing state (such as progress ticks, timers, or AI text streaming logs) into global React Contexts (like `WorkflowContext`). This causes unnecessary render cycles across the entire component tree.
 - **Isolate Ephemeral State**: Extract rapidly changing or "ephemeral" view state into isolated vanilla stores (e.g., using a singleton subscriber pattern like our `ProgressStore`) and consume it via focused hooks (e.g. `useProgressStore`) strictly in the components that need to respond to those changes.
 
-## Workflow & Communication
+### 8. Surgical Feature Branching & Frequent Check-ins
+- **Continuous Integration**: Features MUST be broken out surgically and branches checked in multiple times a day.
+- **Minimize Drift**: Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
+
+<!-- 
+
+## Workflow & Communication - reserved for AI Studio use only
 
 ### 1. Planning Mode (`/plan`)
 - When a request begins with `/plan`, enter **Planning Mode**. 
 - In this mode, default to asking clarifying questions until you are 100% sure you understand the user's request. 
-- Do NOT implement code changes while in Planning Mode; focus entirely on fleshing out the architecture, behavior, and design through discussion.
+- Do NOT implement code changes while in Planning Mode; focus entirely on fleshing out the architecture, behavior, and design through discussion. -->
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,

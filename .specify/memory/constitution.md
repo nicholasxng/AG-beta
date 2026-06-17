@@ -1,17 +1,13 @@
 <!--
 Sync Impact Report:
-- Version change: N/A -> 1.0.0
+- Version change: 1.0.0 -> 1.1.0
 - Modified principles:
-  - Initialized: LangGraph Workflow Purity
-  - Initialized: LLM Engineering Rigor
-  - Initialized: Graceful Degradation & Resilience
-  - Initialized: Continuous Refactoring & Decomposition
-  - Initialized: Continuous Validation (Test-Driven Discipline)
-  - Initialized: State Management & Render Optimization
-- Added sections: Core Principles, Constraints & Technology, Governance
+  - Added: Surgical Feature Branching & Frequent Check-ins
+- Added sections: N/A
 - Removed sections: N/A
 - Templates requiring updates:
   - ✅ .specify/templates/plan-template.md
+  - ✅ AGENTS.md
 -->
 
 # AG-beta Constitution
@@ -37,6 +33,9 @@ Vitest is the mandatory standard test framework. Tests MUST be written and run f
 ### VI. State Management & Render Optimization
 Prevent Context Bottlenecks by avoiding injecting high-frequency changing state (progress ticks, streaming logs) into global React Contexts. Isolate Ephemeral State into isolated vanilla stores (e.g. `ProgressStore`) and consume strictly via focused hooks (`useProgressStore`) in relevant components.
 
+### VII. Surgical Feature Branching & Frequent Check-ins
+Features MUST be broken out surgically and branches checked in multiple times a day. Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
+
 ## Constraints & Technology
 The current technology stack serves as the foundational constraint, though it is subject to periodic human architecture review:
 - React (Vite) frontend with Tailwind CSS
@@ -50,4 +49,4 @@ The current technology stack serves as the foundational constraint, though it is
 - **Test Reports**: AI agents MUST present a clear test report to the user after each change, before prompting the user to commit.
 - **Architecture Reviews**: Stack enforcement is not infinitely rigid; the architecture will be reviewed periodically by the human user and this constitution updated as necessary.
 
-**Version**: 1.0.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-06-10
+**Version**: 1.1.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-06-17

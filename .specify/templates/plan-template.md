@@ -46,6 +46,7 @@
 - [ ] Does this decompose large components and normalize state?
 - [ ] Are Vitest tests planned for all new features?
 - [ ] Are ephemeral states isolated outside of global React context?
+- [ ] Is this feature scoped surgically to allow multiple check-ins per day?
 
 ## Project Structure
 
