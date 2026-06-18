@@ -13,27 +13,29 @@
 
 ---
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 0: TDD & API Contracts (Priority: P0)
 
-**Purpose**: Project initialization and basic structure
+**Purpose**: Define the API endpoints, state schemas, and unit tests before any business logic or UI is written.
+
+- [ ] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
+- [ ] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
+- [ ] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
+- [ ] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
+- [ ] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
+- [ ] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
+
+---
+
+## Phase 1: Setup (Shared UI Infrastructure)
+
+**Purpose**: Frontend component initialization and basic structure
 
 - [ ] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md`
 - [ ] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md`
-- [ ] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
 
 ---
 
-## Phase 2: Foundational (Blocking Prerequisites)
-
-**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
-
-- [ ] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
-- [ ] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
-- [ ] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
-
----
-
-## Phase 3: User Story 1 - Resume Upload & Initial Profile Generation (Priority: P1) 🎯 MVP
+## Phase 2: User Story 1 - Resume Upload & Initial Profile Generation (Priority: P1) 🎯 MVP
 
 **Goal**: User without a resume logs in, is prompted with a modal, uploads a `.pdf`/`.docx`, and system ingests it to generate their profile canvas.
 
@@ -48,14 +50,13 @@
 
 ---
 
-## Phase 4: User Story 2 - Account Partner Meet & Greet Verification (Priority: P1)
+## Phase 3: User Story 2 - Account Partner Meet & Greet Verification (Priority: P1)
 
 **Goal**: Account Partner initiates a real-time streamed chat to verify extracted resume data, allowing users to make corrections, then asks follow-up questions.
 
 ### Implementation for User Story 2
 
 - [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream
-- [ ] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
 - [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction
 - [ ] AGY-15 [US2] Wire `GET /api/onboarding/stream/:threadId` to emit Gemini tokens from `meetAndGreet` node
 
@@ -63,7 +64,7 @@
 
 ---
 
-## Phase 5: User Story 3 - Final Profile Synthesis (Priority: P2)
+## Phase 4: User Story 3 - Final Profile Synthesis (Priority: P2)
 
 **Goal**: Account Partner reads back the completed profile summarizing experience, skills, intangibles, motivations, and next role.
 
@@ -76,10 +77,10 @@
 
 ---
 
-## Phase N: Polish & Cross-Cutting Concerns
+## Phase 5: Polish & Cross-Cutting Concerns
 
 **Purpose**: Improvements that affect multiple user stories
 
 - [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry)
-- [ ] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
 - [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context
+- [ ] AGY-21 Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data
