@@ -17,9 +17,9 @@
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md`
-- [ ] T002 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md`
-- [ ] T003 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
+- [ ] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md`
+- [ ] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md`
+- [ ] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
 
 ---
 
@@ -27,9 +27,9 @@
 
 **Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented
 
-- [ ] T004 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
-- [ ] T005 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
-- [ ] T006 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
+- [ ] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
+- [ ] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
+- [ ] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
 
 ---
 
@@ -39,10 +39,10 @@
 
 ### Implementation for User Story 1
 
-- [ ] T007 [P] [US1] Create frontend `ProfileCanvas.tsx` component in `src/components/ProfileCanvas.tsx`
-- [ ] T008 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts`
-- [ ] T009 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction
-- [ ] T010 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID
+- [ ] AGY-8 [P] [US1] Create frontend `ProfileCanvas.tsx` component in `src/components/ProfileCanvas.tsx`
+- [ ] AGY-9 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts`
+- [ ] AGY-10 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction
+- [ ] AGY-11 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -54,10 +54,10 @@
 
 ### Implementation for User Story 2
 
-- [ ] T011 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream
-- [ ] T012 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
-- [ ] T013 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction
-- [ ] T014 [US2] Wire `GET /api/onboarding/stream/:threadId` to emit Gemini tokens from `meetAndGreet` node
+- [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream
+- [ ] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
+- [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction
+- [ ] AGY-15 [US2] Wire `GET /api/onboarding/stream/:threadId` to emit Gemini tokens from `meetAndGreet` node
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -69,8 +69,8 @@
 
 ### Implementation for User Story 3
 
-- [ ] T015 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat
-- [ ] T016 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database
+- [ ] AGY-16 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat
+- [ ] AGY-17 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -80,6 +80,6 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] T017 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry)
-- [ ] T018 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
-- [ ] T019 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context
+- [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry)
+- [ ] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
+- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context
