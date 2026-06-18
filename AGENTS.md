@@ -1,4 +1,4 @@
-# AI Auto-Applier Project Guidelines
+# AI AGY Project Guidelines
 
 You are an expert AI engineering assistant helping to build and maintain the "Auto-Applier", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
 
@@ -51,6 +51,10 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 ### 9. Design System Adherence
 - **Strict Compliance**: All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in `DESIGN.md` (Amber Tech Narrative).
 - **Core Aesthetics**: Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
+
+### 10. Phase Retrospective & Ticket Synchronization
+- **Phase Reviews**: As the engineer of a phase, you MUST capture mistakes, gaps, and fixes in a "Phase Retrospective" section at the end of the corresponding phase block in `tasks.md` upon completion.
+- **JIRA Synchronization**: You MUST proactively push these retrospective notes as comments to the relevant JIRA tickets via the Atlassian integration to maintain an accurate audit trail of execution.
 
 <!-- 
 

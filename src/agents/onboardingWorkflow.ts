@@ -1,5 +1,7 @@
 import { Annotation, StateGraph, MemorySaver } from "@langchain/langgraph";
 import { BaseMessage } from "@langchain/core/messages";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { z } from "zod";
 
 export interface UserProfile {
   id?: string;
@@ -27,8 +29,47 @@ export const OnboardingStateAnnotation = Annotation.Root({
 });
 
 export function createOnboardingWorkflow() {
+  const llm = new ChatGoogleGenerativeAI({
+    model: "gemini-2.5-flash",
+    temperature: 0,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+  });
+
+  const profileSchema = z.object({
+    experience: z.string().describe("Extracted professional history. Summarize key roles and achievements."),
+    skills: z.array(z.string()).describe("List of hard and soft skills extracted from the resume."),
+    intangibles: z.string().describe("Behavioral/working style characteristics inferred from the resume."),
+    motivations: z.string().describe("Driving factors or potential career motivations."),
+    nextRole: z.string().describe("Desired future position based on career trajectory."),
+  });
+
+  const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    if (!state.resumeText) {
+      throw new Error("No resume text provided");
+    }
+
+    const structuredLlm = llm.withStructuredOutput(profileSchema);
+
+    const prompt = `You are an expert technical recruiter and career coach.
+Extract a comprehensive professional profile from the following resume text.
+If any information is not explicitly stated, make a reasonable, professional inference based on their background.
+
+Resume Text:
+${state.resumeText}
+`;
+
+    const extractedProfile = await structuredLlm.invoke(prompt);
+
+    return {
+      profile: {
+        ...extractedProfile,
+        status: "VERIFYING" as const,
+      },
+    };
+  };
+
   const workflow = new StateGraph(OnboardingStateAnnotation)
-    .addNode("ingestResume", async (state) => state)
+    .addNode("ingestResume", ingestResumeNode)
     .addNode("meetAndGreet", async (state) => state)
     .addNode("finalizeProfile", async (state) => state)
     .addEdge("__start__", "ingestResume")

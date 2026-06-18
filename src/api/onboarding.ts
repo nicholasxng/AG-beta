@@ -1,6 +1,10 @@
 import express, { Response } from "express";
+import multer from "multer";
+import { PDFParse } from "pdf-parse";
+import { createOnboardingWorkflow } from "../agents/onboardingWorkflow";
 
 const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage() });
 
 function withSSE(res: Response, handler: (onChunk: (chunk: string) => void) => Promise<any>) {
   res.setHeader("Content-Type", "text/event-stream");
@@ -25,17 +29,31 @@ function withSSE(res: Response, handler: (onChunk: (chunk: string) => void) => P
 }
 
 // AGY-5: Base endpoint for resume upload
-router.post("/upload", async (req, res) => {
-  const { resumeText } = req.body;
-  if (!resumeText) {
-    return res.status(400).json({ error: "resumeText is required" });
+router.post("/upload", upload.single("resume"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: "No resume file provided" });
   }
 
   try {
-    // TODO: AGY-11 execute ingestResume node and return threadId
-    const mockThreadId = "thread-" + Date.now();
-    res.json({ threadId: mockThreadId });
+    let resumeText = "";
+    if (req.file.mimetype === "application/pdf") {
+      const parser = new PDFParse({ data: new Uint8Array(req.file.buffer) });
+      const pdfData = await parser.getText();
+      resumeText = pdfData.text;
+    } else {
+      resumeText = req.file.buffer.toString('utf-8');
+    }
+
+    const workflow = createOnboardingWorkflow();
+    const threadId = "thread-" + Date.now();
+    const config = { configurable: { thread_id: threadId } };
+    
+    // Invoke the workflow with the resumeText
+    const result = await workflow.invoke({ resumeText }, config);
+
+    res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
+    console.error("[Onboarding Upload Error]", error);
     res.status(500).json({ error: error.message });
   }
 });

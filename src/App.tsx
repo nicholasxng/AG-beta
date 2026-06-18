@@ -7,6 +7,7 @@ import Dashboard from './components/Dashboard';
 import Coach from './components/Coach';
 import Recruiters from './components/Recruiters';
 import ResumeLab from './components/ResumeLab';
+import { OnboardingModal } from './components/OnboardingModal';
 
 // Layout Components
 import Sidebar from './components/layout/Sidebar';
@@ -29,6 +30,7 @@ import { googleSignIn } from './lib/auth';
 function AppContent() {
   const [activeTab, setActiveTab] = useState<string>('Strategic Overview');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   
   // Auth and settings state
   const { user, setUser, setToken, isAuthLoading, setIsAuthLoading, error: authError, setAuthError } = useAuth();
@@ -55,6 +57,48 @@ function AppContent() {
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [matches, setMatches] = useState<JobMatch[]>(INITIAL_MATCHES);
+  
+  const { workflowThreadId, setWorkflowThreadId } = useWorkflowState();
+
+  React.useEffect(() => {
+    if (user && !workflowThreadId) {
+      setShowOnboarding(true);
+    }
+  }, [user, workflowThreadId]);
+
+  const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
+    setWorkflowThreadId(threadId);
+    if (userProfile) {
+      setProfile((prev) => ({
+        ...prev,
+        extractedSummary: userProfile.experience || userProfile.intangibles || prev.extractedSummary,
+        skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
+        experience: [
+          {
+            id: '1',
+            role: userProfile.nextRole || 'Extracted Experience',
+            company: 'Analyzed from Resume',
+            period: 'Past - Present',
+            aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
+            active: true,
+            completed: true
+          }
+        ],
+        readinessScore: 85
+      }));
+      
+      setMessages([
+        {
+          id: `welcome-${Date.now()}`,
+          sender: 'coach',
+          text: `Hello! I've successfully extracted your profile from the uploaded resume. I see your target is ${userProfile.nextRole || 'the next level in your career'}.\n\nTo help position you perfectly, tell me about the most complex technical bottleneck you resolved recently. Don't worry about formatting; just explain it to me as you would to a colleague.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+      ]);
+    }
+    setShowOnboarding(false);
+    setActiveTab('Career Coach');
+  };
 
   // Resume editing state and handlers
   const {
@@ -161,6 +205,15 @@ function AppContent() {
           )}
           <AnimatePresence mode="wait">
             {renderContent()}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {showOnboarding && (
+              <OnboardingModal 
+                onClose={() => setShowOnboarding(false)} 
+                onComplete={handleOnboardingComplete} 
+              />
+            )}
           </AnimatePresence>
         </main>
 

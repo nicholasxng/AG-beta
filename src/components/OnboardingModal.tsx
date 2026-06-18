@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ArrowRight, ArrowLeft, FileText, Briefcase, BarChart, Edit3, Send } from 'lucide-react';
+import { X, ArrowRight, ArrowLeft, FileText, Briefcase, BarChart, Edit3, Send, Upload } from 'lucide-react';
+import { uploadResumeApi } from '../lib/apiClient';
+import { LoadingAnimation } from './LoadingAnimation';
 
 const steps = [
   {
@@ -37,10 +39,14 @@ const steps = [
 
 interface OnboardingModalProps {
   onClose: () => void;
+  onComplete?: (threadId: string, profile?: any) => void;
 }
 
-export function OnboardingModal({ onClose }: OnboardingModalProps) {
+export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const step = steps[currentStepIndex];
   const isLastStep = currentStepIndex === steps.length - 1;
@@ -48,14 +54,32 @@ export function OnboardingModal({ onClose }: OnboardingModalProps) {
 
   const handleNext = () => {
     if (isLastStep) {
-      onClose();
+      fileInputRef.current?.click();
     } else {
       setCurrentStepIndex((prev) => prev + 1);
     }
   };
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsUploading(true);
+      setError(null);
+      const data = await uploadResumeApi(file);
+      if (onComplete && data.thread_id) {
+        onComplete(data.thread_id, data.profile);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to upload resume');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleBack = () => {
-    if (!isFirstStep) {
+    if (!isFirstStep && !isUploading) {
       setCurrentStepIndex((prev) => prev - 1);
     }
   };
@@ -88,26 +112,42 @@ export function OnboardingModal({ onClose }: OnboardingModalProps) {
         {/* Content */}
         <div className="p-8 min-h-[300px] flex flex-col items-center justify-center text-center">
           <AnimatePresence mode="wait">
-            <motion.div
-              key={step.id}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.2 }}
-              className="flex flex-col items-center space-y-6"
-            >
-              <div className="flex items-center justify-center w-24 h-24 bg-[#ffe0ab] rounded-full">
-                {step.icon}
-              </div>
-              <div className="space-y-3">
-                <h2 id="onboarding-title" className="text-2xl font-semibold text-[#1d1b1a]">
-                  {step.title}
-                </h2>
-                <p className="text-base text-[#4b4644] leading-relaxed max-w-md">
-                  {step.description}
-                </p>
-              </div>
-            </motion.div>
+            {isUploading ? (
+              <motion.div
+                key="uploading"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex flex-col items-center justify-center space-y-4"
+              >
+                <LoadingAnimation size="lg" label="Uploading & Analyzing..." />
+                <p className="text-sm text-[#4b4644]">This might take a few seconds.</p>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={step.id}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.2 }}
+                className="flex flex-col items-center space-y-6"
+              >
+                <div className="flex items-center justify-center w-24 h-24 bg-[#ffe0ab] rounded-full">
+                  {step.icon}
+                </div>
+                <div className="space-y-3">
+                  <h2 id="onboarding-title" className="text-2xl font-semibold text-[#1d1b1a]">
+                    {step.title}
+                  </h2>
+                  <p className="text-base text-[#4b4644] leading-relaxed max-w-md">
+                    {step.description}
+                  </p>
+                  {error && isLastStep && (
+                    <p className="text-sm text-[#ba1a1a] mt-2">{error}</p>
+                  )}
+                </div>
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
 
@@ -139,12 +179,22 @@ export function OnboardingModal({ onClose }: OnboardingModalProps) {
 
           <button
             onClick={handleNext}
-            className="flex items-center gap-2 px-6 py-2.5 bg-[#dfa129] hover:bg-[#6c5d3f] text-white text-sm font-semibold rounded-lg transition-colors shadow-sm"
+            disabled={isUploading}
+            className="flex items-center gap-2 px-6 py-2.5 bg-[#dfa129] hover:bg-[#6c5d3f] text-white text-sm font-semibold rounded-lg transition-colors shadow-sm disabled:opacity-50"
           >
-            {isLastStep ? 'Get Started' : 'Next'}
-            {!isLastStep && <ArrowRight className="w-4 h-4" />}
+            {isLastStep ? 'Upload Resume to Begin' : 'Next'}
+            {isLastStep ? <Upload className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
           </button>
         </div>
+        
+        {/* Hidden File Input */}
+        <input 
+          type="file" 
+          ref={fileInputRef} 
+          onChange={handleFileChange} 
+          accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" 
+          className="hidden" 
+        />
       </motion.div>
     </div>
   );

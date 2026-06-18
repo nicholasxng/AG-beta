@@ -41,12 +41,18 @@
 
 ### Implementation for User Story 1
 
-- [ ] AGY-8 [P] [US1] Create frontend `ProfileCanvas.tsx` component in `src/components/ProfileCanvas.tsx`
-- [ ] AGY-9 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts`
-- [ ] AGY-10 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction
-- [ ] AGY-11 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID
+- [x] AGY-8 [P] [US1] Create frontend `ProfileCanvas.tsx` component in `src/components/ProfileCanvas.tsx`
+- [x] AGY-9 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts`
+- [x] AGY-10 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction
+- [x] AGY-11 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
+
+**Phase 2 Retrospective / Lessons Learned**:
+- **Mistake 1**: `pdf-parse` library breaking changes. Attempted to use the legacy `import pdf from "pdf-parse"`, but the installed version required the new class-based TS API `new PDFParse({ data: ... })`. **Fix**: Updated `onboarding.ts` to instantiate `PDFParse` properly.
+- **Mistake 2**: Frontend/Backend data contract mismatch. The frontend was expecting `data.threadId`, but the backend was altered to return `thread_id` without properly attaching the `profile`. This caused the onboarding modal to silently fail and stay open. **Fix**: Updated the API to return `{ thread_id: threadId, profile: result.profile }` and synchronized the frontend to expect `thread_id` and map the incoming profile state.
+- **Mistake 3**: Hardcoded mock data leak. The `INITIAL_PROFILE` was bleeding into the UI when users skipped onboarding. **Fix**: Wiped `mockData.ts` to represent an empty "Awaiting resume ingestion" state.
+- **Mistake 4**: User flow gap. After uploading the resume, the UI didn't automatically navigate the user to the Career Coach, nor did it greet them with context. **Fix**: Added `setActiveTab('Career Coach')` and populated a contextual AI greeting based on their parsed profile in `handleOnboardingComplete`.
 
 ---
 
