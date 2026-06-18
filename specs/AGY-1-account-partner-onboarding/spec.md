@@ -15,6 +15,7 @@
 - Q: How should the LLM responses be delivered to the chat UI during this interaction? → A: Streamed token-by-token with explicit fallback, retry mechanisms, and user-facing error messages if the stream hangs or fails.
 - Q: If the initial resume extraction fails completely, how should the system proceed? → A: Present an empty profile canvas for manual entry, then automatically resume the normal LLM extraction workflow on the manually provided text.
 - Q: How should loading or processing states be presented to the user? → A: Show a status animation whenever loading or processing occurs within a component.
+- Q: Do we want to do a deep dive into the Account Partner persona in this development cycle? → A: Defer to next release; stick to a baseline helpful/professional persona for AGY-1.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -84,6 +85,7 @@ After the interactive interview concludes, the Account Partner reads back a comp
 - **FR-007**: System MUST dynamically generate clarifying questions based on the user's specific profile to deepen understanding (no pre-scripted generic questions).
 - **FR-008**: System MUST conclude the chat by providing a comprehensive summary of the user's experience, skills, intangibles, motivations, and target career goals.
 - **FR-009**: The agent persona MUST be named "Account Partner" across all UI surfaces (renamed from "Career Coach").
+- **FR-009.1**: Deep persona design is deferred; the agent MUST maintain a baseline helpful/professional tone for the MVP.
 - **FR-010**: The backend MUST utilize a low-cost Gemini model for initial chat and extraction processing, authenticating via the `.env` key.
 - **FR-011**: System MUST display a status animation whenever a component is actively loading or processing data.
 
