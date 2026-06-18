@@ -3,8 +3,11 @@ import { GoogleGenAI } from "@google/genai";
 import { readJobOpportunities } from "../lib/sheets.ts";
 import { readGoogleDoc, createGoogleDoc } from "../lib/docs.ts";
 import { WorkflowService, DEFAULT_FALLBACK_MODEL } from "./WorkflowService.ts";
+import onboardingRoutes from "./onboarding.ts";
 
 const router = express.Router();
+
+router.use("/onboarding", onboardingRoutes);
 
 function withSSE(res: Response, handler: (onChunk: (chunk: string) => void) => Promise<any>) {
   res.setHeader('Content-Type', 'text/event-stream');

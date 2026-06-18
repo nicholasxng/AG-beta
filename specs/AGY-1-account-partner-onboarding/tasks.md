@@ -17,12 +17,12 @@
 
 **Purpose**: Define the API endpoints, state schemas, and unit tests before any business logic or UI is written.
 
-- [ ] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
-- [ ] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
-- [ ] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
-- [ ] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
-- [ ] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
-- [ ] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
+- [x] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
+- [x] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
+- [x] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
+- [x] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
+- [x] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
+- [x] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
 
 ---
 
