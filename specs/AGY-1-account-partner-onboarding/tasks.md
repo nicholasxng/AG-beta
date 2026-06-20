@@ -56,6 +56,15 @@
 
 ---
 
+## Phase 2.5: Integration Boundary Tests (Priority: P0)
+
+**Goal**: Ensure strict JSON data contract enforcement between the Express API and React Frontend to prevent state bleeding and property mismatches.
+
+- [ ] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract
+- [ ] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads)
+
+---
+
 ## Phase 3: User Story 2 - Account Partner Meet & Greet Verification (Priority: P1)
 
 **Goal**: Account Partner initiates a real-time streamed chat to verify extracted resume data, allowing users to make corrections, then asks follow-up questions.
