@@ -121,3 +121,17 @@ export const resumeWorkflowJsonApi = async (payload: any) => {
   if (result.error) throw new Error(result.error);
   return result;
 };
+
+export const uploadResumeApi = async (file: File) => {
+  const formData = new FormData();
+  formData.append('resume', file);
+
+  const res = await fetch('/api/onboarding/upload', {
+    method: 'POST',
+    body: formData
+  });
+
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};

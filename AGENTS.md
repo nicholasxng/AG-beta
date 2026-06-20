@@ -1,4 +1,4 @@
-# AI Auto-Applier Project Guidelines
+# AI AGY Project Guidelines
 
 You are an expert AI engineering assistant helping to build and maintain the "Auto-Applier", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
 
@@ -31,8 +31,9 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 
 ### 5. Code & Test Quality
 - **Testing Standard**: Vitest is our standard test framework. You MUST write and run tests for EVERY new feature and change.
+- **Coverage Target**: We MUST maintain 100% test coverage across all implemented logic (focusing heavily on LangGraph nodes, API routes, and core UI workflows).
 - **Unit Tests**: Test individual utility functions (like `link_checker.ts`) and mock complex dependencies (like LLM API calls) when testing LangGraph StateMachine compilation and transitions.
-- **Feature/Integration Tests**: The infrastructure supports feature testing. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for frontend components. Avoid full browser-based E2E frameworks (like Playwright/Cypress) as container OS dependencies for headless browsers may be limited; rely on robust DOM/API integration tests instead.
+- **Feature/Integration Tests**: The infrastructure supports full user journey testing. Use **Playwright** for complete End-to-End (E2E) testing to validate real browser flows. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for component-level DOM tests.
 - **Full-Stack Execution**: Always ensure development commands (`npm run dev`/`npm run build`) are respected, and Express correctly proxies requests to backend routes.
 
 ### 6. DevOps & Continuous Verification
@@ -47,6 +48,14 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - **Continuous Integration**: Features MUST be broken out surgically and branches checked in multiple times a day.
 - **Minimize Drift**: Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
 
+### 9. Design System Adherence
+- **Strict Compliance**: All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in `DESIGN.md` (Amber Tech Narrative).
+- **Core Aesthetics**: Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
+
+### 10. Phase Retrospective & Ticket Synchronization
+- **Phase Reviews**: As the engineer of a phase, you MUST capture mistakes, gaps, and fixes in a "Phase Retrospective" section at the end of the corresponding phase block in `tasks.md` upon completion.
+- **JIRA Synchronization**: You MUST proactively push these retrospective notes as comments to the relevant JIRA tickets via the Atlassian integration to maintain an accurate audit trail of execution.
+
 <!-- 
 
 ## Workflow & Communication - reserved for AI Studio use only
@@ -59,5 +68,5 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-[plan.md](file:///d:/Oahu/AG-beta/specs/001-auto-applier-workflow/plan.md)
+[plan.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/AGY-1-account-partner-onboarding/plan.md)
 <!-- SPECKIT END -->
