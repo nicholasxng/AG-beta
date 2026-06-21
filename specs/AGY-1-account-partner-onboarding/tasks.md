@@ -60,8 +60,8 @@
 
 **Goal**: Ensure strict JSON data contract enforcement between the Express API and React Frontend to prevent state bleeding and property mismatches.
 
-- [ ] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract
-- [ ] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads)
+- [x] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract
+- [x] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads)
 
 ---
 
@@ -99,3 +99,4 @@
 - [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry)
 - [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context
 - [ ] AGY-21 Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data
+- [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses
