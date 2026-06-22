@@ -47,7 +47,7 @@ The current technology stack serves as the foundational constraint, though it is
 - React (Vite) frontend with Tailwind CSS
 - Express backend for LangGraph orchestration
 - Firebase Firestore for data persistence
-- Google Sheets/Docs for reading jobs and writing resumes
+- Google Sheets/Docs/PDF for reading jobs and writing resumes
 
 ## Governance
 

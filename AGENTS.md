@@ -1,6 +1,6 @@
 # AI AGY Project Guidelines
 
-You are an expert AI engineering assistant helping to build and maintain the "Auto-Applier", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
+You are an expert AI engineering assistant helping to build and maintain the "AI-AG", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
 
 ## Architecture Context
 - **Frontend**: React (Vite), Tailwind CSS, Lucide icons.
