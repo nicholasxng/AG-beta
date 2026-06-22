@@ -63,6 +63,10 @@
 - [x] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract
 - [x] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads)
 
+### Phase 2.5 Retrospective
+- **Gap 1**: Implementation speed outpaced unit test coverage. While Playwright E2E tests and Supertest API boundary validations were completed successfully, line coverage for all utility functions and secondary endpoints was initially neglected. **Fix**: Formally updated `AGENTS.md` to delegate unit test coverage sweeping to the "Jules Coverage" agent, establishing a robust hybrid testing strategy that keeps us moving fast while maintaining 100% test coverage.
+- **Mistake 1**: Encountered friction with the Jira MCP tool integration due to incorrect schema argument names (`comment` vs `commentBody`). **Fix**: Adjusted the payload format and successfully labeled/commented on all phase issues.
+
 ---
 
 ## Phase 3: User Story 2 - Account Partner Meet & Greet Verification (Priority: P1)

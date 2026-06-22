@@ -32,6 +32,7 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 ### 5. Code & Test Quality
 - **Testing Standard**: Vitest is our standard test framework. You MUST write and run tests for EVERY new feature and change.
 - **Coverage Target**: We MUST maintain 100% test coverage across all implemented logic (focusing heavily on LangGraph nodes, API routes, and core UI workflows).
+- **Coverage Delegation (Jules)**: Core engineers (Antigravity/User) own all complex E2E user journeys, API boundaries, and LangGraph node integration tests. The nightly "Jules Coverage" agent is formally delegated to sweep up remaining unit tests for React components, utility functions, and edge-case branches. Jules must NOT unilaterally write mocks for core AI workflows without review.
 - **Unit Tests**: Test individual utility functions (like `link_checker.ts`) and mock complex dependencies (like LLM API calls) when testing LangGraph StateMachine compilation and transitions.
 - **Feature/Integration Tests**: The infrastructure supports full user journey testing. Use **Playwright** for complete End-to-End (E2E) testing to validate real browser flows. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for component-level DOM tests.
 - **Full-Stack Execution**: Always ensure development commands (`npm run dev`/`npm run build`) are respected, and Express correctly proxies requests to backend routes.
