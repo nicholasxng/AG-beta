@@ -1,0 +1,1 @@
+## 2024-06-22 - Mocking pdf-parse in Vitest **Learning:** A `vi.mock("pdf-parse")` should supply a class with the `getText` method rather than a mock object. Vitest requires standard class structure for packages like `pdf-parse` when mocked. **Action:** Construct complete class mocks directly within `vi.mock` when replacing class-based dependencies.
