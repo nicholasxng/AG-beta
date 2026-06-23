@@ -1,16 +1,17 @@
 # Phase 1: Data Model
 
-## UserProfile
-Maintained in LangGraph state during session, then saved to Firestore document upon conclusion.
-- `id` (string): Unique user identifier.
+## Entities
+
+### 1. UserProfile (LangGraph State)
+- `id` (string): Unique identifier.
 - `experience` (string): Extracted professional history.
-- `skills` (string[]): List of hard/soft skills.
-- `intangibles` (string): Behavioral/working style characteristics.
+- `skills` (string[]): Extracted skills.
+- `intangibles` (string): Behavioral characteristics.
 - `motivations` (string): Driving factors.
 - `nextRole` (string): Desired future position.
-- `status` (enum: 'PENDING', 'VERIFYING', 'COMPLETE')
+- `status` ("PENDING" | "VERIFYING" | "COMPLETE"): Tracks the user's progress through the onboarding flow.
 
-## ChatMessage
-- `id` (string)
-- `role` ('human' | 'ai')
-- `content` (string)
+### 2. StateGraph Annotation
+- `messages` (BaseMessage[]): The chat history between the user and the Account Partner.
+- `profile` (UserProfile): The iteratively updated profile canvas.
+- `resumeText` (string): The raw extracted text from the initial file upload.

@@ -36,6 +36,11 @@ Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.d
 
 **Scale/Scope**: End-to-end onboarding workflow (Frontend Modal + Canvas + Backend LangGraph Graph)
 
+### Phase 3 Extensions (Meet & Greet SSE)
+- Extract `<ChatInterface />` from the `<Coach />` monolith.
+- Buffer `workflow.streamEvents()` natively via React's `EventSource` on `GET /stream/:threadId`.
+- Resume execution from `interruptBefore` via `POST /message/:threadId`.
+
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
