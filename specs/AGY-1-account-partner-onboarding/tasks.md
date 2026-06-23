@@ -79,6 +79,7 @@
 - [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction
 - [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens
 - [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter`
+- [ ] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data
 - [ ] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled)
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
@@ -104,5 +105,4 @@
 
 - [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry)
 - [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context
-- [ ] AGY-21 Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data
 - [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses
