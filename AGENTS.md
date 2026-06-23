@@ -68,6 +68,6 @@ You are an expert AI engineering assistant helping to build and maintain the "AI
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan:
-[plan.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/AGY-1-account-partner-onboarding/plan.md)
+shell commands, and other important information, read the current plan
+at specs/AGY-1-account-partner-onboarding/plan.md
 <!-- SPECKIT END -->
