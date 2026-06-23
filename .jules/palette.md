@@ -1,0 +1,3 @@
+## 2024-06-23 - Icon-Only Buttons and Keyboard Accessibility
+**Learning:** Found several icon-only buttons (like notifications or profile toggles) that lacked basic accessibility. While screen readers need clear `aria-label`s, keyboard navigators also require explicit visual focus indicators, as `hover` styles don't translate to keyboard usage. Relying solely on `outline: none` without providing alternative focus styles breaks WCAG compliance.
+**Action:** Always provide descriptive `aria-label`s for icon-only controls. Additionally, pair `focus-visible:outline-none` with `focus-visible:ring` (or similar custom focus styles) to ensure interactive elements are visibly indicated when navigated via keyboard.

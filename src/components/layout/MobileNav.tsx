@@ -26,13 +26,14 @@ export default function MobileNav({ activeTab, onNavigate, isOpen, setIsOpen }: 
           CareerAgent
         </button>
         <div className="flex items-center gap-2">
-          <button className="p-2 text-brand-on-surface-variant hover:text-brand-primary transition-colors">
+          <button aria-label="Notifications" className="p-2 text-brand-on-surface-variant hover:text-brand-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded">
             <Bell size={18} />
           </button>
           <button 
             onClick={() => setIsOpen(!isOpen)}
-            className="p-2 text-brand-on-surface-variant hover:text-brand-primary transition-colors"
-            aria-label="Toggle Menu"
+            className="p-2 text-brand-on-surface-variant hover:text-brand-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
+            aria-label={isOpen ? "Close Menu" : "Open Menu"}
+            aria-expanded={isOpen}
           >
             {isOpen ? <X size={18} /> : <Menu size={18} />}
           </button>

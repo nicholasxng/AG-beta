@@ -33,13 +33,14 @@ export default function Header({ onNavigate }: HeaderProps) {
           Settings
         </button>
         <div className="flex items-center gap-3.5 border-l border-brand-outline-variant/60 pl-6 shrink-0">
-          <button className="text-brand-on-surface-variant hover:text-brand-primary transition-colors relative">
+          <button aria-label="Notifications" className="text-brand-on-surface-variant hover:text-brand-primary transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded">
             <Bell size={18} />
             <span className="absolute top-0 right-0 w-2 h-2 bg-brand-secondary rounded-full animate-pulse" />
           </button>
           <button 
+            aria-label="User Profile"
             onClick={() => onNavigate('Strategic Overview')}
-            className="text-brand-on-surface-variant hover:text-brand-primary transition-colors shrink-0"
+            className="text-brand-on-surface-variant hover:text-brand-primary transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
           >
             <UserCircle size={20} />
           </button>
