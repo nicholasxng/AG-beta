@@ -1,7 +1,7 @@
 # Specification Quality Checklist: account-partner-onboarding
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-06-17
+**Created**: 2026-06-23
 **Feature**: [spec.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/AGY-1-account-partner-onboarding/spec.md)
 
 ## Content Quality
@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
+- Spec updated with model fallback and repetition detection requirements.

@@ -12,7 +12,7 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
   📁 Base Resume
        │
        ▼
- 🩺 [1. CAREER COACH]  ────────► Dynamic Interview (Interactive Chat)
+ 🩺 [1. ACCOUNT PARTNER]  ────────► Dynamic Interview (Interactive Chat)
        │                         │
        ▼                         ▼
  📝 Profile Canvas     ═════════► Strategic Profile Sync (95%+ Readiness)
@@ -27,7 +27,7 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
  ✍️ [3. RESUME LAB WRITER] ────► ATS-Beating Dynamic Diff Analysis & Rewriting
 ```
 
-### 1. The Executive Career Coach
+### 1. The Account Partner
 *   **Resume Ingestion Engine**: Drag-and-drop structural parser scans your historical credentials, immediately aligning your technical competency clusters.
 *   **Conversational Profiler**: Conducts a focused diagnostic interview to extract high-impact performance metrics, technical architecture decisions, and team leadership traits.
 *   **Dynamic Profile Canvas**: Keeps a real-time ledger of your updated credentials, readiness score, and automated AI-verified milestone notations.

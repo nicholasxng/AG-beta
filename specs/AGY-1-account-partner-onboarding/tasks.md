@@ -17,12 +17,12 @@
 
 **Purpose**: Define the API endpoints, state schemas, and unit tests before any business logic or UI is written.
 
-- [x] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts`
-- [x] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts`
-- [x] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts`
-- [x] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts`
-- [x] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts`
-- [x] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread
+- [x] AGY-4 Initialize LangGraph orchestrator file `src/agents/onboardingWorkflow.ts` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-7 Define LangGraph `State` schema and `UserProfile` entity within `src/agents/onboardingWorkflow.ts` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-19 Add Vitest unit tests for the LangGraph workflow in `src/agents/onboardingWorkflow.test.ts` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-5 [P] Set up `POST /api/onboarding/upload` base endpoint in `src/api/onboarding.ts` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-6 [P] Set up `GET /api/onboarding/stream/:threadId` SSE streaming endpoint in `src/api/onboarding.ts` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-13 [P] [US2] Implement `POST /api/onboarding/message/:threadId` to resume LangGraph thread [Model: Gemini 3.1 Pro (High)]
 
 ---
 
@@ -30,8 +30,8 @@
 
 **Purpose**: Frontend component initialization and basic structure
 
-- [x] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md`
-- [x] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md`
+- [x] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
 
 ---
 
@@ -41,10 +41,10 @@
 
 ### Implementation for User Story 1
 
-- [x] AGY-8 [P] [US1] Create frontend `ProfileCanvas.tsx` component in `src/components/ProfileCanvas.tsx`
-- [x] AGY-9 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts`
-- [x] AGY-10 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction
-- [x] AGY-11 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID
+- [x] AGY-8 [P] [US1] Create frontend `ProfileCanvas.tsx` component in `src/components/ProfileCanvas.tsx` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-9 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-10 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-11 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID [Model: Gemini 3.1 Pro (High)]
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -60,12 +60,21 @@
 
 **Goal**: Ensure strict JSON data contract enforcement between the Express API and React Frontend to prevent state bleeding and property mismatches.
 
-- [x] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract
-- [x] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads)
+- [x] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads) [Model: Gemini 3.1 Pro (High)]
 
 ### Phase 2.5 Retrospective
 - **Gap 1**: Implementation speed outpaced unit test coverage. While Playwright E2E tests and Supertest API boundary validations were completed successfully, line coverage for all utility functions and secondary endpoints was initially neglected. **Fix**: Formally updated `AGENTS.md` to delegate unit test coverage sweeping to the "Jules Coverage" agent, establishing a robust hybrid testing strategy that keeps us moving fast while maintaining 100% test coverage.
 - **Mistake 1**: Encountered friction with the Jira MCP tool integration due to incorrect schema argument names (`comment` vs `commentBody`). **Fix**: Adjusted the payload format and successfully labeled/commented on all phase issues.
+
+---
+
+## Phase 2.6: Adversarial Hardening (Priority: P0)
+
+**Goal**: Retrospective review by Claude Sonnet Thinking to harden the MVP JSON parsing pipelines and reinforce boundary tests against malformed LLM outputs.
+
+- [ ] AGY-30 Hardening `ingestResume` Node & Upload API (JSON parsing robustness) [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-31 Adversarial Unit Tests for `ingestResume` & State Edge Cases (Must explicitly cover state reducer edge cases in OnboardingStateAnnotation: empty resumeText, partial profile merge, status field transitions. Phase 3 depends on this.) [Model: Claude Sonnet 4.6 (Thinking)]
 
 ---
 
@@ -75,12 +84,16 @@
 
 ### Implementation for User Story 2
 
-- [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream
-- [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction
-- [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens
-- [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter`
-- [ ] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data
-- [ ] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled)
+- [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-26 Implement native LangChain LLM model fallback routing [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-28 Configure primary and fallback models in application code [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -92,8 +105,11 @@
 
 ### Implementation for User Story 3
 
-- [ ] AGY-16 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat
-- [ ] AGY-17 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database
+- [ ] AGY-16 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-17 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -103,6 +119,6 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry)
-- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context
-- [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses
+- [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry) [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Claude Opus 4.6 (Thinking)]

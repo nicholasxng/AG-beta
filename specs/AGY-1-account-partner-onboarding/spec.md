@@ -16,6 +16,8 @@
 - Q: If the initial resume extraction fails completely, how should the system proceed? → A: Present an empty profile canvas for manual entry, then automatically resume the normal LLM extraction workflow on the manually provided text.
 - Q: How should loading or processing states be presented to the user? → A: Show a status animation whenever loading or processing occurs within a component.
 - Q: Do we want to do a deep dive into the Account Partner persona in this development cycle? → A: Defer to next release; stick to a baseline helpful/professional persona for AGY-1.
+- Q: How should model fallbacks and loop detection be handled? → A: Use LangChain's native `.withFallbacks()` for routing. Implement repetition loop detection (`detectRepetition`) as a LangGraph node or output parser middleware to prevent hangs.
+- Q: How should model selection be configured? → A: Model selection and fallbacks should be configured at the code level. Developers can reference [Google's Models Doc](https://ai.google.dev/gemini-api/docs/models.md.txt) to verify model availability.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -63,6 +65,23 @@ After the interactive interview concludes, the Account Partner reads back a comp
 1. **Given** an ongoing meet-and-greet chat, **When** the Account Partner determines it has gathered sufficient context (akin to a teammate of a few years), **Then** the agent formally concludes the interview phase.
 2. **Given** the interview has concluded, **When** the final message is sent, **Then** the Account Partner provides a read-back summary detailing the user's experience, skills, intangibles, motivations, and target next role.
 
+---
+
+### User Story 4 - GUI Profile Editor (Priority: P2)
+
+Users need the ability to view and manually edit their profile at any time to save tokens and maintain direct control over their data.
+
+**Why this priority**: Empowers users, reduces API token costs, and handles edge cases where the LLM fails to accurately capture nuances.
+
+**Independent Test**: Can be fully tested by navigating to the Profile Editor tab, modifying the raw JSON, saving, and verifying the Firestore database updates correctly.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user is logged in, **When** they navigate to the "Profile Editor" tab, **Then** they see their raw profile in an editable JSON format alongside a Job Aid explaining how to edit it.
+2. **Given** the Profile Editor is open, **When** the user clicks Save, **Then** the system validates the JSON and persists it to the Firestore database.
+3. **Given** an active (running) chat session exists, **When** the user navigates to the Profile Editor, **Then** the editor is locked (read-only) to prevent race conditions.
+4. **Given** a paused chat session exists, **When** the user saves a profile edit, **Then** the LangGraph thread state is explicitly updated with the new profile.
+
 ### Edge Cases
 
 - What happens when a user uploads an invalid file type or a corrupted document?
@@ -88,6 +107,14 @@ After the interactive interview concludes, the Account Partner reads back a comp
 - **FR-009.1**: Deep persona design is deferred; the agent MUST maintain a baseline helpful/professional tone for the MVP.
 - **FR-010**: The backend MUST utilize a low-cost Gemini model for initial chat and extraction processing, authenticating via the `.env` key.
 - **FR-011**: System MUST display a status animation whenever a component is actively loading or processing data.
+- **FR-012**: System MUST implement model fallback routing using native LangChain fallback capabilities.
+- **FR-013**: System MUST implement a repetition detection mechanism (`detectRepetition`) to prevent the LLM from entering infinite loops, particularly during structured generation.
+- **FR-014**: System MUST allow configuring the primary and fallback LLM models at the code level, referencing the [official Gemini API models list](https://ai.google.dev/gemini-api/docs/models.md.txt) to verify model availability.
+- **FR-015**: System MUST provide a dedicated "Profile Editor" tab in the main navigation.
+- **FR-016**: System MUST expose the user's profile as editable raw JSON in the Profile Editor, accompanied by a "Job Aid" banner explaining safe editing practices.
+- **FR-017**: System MUST validate the JSON schema on save and directly update the Firestore document.
+- **FR-018**: System MUST push the updated JSON to the active LangGraph thread state (if a paused thread exists) upon saving.
+- **FR-019**: System MUST strictly lock (disable) the Profile Editor whenever ANY chat session is actively running/streaming.
 
 ### Key Entities
 
