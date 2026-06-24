@@ -32,6 +32,7 @@
 
 - [x] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-37 [P] Rename Career Coach to Account Partner across UI [Model: Gemini 3.5 Flash (High)]
 
 ---
 
@@ -75,6 +76,7 @@
 
 - [ ] AGY-30 Hardening `ingestResume` Node & Upload API (JSON parsing robustness) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-31 Adversarial Unit Tests for `ingestResume` & State Edge Cases (Must explicitly cover state reducer edge cases in OnboardingStateAnnotation: empty resumeText, partial profile merge, status field transitions. Phase 3 depends on this.) [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry) [Model: Gemini 3.1 Pro (High)]
 
 ---
 
@@ -94,6 +96,7 @@
 - [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-28 Configure primary and fallback models in application code [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -105,11 +108,13 @@
 
 ### Implementation for User Story 3
 
-- [ ] AGY-16 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-35 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-17 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-36 [US3] Add Vitest coverage for finalizeProfile node and Profile Editor logic [Model: Claude Sonnet 4.6 (Thinking)]
+
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -119,6 +124,6 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry) [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Claude Opus 4.6 (Thinking)]
+
