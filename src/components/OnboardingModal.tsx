@@ -64,6 +64,23 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const MAX_SIZE_MB = 10;
+    const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
+    const ALLOWED_TYPES = [
+      'application/pdf', 
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
+
+    if (!ALLOWED_TYPES.includes(file.type) && !file.name.endsWith('.pdf') && !file.name.endsWith('.docx')) {
+      setError('Please upload a valid .pdf or .docx file.');
+      return;
+    }
+
+    if (file.size > MAX_SIZE_BYTES) {
+      setError(`File size exceeds ${MAX_SIZE_MB}MB limit. Please upload a smaller file.`);
+      return;
+    }
+
     try {
       setIsUploading(true);
       setError(null);

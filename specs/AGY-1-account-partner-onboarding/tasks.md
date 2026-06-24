@@ -77,7 +77,7 @@
 - [ ] AGY-30 Hardening `ingestResume` Node & Upload API (JSON parsing robustness) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-31 Adversarial Unit Tests for `ingestResume` & State Edge Cases (Must explicitly cover state reducer edge cases in OnboardingStateAnnotation: empty resumeText, partial profile merge, status field transitions. Phase 3 depends on this.) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry) [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-39 [P] Resolve Critical Architectural Gaps from Spec Analysis (Data Model, Zod Schema, API Contract, File Validation, Exit Criteria) [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-39 [P] Resolve Critical Architectural Gaps from Spec Analysis (Data Model, Zod Schema, API Contract, File Validation, Exit Criteria) [Model: Gemini 3.1 Pro (High)]
 
 ---
 

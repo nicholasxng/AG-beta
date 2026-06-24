@@ -3,7 +3,7 @@
 ## `POST /api/onboarding/upload`
 - Accepts `multipart/form-data` with `.pdf` or `.docx`.
 - Starts the LangGraph onboarding workflow.
-- Returns `threadId`.
+- Returns `{ thread_id: string, profile: UserProfile }`.
 
 ## `GET /api/onboarding/stream/:threadId`
 - Opens a Server-Sent Events (SSE) stream.

@@ -62,7 +62,7 @@ After the interactive interview concludes, the Account Partner reads back a comp
 
 **Acceptance Scenarios**:
 
-1. **Given** an ongoing meet-and-greet chat, **When** the Account Partner determines it has gathered sufficient context (akin to a teammate of a few years), **Then** the agent formally concludes the interview phase.
+1. **Given** an ongoing meet-and-greet chat, **When** the Account Partner determines it has gathered sufficient context (exit condition: all 5 profile dimensions are populated and explicitly confirmed by the user), **Then** the agent formally concludes the interview phase.
 2. **Given** the interview has concluded, **When** the final message is sent, **Then** the Account Partner provides a read-back summary detailing the user's experience, skills, intangibles, motivations, and target next role.
 
 ---
@@ -87,7 +87,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 - What happens when a user uploads an invalid file type or a corrupted document?
 - If the initial LLM extraction fails (e.g. timeout or malformed PDF), the system gracefully falls back to an empty profile canvas. Once the user manually enters text, the normal extraction workflow resumes.
 - If the chat stream hangs or fails midway, the system must detect the timeout, surface a user-friendly error message, and provide a retry mechanism to regenerate the response without losing session state.
-- What happens if the user closes the browser midway through the meet-and-greet chat?
+- What happens if the user closes the browser midway through the meet-and-greet chat? The system relies on LangGraph checkpointing; when the user reconnects, they are placed exactly where they left off in the thread.
 
 ## Requirements *(mandatory)*
 
@@ -95,6 +95,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 
 - **FR-001**: System MUST detect users who do not have a stored resume upon login.
 - **FR-002**: System MUST present a resume upload modal accepting only `.pdf` and `.docx` file formats for users without a resume.
+- **FR-002.1**: System MUST perform client-side file validation enforcing a 10MB file size limit and strict `.pdf` or `.docx` MIME type checks, displaying an error toast if validation fails before hitting the upload API.
 - **FR-003**: System MUST extract structured professional information from the uploaded resume using the configured LLM.
 - **FR-003.1**: If document ingestion fails, the system MUST present an empty profile canvas to allow manual text entry, and then resume the LLM extraction workflow on the manually entered text.
 - **FR-004**: System MUST display the extracted profile summary in a dedicated "profile canvas" section on the frontend.
