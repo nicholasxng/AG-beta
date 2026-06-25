@@ -31,7 +31,7 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
         className="mb-6 px-3 flex flex-col gap-1 text-left w-full focus:outline-none hover:opacity-85 active:scale-[0.98] transition-all cursor-pointer"
       >
         <div className="flex items-center gap-1">
-          <span className="text-2xl font-black text-brand-primary tracking-tight">CareerAgent</span>
+          <span className="text-2xl font-black text-brand-primary tracking-tight">Amber Agency</span>
         </div>
         <span className="text-[10px] font-bold text-brand-outline tracking-wider uppercase">
           Personal Career Suite

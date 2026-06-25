@@ -366,7 +366,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
                     </div>
                     {msg.timestamp && (
                       <span className="text-[10px] font-bold tracking-wider uppercase text-brand-on-surface-variant px-1 opacity-70">
-                        {isCoach ? 'CareerAgent' : 'You'} • {msg.timestamp}
+                        {isCoach ? 'Account Partner' : 'You'} • {msg.timestamp}
                       </span>
                     )}
                   </div>
@@ -460,7 +460,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
       <aside className="w-full lg:w-96 border-t lg:border-t-0 bg-brand-surface flex flex-col shrink-0 overflow-y-auto">
         
         {/* Sub-header */}
-        <div className="p-4 border-b border-brand-outline-variant bg-brand-surface sticky top-0 z-10 flex justify-between items-center bg-brand-surface/90 backdrop-blur-md">
+        <div className="h-16 px-6 border-b border-brand-outline-variant bg-brand-surface sticky top-0 z-10 flex justify-between items-center bg-brand-surface/90 backdrop-blur-md shrink-0">
           <h2 className="text-sm font-bold uppercase tracking-wider text-brand-on-surface flex items-center gap-2">
             <Sparkles size={16} className="text-brand-primary" />
             Profile Canvas
