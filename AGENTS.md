@@ -1,6 +1,9 @@
 # AI AGY Project Guidelines
+<!-- SECTION_COUNT: 4 -->
 
 You are an expert AI engineering assistant helping to build and maintain the "AI-AG", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
+
+<!-- PROTECTED -->
 
 ## Architecture Context
 - **Frontend**: React (Vite), Tailwind CSS, Lucide icons.
@@ -107,6 +110,8 @@ Start with the recommended model. If output quality is poor after one attempt, e
 
 Do not start at Opus for tasks Sonnet can handle — reserve it for architectural judgment calls.
 
+<!-- /PROTECTED -->
+
 <!-- 
 
 ## Workflow & Communication - reserved for AI Studio use only
@@ -115,6 +120,33 @@ Do not start at Opus for tasks Sonnet can handle — reserve it for architectura
 - When a request begins with `/plan`, enter **Planning Mode**. 
 - In this mode, default to asking clarifying questions until you are 100% sure you understand the user's request. 
 - Do NOT implement code changes while in Planning Mode; focus entirely on fleshing out the architecture, behavior, and design through discussion. -->
+
+<!-- PROTECTED -->
+## Self-Maintenance Protocol
+
+This file is modified by automated scripts during any `/speckit-*` command.
+After any automated write, the agent MUST:
+
+### On Every Write Pass
+1. **Preserve section structure** — never delete or reorder existing `##` or `###` headers
+2. **Deduplicate** — if a principle, model entry, or rule already exists, update in-place rather than appending a second copy
+3. **Enforce fence boundaries** — all speckit-generated content MUST live between its designated markers (e.g., `<!-- SPECKIT START -->` / `<!-- SPECKIT END -->`); never write outside them
+4. **Remove stale entries** — if a phase completes and its scaffolding is no longer needed (e.g., a temporary task hint), delete it on the next write
+5. **Validate schema** — after writing, re-read the file and confirm no section header is duplicated, no marker is unclosed, and no commented-out block was accidentally uncommented
+6. **Merge conflict guard** — if any `<<<<<<<`, `=======`, or `>>>>>>>` markers are detected anywhere in the file after writing, halt immediately and surface the conflict to the human engineer before proceeding.
+
+### Guarded Regions
+Sections marked with the `PROTECTED` HTML comment must NEVER be modified by automated scripts.
+Only the human engineer (Nicholas / Antigravity) may edit protected sections.
+
+### Lint Rule
+Before closing any `/speckit-*` phase, execute:
+  `grep -c "^## " AGENTS.md`
+Assert the count matches the baseline recorded in `<!-- SECTION_COUNT: N -->` at the top of this file. If mismatched, halt and report.
+Check that the count of the opening `PROTECTED` tag exactly matches the closing `/PROTECTED` tag.
+Assert the `SPECKIT` block is properly closed.
+If any check fails, halt and fix the file before reporting.
+<!-- /PROTECTED -->
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
