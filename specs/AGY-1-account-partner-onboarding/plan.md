@@ -1,22 +1,14 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: Account Partner Onboarding
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+**Branch**: `001-agy-1` | **Date**: 2026-06-17 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
-
-**Note**: This template is filled in by the `/speckit-plan` command. See `.specify/templates/plan-template.md` for the execution workflow.
+**Input**: Feature specification from `/specs/AGY-1-account-partner-onboarding/spec.md`
 
 ## Summary
 
 Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.docx` resume, which is extracted by a low-cost Gemini model via a LangGraph orchestration backend. The extracted profile is presented on a frontend "profile canvas", and the Account Partner initiates a real-time token-streamed chat to verify the data and gather missing context (intangibles, motivations, etc.). We will adapt existing UI components (`OnboardingModal`, `LoadingAnimation`) from `/AG-temp` and style them according to the `DESIGN.md` Amber Tech Narrative.
 
 ## Technical Context
-
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
 
 **Language/Version**: TypeScript (Node/Vite React)
 
@@ -37,7 +29,7 @@ Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.d
 **Scale/Scope**: End-to-end onboarding workflow (Frontend Modal + Canvas + Backend LangGraph Graph)
 
 ### Phase 3 Extensions (Meet & Greet SSE)
-- Extract `<ChatInterface />` from the `<Coach />` monolith.
+- Create `<ChatInterface />` component for real-time streamed chat with the Account Partner.
 - Buffer `workflow.streamEvents()` natively via React's `EventSource` on `GET /stream/:threadId`.
 - Resume execution from `interruptBefore` via `POST /message/:threadId`.
 
@@ -88,8 +80,6 @@ src/
 ```
 
 **Structure Decision**: Utilizing the existing single-project web app structure (Express + Vite React concurrently). The `agents` folder will house the LangGraph definitions, while `components` will hold the adapted `/AG-temp` UI.
-
-## Complexity Tracking
 
 ## Complexity Tracking
 

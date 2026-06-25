@@ -33,6 +33,7 @@
 - [x] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-37 [P] Rename Career Coach to Account Partner across UI [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-42 Implement login resume detection to trigger OnboardingModal in `src/App.tsx` and `src/hooks/useOnboarding.ts` (FR-001) [Model: Gemini 3.5 Flash (High)]
 
 ---
 
@@ -78,6 +79,7 @@
 - [ ] AGY-31 Adversarial Unit Tests for `ingestResume` & State Edge Cases (Must explicitly cover state reducer edge cases in OnboardingStateAnnotation: empty resumeText, partial profile merge, status field transitions. Phase 3 depends on this.) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry) [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-39 [P] Resolve Critical Architectural Gaps from Spec Analysis (Data Model, Zod Schema, API Contract, File Validation, Exit Criteria) [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-40 [P] Implement client-side MIME type check, 10MB size limit, and error toast in src/components/OnboardingModal.tsx [Model: Gemini 3.1 Pro (High)]
 
 ---
 
@@ -127,4 +129,5 @@
 
 - [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Claude Opus 4.6 (Thinking)]
+- [ ] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.1 Pro (High)]
 
