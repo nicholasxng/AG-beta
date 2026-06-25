@@ -79,7 +79,7 @@
 - [ ] AGY-31 Adversarial Unit Tests for `ingestResume` & State Edge Cases (Must explicitly cover state reducer edge cases in OnboardingStateAnnotation: empty resumeText, partial profile merge, status field transitions. Phase 3 depends on this.) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-18 [P] Add fallback/retry logic for Gemini API extraction failures (prompt manual entry) [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-39 [P] Resolve Critical Architectural Gaps from Spec Analysis (Data Model, Zod Schema, API Contract, File Validation, Exit Criteria) [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-40 [P] Implement client-side MIME type check, 10MB size limit, and error toast in src/components/OnboardingModal.tsx [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-40 [P] Implement client-side MIME type check, 10MB size limit, and error toast in src/components/OnboardingModal.tsx [Model: Gemini 3.5 Flash (High)]
 
 ---
 
@@ -91,13 +91,13 @@
 
 - [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-26 Implement native LangChain LLM model fallback routing [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-28 Configure primary and fallback models in application code [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-28 Configure primary and fallback models in application code [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
 
@@ -113,8 +113,8 @@
 
 - [ ] AGY-35 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-17 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-36 [US3] Add Vitest coverage for finalizeProfile node and Profile Editor logic [Model: Claude Sonnet 4.6 (Thinking)]
 
@@ -127,7 +127,7 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Claude Opus 4.6 (Thinking)]
-- [ ] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.5 Flash (High)]
 
