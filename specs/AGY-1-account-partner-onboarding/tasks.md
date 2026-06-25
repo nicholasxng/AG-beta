@@ -32,8 +32,8 @@
 
 - [x] AGY-2 Copy `/AG-temp/src/components/OnboardingModal.tsx` to `src/components/OnboardingModal.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-37 [P] Rename Career Coach to Account Partner across UI [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-42 Implement login resume detection to trigger OnboardingModal in `src/App.tsx` and `src/hooks/useOnboarding.ts` (FR-001) [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-37 [P] Rename Career Coach to Account Partner across UI [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-42 Implement login resume detection to trigger OnboardingModal in `src/App.tsx` and `src/hooks/useOnboarding.ts` (FR-001) [Model: Gemini 3.5 Flash (High)]
 
 ---
 

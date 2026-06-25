@@ -34,7 +34,7 @@ describe('Coach', () => {
       onUpdateMessages={mockUpdateMessages}
     />);
     
-    expect(screen.getByText('Career Coach Setup')).toBeTruthy();
+    expect(screen.getByText('Account Partner Setup')).toBeTruthy();
     
     const input = screen.getByPlaceholderText(/Describe your technical/i);
     fireEvent.change(input, { target: { value: 'Hi' } });

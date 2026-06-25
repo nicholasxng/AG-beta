@@ -8,6 +8,7 @@ import Coach from './components/Coach';
 import Recruiters from './components/Recruiters';
 import ResumeLab from './components/ResumeLab';
 import { OnboardingModal } from './components/OnboardingModal';
+import { useOnboarding } from './hooks/useOnboarding';
 
 // Layout Components
 import Sidebar from './components/layout/Sidebar';
@@ -30,7 +31,7 @@ import { googleSignIn } from './lib/auth';
 function AppContent() {
   const [activeTab, setActiveTab] = useState<string>('Strategic Overview');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(false);
+  
   
   // Auth and settings state
   const { user, setUser, setToken, isAuthLoading, setIsAuthLoading, error: authError, setAuthError } = useAuth();
@@ -59,12 +60,9 @@ function AppContent() {
   const [matches, setMatches] = useState<JobMatch[]>(INITIAL_MATCHES);
   
   const { workflowThreadId, setWorkflowThreadId } = useWorkflowState();
+  const { showOnboarding, setShowOnboarding } = useOnboarding(user, workflowThreadId);
 
-  React.useEffect(() => {
-    if (user && !workflowThreadId) {
-      setShowOnboarding(true);
-    }
-  }, [user, workflowThreadId]);
+
 
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     setWorkflowThreadId(threadId);
@@ -97,7 +95,7 @@ function AppContent() {
       ]);
     }
     setShowOnboarding(false);
-    setActiveTab('Career Coach');
+    setActiveTab('Account Partner');
   };
 
   // Resume editing state and handlers
@@ -123,7 +121,7 @@ function AppContent() {
             onNavigate={(tab) => setActiveTab(tab)} 
           />
         );
-      case 'Career Coach':
+      case 'Account Partner':
         return (
           <Coach 
             profile={profile} 

@@ -1,0 +1,57 @@
+import { useState, useEffect } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/auth';
+import type { User } from 'firebase/auth';
+
+export function useOnboarding(user: User | null, workflowThreadId: string | null) {
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+
+  useEffect(() => {
+    async function checkResume() {
+      if (!user) {
+        setShowOnboarding(false);
+        return;
+      }
+      if (workflowThreadId) {
+        setShowOnboarding(false);
+        return;
+      }
+
+      if (user.uid === 'mock-user-123') {
+        setShowOnboarding(true);
+        return;
+      }
+
+      setIsChecking(true);
+      try {
+        const profileRef = doc(db, 'user_profiles', user.uid);
+        const profileDoc = await getDoc(profileRef);
+        
+        if (!profileDoc.exists()) {
+          setShowOnboarding(true);
+        } else {
+          const data = profileDoc.data();
+          if (!data.experience || data.experience.length === 0) {
+            setShowOnboarding(true);
+          } else {
+            setShowOnboarding(false);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to check user profile:", err);
+        setShowOnboarding(true);
+      } finally {
+        setIsChecking(false);
+      }
+    }
+    
+    checkResume();
+  }, [user, workflowThreadId]);
+
+  return {
+    showOnboarding,
+    setShowOnboarding,
+    isChecking
+  };
+}

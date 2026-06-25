@@ -50,7 +50,7 @@ export function createOnboardingWorkflow() {
 
     const structuredLlm = llm.withStructuredOutput(profileSchema);
 
-    const prompt = `You are an expert technical recruiter and career coach.
+    const prompt = `You are an expert technical recruiter and account partner.
 Extract a comprehensive professional profile from the following resume text.
 If any information is not explicitly stated, make a reasonable, professional inference based on their background.
 

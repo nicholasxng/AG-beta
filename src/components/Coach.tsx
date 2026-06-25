@@ -238,7 +238,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
         {/* Chat header */}
         <header className="h-16 border-b border-brand-outline-variant flex items-center px-6 justify-between shrink-0 bg-brand-surface/75 backdrop-blur-md z-10">
           <div>
-            <h1 className="text-xl font-bold text-brand-on-surface">Career Coach Setup</h1>
+            <h1 className="text-xl font-bold text-brand-on-surface">Account Partner Setup</h1>
             <p className="text-xs text-brand-on-surface-variant font-medium">Building your strategic narrative</p>
           </div>
           <div className="flex items-center gap-3">

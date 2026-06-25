@@ -44,7 +44,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // Gemini extraction takes a while, so give it up to 20 seconds.
     await expect(page.getByText('Getting Started')).toBeHidden({ timeout: 20000 });
 
-    // 8. Assert that the UI navigates to the "Career Coach" tab
+    // 8. Assert that the UI navigates to the "Account Partner" tab
     await expect(page.getByText("I've successfully extracted your profile")).toBeVisible({ timeout: 5000 });
   });
 });

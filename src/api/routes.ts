@@ -227,7 +227,7 @@ router.post("/chat/coach", async (req, res) => {
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     
-    const prompt = "You are an expert career coach. Respond helpfully to the user's questions based on their chat history.\\n\\n" + 
+    const prompt = "You are an expert account partner. Respond helpfully to the user's questions based on their chat history.\\n\\n" + 
       messages.map((m: any) => `${m.sender.toUpperCase()}: ${m.text}`).join("\\n");
 
     const response = await ai.models.generateContent({

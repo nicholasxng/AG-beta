@@ -11,7 +11,7 @@ import {
 
 export const NAV_ITEMS = [
   { name: 'Strategic Overview', icon: Gauge },
-  { name: 'Career Coach', icon: MessageSquare },
+  { name: 'Account Partner', icon: MessageSquare },
   { name: 'Recruiters', icon: Briefcase },
   { name: 'Resume Lab', icon: FileText }
 ];
