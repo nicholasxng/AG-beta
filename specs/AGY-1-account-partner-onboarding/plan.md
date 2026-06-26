@@ -6,7 +6,7 @@
 
 ## Summary
 
-Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.docx` resume, which is extracted by a low-cost Gemini model via a LangGraph orchestration backend. The extracted profile is presented on a frontend "profile canvas", and the Account Partner initiates a real-time token-streamed chat to verify the data and gather missing context (intangibles, motivations, etc.). We will adapt existing UI components (`OnboardingModal`, `LoadingAnimation`) from `/AG-temp` and style them according to the `DESIGN.md` Amber Tech Narrative.
+Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.docx` resume, which is extracted by a low-cost Gemini model via a LangGraph orchestration backend. The extracted profile is presented on a frontend "profile canvas", and the Account Partner initiates a real-time token-streamed chat to verify the data and gather missing context (intangibles, motivations, etc.). The final output includes a structured **Search Brief Matrix**. We will adapt existing UI components (`OnboardingModal`, `LoadingAnimation`) from `/AG-temp`, style them according to the `DESIGN.md` Amber Tech Narrative, and introduce a dedicated **Profile Editor** tab featuring a visual matrix and "+ Add Signal" modals for manual JSON tuning.
 
 ## Technical Context
 
@@ -32,6 +32,10 @@ Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.d
 - Create `<ChatInterface />` component for real-time streamed chat with the Account Partner.
 - Buffer `workflow.streamEvents()` natively via React's `EventSource` on `GET /stream/:threadId`.
 - Resume execution from `interruptBefore` via `POST /message/:threadId`.
+
+### Phase 4 Extensions (Profile Editor & Search Brief)
+- Create a dedicated `<ProfileEditor />` tab for raw JSON editing, locked when the chat is streaming.
+- Implement `<SearchBriefMatrix />` and `<AddSignalModal />` to visually represent the 4x4 matrix (Categories x Fit Levels) and append user-defined signals.
 
 ## Constitution Check
 
@@ -72,7 +76,10 @@ src/
 │   ├── OnboardingModal.tsx
 │   ├── LoadingAnimation.tsx
 │   ├── ProfileCanvas.tsx
-│   └── ChatInterface.tsx
+│   ├── ChatInterface.tsx
+│   ├── ProfileEditor.tsx
+│   ├── SearchBriefMatrix.tsx
+│   └── AddSignalModal.tsx
 ├── hooks/
 │   └── useOnboarding.ts
 ├── lib/

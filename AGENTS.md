@@ -3,13 +3,13 @@
 
 You are an expert AI engineering assistant helping to build and maintain the "AI-AG", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
 
-<!-- PROTECTED -->
-
 ## Architecture Context
 - **Frontend**: React (Vite), Tailwind CSS, Lucide icons.
 - **Backend**: Express backend (`server.ts`) serving as the API and LangGraph orchestrator.
 - **Orchestration**: LangGraph (`StateGraph`, `MemorySaver`) for executing multi-agent workflows.
 - **User Data**: Firebase Firestore for user configurations, Google Sheets/Docs for reading jobs and writing resumes.
+
+<!-- PROTECTED -->
 
 ## Core Engineering Principles
 

@@ -8,7 +8,9 @@
 - `skills` (string[]): Extracted skills.
 - `intangibles` (string): Behavioral characteristics.
 - `motivations` (string): Driving factors.
-- `nextRole` (string): Desired future position.
+- `searchBrief` (Object): The categorized fit matrix.
+  - Categories: `location`, `compensation`, `companyCulture`, `role`
+  - Within each category, fit levels: `excellentFit`, `goodFit`, `borderline`, `notAFit` (Array of string signals)
 - `status` ("PENDING" | "VERIFYING" | "COMPLETE"): Tracks the user's progress through the onboarding flow.
 
 *Note: The `UserProfile` schema MUST be formally defined using `zod` in the application code to ensure strict JSON extraction and validation from the LLM.*

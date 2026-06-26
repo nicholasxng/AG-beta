@@ -48,6 +48,8 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
 
 *   **Frontend**: React (Vite), Tailwind CSS, Lucide Icons, and `@motion/react` layout transitions.
 *   **Backend**: Express Server (`server.ts`) hosting API proxy endpoints and serving compiled static builds in production.
+*   **Orchestration**: LangGraph (`StateGraph`, `MemorySaver`) for executing multi-agent workflows and managing state via human-in-the-loop interrupts.
+*   **Data & Storage**: Firebase Firestore for user configuration data, with Google Sheets/Docs integration for reading job listings and exporting tailored resumes.
 *   **Models & SDKs**: `@google/genai` TypeScript SDK (leveraging `gemini-3.5-flash`), featuring fallback safety handlers when offline.
 *   **Design Framework**: Custom Amber Slate design pairing elegant "Epilogue" display typography with system "JetBrains Mono" indicator metrics.
 
@@ -78,7 +80,14 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
    npm run lint
    ```
 
-5. **Build for Production**:
+5. **Run Tests**:
+   Execute our comprehensive test suites. We use Vitest for unit/integration tests and Playwright for full E2E user journeys:
+   ```bash
+   npx vitest run
+   npx playwright test
+   ```
+
+6. **Build for Production**:
    Compiles frontend assets to `dist/` and compiles the Node backend entrypoint into `dist/server.cjs` via `esbuild`:
    ```bash
    npm run build
