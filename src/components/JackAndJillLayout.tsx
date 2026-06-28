@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Inbox, User, Briefcase, FileText, GraduationCap, Star, 
   ChevronDown, Search, Plus, Mic, Phone, Info, MoreHorizontal, 
@@ -9,6 +9,31 @@ type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'coaching';
 
 export default function JackAndJillLayout() {
   const [activeView, setActiveView] = useState<ViewState>('inbox');
+  const [rightPanelWidth, setRightPanelWidth] = useState(550);
+  const isDragging = useRef(false);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging.current) return;
+      const newWidth = document.body.clientWidth - e.clientX;
+      if (newWidth >= 400 && newWidth <= 900) {
+        setRightPanelWidth(newWidth);
+      }
+    };
+    const handleMouseUp = () => {
+      if (isDragging.current) {
+        isDragging.current = false;
+        document.body.style.cursor = 'default';
+        document.body.style.userSelect = 'auto';
+      }
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
 
   return (
     <div className="flex h-screen w-full bg-white text-[#111111] font-sans antialiased">
@@ -85,7 +110,7 @@ export default function JackAndJillLayout() {
       </div>
 
       {/* 2. CENTER COLUMN: Chat Interface (Width ~min 500px, flex) */}
-      <div className="flex-1 flex flex-col bg-white border-r border-gray-200 min-w-[500px] max-w-[800px] h-full">
+      <div className="flex-1 flex flex-col bg-white border-r border-gray-200 min-w-[300px] h-full">
         
         {/* Chat Feed */}
         <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
@@ -166,8 +191,22 @@ export default function JackAndJillLayout() {
         </div>
       </div>
 
-      {/* 3. RIGHT COLUMN: Context Panel (Width ~min 500px, flex) */}
-      <div className="flex-1 bg-[#F9F9F9] h-full overflow-y-auto">
+      {/* DRAG HANDLE */}
+      <div 
+        className="w-1.5 cursor-col-resize hover:bg-blue-400 active:bg-blue-500 transition-colors z-10 shrink-0"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          isDragging.current = true;
+          document.body.style.cursor = 'col-resize';
+          document.body.style.userSelect = 'none';
+        }}
+      />
+
+      {/* 3. RIGHT COLUMN: Context Panel */}
+      <div 
+        className="bg-[#F9F9F9] h-full overflow-y-auto shrink-0"
+        style={{ width: rightPanelWidth }}
+      >
         <div className="h-full">
           {activeView === 'inbox' && <InboxView />}
           {activeView === 'profile' && <ProfileView />}
