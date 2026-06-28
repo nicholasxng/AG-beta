@@ -74,6 +74,7 @@ export default function ResumeLab({
             <label className="cursor-pointer bg-brand-surface hover:bg-brand-surface-container border border-brand-outline-variant text-brand-on-surface hover:text-brand-primary px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider transition-colors inline-block">
               Upload PDF
               <input 
+                aria-label="Upload resume"
                 type="file" 
                 accept=".pdf,.doc,.docx" 
                 className="hidden" 
@@ -93,6 +94,7 @@ export default function ResumeLab({
           <span className="text-[10px] font-bold uppercase text-brand-on-surface-variant">Target Job:</span>
           <div className="flex gap-1 bg-brand-surface px-1.5 py-1 rounded-md border border-brand-outline-variant items-center">
             <input 
+              aria-label="Job description URL or input"
               type="text" 
               value={jobInput} 
               onChange={(e) => setJobInput(e.target.value)}
@@ -304,14 +306,14 @@ export default function ResumeLab({
                                 const idx = tailoredResume.bullets.findIndex(b => b.includes(edit.suggestedText));
                                 onRejectEdit(edit.id, idx >= 0 ? idx : 0);
                               }}
-                              className="p-1 hover:bg-brand-surface hover:text-brand-error rounded transition-colors text-brand-on-surface-variant"
+                              className="p-1 hover:bg-brand-surface hover:text-brand-error rounded-md transition-colors text-brand-on-surface-variant focus-visible:ring-2 focus-visible:ring-brand-primary outline-none" aria-label="Reject suggestion"
                               title="Reject"
                             >
                               <X size={10} className="stroke-[3]" />
                             </button>
                             <button 
                               onClick={() => onAcceptEdit(edit.id)}
-                              className="p-1 hover:bg-brand-surface hover:text-brand-tertiary rounded transition-colors text-brand-on-surface-variant"
+                              className="p-1 hover:bg-brand-surface hover:text-brand-tertiary rounded-md transition-colors text-brand-on-surface-variant focus-visible:ring-2 focus-visible:ring-brand-primary outline-none" aria-label="Apply suggestion"
                               title="Apply"
                             >
                               <Check size={10} className="stroke-[3]" />

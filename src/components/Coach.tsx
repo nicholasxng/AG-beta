@@ -267,6 +267,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
               {!isAnalyzing ? (
                 <div className="border-2 border-dashed border-brand-outline-variant/80 hover:border-brand-primary/50 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-3 bg-brand-surface-lowest/40 cursor-pointer relative group transition-all">
                   <input 
+                    aria-label="Upload resume file"
                     type="file" 
                     accept=".pdf,.docx,.txt"
                     onChange={handleResumeUpload}
@@ -420,6 +421,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
             {/* Prompt Form */}
             <div className="relative border border-brand-outline-variant rounded-xl bg-brand-surface-lowest focus-within:border-brand-primary focus-within:ring-1 focus-within:ring-brand-primary shadow-sm overflow-hidden">
               <textarea 
+                aria-label="Message input"
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 onKeyDown={(e) => {
@@ -436,7 +438,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
                 <button 
                   type="button"
                   aria-label="Use Microphone" 
-                  className="p-2.5 text-brand-on-surface-variant hover:text-brand-primary transition-colors rounded-lg hover:bg-brand-surface-high"
+                  className="p-2.5 text-brand-on-surface-variant hover:text-brand-primary transition-colors rounded-lg hover:bg-brand-surface-high focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
                 >
                   <Mic size={16} />
                 </button>
@@ -480,7 +482,8 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
               Extracted Summary
               <button 
                 onClick={() => setIsEditingSummary(!isEditingSummary)}
-                className="text-brand-on-surface-variant hover:text-brand-primary transition-colors.p-1"
+                aria-label={isEditingSummary ? "Cancel editing summary" : "Edit summary"}
+                className="text-brand-on-surface-variant hover:text-brand-primary transition-colors p-1 rounded-md focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
               >
                 <Edit size={14} />
               </button>
@@ -489,6 +492,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
             {isEditingSummary ? (
               <div className="flex flex-col gap-2 bg-brand-surface-lowest border border-brand-primary/40 rounded-xl p-3 shadow-inner">
                 <textarea 
+                  aria-label="Edit extracted summary"
                   value={summaryInput}
                   onChange={(e) => setSummaryInput(e.target.value)}
                   className="w-full text-xs font-medium text-brand-on-surface leading-relaxed border-none p-0 focus:ring-0 outline-none resize-none h-[110px]"
@@ -539,6 +543,7 @@ export default function Coach({ profile, onUpdateProfile, messages, onUpdateMess
               {showSkillInput ? (
                 <form onSubmit={handleAddSkill} className="inline-flex items-center gap-1 border border-brand-primary/50 bg-brand-surface-lowest rounded-md px-1.5 py-0.5">
                   <input 
+                    aria-label="New skill input"
                     autoFocus
                     type="text"
                     value={newSkillInput}

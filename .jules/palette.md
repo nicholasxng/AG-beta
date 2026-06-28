@@ -1,0 +1,3 @@
+## 2024-11-20 - Adding Accessibility Focus States and ARIA labels
+**Learning:** It is easy to miss adding labels to inputs in modern frontend frameworks where components encapsulate HTML structure and styling. Furthermore, standard `<button>` components when used for icon-only components like Lucide, require explicit ARIA labeling for accessibility purposes so that screen readers correctly infer their meaning.
+**Action:** Next time when encountering a codebase with icon components like `<Menu>`, `<Bell>`, or `<X>` with no accompanying text, look out for `<button>` wrappers missing `aria-label` attributes and explicit `<label>` links to `<input>` elements.

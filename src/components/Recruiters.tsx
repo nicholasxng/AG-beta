@@ -213,8 +213,9 @@ export default function Recruiters({ matches, profile, onUpdateMatches, onUpdate
         {/* Carousel selector & count */}
         <div className="flex items-center gap-3 bg-brand-surface-low px-4 py-2 rounded-lg border border-brand-outline-variant shadow-sm shrink-0">
           <button 
+            aria-label="Previous match"
             onClick={() => setSelectedMatchIndex(prev => (prev - 1 + matches.length) % matches.length)}
-            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant"
+            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant focus-visible:ring-2 focus-visible:ring-brand-primary rounded-md outline-none"
           >
             <ChevronLeft size={16} className="stroke-[2.5]" />
           </button>
@@ -223,8 +224,9 @@ export default function Recruiters({ matches, profile, onUpdateMatches, onUpdate
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-brand-on-surface-variant opacity-70">Browse Jobs</span>
           </div>
           <button 
+            aria-label="Next match"
             onClick={() => setSelectedMatchIndex(prev => (prev + 1) % matches.length)}
-            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant"
+            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant focus-visible:ring-2 focus-visible:ring-brand-primary rounded-md outline-none"
           >
             <ChevronRight size={16} className="stroke-[2.5]" />
           </button>
@@ -401,10 +403,11 @@ export default function Recruiters({ matches, profile, onUpdateMatches, onUpdate
                     </p>
                     
                     <div className="bg-brand-surface border border-brand-outline-variant p-3 rounded-lg focus-within:border-brand-primary focus-within:ring-1 focus-within:ring-brand-primary transition-all flex flex-col gap-2 shadow-inner">
-                      <label className="block text-[11px] font-bold leading-normal text-brand-on-surface">
+                      <label htmlFor="missing-info-input" className="block text-[11px] font-bold leading-normal text-brand-on-surface">
                         {selectedMatch?.missingInfoQuestion}
                       </label>
                       <input 
+                        id="missing-info-input"
                         type="text" 
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}

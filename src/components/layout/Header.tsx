@@ -13,6 +13,7 @@ export default function Header({ onNavigate }: HeaderProps) {
       <div className="relative w-64">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-outline stroke-[2.5]" />
         <input 
+          aria-label="Search"
           type="text" 
           placeholder="Search commands, jobs..." 
           className="w-full bg-brand-surface-low border border-brand-outline-variant rounded-lg pl-9 pr-3 py-1.5 text-xs text-brand-on-surface font-semibold placeholder:text-brand-on-surface-variant/40 focus:border-brand-primary focus:ring-0 outline-none transition-all shadow-inner"
@@ -33,13 +34,13 @@ export default function Header({ onNavigate }: HeaderProps) {
           Settings
         </button>
         <div className="flex items-center gap-3.5 border-l border-brand-outline-variant/60 pl-6 shrink-0">
-          <button className="text-brand-on-surface-variant hover:text-brand-primary transition-colors relative">
+          <button aria-label="Notifications" className="text-brand-on-surface-variant hover:text-brand-primary transition-colors relative focus-visible:ring-2 focus-visible:ring-brand-primary rounded-md outline-none">
             <Bell size={18} />
             <span className="absolute top-0 right-0 w-2 h-2 bg-brand-secondary rounded-full animate-pulse" />
           </button>
           <button 
             onClick={() => onNavigate('Strategic Overview')}
-            className="text-brand-on-surface-variant hover:text-brand-primary transition-colors shrink-0"
+            aria-label="User Profile" className="text-brand-on-surface-variant hover:text-brand-primary transition-colors shrink-0 focus-visible:ring-2 focus-visible:ring-brand-primary rounded-full outline-none"
           >
             <UserCircle size={20} />
           </button>

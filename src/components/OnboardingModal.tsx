@@ -206,6 +206,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
         
         {/* Hidden File Input */}
         <input 
+          aria-label="Upload resume"
           type="file" 
           ref={fileInputRef} 
           onChange={handleFileChange} 
