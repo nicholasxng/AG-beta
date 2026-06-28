@@ -37,7 +37,7 @@ Prevent Context Bottlenecks by avoiding injecting high-frequency changing state 
 Features MUST be broken out surgically and branches checked in multiple times a day. Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
 
 ### VIII. Design System Adherence
-All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in the project's `DESIGN.md` (Amber Tech Narrative). Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
+All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in the project's `DESIGN.md` (Azure Minimalist). Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
 
 ### IX. Phase Retrospective & Ticket Synchronization
 As the engineer of a phase, you MUST capture mistakes, gaps, and fixes in a "Phase Retrospective" section at the end of the corresponding phase block in `tasks.md` upon completion. Furthermore, you MUST proactively push these retrospective notes as comments to the relevant JIRA tickets via the Atlassian integration to maintain an accurate audit trail of execution.

@@ -1,34 +1,34 @@
 ---
-name: Amber Tech Narrative
+name: Azure Minimalist
 colors:
-  surface: '#fcf9f8'
-  surface-dim: '#dcd9d9'
-  surface-bright: '#fcf9f8'
+  surface: '#ffffff'
+  surface-dim: '#f3f4f6'
+  surface-bright: '#ffffff'
   surface-container-lowest: '#ffffff'
-  surface-container-low: '#f6f3f2'
-  surface-container: '#f1eded'
-  surface-container-high: '#ebe7e7'
-  surface-container-highest: '#e5e1e1'
-  on-surface: '#1d1b1a'
-  on-surface-variant: '#4b4644'
-  outline: '#7c7673'
-  outline-variant: '#cdc5c2'
-  primary: '#dfa129'
+  surface-container-low: '#f9fafb'
+  surface-container: '#f3f4f6'
+  surface-container-high: '#e5e7eb'
+  surface-container-highest: '#d1d5db'
+  on-surface: '#111827'
+  on-surface-variant: '#4b5563'
+  outline: '#9ca3af'
+  outline-variant: '#e5e7eb'
+  primary: '#2563eb'
   on-primary: '#ffffff'
-  primary-container: '#ffe0ab'
-  on-primary-container: '#261a00'
-  secondary: '#6c5d3f'
+  primary-container: '#eff6ff'
+  on-primary-container: '#1e3a8a'
+  secondary: '#4f46e5'
   on-secondary: '#ffffff'
-  secondary-container: '#f6e1bb'
-  on-secondary-container: '#251a04'
-  tertiary: '#4a6547'
+  secondary-container: '#e0e7ff'
+  on-secondary-container: '#312e81'
+  tertiary: '#0d9488'
   on-tertiary: '#ffffff'
-  tertiary-container: '#ccebc5'
-  on-tertiary-container: '#072109'
-  error: '#ba1a1a'
+  tertiary-container: '#ccfbf1'
+  on-tertiary-container: '#115e59'
+  error: '#dc2626'
   on-error: '#ffffff'
-  error-container: '#ffdad6'
-  on-error-container: '#410002'
+  error-container: '#fee2e2'
+  on-error-container: '#7f1d1d'
 typography:
   font-family: Epilogue
   headline-lg: 600 3.5rem/1.2 Epilogue
@@ -41,16 +41,16 @@ typography:
   label-caps: 700 0.75rem/1.2 Epilogue
 ---
 
-# Amber Tech Narrative
+# Azure Minimalist
 
-A professional portfolio design system for Nicholas Ng, emphasizing high-impact delivery, technical excellence, and strategic execution.
+A clean, modern, and trustworthy design system optimized for frictionless onboarding and professional interactions. It replaces the previous iteration to focus on clarity and approachability.
 
 ## Visual Principles
-- **Minimalist & High-Contrast**: Uses a clean light surface with sharp black text and bold amber accents.
-- **Narrative-Driven**: Typography is scaled for readability and impact, supporting deep-dive professional stories.
-- **Modern Tech Aesthetic**: Utilizes the Epilogue typeface for a contemporary, structured feel.
+- **Crisp & Approachable**: Uses stark white surfaces with soft gray and beige secondary containers (`#f4f2ec`) to create visual separation without harsh borders.
+- **Trustworthy Accents**: Employs a vibrant blue primary (`#2563eb`) to guide user actions, instilling confidence and clarity during complex onboarding flows.
+- **Narrative-Driven**: Typography is scaled for readability and impact using the Epilogue typeface, supporting deep-dive professional stories.
 
 ## Key Components
-- **Top Navigation**: Fixed, high-contrast bar with uppercase labels and a clear "Download CV" primary action.
-- **Interactive Sidebar**: Used in the Experience section to navigate between roles, utilizing amber for active states.
-- **Bento-style Grid**: Organized layouts for experience summaries and skills.
+- **Split-Screen Layouts**: Utilizes a 50/50 split for focused tasks. The left pane remains interactive and stark white, while the right pane uses a soft, contrasting background (`#f4f2ec`) to display large, stylized contextual iconography.
+- **Subtle Interactions**: Active states and selections are highlighted with soft blue tinted backgrounds (`#eff6ff`) and blue borders (`#2563eb`) rather than heavy dropshadows or fills.
+- **Seamless Loading**: Transitions and loading states are handled with fluid framer-motion animations, keeping the user grounded in the experience.

@@ -53,7 +53,7 @@ You are an expert AI engineering assistant helping to build and maintain the "AI
 - **Minimize Drift**: Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
 
 ### 9. Design System Adherence
-- **Strict Compliance**: All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in `DESIGN.md` (Amber Tech Narrative).
+- **Strict Compliance**: All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in `DESIGN.md` (Azure Minimalist).
 - **Core Aesthetics**: Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
 
 ### 10. Phase Retrospective & Ticket Synchronization

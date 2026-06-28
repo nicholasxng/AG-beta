@@ -4,9 +4,7 @@
 
 **Created**: 2026-06-17
 
-**Status**: Draft
-
-**Input**: User description: "first user journey for this app. user logs in, if it's their first time or there is no resume stored for their profile, present a modal to upload their resume (.pdf or .docx). the account partner agent will ingest the resume and build a profile of the user in the backend, and present the summary in the front end in the "profile canvas" (refer to the mock data as reference of what to present). At the same time and meet-and-greet session will take place where the agent will start a chat by asking if the information is correct or not. The user will take this opportunity to clarify or make corrections. if no changes, then the user can set something in the affirmative to move on. the account partner then can ask clarifying questions to understand the user beyond the resume. there are no preset questions, and the goal is to work until the account partners is satisfied that it knows the user as well as a teammate of a few years. once the chat is concluded, the account partner can read back their profile/understanding of the users experience, skills, intangibles, motivations, and what they're looking for in their next role.  re-use any components from /AG-temp that you find may help. I have a gemini key in .env, use that, and select the lowest cost model to start. rename career coach to account partner."
+**Input**: User description: "first user journey for this app. user logs in via a full-page split-screen Login component, if it's their first time or there is no resume stored for their profile, present a full-page split-screen FTUE (First Time User Experience) sequence to upload their resume (.pdf or .docx). the account partner agent will ingest the resume and build a profile of the user in the backend, and present the summary in the front end in the "profile canvas" (refer to the mock data as reference of what to present). At the same time and meet-and-greet session will take place where the agent will start a chat by asking if the information is correct or not. The user will take this opportunity to clarify or make corrections. if no changes, then the user can set something in the affirmative to move on. the account partner then can ask clarifying questions to understand the user beyond the resume. there are no preset questions, and the goal is to work until the account partners is satisfied that it knows the user as well as a teammate of a few years. once the chat is concluded, the account partner can read back their profile/understanding of the users experience, skills, intangibles, motivations, and what they're looking for in their next role. re-use any backend or infrastructure components from /AG-temp that you find may help. I have a gemini key in .env, use that, and select the lowest cost model to start. rename career coach to account partner."
 
 ## Clarifications
 
@@ -27,12 +25,12 @@ When a new user logs into the application for the first time, they need to provi
 
 **Why this priority**: Without a resume, the Account Partner agent has no context to begin a meaningful interaction. This is the required first step of the journey.
 
-**Independent Test**: Can be fully tested by logging in with a new account, observing the upload modal, uploading a sample PDF, and verifying that the "profile canvas" populates with the extracted data.
+**Independent Test**: Can be fully tested by logging in with a new account, observing the FTUE split-screen sequence, uploading a sample PDF on the Upload step, and verifying that the "profile canvas" populates with the extracted data.
 
 **Acceptance Scenarios**:
 
-1. **Given** a new user with no stored resume logs in, **When** the dashboard loads, **Then** a modal is presented prompting them to upload a `.pdf` or `.docx` resume.
-2. **Given** the upload modal is visible, **When** the user uploads a valid resume document, **Then** the system ingests it and populates the "profile canvas" with an extracted summary of their background.
+1. **Given** a new user with no stored resume logs in, **When** the dashboard logic runs, **Then** a 4-step split-screen FTUE (Welcome -> Intent -> Upload CV -> Voicemail) is presented, prompting them to upload a `.pdf` or `.docx` resume.
+2. **Given** the FTUE Upload screen is visible, **When** the user uploads a valid resume document, **Then** the system ingests it and populates the "profile canvas" with an extracted summary of their background.
 
 ---
 
@@ -96,7 +94,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 ### Functional Requirements
 
 - **FR-001**: System MUST detect users who do not have a stored resume upon login.
-- **FR-002**: System MUST present a resume upload modal accepting only `.pdf` and `.docx` file formats for users without a resume.
+- **FR-002**: System MUST present a full-page split-screen FTUE sequence for resume upload (accepting only `.pdf` and `.docx` file formats) for users without a resume.
 - **FR-002.1**: System MUST perform client-side file validation enforcing a 10MB file size limit and strict `.pdf` or `.docx` MIME type checks, displaying an error toast if validation fails before hitting the upload API.
 - **FR-003**: System MUST extract structured professional information from the uploaded resume using the configured LLM.
 - **FR-003.1**: If document ingestion fails, the system MUST present an empty profile canvas to allow manual text entry, and then resume the LLM extraction workflow on the manually entered text.
@@ -131,7 +129,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 
 ### Measurable Outcomes
 
-- **SC-001**: 100% of users without a resume are successfully prompted with the upload modal upon login.
+- **SC-001**: 100% of users without a resume are successfully prompted with the split-screen FTUE sequence upon login.
 - **SC-002**: Resume extraction correctly populates the profile canvas and is available for user review within 15 seconds of upload.
 - **SC-003**: Users successfully modify incorrect profile data via natural language chat in at least 90% of correction attempts.
 - **SC-004**: The system successfully generates a comprehensive final summary containing all 5 required dimensions (experience, skills, intangibles, motivations, next role) at the conclusion of the chat.

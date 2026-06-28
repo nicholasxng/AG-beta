@@ -31,4 +31,4 @@
 
 ## Notes
 
-- **Validation Passed**: The specification has been successfully augmented with the structural constraints for the Search Brief Matrix and "+ Add signal" flows (US3, US4). All requirements remain implementation-agnostic (e.g. no React hooks or CSS classes are referenced).
+- **Validation Passed**: The specification has been successfully augmented with the structural constraints for the Search Brief Matrix and "+ Add signal" flows (US3, US4), and has just been updated to reflect the streamlined 4-step split-screen FTUE and full-page Login component. All requirements remain implementation-agnostic (e.g. no React hooks or CSS classes are referenced).
