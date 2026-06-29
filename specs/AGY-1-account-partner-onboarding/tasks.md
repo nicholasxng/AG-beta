@@ -54,6 +54,9 @@
 - [x] AGY-52 [US1] Update `src/components/JackAndJillLayout.tsx` to add "Sign Out" and "Reset Profile" buttons that clear Firestore state [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-53 [US1] Fix `pdf-parse` class instantiation logic (previously broken) [Model: Claude Sonnet 4.6 (Thinking)]
 - [x] AGY-54 [US1] Update `src/lib/apiClient.ts` to fix frontend/backend data contract mismatch (`thread_id` vs `threadId`) [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-59 [P] [US1] Extract generic UI subcomponents (NavItem, JobListItem, KanbanCard, DocCard) from `src/components/JackAndJillLayout.tsx` into isolated component files [Model: Claude Opus 4.6 (Thinking)]
+- [ ] AGY-60 [P] [US1] Decompose main content views (InboxView, ProfileView, JobsView, DocumentsView, CoachingView) out of `src/components/JackAndJillLayout.tsx` into independent files [Model: Claude Opus 4.6 (Thinking)]
+- [ ] AGY-61 [US1] Isolate view and panel dragging state in `src/components/JackAndJillLayout.tsx` into a custom hook or isolated store to prevent monolith render bottlenecks [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
