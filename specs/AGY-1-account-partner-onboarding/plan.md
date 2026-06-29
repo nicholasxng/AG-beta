@@ -6,7 +6,7 @@
 
 ## Summary
 
-Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.docx` resume, which is extracted by a low-cost Gemini model via a LangGraph orchestration backend. The extracted profile is presented on a frontend "profile canvas", and the Account Partner initiates a real-time token-streamed chat to verify the data and gather missing context (intangibles, motivations, etc.). The final output includes a structured **Search Brief Matrix**. We will adapt existing UI components (`OnboardingModal`, `LoadingAnimation`) from `/AG-temp`, style them according to the `DESIGN.md` Amber Tech Narrative, and introduce a dedicated **Profile Editor** tab featuring a visual matrix and "+ Add Signal" modals for manual JSON tuning.
+Implement the "Account Partner" onboarding journey. Users log in via a full-page **LoginScreen**. If it's their first time, they are routed through a 4-step split-screen FTUE (Welcome -> Intent -> Upload CV -> Voicemail). Users upload a `.pdf` or `.docx` resume, which is extracted by a low-cost Gemini model via a LangGraph orchestration backend. The extracted profile is presented on a frontend "profile canvas", and the Account Partner initiates a real-time token-streamed chat to verify the data and gather missing context (intangibles, motivations, etc.). The final output includes a structured **Search Brief Matrix**. We will style the UI according to the `DESIGN.md` Azure Minimalist theme, and introduce a dedicated **Profile Editor** tab featuring a visual matrix and "+ Add Signal" modals for manual JSON tuning.
 
 ## Technical Context
 
@@ -24,9 +24,24 @@ Implement the "Account Partner" onboarding journey. Users upload a `.pdf` or `.d
 
 **Performance Goals**: < 15s initial resume extraction, real-time token streaming for chat
 
-**Constraints**: Must rigorously adhere to `DESIGN.md` (Amber Tech Narrative) and reuse `/AG-temp` components.
+**Constraints**: Must rigorously adhere to `DESIGN.md` (Azure Minimalist) and reuse `/AG-temp` components.
 
-**Scale/Scope**: End-to-end onboarding workflow (Frontend Modal + Canvas + Backend LangGraph Graph)
+**Scale/Scope**: End-to-end onboarding workflow (Login Page + Split-screen FTUE + Canvas + Backend LangGraph Graph)
+
+### Phase 0: TDD & API Contracts
+- Initialize LangGraph orchestrator (`onboardingWorkflow.ts`) and define state schemas.
+- Set up base Express API endpoints (`/upload`, `/stream/:threadId`, `/message/:threadId`).
+- Write Vitest unit tests for the LangGraph workflow prior to implementation.
+
+### Phase 1: Setup (Shared UI Infrastructure)
+- Implement `LoginScreen.tsx` and integrate resume detection logic to trigger the FTUE.
+- Adapt shared components (`OnboardingModal.tsx` as a 4-step split-screen FTUE, `LoadingAnimation.tsx`) to match Azure Minimalist design.
+
+### Phase 2: User Story 1 (Resume Upload MVP)
+- Create `ProfileCanvas.tsx` to display extracted resume data.
+- Connect the FTUE to the `/upload` endpoint.
+- Implement the `ingestResume` LangGraph node using the Gemini API for data extraction.
+- Establish Integration Boundary Tests (Supertest API tests, Playwright E2E tests) and Adversarial Hardening (JSON parsing resilience).
 
 ### Phase 3 Extensions (Meet & Greet SSE)
 - Create `<ChatInterface />` component for real-time streamed chat with the Account Partner.
@@ -72,7 +87,8 @@ src/
 │   └── onboardingWorkflow.ts
 ├── api/                # Express backend routes
 │   └── onboarding.ts
-├── components/         # Reusable UI components from /AG-temp
+├── components/         # UI components
+│   ├── LoginScreen.tsx
 │   ├── OnboardingModal.tsx
 │   ├── LoadingAnimation.tsx
 │   ├── ProfileCanvas.tsx

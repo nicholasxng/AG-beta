@@ -34,6 +34,8 @@
 - [x] AGY-3 Copy `/AG-temp/src/components/LoadingAnimation.tsx` to `src/components/LoadingAnimation.tsx` and refactor styling to match `DESIGN.md` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-37 [P] Rename Career Coach to Account Partner across UI [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-42 Implement login resume detection to trigger OnboardingModal in `src/App.tsx` and `src/hooks/useOnboarding.ts` (FR-001) [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-48 Create `src/components/LoginScreen.tsx` as a full-page component to replace the old login modal [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-49 Update `src/index.css` and `DESIGN.md` to implement the Azure Minimalist design system globally [Model: Gemini 3.5 Flash (High)]
 
 ---
 
@@ -47,6 +49,11 @@
 - [x] AGY-9 [P] [US1] Connect `OnboardingModal` to hit the `POST /api/onboarding/upload` endpoint using `src/lib/apiClient.ts` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-10 [US1] Implement LangGraph Node `ingestResume` in `src/agents/onboardingWorkflow.ts` utilizing Gemini API extraction [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-11 [US1] Update `POST /api/onboarding/upload` to execute `ingestResume` node and return LangGraph thread ID [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-50 [US1] Refactor `src/components/OnboardingModal.tsx` into a 4-step split-screen FTUE (Welcome, Intent, Upload, Voicemail) [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-51 [US1] Update `src/App.tsx` and session control to route users with no resume directly to the FTUE [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-52 [US1] Update `src/components/JackAndJillLayout.tsx` to add "Sign Out" and "Reset Profile" buttons that clear Firestore state [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-53 [US1] Fix `pdf-parse` class instantiation logic (previously broken) [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-54 [US1] Update `src/lib/apiClient.ts` to fix frontend/backend data contract mismatch (`thread_id` vs `threadId`) [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -64,6 +71,8 @@
 
 - [x] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads) [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-55 Update Playwright E2E test `e2e/onboarding.spec.ts` for the 4-step FTUE and calibrate timeout thresholds [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-56 Update `playwright.config.ts` to explicitly turn on video recording for E2E traces [Model: Claude Sonnet 4.6 (Thinking)]
 
 ### Phase 2.5 Retrospective
 - **Gap 1**: Implementation speed outpaced unit test coverage. While Playwright E2E tests and Supertest API boundary validations were completed successfully, line coverage for all utility functions and secondary endpoints was initially neglected. **Fix**: Formally updated `AGENTS.md` to delegate unit test coverage sweeping to the "Jules Coverage" agent, establishing a robust hybrid testing strategy that keeps us moving fast while maintaining 100% test coverage.
@@ -113,17 +122,27 @@
 
 - [ ] AGY-35 [US3] Implement LangGraph Node `finalizeProfile` in `src/agents/onboardingWorkflow.ts` to output summary to chat [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-17 [US3] Connect `finalizeProfile` node to save final `UserProfile` state into Firestore database [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-36 [US3] Add Vitest coverage for finalizeProfile node [Model: Claude Sonnet 4.6 (Thinking)]
+
+---
+
+## Phase 5: User Story 4 - GUI Profile Editor (Priority: P2)
+
+**Goal**: Users can view and manually edit their profile, including a structured Search Brief Matrix, to save tokens and maintain direct control over their data.
+
+### Implementation for User Story 4
+
 - [ ] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-36 [US3] Add Vitest coverage for finalizeProfile node and Profile Editor logic [Model: Claude Sonnet 4.6 (Thinking)]
-
+- [ ] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: All user stories should now be independently functional
 
 ---
 
-## Phase 5: Polish & Cross-Cutting Concerns
+## Phase 6: Polish & Cross-Cutting Concerns
 
 **Purpose**: Improvements that affect multiple user stories
 
