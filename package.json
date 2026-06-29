@@ -35,6 +35,7 @@
     "react-diff-viewer-continued": "^4.2.2",
     "react-dom": "^19.0.1",
     "vite": "^6.2.3",
+    "winston": "^3.19.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

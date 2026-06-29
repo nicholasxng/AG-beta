@@ -106,11 +106,11 @@
 - [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-26 Implement native LangChain LLM model fallback routing [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-28 Configure primary and fallback models in application code [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently

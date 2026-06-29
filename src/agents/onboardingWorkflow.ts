@@ -2,6 +2,7 @@ import { Annotation, StateGraph, MemorySaver } from "@langchain/langgraph";
 import { BaseMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
+import logger from "../lib/logger";
 
 export interface UserProfile {
   id?: string;
@@ -32,7 +33,7 @@ export function createOnboardingWorkflow() {
   const llm = new ChatGoogleGenerativeAI({
     model: "gemini-2.5-flash",
     temperature: 0,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "dummy-key",
   });
 
   const profileSchema = z.object({
@@ -45,8 +46,11 @@ export function createOnboardingWorkflow() {
 
   const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State) => {
     if (!state.resumeText) {
+      logger.error("ingestResumeNode failed: No resume text provided");
       throw new Error("No resume text provided");
     }
+
+    logger.info("ingestResumeNode started", { resumeLength: state.resumeText.length });
 
     const structuredLlm = llm.withStructuredOutput(profileSchema);
 
@@ -58,8 +62,15 @@ Resume Text:
 ${state.resumeText}
 `;
 
+    logger.debug("ingestResumeNode invoking LLM", { promptLength: prompt.length });
+
     try {
       const extractedProfile = await structuredLlm.invoke(prompt);
+
+      logger.info("ingestResumeNode completed successfully", {
+        extractedProfileKeys: Object.keys(extractedProfile),
+      });
+      logger.debug("ingestResumeNode result details", { profile: extractedProfile });
 
       return {
         profile: {
@@ -68,7 +79,10 @@ ${state.resumeText}
         },
       };
     } catch (error: any) {
-      console.error("[ingestResumeNode] Extraction failed:", error);
+      logger.error("ingestResumeNode extraction failed", {
+        error: error.message,
+        stack: error.stack,
+      });
       throw new Error("EXTRACTION_FAILED");
     }
   };
