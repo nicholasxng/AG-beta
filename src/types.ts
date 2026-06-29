@@ -16,12 +16,29 @@ export interface TimelineItem {
   completed?: boolean;
 }
 
+export type FitLevel = 'excellent' | 'good' | 'borderline' | 'not_a_fit';
+
+export interface SearchBriefCategory {
+  excellent: string[];
+  good: string[];
+  borderline: string[];
+  not_a_fit: string[];
+}
+
+export interface SearchBrief {
+  location: SearchBriefCategory;
+  compensation: SearchBriefCategory;
+  culture: SearchBriefCategory;
+  role: SearchBriefCategory;
+}
+
 export interface Profile {
   name: string;
   extractedSummary: string;
   skills: string[];
   experience: TimelineItem[];
   readinessScore: number;
+  searchBrief?: SearchBrief;
 }
 
 export interface JobMatch {

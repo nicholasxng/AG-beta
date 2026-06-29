@@ -1,0 +1,112 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { SearchBriefMatrix } from './SearchBriefMatrix';
+import { SearchBrief } from '../types';
+
+const mockSearchBrief: SearchBrief = {
+  location: {
+    excellent: ['Remote'],
+    good: ['Hybrid (SF)'],
+    borderline: ['South Bay'],
+    not_a_fit: ['East Coast']
+  },
+  compensation: {
+    excellent: ['$200k+'],
+    good: ['$170k+'],
+    borderline: ['$150k+'],
+    not_a_fit: ['Under $130k']
+  },
+  culture: {
+    excellent: ['High Autonomy'],
+    good: ['Collaborative'],
+    borderline: ['Fast paced'],
+    not_a_fit: ['Micromanagement']
+  },
+  role: {
+    excellent: ['Staff Frontend'],
+    good: ['Senior Frontend'],
+    borderline: ['Fullstack'],
+    not_a_fit: ['Pure backend']
+  }
+};
+
+describe('SearchBriefMatrix', () => {
+  it('renders categories, fit levels, and existing signals', () => {
+    const onUpdate = vi.fn();
+    render(<SearchBriefMatrix searchBrief={mockSearchBrief} onUpdateSearchBrief={onUpdate} />);
+
+    // Check categories
+    expect(screen.getByText('Location')).toBeInTheDocument();
+    expect(screen.getByText('Compensation')).toBeInTheDocument();
+    expect(screen.getByText('Company Culture')).toBeInTheDocument();
+    expect(screen.getByText('Role')).toBeInTheDocument();
+
+    // Check signals
+    expect(screen.getByText('Remote')).toBeInTheDocument();
+    expect(screen.getByText('$200k+')).toBeInTheDocument();
+    expect(screen.getByText('High Autonomy')).toBeInTheDocument();
+    expect(screen.getByText('Staff Frontend')).toBeInTheDocument();
+  });
+
+  it('allows adding a new signal via the modal', () => {
+    const onUpdate = vi.fn();
+    render(<SearchBriefMatrix searchBrief={mockSearchBrief} onUpdateSearchBrief={onUpdate} />);
+
+    // Click "+ Add signal" for Location -> Excellent Fit
+    const addButtons = screen.getAllByText('Add signal');
+    fireEvent.click(addButtons[0]);
+
+    // Check modal is open
+    expect(screen.getByText('Add Signal to Location (Excellent)')).toBeInTheDocument();
+
+    // Fill in the textarea
+    const textarea = screen.getByPlaceholderText('Describe the preference or constraint...');
+    fireEvent.change(textarea, { target: { value: 'Within 30 mins commute' } });
+
+    // Click "Add Signal"
+    const submitButton = screen.getByText('Add Signal');
+    fireEvent.click(submitButton);
+
+    // Verify callback was called with updated search brief
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    const updatedBrief = onUpdate.mock.calls[0][0] as SearchBrief;
+    expect(updatedBrief.location.excellent).toContain('Within 30 mins commute');
+    expect(updatedBrief.location.excellent).toContain('Remote');
+  });
+
+  it('allows removing a signal', () => {
+    const onUpdate = vi.fn();
+    render(<SearchBriefMatrix searchBrief={mockSearchBrief} onUpdateSearchBrief={onUpdate} />);
+
+    // Click the X button on the 'Remote' pill
+    const remotePill = screen.getByText('Remote');
+    const deleteButton = remotePill.querySelector('button');
+    expect(deleteButton).toBeInTheDocument();
+    
+    if (deleteButton) {
+      fireEvent.click(deleteButton);
+    }
+
+    // Verify callback was called with 'Remote' removed
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    const updatedBrief = onUpdate.mock.calls[0][0] as SearchBrief;
+    expect(updatedBrief.location.excellent).not.toContain('Remote');
+  });
+
+  it('respects isReadOnly prop', () => {
+    const onUpdate = vi.fn();
+    render(<SearchBriefMatrix searchBrief={mockSearchBrief} onUpdateSearchBrief={onUpdate} isReadOnly={true} />);
+
+    // Check locked badge
+    expect(screen.getByText('Editor Locked (Chat Active)')).toBeInTheDocument();
+
+    // Verify no "+ Add signal" buttons are rendered
+    expect(screen.queryByText('Add signal')).not.toBeInTheDocument();
+
+    // Verify no delete buttons are rendered on pills
+    const remotePill = screen.getByText('Remote');
+    expect(remotePill.querySelector('button')).not.toBeInTheDocument();
+  });
+});

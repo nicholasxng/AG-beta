@@ -105,7 +105,7 @@
 - [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-26 Implement native LangChain LLM model fallback routing [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Claude Sonnet 4.6 (Thinking)]
@@ -138,7 +138,7 @@
 - [ ] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: All user stories should now be independently functional
@@ -151,5 +151,5 @@
 
 - [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.5 Flash (High)]
 

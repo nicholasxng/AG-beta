@@ -9,6 +9,7 @@ import { useOnboarding } from '../hooks/useOnboarding';
 import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
 import { OnboardingModal } from './OnboardingModal';
 import { LoginScreen } from './LoginScreen';
+import { LoadingAnimation } from './LoadingAnimation';
 import { AnimatePresence } from 'framer-motion';
 
 import { Profile, Message } from '../types';
@@ -315,11 +316,7 @@ export default function JackAndJillLayout() {
                 <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0">
                   <span className="text-white text-[11px] font-bold">J</span>
                 </div>
-                <div className="flex gap-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce delay-75" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce delay-150" />
-                </div>
+                <LoadingAnimation size="sm" />
               </div>
             )}
             <div ref={chatEndRef} />
