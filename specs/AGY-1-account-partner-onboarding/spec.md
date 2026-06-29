@@ -17,6 +17,13 @@
 - Q: How should model fallbacks and loop detection be handled? → A: Use LangChain's native `.withFallbacks()` for routing. Implement repetition loop detection (`detectRepetition`) as a LangGraph node or output parser middleware to prevent hangs.
 - Q: How should model selection be configured? → A: Model selection and fallbacks should be configured at the code level. Developers can reference [Google's Models Doc](https://ai.google.dev/gemini-api/docs/models.md.txt) to verify model availability.
 
+### Session 2026-06-29
+- Q: Which decomposed views (InboxView, ProfileView, JobsView, DocumentsView, CoachingView) should carry real functionality vs. be placeholder stubs in AGY-1? → A: Only ProfileView and CoachingView are functional; InboxView, JobsView, and DocumentsView are navigable stubs rendering a "Coming Soon" placeholder state.
+- Q: What is the canonical mapping between spec terms ("profile canvas", "Profile Editor", "chat interface") and component names, and should CoachingView be renamed? → A: ProfileView contains both the read-only "profile canvas" summary and the "Profile Editor" tab. CoachingView is renamed to PartnerView (aligning with "Account Partner" branding) and serves as the "chat interface" / "meet and greet".
+- Q: When extracting subcomponents (AGY-59/60), should they be restyled to DESIGN.md compliance in the same ticket or a follow-up? → A: Extract as-is first (mechanical refactor); minor DESIGN.md tweaks in a follow-up ticket. The branch already has most styling updated.
+- Q: Should AGY-59 extract all four subcomponents (NavItem, JobListItem, KanbanCard, DocCard) or only those used by functional views? → A: Extract all four now; the mechanical lift is small and deferring would leave dead code in the monolith.
+- Q: After AGY-59/60 decomposition, should JackAndJillLayout.tsx remain and what should it be called? → A: Keep as a thin layout shell (sidebar navigation, view routing, split-panel structure) and rename from JackAndJillLayout to AppShell, since "JackAndJill" was just a reference website name.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Resume Upload & Initial Profile Generation (Priority: P1)
@@ -106,6 +113,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 - **FR-008**: System MUST conclude the chat by providing a comprehensive summary of the user's experience, skills, intangibles, motivations, and target career goals.
 - **FR-009**: The agent persona MUST be named "Account Partner" across all UI surfaces (renamed from "Career Coach").
 - **FR-009.1**: Deep persona design is deferred; the agent MUST maintain a baseline helpful/professional tone for the MVP.
+- **FR-009.2**: The main chat/interview view component MUST be named "PartnerView" (not "CoachingView") to maintain naming consistency with the Account Partner branding.
 - **FR-010**: The backend MUST utilize a low-cost Gemini model for initial chat and extraction processing, authenticating via the `.env` key.
 - **FR-011**: System MUST display a status animation whenever a component is actively loading or processing data.
 - **FR-012**: System MUST implement model fallback routing using native LangChain fallback capabilities.
@@ -118,10 +126,13 @@ Users need the ability to view and manually edit their profile at any time to sa
 - **FR-017**: System MUST validate the JSON schema on save and directly update the Firestore document.
 - **FR-018**: System MUST push the updated JSON to the active LangGraph thread state (if a paused thread exists) upon saving.
 - **FR-019**: System MUST strictly lock (disable) the Profile Editor whenever ANY chat session is actively running/streaming.
+- **FR-020**: For AGY-1, only the ProfileView and PartnerView MUST carry real, tested functionality. InboxView, JobsView, and DocumentsView MUST be navigable from the main layout but MUST render a "Coming Soon" placeholder state with no backend integration.
+- **FR-020.1**: ProfileView MUST contain both a read-only "profile canvas" summary display and the "Profile Editor" tab as distinct sub-views within the same top-level view.
+- **FR-020.2**: After component decomposition, JackAndJillLayout.tsx MUST be renamed to AppShell.tsx and reduced to a thin layout shell responsible only for sidebar navigation, view routing, and the split-panel structure. All view content and reusable subcomponents MUST reside in their own files.
 
 ### Key Entities
 
-- **User Profile**: Represents the user's professional identity, containing extracted resume data, verified experience, skills, intangibles, motivations, and career goals. (Persisted as a single Firestore document at the end of the chat, maintained in LangGraph state during the session)
+- **User Profile**: Represents the user's professional identity, containing extracted resume data, verified experience, skills, intangibles, motivations, and career goals. (Persisted as a single Firestore document at the end of the chat, maintained in LangGraph state during the session). Displayed via the "profile canvas" (read-only summary) and editable via the "Profile Editor" tab, both housed within ProfileView.
 - **Search Brief**: A structured subset of the User Profile that matrixes the user's career goals (Location, Compensation, Culture, Role) against fit levels (Excellent, Good, Borderline, Not a Fit), generated by the agent and manually editable via "Add signal" inputs.
 - **Chat Session**: The active dialog thread between the user and the Account Partner, storing conversation history and agent state.
 

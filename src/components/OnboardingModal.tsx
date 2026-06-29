@@ -38,6 +38,17 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > 10 * 1024 * 1024) {
+      setError('File is too large. Please upload a file smaller than 10MB.');
+      return;
+    }
+
+    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!validTypes.includes(file.type) && !file.name.endsWith('.docx') && !file.name.endsWith('.pdf')) {
+      setError('Invalid file type. Please upload a PDF or DOCX file.');
+      return;
+    }
+
     setStep('loading');
     setError(null);
 
@@ -136,21 +147,44 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
               <span className="text-[15px] font-medium text-gray-700">Choose or drag PDF / DOCX file</span>
             </div>
 
-            {error && <p className="text-sm text-red-600 mb-4 text-center">{error}</p>}
+            {error && (
+              <p className="text-sm text-red-600 mb-4 text-center">
+                {error === 'EXTRACTION_FAILED' ? 'Failed to extract resume details.' : error}
+              </p>
+            )}
 
             <div className="flex flex-col gap-3">
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
-              >
-                Upload CV
-              </button>
-              <button 
-                onClick={() => handleFinish()}
-                className="bg-transparent text-gray-500 hover:text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
-              >
-                Skip for now
-              </button>
+              {error === 'EXTRACTION_FAILED' ? (
+                <>
+                  <button 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
+                  >
+                    Try Again
+                  </button>
+                  <button 
+                    onClick={() => handleFinish()}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-md font-medium transition-colors w-full"
+                  >
+                    Enter Manually
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
+                  >
+                    Upload CV
+                  </button>
+                  <button 
+                    onClick={() => handleFinish()}
+                    className="bg-transparent text-gray-500 hover:text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
+                  >
+                    Skip for now
+                  </button>
+                </>
+              )}
             </div>
           </div>
         );

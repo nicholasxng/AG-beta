@@ -54,6 +54,9 @@ router.post("/upload", upload.single("resume"), async (req, res) => {
     res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
     console.error("[Onboarding Upload Error]", error);
+    if (error.message && error.message.includes("EXTRACTION_FAILED")) {
+      return res.status(502).json({ error: "EXTRACTION_FAILED" });
+    }
     res.status(500).json({ error: error.message });
   }
 });

@@ -58,14 +58,19 @@ Resume Text:
 ${state.resumeText}
 `;
 
-    const extractedProfile = await structuredLlm.invoke(prompt);
+    try {
+      const extractedProfile = await structuredLlm.invoke(prompt);
 
-    return {
-      profile: {
-        ...extractedProfile,
-        status: "VERIFYING" as const,
-      },
-    };
+      return {
+        profile: {
+          ...extractedProfile,
+          status: "VERIFYING" as const,
+        },
+      };
+    } catch (error: any) {
+      console.error("[ingestResumeNode] Extraction failed:", error);
+      throw new Error("EXTRACTION_FAILED");
+    }
   };
 
   const workflow = new StateGraph(OnboardingStateAnnotation)
