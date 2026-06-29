@@ -1,9 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  ArrowRight, ArrowLeft, Phone, ShieldCheck, Megaphone, 
+  ArrowRight, ArrowLeft, Phone, 
   FileText, Compass, Search, Briefcase, GraduationCap, 
-  BarChart, HelpCircle, Instagram, Youtube, Twitter, Users, Play, Pause, Square, Upload
+  BarChart, HelpCircle, Play, Square, Upload
 } from 'lucide-react';
 import { uploadResumeApi } from '../lib/apiClient';
 import { LoadingAnimation } from './LoadingAnimation';
@@ -19,6 +19,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
   const [step, setStep] = useState<Step>('welcome');
   const [intent, setIntent] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadResult, setUploadResult] = useState<{ thread_id: string; profile?: any } | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -45,10 +46,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
       // Wait an extra second for smooth UX
       await new Promise(r => setTimeout(r, 1000));
       
-      // Store the threadId and profile temporarily on the window object 
-      // or pass it directly if we don't need to await user clicking "Continue"
-      (window as any).__tempOnboardingData = data;
-      
+      setUploadResult(data);
       setStep('voicemail');
     } catch (err: any) {
       setError(err.message || 'Failed to upload resume');
@@ -57,14 +55,19 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
   };
 
   const handleFinish = () => {
-    const data = (window as any).__tempOnboardingData;
-    if (onComplete && data?.thread_id) {
-      onComplete(data.thread_id, data.profile);
+    if (onComplete && uploadResult?.thread_id) {
+      onComplete(uploadResult.thread_id, uploadResult.profile);
     } else if (onComplete) {
-      // Fallback
+      // Fallback (e.g., user skipped upload)
       onComplete('test-thread', {});
     }
   };
+
+  // Stable waveform heights — generated once, not on every render
+  const waveformHeights = useMemo(
+    () => Array.from({ length: 20 }, () => Math.random() * 24 + 4),
+    []
+  );
 
   const renderLeftContent = () => {
     switch (step) {
@@ -177,8 +180,8 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
                   </button>
                   <div className="flex-1 flex items-center gap-1 opacity-50">
                     {/* Fake waveform */}
-                    {[...Array(20)].map((_, i) => (
-                      <div key={i} className="w-1.5 bg-gray-400 rounded-full" style={{ height: `${Math.random() * 24 + 4}px` }} />
+                    {waveformHeights.map((h, i) => (
+                      <div key={i} className="w-1.5 bg-gray-400 rounded-full" style={{ height: `${h}px` }} />
                     ))}
                   </div>
                </div>

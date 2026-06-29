@@ -304,7 +304,7 @@ export default function JackAndJillLayout() {
                   {msg.sender === 'user' ? (
                     <p>{msg.text}</p>
                   ) : (
-                    <div className="prose prose-sm max-w-none text-gray-800" dangerouslySetInnerHTML={{ __html: msg.text.replace(/\n/g, '<br/>') }} />
+                    <p className="whitespace-pre-wrap text-gray-800">{msg.text}</p>
                   )}
                 </div>
               </div>
@@ -554,7 +554,7 @@ function ProfileView({ profile, user }: { profile: Profile, user: any }) {
 
         <section>
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-[15px] font-semibold text-gray-900">Where Nicholas has worked</h3>
+            <h3 className="text-[15px] font-semibold text-gray-900">Where {user?.displayName || 'you have'} worked</h3>
             <button className="text-[13px] text-gray-500 hover:text-gray-900 underline decoration-gray-300 underline-offset-4">See all experiences</button>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-2">
