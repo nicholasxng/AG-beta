@@ -3,7 +3,7 @@ import path from 'path';
 
 test.describe('Meet & Greet Flow (User Story 2)', () => {
   test('User can complete onboarding and chat with the Account Partner via SSE', async ({ page }) => {
-    test.setTimeout(60000);
+    test.setTimeout(90000);
 
     // 1. Bypass authentication using the built-in mock flag
     await page.addInitScript(() => {
@@ -52,11 +52,11 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
     await fileChooser.setFiles(path.resolve('e2e/fixtures/test-resume.pdf'));
 
     // Wait for the voicemail/onboarding completion step
-    await expect(page.getByText('You have a new voicemail from Jack!')).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('You have a new voicemail from Jack!')).toBeVisible({ timeout: 60000 });
     await page.getByRole('button', { name: /or continue in chat/i }).click();
 
     // 6. Navigate to the Coaching/Partner View (which houses the chat interface)
-    await page.click('text=Coaching');
+    await page.click('text=Partner');
 
     // 7. Verify that the chat input area is visible
     const chatInput = page.getByPlaceholder('Ask Jack anything...');

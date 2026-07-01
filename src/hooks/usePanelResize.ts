@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
  * AGY-61: usePanelResize
  *
  * Isolates the drag-to-resize state and event listener logic for the split-panel
- * layout out of JackAndJillLayout (AppShell), preventing unnecessary re-renders
+ * layout out of AppShell (formerly JackAndJillLayout), preventing unnecessary re-renders
  * of unrelated subtrees when the panel is being dragged.
  *
  * @param initialWidth - Starting width of the resizable panel in pixels.

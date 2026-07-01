@@ -3,7 +3,7 @@ import path from 'path';
 
 test.describe('Onboarding Flow (User Story 1)', () => {
   test('User can upload a resume and see their profile canvas', async ({ page }) => {
-    test.setTimeout(60000); // 60s timeout for this test to account for LLM processing
+    test.setTimeout(90000); // 90s timeout for this test to account for LLM processing
     // 1. Bypass authentication using the built-in mock flag
     await page.addInitScript(() => {
       window.localStorage.setItem('E2E_MOCK_USER', 'true');
@@ -35,8 +35,8 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // 6. Assert that the loading state appears
     await expect(page.getByText('Getting everything ready...')).toBeVisible();
 
-    // 7. Voicemail Step (wait up to 30s for Gemini extraction + 1s UX delay)
-    await expect(page.getByText('You have a new voicemail from Jack!')).toBeVisible({ timeout: 30000 });
+    // 7. Voicemail Step (wait up to 60s for Gemini extraction + 1s UX delay)
+    await expect(page.getByText('You have a new voicemail from Jack!')).toBeVisible({ timeout: 60000 });
     await page.getByRole('button', { name: /or continue in chat/i }).click();
 
     // 8. Assert that the UI navigates to the "Account Partner" tab and chat starts
