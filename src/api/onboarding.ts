@@ -12,6 +12,7 @@ const SUPPORTED_MIME_TYPES: Record<string, string> = {
   "application/pdf": "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain": "text/plain",
 };
 
 /**

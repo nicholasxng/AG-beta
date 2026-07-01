@@ -15,6 +15,25 @@ vi.mock('../agents/onboardingWorkflow', () => ({
   })
 }));
 
+// Mock the raw GoogleGenAI client (used by extractResumeWithGemini)
+vi.mock('@google/genai', () => {
+  return {
+    GoogleGenAI: function() {
+      this.models = {
+        generateContent: vi.fn().mockResolvedValue({
+          candidates: [{
+            content: {
+              parts: [{ text: 'Extracted raw resume text mock' }]
+            }
+          }]
+        })
+      };
+    }
+  };
+});
+// Provide a dummy API key for the test environment so the validation logic passes
+process.env.GEMINI_API_KEY = "test-api-key";
+
 const app = express();
 app.use(express.json());
 app.use('/api/onboarding', onboardingRoutes);
