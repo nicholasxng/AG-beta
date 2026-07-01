@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
+import { usePanelResize } from '../hooks/usePanelResize';
 import { 
   Inbox, User, Briefcase, FileText, GraduationCap, Star, 
   ChevronDown, Search, Plus, Mic, Phone, Info, MoreHorizontal, 
@@ -51,8 +52,8 @@ export default function JackAndJillLayout() {
   const { showOnboarding, setShowOnboarding, isChecking } = useOnboarding(user, workflowThreadId || null);
 
   const [activeView, setActiveView] = useState<ViewState>('inbox');
-  const [rightPanelWidth, setRightPanelWidth] = useState(550);
-  const isDragging = useRef(false);
+  // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
+  const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
 
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
@@ -197,28 +198,7 @@ export default function JackAndJillLayout() {
     }
   };
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isDragging.current) return;
-      const newWidth = document.body.clientWidth - e.clientX;
-      if (newWidth >= 400 && newWidth <= 900) {
-        setRightPanelWidth(newWidth);
-      }
-    };
-    const handleMouseUp = () => {
-      if (isDragging.current) {
-        isDragging.current = false;
-        document.body.style.cursor = 'default';
-        document.body.style.userSelect = 'auto';
-      }
-    };
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, []);
+  // AGY-61: Drag resize logic moved to usePanelResize hook
 
   if (!user) {
     return <LoginScreen handleLogin={handleLogin} isAuthLoading={isAuthLoading} />;
@@ -397,15 +377,10 @@ export default function JackAndJillLayout() {
         </div>
       </div>
 
-      {/* DRAG HANDLE */}
+      {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
       <div 
         className="w-1.5 cursor-col-resize hover:bg-blue-400 active:bg-blue-500 transition-colors z-10 shrink-0"
-        onMouseDown={(e) => {
-          e.preventDefault();
-          isDragging.current = true;
-          document.body.style.cursor = 'col-resize';
-          document.body.style.userSelect = 'none';
-        }}
+        onMouseDown={handleDragStart}
       />
 
       {/* 3. RIGHT COLUMN: Context Panel */}

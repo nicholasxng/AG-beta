@@ -1,5 +1,5 @@
 import React from 'react';
-import JackAndJillLayout from './components/JackAndJillLayout';
+import AppShell from './components/AppShell';
 import { AuthProvider } from './hooks/useAuth';
 import { SettingsProvider } from './hooks/useSettings';
 import { WorkflowStateProvider } from './hooks/useAgentWorkflow';
@@ -11,7 +11,7 @@ export default function App() {
       <SettingsProvider>
         <WorkflowStateProvider>
           <WorkflowUIProvider>
-            <JackAndJillLayout />
+            <AppShell />
           </WorkflowUIProvider>
         </WorkflowStateProvider>
       </SettingsProvider>
