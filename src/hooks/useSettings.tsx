@@ -124,7 +124,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         try {
           settingsSnap = await Promise.race([
             getDoc(settingsRef),
-            new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 3000))
+            new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 10000))
           ]);
         } catch (innerErr) {
           handleFirestoreError(innerErr, OperationType.GET, `user_settings/${user.uid}`);
@@ -198,7 +198,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             applicationConfig: apConf || applicationConfig,
             updatedAt: serverTimestamp()
           }, { merge: true }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore settings save timed out")), 3000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore settings save timed out")), 10000))
         ]);
       } catch (innerErr) {
         handleFirestoreError(innerErr, OperationType.WRITE, `user_settings/${user.uid}`);

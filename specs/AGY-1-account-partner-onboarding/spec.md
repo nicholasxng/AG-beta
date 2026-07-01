@@ -23,6 +23,7 @@
 - Q: When extracting subcomponents (AGY-59/60), should they be restyled to DESIGN.md compliance in the same ticket or a follow-up? → A: Extract as-is first (mechanical refactor); minor DESIGN.md tweaks in a follow-up ticket. The branch already has most styling updated.
 - Q: Should AGY-59 extract all four subcomponents (NavItem, JobListItem, KanbanCard, DocCard) or only those used by functional views? → A: Extract all four now; the mechanical lift is small and deferring would leave dead code in the monolith.
 - Q: After AGY-59/60 decomposition, should JackAndJillLayout.tsx remain and what should it be called? → A: Keep as a thin layout shell (sidebar navigation, view routing, split-panel structure) and rename from JackAndJillLayout to AppShell, since "JackAndJill" was just a reference website name.
+- Q: How should the resume document be processed prior to extraction? → A: Send the raw `.pdf` or `.docx` binary directly to the Gemini multimodal API for native spatial extraction, rather than parsing locally.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -103,7 +104,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 - **FR-001**: System MUST detect users who do not have a stored resume upon login.
 - **FR-002**: System MUST present a full-page split-screen FTUE sequence for resume upload (accepting only `.pdf` and `.docx` file formats) for users without a resume.
 - **FR-002.1**: System MUST perform client-side file validation enforcing a 10MB file size limit and strict `.pdf` or `.docx` MIME type checks, displaying an error toast if validation fails before hitting the upload API.
-- **FR-003**: System MUST extract structured professional information from the uploaded resume using the configured LLM.
+- **FR-003**: System MUST extract structured professional information from the uploaded resume by sending the raw `.pdf` or `.docx` binary natively to the Gemini multimodal API, avoiding local parsing tools like `pdf-parse`.
 - **FR-003.1**: If document ingestion fails, the system MUST present an empty profile canvas to allow manual text entry, and then resume the LLM extraction workflow on the manually entered text.
 - **FR-004**: System MUST display the extracted profile summary in a dedicated "profile canvas" section on the frontend.
 - **FR-005**: System MUST initiate an interactive chat session ("meet and greet") where the Account Partner agent asks the user to verify the extracted information. Responses MUST be streamed token-by-token to the UI for real-time responsiveness.

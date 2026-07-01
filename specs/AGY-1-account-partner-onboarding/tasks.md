@@ -55,8 +55,9 @@
 - [x] AGY-53 [US1] Fix `pdf-parse` class instantiation logic (previously broken) [Model: Claude Sonnet 4.6 (Thinking)]
 - [x] AGY-54 [US1] Update `src/lib/apiClient.ts` to fix frontend/backend data contract mismatch (`thread_id` vs `threadId`) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-59 [P] [US1] Extract generic UI subcomponents (NavItem, JobListItem, KanbanCard, DocCard) from `src/components/JackAndJillLayout.tsx` into isolated component files [Model: Claude Opus 4.6 (Thinking)]
-- [ ] AGY-60 [P] [US1] Decompose main content views (InboxView, ProfileView, JobsView, DocumentsView, CoachingView) out of `src/components/JackAndJillLayout.tsx` into independent files [Model: Claude Opus 4.6 (Thinking)]
+- [ ] AGY-60 [P] [US1] Decompose main content views out of `src/components/JackAndJillLayout.tsx` into independent files, rendering "Coming Soon" states for non-functional views (Inbox, Jobs, Documents). Extract and rename `CoachingView` to `PartnerView`, and rename the layout shell to `AppShell.tsx` [Model: Claude Opus 4.6 (Thinking)]
 - [ ] AGY-61 [US1] Isolate view and panel dragging state in `src/components/JackAndJillLayout.tsx` into a custom hook or isolated store to prevent monolith render bottlenecks [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-62 [US1] Refactor `POST /api/onboarding/upload` and `ingestResume` node to completely remove `pdf-parse` and pass the raw PDF/DOCX binary directly to the Gemini multimodal API for native spatial extraction (FR-003). *Must also fix broken integration tests from AGY-19 and AGY-22.* [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
@@ -137,9 +138,12 @@
 
 - [x] AGY-32 [US4] Build Dedicated "Profile Editor" Tab & JSON Raw Editor [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Claude Sonnet 4.6 (Thinking)]
+
+### Phase 5 Retrospective (In Progress)
+- **AGY-34 (Profile Editor Save Logic & State Sync)**: Data mismatch discovered during implementation. The UI `Profile` model (rich display) and AI `UserProfile` (LangGraph flat strings) were out of sync. Rather than mutating both models to match, we adopted "Separated Models with Mapping" (Option B). The frontend validates against `zod`, saves `Profile` to Firestore via `setDoc`, and triggers a new Express endpoint `POST /api/onboarding/profile-sync/:threadId` which flattens the profile into `UserProfile` and pushes it strictly into LangGraph's checkpointer using `workflow.updateState`. All unit tests remain green.
 
 **Checkpoint**: All user stories should now be independently functional
 

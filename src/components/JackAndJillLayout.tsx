@@ -15,6 +15,9 @@ import { ProfileEditor } from './ProfileEditor';
 
 import { Profile, Message } from '../types';
 import { INITIAL_PROFILE, INITIAL_MESSAGES } from '../mockData';
+import { deleteDoc, doc, setDoc } from 'firebase/firestore';
+import { db } from '../lib/auth';
+import { syncLangGraphProfileApi } from '../lib/apiClient';
 
 type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'coaching';
 
@@ -25,11 +28,27 @@ export default function JackAndJillLayout() {
   
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
+
+  const handleSaveProfile = async (newProfile: Profile) => {
+    try {
+      if (user?.uid) {
+        const profileRef = doc(db, 'user_profiles', user.uid);
+        await setDoc(profileRef, newProfile, { merge: true });
+      }
+      if (workflowThreadId) {
+        await syncLangGraphProfileApi(workflowThreadId, newProfile);
+      }
+      setProfile(newProfile);
+    } catch (err: any) {
+      console.error("Error saving profile:", err);
+      throw err;
+    }
+  };
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   
-  const { showOnboarding, setShowOnboarding } = useOnboarding(user, workflowThreadId || null);
+  const { showOnboarding, setShowOnboarding, isChecking } = useOnboarding(user, workflowThreadId || null);
 
   const [activeView, setActiveView] = useState<ViewState>('inbox');
   const [rightPanelWidth, setRightPanelWidth] = useState(550);
@@ -71,15 +90,18 @@ export default function JackAndJillLayout() {
   const handleResetProfile = async () => {
     if (user && user.uid !== 'mock-user-123') {
       try {
-        const { deleteDoc, doc } = await import('firebase/firestore');
-        const { db } = await import('../lib/auth');
-        await deleteDoc(doc(db, 'user_profiles', user.uid));
+        await Promise.race([
+          deleteDoc(doc(db, 'user_profiles', user.uid)),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore delete timed out")), 5000))
+        ]);
       } catch (err) {
         console.error("Failed to reset profile:", err);
       }
     }
     if (handleLogout) {
       await handleLogout();
+      setProfile(INITIAL_PROFILE);
+      setMessages(INITIAL_MESSAGES);
     }
   };
 
@@ -200,6 +222,15 @@ export default function JackAndJillLayout() {
 
   if (!user) {
     return <LoginScreen handleLogin={handleLogin} isAuthLoading={isAuthLoading} />;
+  }
+
+  if (isChecking && !showOnboarding) {
+    return (
+      <div className="flex h-screen w-full bg-white items-center justify-center flex-col gap-4">
+        <LoadingAnimation size="lg" />
+        <p className="text-gray-500 text-sm font-medium">Checking profile status...</p>
+      </div>
+    );
   }
 
   return (
@@ -384,7 +415,7 @@ export default function JackAndJillLayout() {
       >
         <div className="h-full">
           {activeView === 'inbox' && <InboxView />}
-          {activeView === 'profile' && <ProfileView profile={profile} user={user} onSaveProfile={setProfile} isChatActive={isTyping} />}
+          {activeView === 'profile' && <ProfileView profile={profile} user={user} onSaveProfile={handleSaveProfile} isChatActive={isTyping} />}
           {activeView === 'jobs' && <JobsView />}
           {activeView === 'documents' && <DocumentsView />}
           {activeView === 'coaching' && <CoachingView />}
@@ -502,7 +533,7 @@ function JobListItem({ title, company, location, iconBg, isNew, isLast }: { titl
 }
 
 // 2. PROFILE VIEW
-function ProfileView({ profile, user, onSaveProfile, isChatActive }: { profile: Profile, user: any, onSaveProfile: (p: Profile) => void, isChatActive: boolean }) {
+function ProfileView({ profile, user, onSaveProfile, isChatActive }: { profile: Profile, user: any, onSaveProfile: (p: Profile) => Promise<void>, isChatActive: boolean }) {
   const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
 
   return (

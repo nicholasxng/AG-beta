@@ -136,3 +136,14 @@ export const uploadResumeApi = async (file: File) => {
   return data;
 };
 
+export const syncLangGraphProfileApi = async (threadId: string, profile: any) => {
+  const res = await fetch(`/api/onboarding/profile-sync/${threadId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile })
+  });
+  
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};

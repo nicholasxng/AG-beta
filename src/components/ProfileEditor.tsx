@@ -5,37 +5,49 @@ import { Info, Save, AlertCircle } from 'lucide-react';
 
 interface ProfileEditorProps {
   profile: Profile;
-  onSave: (updatedProfile: Profile) => void;
+  onSave: (updatedProfile: Profile) => Promise<void>;
   isReadOnly?: boolean;
 }
 
 export function ProfileEditor({ profile, onSave, isReadOnly = false }: ProfileEditorProps) {
   const [jsonText, setJsonText] = useState(JSON.stringify(profile, null, 2));
   const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleJsonChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setJsonText(e.target.value);
     setError(null);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
-      const parsed = JSON.parse(jsonText);
-      onSave(parsed);
+      setIsSaving(true);
       setError(null);
+      const parsed = JSON.parse(jsonText);
+      await onSave(parsed);
     } catch (err: any) {
-      setError(`Invalid JSON: ${err.message}`);
+      if (err.name === 'ZodError') {
+        setError(`Validation Error: ${err.errors.map((e: any) => e.message).join(', ')}`);
+      } else {
+        setError(`Failed to save: ${err.message}`);
+      }
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleSearchBriefUpdate = (updatedSearchBrief: SearchBrief) => {
+  const handleSearchBriefUpdate = async (updatedSearchBrief: SearchBrief) => {
     try {
+      setIsSaving(true);
+      setError(null);
       const currentProfile = JSON.parse(jsonText);
       const newProfile = { ...currentProfile, searchBrief: updatedSearchBrief };
       setJsonText(JSON.stringify(newProfile, null, 2));
-      onSave(newProfile);
+      await onSave(newProfile);
     } catch (err: any) {
       setError(`Cannot update search brief: ${err.message}`);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -80,10 +92,10 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false }: ProfileEd
           <h3 className="text-[15px] font-semibold text-gray-900">Raw JSON Profile Data</h3>
           <button 
             onClick={handleSave}
-            disabled={isReadOnly || !!error}
+            disabled={isReadOnly || !!error || isSaving}
             className="flex items-center gap-2 bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Save size={16} /> Save Changes
+            <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
         

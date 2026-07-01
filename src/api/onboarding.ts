@@ -124,4 +124,49 @@ router.post("/message/:threadId", async (req, res) => {
   }
 });
 
+// AGY-34: Sync UI Profile with LangGraph State
+router.post("/profile-sync/:threadId", async (req, res) => {
+  const { threadId } = req.params;
+  const { profile } = req.body;
+
+  if (!profile) {
+    logger.warn("[ProfileSync] Profile missing in request body", { threadId });
+    return res.status(400).json({ error: "profile is required" });
+  }
+
+  logger.info("[ProfileSync] Syncing profile with LangGraph state", { threadId });
+
+  try {
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: threadId } };
+    
+    // Map the rich UI Profile to the abstract UserProfile for the Agent
+    const experienceString = Array.isArray(profile.experience) 
+      ? profile.experience.map((e: any) => `${e.role} at ${e.company} (${e.period})`).join("\n")
+      : "";
+
+    const mappedUserProfile = {
+      experience: experienceString,
+      skills: profile.skills || [],
+      intangibles: profile.intangibles || "",
+      motivations: profile.motivations || "",
+      nextRole: profile.nextRole || "",
+      status: profile.status || "VERIFYING"
+    };
+
+    // Push state directly into the checkpointer memory
+    await workflow.updateState(config, { profile: mappedUserProfile });
+    
+    logger.info("[ProfileSync] Successfully updated LangGraph state", { threadId });
+    res.json({ success: true, threadId });
+  } catch (error: any) {
+    logger.error("[ProfileSync] Failed to sync profile", { 
+      threadId, 
+      error: error.message, 
+      stack: error.stack 
+    });
+    res.status(500).json({ error: error.message });
+  }
+});
+
 export default router;

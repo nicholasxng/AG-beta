@@ -26,7 +26,10 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
       setIsChecking(true);
       try {
         const profileRef = doc(db, 'user_profiles', user.uid);
-        const profileDoc = await getDoc(profileRef);
+        const profileDoc = await Promise.race([
+          getDoc(profileRef),
+          new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore fetch timed out")), 10000))
+        ]);
         
         if (!profileDoc.exists()) {
           setShowOnboarding(true);

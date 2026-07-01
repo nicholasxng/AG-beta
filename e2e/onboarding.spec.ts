@@ -40,6 +40,29 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     await page.getByRole('button', { name: /or continue in chat/i }).click();
 
     // 8. Assert that the UI navigates to the "Account Partner" tab and chat starts
-    await expect(page.getByText("Hi There, I'm Jack")).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/Hello! I've successfully extracted your profile/i)).toBeVisible({ timeout: 5000 });
+  });
+
+  test('User can skip resume upload and proceed to onboarding manually', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('E2E_MOCK_USER', 'true');
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByText(/Hey I'm Jack/i)).toBeVisible();
+    await page.getByRole('button', { name: /Get started/i }).click();
+
+    await expect(page.getByText('What would you like help with?')).toBeVisible();
+    await page.getByRole('button', { name: 'Not sure yet' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    
+    await expect(page.getByText('Got a resume to hand?')).toBeVisible();
+    
+    // Click 'Skip for now'
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+
+    // Should go straight to dashboard/chat since there's no LLM extraction time
+    await expect(page.getByText(/Hello! I've successfully extracted your profile/i)).toBeVisible({ timeout: 5000 });
   });
 });
