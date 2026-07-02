@@ -110,6 +110,20 @@ Start with the recommended model. If output quality is poor after one attempt, e
 
 Do not start at Opus for tasks Sonnet can handle — reserve it for architectural judgment calls.
 
+### 12. ASCII Dependency Charts
+When asked to create a dependency chart or track remaining work across phases, you MUST use the following ASCII bracket/branching style and output it as a markdown artifact (`dependency_chart.md`):
+
+```text
+[ Phase X: Name ] (Status)
+   AGY-XX: Task Description [Model]
+      │
+      └─► AGY-YY: Dependent Task [Model]
+             │
+             ├─► AGY-ZZ: Parallel Dependent Task
+             └─► AGY-AA: Parallel Dependent Task
+```
+Use `[x]` to mark completed tasks and `[ ]` for pending tasks in the chart where appropriate.
+
 <!-- /PROTECTED -->
 
 <!-- 
