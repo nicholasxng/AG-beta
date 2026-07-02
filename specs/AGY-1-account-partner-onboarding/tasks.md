@@ -75,8 +75,8 @@
 
 - [x] AGY-22 Write Express route integration tests (`supertest`) for `POST /upload` to verify strict JSON schema response contract [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-23 Write Playwright E2E User Journey Tests for the Onboarding flow (testing real browser flows with real file uploads) [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-55 Update Playwright E2E test `e2e/onboarding.spec.ts` for the 4-step FTUE and calibrate timeout thresholds [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-56 Update `playwright.config.ts` to explicitly turn on video recording for E2E traces [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-55 Update Playwright E2E test `e2e/onboarding.spec.ts` for the 4-step FTUE and calibrate timeout thresholds [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-56 Update `playwright.config.ts` to explicitly turn on video recording for E2E traces [Model: Claude Sonnet 4.6 (Thinking)]
 
 ### Phase 2.5 Retrospective
 - **Gap 1**: Implementation speed outpaced unit test coverage. While Playwright E2E tests and Supertest API boundary validations were completed successfully, line coverage for all utility functions and secondary endpoints was initially neglected. **Fix**: Formally updated `AGENTS.md` to delegate unit test coverage sweeping to the "Jules Coverage" agent, establishing a robust hybrid testing strategy that keeps us moving fast while maintaining 100% test coverage.
