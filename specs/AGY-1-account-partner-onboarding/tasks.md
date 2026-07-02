@@ -103,6 +103,7 @@
 ### Implementation for User Story 2
 
 - [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-63 [P] [US2] Add Vitest unit tests for the `meetAndGreet` LangGraph node in `src/agents/onboardingWorkflow.test.ts` [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
