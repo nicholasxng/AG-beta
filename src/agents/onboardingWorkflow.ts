@@ -44,6 +44,13 @@ export const OnboardingStateAnnotation = Annotation.Root({
     reducer: (x, y) => y ?? x,
     default: () => "",
   }),
+  // AGY-14: Signals that the meet & greet interview is complete.
+  // Set to true by meetAndGreet when all 5 profile dimensions are populated
+  // AND at least one user turn has occurred. Drives routing to finalizeProfile.
+  interviewComplete: Annotation<boolean>({
+    reducer: (x, y) => y ?? x,
+    default: () => false,
+  }),
 });
 
 // AGY-30: Zod schema for validating Gemini structured output shape
@@ -73,6 +80,45 @@ const profileSchema = z.object({
     .default("")
     .describe("Desired future position based on career trajectory."),
 });
+
+/**
+ * AGY-14: Returns true when all 5 profile dimensions required for a complete
+ * interview are non-empty. Used as the exit condition in meetAndGreetNode.
+ *
+ * The 5 dimensions map directly to SC-004 / FR-008:
+ *   experience, skills, intangibles, motivations, nextRole
+ */
+export function isProfileComplete(profile: UserProfile): boolean {
+  return !!(
+    profile.experience?.trim() &&
+    (profile.skills?.length ?? 0) > 0 &&
+    profile.intangibles?.trim() &&
+    profile.motivations?.trim() &&
+    profile.nextRole?.trim()
+  );
+}
+
+/**
+ * AGY-14 / AGY-27 / FR-013: Detects whether the LLM is about to repeat the
+ * exact same message it last emitted. Prevents infinite loops in the
+ * meetAndGreet conversation turn.
+ *
+ * Returns true if the last AI message in history is identical to newContent.
+ * Both values are trimmed before comparison.
+ */
+export function detectRepetition(
+  messages: BaseMessage[],
+  newContent: string
+): boolean {
+  const aiMessages = messages.filter(
+    // Handle both proper LangChain AIMessage objects and plain {role:"assistant"} objects
+    (m: any) => m._getType?.() === "ai" || m.role === "assistant"
+  );
+  if (aiMessages.length === 0) return false;
+  const lastContent =
+    (aiMessages[aiMessages.length - 1] as any)?.content?.toString().trim() ?? "";
+  return lastContent !== "" && lastContent === newContent.trim();
+}
 
 export function createOnboardingWorkflow() {
   const llm = new ChatGoogleGenerativeAI({
@@ -151,6 +197,110 @@ ${state.resumeText}
     }
   };
 
+  // ---------------------------------------------------------------------------
+  // AGY-14: meetAndGreet node — multi-turn conversational verification
+  //
+  // Architecture decisions:
+  //   - Self-loop via conditional edge: each invoke(null) drives exactly one
+  //     conversation turn. interruptBefore: ["meetAndGreet"] pauses the graph
+  //     after each turn, ready for the next user message.
+  //   - Corrections stay in message history only (Option B): no profile field
+  //     rewriting inside this node. finalizeProfile synthesizes the final state
+  //     from the full conversation.
+  //   - Exit condition: all 5 profile dimensions non-empty AND ≥1 user message.
+  //   - Loop guard: detectRepetition suppresses duplicate responses by returning
+  //     {} (no state change). The graph re-interrupts at meetAndGreet.
+  // ---------------------------------------------------------------------------
+  const meetAndGreetNode = async (
+    state: typeof OnboardingStateAnnotation.State
+  ) => {
+    const { profile, messages } = state;
+
+    logger.info("meetAndGreetNode started", {
+      messageCount: messages.length,
+      profileStatus: profile.status,
+      profileComplete: isProfileComplete(profile),
+    });
+
+    // Build a concise profile snapshot for the system prompt context
+    const profileSummary = [
+      `Experience: ${profile.experience?.trim() || "(not yet gathered)"}`,
+      `Skills: ${profile.skills?.join(", ") || "(not yet gathered)"}`,
+      `Intangibles: ${profile.intangibles?.trim() || "(not yet gathered)"}`,
+      `Motivations: ${profile.motivations?.trim() || "(not yet gathered)"}`,
+      `Next Role: ${profile.nextRole?.trim() || "(not yet gathered)"}`,
+    ].join("\n");
+
+    const systemPrompt = `You are an expert Account Partner at a recruiting firm. Your role is to conduct a warm, engaging meet-and-greet with the user to verify their resume information and deepen your understanding of them beyond the resume.
+
+Current profile snapshot:
+${profileSummary}
+
+Guidelines:
+- If this is your first message (no prior conversation), greet the user warmly and ask them to verify the key information extracted from their profile
+- If the user has confirmed information or provided corrections, acknowledge naturally and continue the conversation
+- Explore any dimensions not yet addressed: working style, intangibles, motivations, and career goals
+- Do NOT repeat questions you have already asked
+- Be conversational, warm, and professional — like a trusted colleague
+- Keep responses concise and focused on one thing at a time
+
+Output ONLY your message to the user. No preamble, no meta-commentary.`;
+
+    try {
+      const response = await llm.invoke([
+        { role: "system", content: systemPrompt },
+        ...messages,
+      ]);
+
+      const newContent = response.content?.toString() ?? "";
+
+      // AGY-27 / FR-013: Suppress repetition — do not emit duplicate messages
+      if (detectRepetition(messages, newContent)) {
+        logger.warn("meetAndGreetNode: repetition detected — suppressing duplicate response", {
+          preview: newContent.substring(0, 100),
+        });
+        // Return {} — no state change. The graph will re-interrupt before the next run,
+        // giving the user another opportunity to provide a different prompt.
+        return {};
+      }
+
+      // Exit condition (SC-004 / FR-008):
+      // All 5 profile dimensions must be populated AND at least one user message
+      // must have been exchanged before we allow progression to finalizeProfile.
+      // This prevents the graph from immediately exiting on a full resume without
+      // any conversation having taken place.
+      const userMessages = messages.filter(
+        (m: any) => m._getType?.() === "human" || m.role === "user"
+      );
+      const complete = isProfileComplete(profile) && userMessages.length > 0;
+
+      logger.info("meetAndGreetNode completed", {
+        responseLength: newContent.length,
+        userTurns: userMessages.length,
+        interviewComplete: complete,
+      });
+
+      return {
+        messages: [response],
+        interviewComplete: complete,
+      };
+    } catch (error: any) {
+      logger.error("meetAndGreetNode failed", {
+        error: error.message,
+        stack: error.stack,
+      });
+      throw error;
+    }
+  };
+
+  // AGY-14: Route after meetAndGreet — exit to finalizeProfile when interview
+  // is complete, otherwise loop back (graph pauses at interruptBefore again).
+  const routeAfterMeetAndGreet = (
+    state: typeof OnboardingStateAnnotation.State
+  ): string => {
+    return state.interviewComplete ? "finalizeProfile" : "meetAndGreet";
+  };
+
   // AGY-35: Synthesize the final profile and read it back to the user
   const finalizeProfileNode = async (
     state: typeof OnboardingStateAnnotation.State
@@ -183,16 +333,23 @@ ${state.resumeText}
 
   const workflow = new StateGraph(OnboardingStateAnnotation)
     .addNode("ingestResume", ingestResumeNode)
-    .addNode("meetAndGreet", async (state) => state)
+    .addNode("meetAndGreet", meetAndGreetNode)
     .addNode("finalizeProfile", finalizeProfileNode)
     .addEdge("__start__", "ingestResume")
     .addEdge("ingestResume", "meetAndGreet")
-    .addEdge("meetAndGreet", "finalizeProfile")
+    // AGY-14: Self-loop conditional edge — loops back until interviewComplete = true
+    .addConditionalEdges("meetAndGreet", routeAfterMeetAndGreet, {
+      meetAndGreet: "meetAndGreet",
+      finalizeProfile: "finalizeProfile",
+    })
     .addEdge("finalizeProfile", "__end__");
 
   const checkpointer = new MemorySaver();
-  return workflow.compile({ 
+  return workflow.compile({
     checkpointer,
-    interruptBefore: ["meetAndGreet"]
+    // interruptBefore fires before EVERY run of meetAndGreet, including
+    // when it loops back to itself. This is the mechanism that pauses the
+    // graph between each user turn.
+    interruptBefore: ["meetAndGreet"],
   });
 }

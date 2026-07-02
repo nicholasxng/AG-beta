@@ -103,8 +103,8 @@
 ### Implementation for User Story 2
 
 - [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-63 [P] [US2] Add Vitest unit tests for the `meetAndGreet` LangGraph node in `src/agents/onboardingWorkflow.test.ts` [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-63 [P] [US2] Add Vitest unit tests for the `meetAndGreet` LangGraph node in `src/agents/onboardingWorkflow.test.ts` [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
@@ -114,6 +114,9 @@
 - [x] AGY-28 Configure primary and fallback models in application code [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
 - [ ] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
+
+### Phase 3 Retrospective (In Progress)
+- **AGY-14 (Meet & Greet Node)**: We implemented the multi-turn self-loop via a conditional edge. The tests were failing initially because `detectRepetition` expects LangChain's `_getType()` or `role` fields to exist. `MemorySaver` strips custom functions during JSON serialization. To fix this, we ensured our test mocks include explicit `role: "assistant"` fields, which survive serialization and allow our loop guard to function correctly.
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
