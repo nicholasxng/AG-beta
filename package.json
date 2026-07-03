@@ -32,7 +32,6 @@
     "morgan": "^1.11.0",
     "motion": "^12.23.24",
     "multer": "^2.2.0",
-    "pdf-parse": "^2.4.5",
     "react": "^19.0.1",
     "react-diff-viewer-continued": "^4.2.2",
     "react-dom": "^19.0.1",
