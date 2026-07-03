@@ -179,8 +179,11 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-64 [P] Enable strict mode in tsconfig.json and fix resulting type errors [Model: Gemini 3.1 Pro (High)]
 
+### Phase 6 Retrospective
+- **State Refactor (AGY-20)**: Extracted SSE high-frequency state into `ChatStore.ts` using vanilla singleton store and `useSyncExternalStore` to optimize render cycles and eliminate `AppShell` bottleneck.
+- **Design Alignment (AGY-29)**: Standardized UI containers and updated hover/active states across Sidebar and Partner tab components to align with Azure Minimalist specs using Tailwind CSS. Playwright E2E journey tests successfully verified the complete functionality of the newly polished UI.

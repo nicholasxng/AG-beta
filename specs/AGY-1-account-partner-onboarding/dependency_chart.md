@@ -61,13 +61,13 @@
    [x] AGY-58: Vitest UI Unit Tests [Gemini 3.1 Pro (High)]
    [x] AGY-65: Extract candidate name and render in ProfileView [Gemini 3.1 Pro (High)]
 
-========================================================================
-                          ▼ WE ARE HERE ▼
-========================================================================
-
-[ Phase 6: Polish ] (Partially Complete)
+[ Phase 6: Polish ] (Completed)
    [x] AGY-41: LoadingAnimation async states [Gemini 3.5 Flash]
-   [ ] AGY-20: Isolate Ephemeral State from Global Context [Gemini 3.1 Pro (High)]
-   [ ] AGY-29: Final UX Polish & Design System Alignment [Gemini 3.1 Pro (High)]
+   [x] AGY-20: Isolate Ephemeral State from Global Context [Gemini 3.1 Pro (High)]
+   [x] AGY-29: Final UX Polish & Design System Alignment [Gemini 3.1 Pro (High)]
    [x] AGY-64: Enable strict TypeScript mode [Gemini 3.1 Pro (High)]
+
+========================================================================
+                          ▼ PROJECT COMPLETE ▼
+========================================================================
 ```

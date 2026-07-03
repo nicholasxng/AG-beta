@@ -4,22 +4,19 @@ import { SuggestionChip } from './chat/SuggestionChip';
 import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
 
+import { chatStore, useChatStore } from '../lib/ChatStore';
+
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
-  messages: Message[];
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   onProfileUpdate: (profile: any) => void;
 }
 
 export function ChatInterface({ 
   workflowThreadId, 
-  messages, 
-  setMessages,
   onProfileUpdate
 }: ChatInterfaceProps) {
   const [inputText, setInputText] = useState("");
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const { messages, isStreaming, streamError } = useChatStore();
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when messages update
@@ -43,9 +40,11 @@ export function ChatInterface({
       timestamp: timeStr
     };
 
-    setMessages(prev => [...prev, newUserMessage]);
-    setStreamError(null);
-    setIsStreaming(true);
+    chatStore.setState(prev => ({
+      messages: [...prev.messages, newUserMessage],
+      streamError: null,
+      isStreaming: true
+    }));
 
     try {
       // 1. Post the message to the thread
@@ -64,47 +63,47 @@ export function ChatInterface({
 
     } catch (err: any) {
       console.error(err);
-      setIsStreaming(false);
-      setStreamError("Failed to connect to the agent.");
+      chatStore.setState({ isStreaming: false, streamError: "Failed to connect to the agent." });
     }
   };
 
   const startStream = () => {
     if (!workflowThreadId) return;
 
-    setIsStreaming(true);
-    setStreamError(null);
+    chatStore.setState({ isStreaming: true, streamError: null });
 
     const eventSource = new EventSource(`/api/onboarding/stream/${workflowThreadId}`);
     
     // Add an empty assistant message to accumulate chunks
     const aiMessageId = `m-ai-${Date.now()}`;
-    setMessages(prev => [...prev, {
-      id: aiMessageId,
-      sender: 'coach',
-      text: '',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }]);
+    chatStore.setState(prev => ({
+      messages: [...prev.messages, {
+        id: aiMessageId,
+        sender: 'coach',
+        text: '',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }]
+    }));
 
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
         if (data.type === "chunk") {
-          setMessages(prev => prev.map(msg => 
-            msg.id === aiMessageId 
-              ? { ...msg, text: msg.text + data.text } 
-              : msg
-          ));
+          chatStore.setState(prev => ({
+            messages: prev.messages.map(msg => 
+              msg.id === aiMessageId 
+                ? { ...msg, text: msg.text + data.text } 
+                : msg
+            )
+          }));
         } else if (data.type === "done") {
           eventSource.close();
           setIsStreaming(false);
           if (data.result && data.result.profile) {
              onProfileUpdate(data.result.profile);
           }
-        } else if (data.type === "error") {
           eventSource.close();
-          setIsStreaming(false);
-          setStreamError(data.error || "Stream disconnected unexpectedly.");
+          chatStore.setState({ isStreaming: false, streamError: data.error || "Stream disconnected unexpectedly." });
         }
       } catch (err) {
         console.error("Error parsing stream chunk:", err);
@@ -113,8 +112,7 @@ export function ChatInterface({
 
     eventSource.onerror = () => {
       eventSource.close();
-      setIsStreaming(false);
-      setStreamError("Connection to the stream was lost.");
+      chatStore.setState({ isStreaming: false, streamError: "Connection to the stream was lost." });
     };
   };
 

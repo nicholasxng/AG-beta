@@ -12,8 +12,8 @@ export interface PartnerCardProps {
 
 export function PartnerCard({ title, desc }: PartnerCardProps) {
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-5 hover:border-gray-300 hover:shadow-sm transition-all cursor-pointer flex flex-col h-full">
-      <div className="w-10 h-10 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 mb-4 shrink-0">
+    <div className="bg-white border border-gray-200 rounded-xl p-5 hover:border-blue-200 hover:shadow-md transition-all cursor-pointer flex flex-col h-full group">
+      <div className="w-10 h-10 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors mb-4 shrink-0">
          <Layout size={20} />
       </div>
       <h3 className="text-[14px] font-semibold text-gray-900 mb-2 leading-snug">{title}</h3>

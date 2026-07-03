@@ -1,13 +1,14 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatInterface } from './ChatInterface';
-
+import { chatStore } from '../lib/ChatStore';
 // Mock scrollIntoView
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 describe('ChatInterface', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    chatStore.reset();
     global.fetch = vi.fn(() => 
       Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
     ) as any;
@@ -27,16 +28,16 @@ describe('ChatInterface', () => {
       { id: '1', sender: 'user' as const, text: 'Hello', timestamp: '10:00' },
       { id: '2', sender: 'coach' as const, text: 'Hi there', timestamp: '10:01' }
     ];
+    chatStore.setState({ messages });
     
-    render(<ChatInterface workflowThreadId="thread-1" messages={messages} setMessages={() => {}} onProfileUpdate={() => {}} />);
+    render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
     
     expect(screen.getByText('Hello')).toBeDefined();
     expect(screen.getByText('Hi there')).toBeDefined();
   });
 
   it('disables input while streaming', async () => {
-    const setMessagesMock = vi.fn();
-    render(<ChatInterface workflowThreadId="thread-1" messages={[]} setMessages={setMessagesMock} onProfileUpdate={() => {}} />);
+    render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
     
     const input = screen.getByPlaceholderText(/Ask Jack anything/i) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Test message' } });

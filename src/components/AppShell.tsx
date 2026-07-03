@@ -38,11 +38,12 @@ import { JobsView } from './views/JobsView';
 import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
 
-import { Profile, Message } from '../types';
-import { INITIAL_PROFILE, INITIAL_MESSAGES } from '../mockData';
+import { Profile } from '../types';
+import { INITIAL_PROFILE } from '../mockData';
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
 import { syncLangGraphProfileApi } from '../lib/apiClient';
+import { chatStore } from '../lib/ChatStore';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
 type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
@@ -53,7 +54,6 @@ export default function AppShell() {
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
   
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
 
   const handleSaveProfile = async (newProfile: Profile) => {
     try {
@@ -79,7 +79,7 @@ export default function AppShell() {
 
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
-    if (userProfile && setProfile && setMessages) {
+    if (userProfile && setProfile) {
       setProfile((prev: any) => ({
         ...prev,
         extractedSummary: userProfile.experience || userProfile.intangibles || prev.extractedSummary,
@@ -98,14 +98,14 @@ export default function AppShell() {
         readinessScore: 85
       }));
       
-      setMessages([
+      chatStore.setState({ messages: [
         {
           id: `welcome-${Date.now()}`,
           sender: 'coach',
           text: `Hello! I've successfully extracted your profile from the uploaded resume. I see your target is ${userProfile.nextRole || 'the next level in your career'}.\n\nTo help position you perfectly, tell me about the most complex technical bottleneck you resolved recently. Don't worry about formatting; just explain it to me as you would to a colleague.`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
-      ]);
+      ]});
     }
     setShowOnboarding(false);
   };
@@ -124,7 +124,7 @@ export default function AppShell() {
     if (handleLogout) {
       await handleLogout();
       setProfile(INITIAL_PROFILE);
-      setMessages(INITIAL_MESSAGES);
+      chatStore.reset();
     }
   };
 
@@ -241,8 +241,6 @@ export default function AppShell() {
       {/* 2. CENTER COLUMN: Chat Interface */}
       <ChatInterface 
         workflowThreadId={workflowThreadId || null}
-        messages={messages}
-        setMessages={setMessages}
         onProfileUpdate={handleProfileUpdate}
       />
 
