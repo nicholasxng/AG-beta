@@ -6,8 +6,8 @@ import logger from "../lib/logger";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
-  primary: "gemini-2.5-pro",
-  fallback: "gemini-3-flash-preview",
+  primary: "gemini-2.5-flash",
+  fallback: "gemini-2.5-pro",
 };
 
 export interface UserProfile {
@@ -139,7 +139,7 @@ export function createOnboardingWorkflow() {
       "dummy-key",
   });
 
-  const llm = primaryLlm.withFallbacks([fallbackLlm]);
+  const llm = primaryLlm.withFallbacks({ fallbacks: [fallbackLlm] });
 
   const ingestResumeNode = async (
     state: typeof OnboardingStateAnnotation.State
@@ -156,7 +156,9 @@ export function createOnboardingWorkflow() {
       resumeLength: state.resumeText.length,
     });
 
-    const structuredLlm = llm.withStructuredOutput(profileSchema);
+    const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
+    const structuredFallbackLlm = fallbackLlm.withStructuredOutput(profileSchema);
+    const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
 
     const prompt = `You are an expert technical recruiter and account partner.
 Extract a comprehensive professional profile from the following resume text.
@@ -265,14 +267,15 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
 
       const newContent = response.content?.toString() ?? "";
 
-      // AGY-27 / FR-013: Suppress repetition — do not emit duplicate messages
+      // AGY-27 / FR-013: Prevent LLM hangs by returning a system fallback message
       if (detectRepetition(messages, newContent)) {
-        logger.warn("meetAndGreetNode: repetition detected — suppressing duplicate response", {
+        logger.warn("meetAndGreetNode: repetition detected — returning fallback message", {
           preview: newContent.substring(0, 100),
         });
-        // Return {} — no state change. The graph will re-interrupt before the next run,
-        // giving the user another opportunity to provide a different prompt.
-        return {};
+        return {
+          messages: [{ role: "assistant", content: "I'm sorry, I'm having trouble understanding. Could you rephrase your last point?" }],
+          interviewComplete: false,
+        };
       }
 
       // Exit condition (SC-004 / FR-008):

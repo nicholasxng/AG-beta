@@ -1,0 +1,208 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Plus, Mic, Phone, RotateCcw } from 'lucide-react';
+import { SuggestionChip } from './chat/SuggestionChip';
+import { LoadingAnimation } from './LoadingAnimation';
+import { Message } from '../types';
+
+interface ChatInterfaceProps {
+  workflowThreadId: string | null;
+  messages: Message[];
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  onProfileUpdate: (profile: any) => void;
+}
+
+export function ChatInterface({ 
+  workflowThreadId, 
+  messages, 
+  setMessages,
+  onProfileUpdate
+}: ChatInterfaceProps) {
+  const [inputText, setInputText] = useState("");
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll to bottom when messages update
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isStreaming]);
+
+  const handleSend = async (textToSend?: string) => {
+    const text = textToSend || inputText;
+    if (!text.trim() || !workflowThreadId || isStreaming) return;
+
+    if (!textToSend) setInputText("");
+
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const newUserMessage: Message = {
+      id: `m-${Date.now()}`,
+      sender: 'user',
+      text: text,
+      timestamp: timeStr
+    };
+
+    setMessages(prev => [...prev, newUserMessage]);
+    setStreamError(null);
+    setIsStreaming(true);
+
+    try {
+      // 1. Post the message to the thread
+      const postRes = await fetch(`/api/onboarding/message/${workflowThreadId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+
+      if (!postRes.ok) {
+        throw new Error("Failed to send message to graph");
+      }
+
+      // 2. Start SSE stream
+      startStream();
+
+    } catch (err: any) {
+      console.error(err);
+      setIsStreaming(false);
+      setStreamError("Failed to connect to the agent.");
+    }
+  };
+
+  const startStream = () => {
+    if (!workflowThreadId) return;
+
+    setIsStreaming(true);
+    setStreamError(null);
+
+    const eventSource = new EventSource(`/api/onboarding/stream/${workflowThreadId}`);
+    
+    // Add an empty assistant message to accumulate chunks
+    const aiMessageId = `m-ai-${Date.now()}`;
+    setMessages(prev => [...prev, {
+      id: aiMessageId,
+      sender: 'coach',
+      text: '',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }]);
+
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "chunk") {
+          setMessages(prev => prev.map(msg => 
+            msg.id === aiMessageId 
+              ? { ...msg, text: msg.text + data.text } 
+              : msg
+          ));
+        } else if (data.type === "done") {
+          eventSource.close();
+          setIsStreaming(false);
+          if (data.result && data.result.profile) {
+             onProfileUpdate(data.result.profile);
+          }
+        } else if (data.type === "error") {
+          eventSource.close();
+          setIsStreaming(false);
+          setStreamError(data.error || "Stream disconnected unexpectedly.");
+        }
+      } catch (err) {
+        console.error("Error parsing stream chunk:", err);
+      }
+    };
+
+    eventSource.onerror = () => {
+      eventSource.close();
+      setIsStreaming(false);
+      setStreamError("Connection to the stream was lost.");
+    };
+  };
+
+  return (
+    <div className="flex-1 flex flex-col bg-white border-r border-gray-200 min-w-[300px] h-full relative">
+      
+      {/* Chat Feed */}
+      <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
+        <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800">
+          {messages.map((msg, index) => (
+            <div key={msg.id || index} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+              {msg.sender === 'coach' && (
+                <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
+                  <span className="text-white text-[11px] font-bold">J</span>
+                </div>
+              )}
+              <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
+                {msg.sender === 'user' ? (
+                  <p>{msg.text}</p>
+                ) : (
+                  <p className="whitespace-pre-wrap text-gray-800">
+                    {msg.text || (isStreaming && index === messages.length - 1 ? <LoadingAnimation size="sm" /> : "")}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+          
+          {streamError && (
+             <div className="flex flex-col items-start gap-2 py-4">
+                <div className="text-sm text-red-500 bg-red-50 px-4 py-3 rounded-xl">
+                  {streamError}
+                </div>
+                {/* AGY-38: Chat Stream Recovery UI */}
+                <button 
+                  onClick={() => startStream()} 
+                  className="flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded transition-colors"
+                >
+                  <RotateCcw size={14} /> Retry connection
+                </button>
+             </div>
+          )}
+          <div ref={chatEndRef} />
+        </div>
+      </div>
+
+      {/* Input Area (Pinned to bottom) */}
+      <div className="p-6 bg-gradient-to-t from-white via-white to-transparent sticky bottom-0">
+        <div className="max-w-[600px] mx-auto">
+          {/* Suggestion Chips */}
+          <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
+            <SuggestionChip label="Search for roles" />
+            <SuggestionChip label="Featured roles" />
+            <SuggestionChip label="Update preferences" />
+            <SuggestionChip label="Salary help" />
+            <SuggestionChip label="CV help" />
+            <SuggestionChip label="Coaching" />
+          </div>
+
+          {/* Input Box */}
+          <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 focus-within:shadow-md transition-all">
+            <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 transition-colors shrink-0">
+              <Plus size={20} />
+            </button>
+            <input 
+              type="text" 
+              placeholder="Ask Jack anything..." 
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSend();
+              }}
+              disabled={isStreaming}
+              className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-400 min-w-0 disabled:opacity-50"
+            />
+            <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0">
+              <Mic size={18} />
+            </button>
+            <button 
+              onClick={() => handleSend()}
+              disabled={isStreaming}
+              className="w-10 h-10 rounded-full bg-black hover:bg-gray-800 flex items-center justify-center text-white transition-colors shrink-0 shadow-sm disabled:opacity-50"
+            >
+              <Phone size={16} fill="white" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

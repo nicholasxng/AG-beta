@@ -46,26 +46,27 @@
       │
       └─► [x] AGY-14: LangGraph `meetAndGreet` Node [Claude Sonnet 4.6 (Thinking)]
             │
-            ├─► [ ] AGY-15: GET /stream API endpoint [Gemini 3.5 Flash]
-            ├─► [ ] AGY-16: POST /message API endpoint [Gemini 3.1 Pro]
-            ├─► [ ] AGY-26: LLM Model Fallback Routing [Claude Sonnet 4.6 (Thinking)]
-            └─► [ ] AGY-27: `detectRepetition` Loop Guard [Claude Sonnet 4.6 (Thinking)]
+            ├─► [x] AGY-15: GET /stream API endpoint [Gemini 3.5 Flash]
+            ├─► [x] AGY-16: POST /message API endpoint [Gemini 3.1 Pro]
+            ├─► [x] AGY-26: LLM Model Fallback Routing [Gemini 3.1 Pro (High)]
+            └─► [x] AGY-27: `detectRepetition` Loop Guard [Gemini 3.1 Pro (High)]
 
 [ Phase 3: Meet & Greet Frontend ] (Pending)
    (Depends on Backend APIs AGY-15 & AGY-16)
-   [ ] AGY-12: ChatInterface.tsx UI [Claude Sonnet 4.6 (Thinking)]
+   [x] AGY-12: ChatInterface.tsx UI [Gemini 3.1 Pro (High)]
       │
-      └─► [ ] AGY-38: Chat Stream Recovery UI [Gemini 3.1 Pro]
+      └─► [x] AGY-38: Chat Stream Recovery UI [Gemini 3.1 Pro (High)]
 
 [ Phase 5: Profile Editor Additions ] (Partially Complete)
    [x] AGY-32: Profile Editor Tab [Gemini 3.1 Pro]
    [x] AGY-33: Chat Session Lock Mechanism [Claude Sonnet 4.6 (Thinking)]
    [x] AGY-34: Save Logic & State Sync [Gemini 3.1 Pro]
    [x] AGY-57: SearchBriefMatrix UI [Gemini 3.5 Flash]
-   [ ] AGY-58: Vitest UI Unit Tests [Claude Sonnet 4.6 (Thinking)]
+   [ ] AGY-58: Vitest UI Unit Tests [Gemini 3.1 Pro (High)]
 
 [ Phase 6: Polish ] (Partially Complete)
    [x] AGY-41: LoadingAnimation async states [Gemini 3.5 Flash]
-   [ ] AGY-20: Isolate Ephemeral State from Global Context [Claude Sonnet 4.6 (Thinking)]
-   [ ] AGY-29: Final UX Polish & Design System Alignment [Gemini 3.5 Flash]
+   [ ] AGY-20: Isolate Ephemeral State from Global Context [Gemini 3.1 Pro (High)]
+   [ ] AGY-29: Final UX Polish & Design System Alignment [Gemini 3.1 Pro (High)]
+   [x] AGY-64: Enable strict TypeScript mode [Gemini 3.1 Pro (High)]
 ```

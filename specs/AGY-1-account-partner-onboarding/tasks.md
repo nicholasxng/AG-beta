@@ -37,6 +37,12 @@
 - [x] AGY-48 Create `src/components/LoginScreen.tsx` as a full-page component to replace the old login modal [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-49 Update `src/index.css` and `DESIGN.md` to implement the Azure Minimalist design system globally [Model: Gemini 3.5 Flash (High)]
 
+### Phase 1 Retrospective
+- **Design System Drift Prevention**: We migrated from a generic layout to the Azure Minimalist design system. Updating `index.css` and `DESIGN.md` globally early on prevented CSS drift as we scaled our components.
+- **Component Porting**: Porting over `OnboardingModal` and `LoadingAnimation` from the temp folder saved time, though it required careful refactoring to match the new global styles.
+- **Auth Routing Foundation**: Implementing the login resume detection (AGY-42) successfully established the foundational Auth-to-App routing boundary, ensuring that users without a resume are seamlessly forced into the onboarding flow before accessing the app.
+- **Mistake (Monolith Component)**: We initially retained `JackAndJillLayout.tsx` as a massive monolithic layout from the template. This caused early tech debt and render bottlenecks, which we later had to pay down in Phase 2 (AGY-59, AGY-60) by decomposing it into isolated components and `AppShell.tsx`. *Lesson*: Always decompose large layout shells into isolated view components immediately during the initial infrastructure phase.
+
 ---
 
 ## Phase 2: User Story 1 - Resume Upload & Initial Profile Generation (Priority: P1) 🎯 MVP
@@ -102,21 +108,23 @@
 
 ### Implementation for User Story 2
 
-- [ ] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-12 [P] [US2] Create frontend `ChatInterface.tsx` component in `src/components/ChatInterface.tsx` to connect to SSE stream [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-63 [P] [US2] Add Vitest unit tests for the `meetAndGreet` LangGraph node in `src/agents/onboardingWorkflow.test.ts` [Model: Claude Sonnet 4.6 (Thinking)]
 - [x] AGY-14 [US2] Implement LangGraph Node `meetAndGreet` in `src/agents/onboardingWorkflow.ts` for dynamic chat and state correction [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-15 [US2] Connect `GET /api/onboarding/stream/:threadId` to stream the `meetAndGreet` tokens [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-16 [US2] Connect `POST /api/onboarding/message/:threadId` to resume the graph via `interruptBefore` or `interruptAfter` [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-21 [P] Clear out legacy mock data from `mockData.ts` and verify UI wiring to live data [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-24 Implement application-level structured logging (e.g., Winston) to track AI data flows and capture malformed/invalid responses [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-26 Implement native LangChain LLM model fallback routing [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-26 Implement native LangChain LLM model fallback routing [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-28 Configure primary and fallback models in application code [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
 
-### Phase 3 Retrospective (In Progress)
+### Phase 3 Retrospective
 - **AGY-14 (Meet & Greet Node)**: We implemented the multi-turn self-loop via a conditional edge. The tests were failing initially because `detectRepetition` expects LangChain's `_getType()` or `role` fields to exist. `MemorySaver` strips custom functions during JSON serialization. To fix this, we ensured our test mocks include explicit `role: "assistant"` fields, which survive serialization and allow our loop guard to function correctly.
+- **AGY-26 & AGY-27 (LLM Fallbacks & Loop Guards)**: Implemented native LangChain `withFallbacks` routing to handle primary model timeouts or structural errors, gracefully falling back to a secondary model. Coupled with the `detectRepetition` guard, we ensured that the agent breaks out of infinite loops and explicitly informs the user rather than hanging silently.
+- **AGY-12 & AGY-38 (ChatInterface Refactor)**: Decomposed the monolith `AppShell.tsx` and moved all SSE state into a dedicated `ChatInterface.tsx` component. Implemented robust auto-recovery and retry logic for the SSE stream, surfacing network errors cleanly via toasts and retry buttons, making the Meet & Greet flow highly resilient to connection drops.
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -148,7 +156,7 @@
 - [x] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Claude Sonnet 4.6 (Thinking)]
 - [x] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Claude Sonnet 4.6 (Thinking)]
+- [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Gemini 3.1 Pro (High)]
 
 ### Phase 5 Retrospective (In Progress)
 - **AGY-34 (Profile Editor Save Logic & State Sync)**: Data mismatch discovered during implementation. The UI `Profile` model (rich display) and AI `UserProfile` (LangGraph flat strings) were out of sync. Rather than mutating both models to match, we adopted "Separated Models with Mapping" (Option B). The frontend validates against `zod`, saves `Profile` to Firestore via `setDoc`, and triggers a new Express endpoint `POST /api/onboarding/profile-sync/:threadId` which flattens the profile into `UserProfile` and pushes it strictly into LangGraph's checkpointer using `workflow.updateState`. All unit tests remain green.
@@ -161,7 +169,8 @@
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Claude Sonnet 4.6 (Thinking)]
-- [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Gemini 3.5 Flash (High)]
+- [ ] AGY-20 Ensure all ephemeral state (SSE stream buffers) is strictly outside global React Context [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-29 Conduct final UX Polish & Design System Alignment pass across all components [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-41 [P] Systematically wire LoadingAnimation across all async states (upload processing, stream buffering, profile save) [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-64 [P] Enable strict mode in tsconfig.json and fix resulting type errors [Model: Gemini 3.1 Pro (High)]
 
