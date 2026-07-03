@@ -171,20 +171,38 @@ router.post("/upload", upload.single("resume"), async (req, res) => {
   }
 });
 
-// AGY-6: SSE streaming endpoint
+// AGY-6 & AGY-15: SSE streaming endpoint for meetAndGreet tokens
 router.get("/stream/:threadId", async (req, res) => {
   const { threadId } = req.params;
 
   logger.info(`[SSE] Starting Stream request`, { threadId });
   withSSE(res, async (onChunk) => {
-    // TODO: AGY-15 wire to meetAndGreet node to emit tokens
-    onChunk("Connecting to workflow...");
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return { status: "connected" };
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: threadId } };
+    
+    // AGY-15: Resume the graph from the interruption point.
+    // passing `null` resumes execution. streamEvents intercepts the LLM tokens.
+    const stream = await workflow.streamEvents(null, { ...config, version: "v2" });
+    
+    for await (const event of stream) {
+      if (event.event === "on_chat_model_stream") {
+        const chunkText = event.data.chunk?.content;
+        if (typeof chunkText === "string" && chunkText.length > 0) {
+          onChunk(chunkText);
+        }
+      }
+    }
+    
+    // Fetch the final state after the graph pauses again (or finishes)
+    const finalState = await workflow.getState(config);
+    return { 
+      status: finalState.values?.profile?.status || "VERIFYING",
+      profile: finalState.values?.profile || null
+    };
   });
 });
 
-// AGY-13: Resume LangGraph thread with user message
+// AGY-13 & AGY-16: Resume LangGraph thread with user message
 router.post("/message/:threadId", async (req, res) => {
   const { threadId } = req.params;
   const { message } = req.body;
@@ -200,7 +218,15 @@ router.post("/message/:threadId", async (req, res) => {
   });
 
   try {
-    // TODO: execute graph resume with user message
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: threadId } };
+    
+    // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
+    // The client will subsequently hit GET /stream to resume the graph and fetch the response.
+    await workflow.updateState(config, {
+      messages: [{ role: "user", content: message }]
+    });
+
     res.json({ success: true, threadId });
   } catch (error: any) {
     logger.error("[Message] Failed to resume thread", {

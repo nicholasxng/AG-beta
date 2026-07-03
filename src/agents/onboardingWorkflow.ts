@@ -156,7 +156,10 @@ export function createOnboardingWorkflow() {
       resumeLength: state.resumeText.length,
     });
 
-    const structuredLlm = llm.withStructuredOutput(profileSchema);
+    // AGY-28: Model Configuration
+    const structuredPrimary = primaryLlm.withStructuredOutput(profileSchema);
+    const structuredFallback = fallbackLlm.withStructuredOutput(profileSchema);
+    const structuredLlm = structuredPrimary.withFallbacks([structuredFallback]);
 
     const prompt = `You are an expert technical recruiter and account partner.
 Extract a comprehensive professional profile from the following resume text.

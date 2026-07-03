@@ -18,8 +18,8 @@ vi.mock('../agents/onboardingWorkflow', () => ({
 // Mock the raw GoogleGenAI client (used by extractResumeWithGemini)
 vi.mock('@google/genai', () => {
   return {
-    GoogleGenAI: function() {
-      this.models = {
+    GoogleGenAI: class {
+      models = {
         generateContent: vi.fn().mockResolvedValue({
           candidates: [{
             content: {

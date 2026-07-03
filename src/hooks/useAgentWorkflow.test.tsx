@@ -21,7 +21,8 @@ vi.mock('firebase/firestore', () => ({
   serverTimestamp: vi.fn(),
 }));
 
-const mockUser = { uid: 'test-user' };
+import { User } from 'firebase/auth';
+const mockUser = { uid: 'test-user' } as unknown as User;
 
 function TestComponent() {
   const { 
