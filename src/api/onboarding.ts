@@ -263,6 +263,7 @@ router.post("/profile-sync/:threadId", async (req, res) => {
       : "";
 
     const mappedUserProfile = {
+      name: profile.name || "",
       experience: experienceString,
       skills: profile.skills || [],
       intangibles: profile.intangibles || "",

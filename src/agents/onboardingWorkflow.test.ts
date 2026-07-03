@@ -621,6 +621,7 @@ describe("finalizeProfile node", () => {
   it("returns COMPLETE status and synthesizes summary message after a full interview", async () => {
     // ingestResume: full profile with all 5 dimensions populated
     mockStructuredInvoke.mockResolvedValueOnce({
+      name: "Mock Name",
       experience: "Staff Engineer at Acme 2020–2024",
       skills: ["TypeScript", "System Design"],
       intangibles: "Thoughtful and collaborative",

@@ -156,10 +156,19 @@
 - [x] AGY-33 [US4] Implement Chat Session Lock Mechanism for Profile Editor [Model: Claude Sonnet 4.6 (Thinking)]
 - [x] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
-- [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-65 [US4] Extract candidate name from Resume to UserProfile and render in ProfileView [Model: Gemini 3.1 Pro (High)]
+- [x] AGY-58: Vitest UI Unit Tests
+  - **Goal**: Write tests for UI components (`LoginScreen`, `OnboardingModal`, `ChatInterface`, `ProfileEditor`).
+  - **Dependencies**: None.
+  - **Model Prompt**: "Write UI unit tests for LoginScreen, OnboardingModal, ChatInterface, and ProfileEditor."
 
-### Phase 5 Retrospective (In Progress)
+- [x] AGY-65: Extract candidate name and render in ProfileView
+  - **Goal**: Parse name from resume and display in ProfileView as the primary source of truth instead of Google Auth name.
+  - **Dependencies**: None.
+  - **Model Prompt**: "Update the Zod schema and workflow to extract candidate name and render it in ProfileView."
+
+### Phase 5 Retrospective
+* **AGY-58**: Vitest unit testing UI components was straightforward but uncovered an issue where the `SearchBriefMatrix` nested within `ProfileEditor` caused a duplicate text match (`Editor Locked`). Solved by utilizing more precise queries (`getByRole('heading')`). We also had to mock `EventSource` for testing `ChatInterface`.
+* **AGY-65**: The workflow test required `name` to be populated in order to return `COMPLETE`. This was an expected outcome of tightening the completeness requirements. Updated `onboardingWorkflow.test.ts` to provide a mock name in order to successfully test `finalizeProfile` transitions.
 - **AGY-34 (Profile Editor Save Logic & State Sync)**: Data mismatch discovered during implementation. The UI `Profile` model (rich display) and AI `UserProfile` (LangGraph flat strings) were out of sync. Rather than mutating both models to match, we adopted "Separated Models with Mapping" (Option B). The frontend validates against `zod`, saves `Profile` to Firestore via `setDoc`, and triggers a new Express endpoint `POST /api/onboarding/profile-sync/:threadId` which flattens the profile into `UserProfile` and pushes it strictly into LangGraph's checkpointer using `workflow.updateState`. All unit tests remain green.
 
 **Checkpoint**: All user stories should now be independently functional

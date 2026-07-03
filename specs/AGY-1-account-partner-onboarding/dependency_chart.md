@@ -53,17 +53,17 @@
       │
       └─► [x] AGY-38: Chat Stream Recovery UI [Gemini 3.1 Pro (High)]
 
-========================================================================
-                          ▼ WE ARE HERE ▼
-========================================================================
-
-[ Phase 5: Profile Editor Additions ] (Partially Complete)
+[ Phase 5: Profile Editor Additions ] (Completed)
    [x] AGY-32: Profile Editor Tab [Gemini 3.1 Pro]
    [x] AGY-33: Chat Session Lock Mechanism [Claude Sonnet 4.6 (Thinking)]
    [x] AGY-34: Save Logic & State Sync [Gemini 3.1 Pro]
    [x] AGY-57: SearchBriefMatrix UI [Gemini 3.5 Flash]
-   [ ] AGY-58: Vitest UI Unit Tests [Gemini 3.1 Pro (High)]
-   [ ] AGY-65: Extract candidate name and render in ProfileView [Gemini 3.1 Pro (High)]
+   [x] AGY-58: Vitest UI Unit Tests [Gemini 3.1 Pro (High)]
+   [x] AGY-65: Extract candidate name and render in ProfileView [Gemini 3.1 Pro (High)]
+
+========================================================================
+                          ▼ WE ARE HERE ▼
+========================================================================
 
 [ Phase 6: Polish ] (Partially Complete)
    [x] AGY-41: LoadingAnimation async states [Gemini 3.5 Flash]

@@ -53,11 +53,11 @@ export function ProfileView({ profile, user, onSaveProfile, isChatActive }: Prof
           <div className="bg-white border border-gray-200 rounded-xl p-6 mb-10 shadow-sm relative overflow-hidden">
             <div className="flex justify-between items-start mb-12">
               <div>
-                <h1 className="text-[22px] font-semibold text-gray-900 mb-1">{user?.displayName || 'User Profile'}</h1>
+                <h1 className="text-[22px] font-semibold text-gray-900 mb-1">{profile.name || user?.displayName || 'User Profile'}</h1>
                 <p className="text-[16px] text-gray-500">{profile.experience?.[0]?.role || 'Unknown Role'}</p>
               </div>
               <div className="w-16 h-16 rounded-full bg-gray-300 overflow-hidden shadow-inner flex items-center justify-center text-xl font-bold text-gray-500">
-                 {user?.photoURL ? <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" /> : user?.displayName?.charAt(0) || 'U'}
+                 {user?.photoURL ? <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" /> : (profile.name || user?.displayName || 'U').charAt(0).toUpperCase()}
               </div>
             </div>
             <div className="flex items-center gap-2 text-[13px] text-gray-500 mt-8">
@@ -87,7 +87,7 @@ export function ProfileView({ profile, user, onSaveProfile, isChatActive }: Prof
 
             <section>
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-[15px] font-semibold text-gray-900">Where {user?.displayName || 'you have'} worked</h3>
+                <h3 className="text-[15px] font-semibold text-gray-900">Where {profile.name || user?.displayName || 'you have'} worked</h3>
                 <button className="text-[13px] text-gray-500 hover:text-gray-900 underline decoration-gray-300 underline-offset-4">See all experiences</button>
               </div>
               <div className="flex gap-4 overflow-x-auto pb-2">

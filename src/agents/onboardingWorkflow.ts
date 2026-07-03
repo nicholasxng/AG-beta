@@ -12,6 +12,7 @@ export const MODEL_CONFIG = {
 
 export interface UserProfile {
   id?: string;
+  name?: string;
   experience?: string;
   skills?: string[];
   intangibles?: string;
@@ -22,6 +23,7 @@ export interface UserProfile {
 
 // AGY-30: Explicit empty profile sentinel for fallback cases (FR-003.1)
 export const EMPTY_PROFILE: UserProfile = {
+  name: "",
   experience: "",
   skills: [],
   intangibles: "",
@@ -55,6 +57,10 @@ export const OnboardingStateAnnotation = Annotation.Root({
 
 // AGY-30: Zod schema for validating Gemini structured output shape
 const profileSchema = z.object({
+  name: z
+    .string()
+    .default("")
+    .describe("Extracted candidate name from the resume."),
   experience: z
     .string()
     .default("")
@@ -90,6 +96,7 @@ const profileSchema = z.object({
  */
 export function isProfileComplete(profile: UserProfile): boolean {
   return !!(
+    profile.name?.trim() &&
     profile.experience?.trim() &&
     (profile.skills?.length ?? 0) > 0 &&
     profile.intangibles?.trim() &&
@@ -177,6 +184,7 @@ ${state.resumeText}
 
       // AGY-30: Validate and normalize Gemini response — guard against nullish fields
       const safeExtracted = profileSchema.parse({
+        name: rawExtracted?.name ?? "",
         experience: rawExtracted?.experience ?? "",
         skills: Array.isArray(rawExtracted?.skills) ? rawExtracted.skills : [],
         intangibles: rawExtracted?.intangibles ?? "",
@@ -237,6 +245,7 @@ ${state.resumeText}
 
     // Build a concise profile snapshot for the system prompt context
     const profileSummary = [
+      `Name: ${profile.name?.trim() || "(not yet gathered)"}`,
       `Experience: ${profile.experience?.trim() || "(not yet gathered)"}`,
       `Skills: ${profile.skills?.join(", ") || "(not yet gathered)"}`,
       `Intangibles: ${profile.intangibles?.trim() || "(not yet gathered)"}`,
