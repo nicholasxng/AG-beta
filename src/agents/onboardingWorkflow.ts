@@ -6,8 +6,8 @@ import logger from "../lib/logger";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
-  primary: "gemini-2.5-flash",
-  fallback: "gemini-2.5-pro",
+  primary: "gemini-2.5-pro",
+  fallback: "gemini-3-flash-preview",
 };
 
 export interface UserProfile {
@@ -121,7 +121,7 @@ export function detectRepetition(
 }
 
 export function createOnboardingWorkflow() {
-  const llm = new ChatGoogleGenerativeAI({
+  const primaryLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.primary,
     temperature: 0,
     apiKey:
@@ -129,6 +129,17 @@ export function createOnboardingWorkflow() {
       process.env.GOOGLE_API_KEY ||
       "dummy-key",
   });
+
+  const fallbackLlm = new ChatGoogleGenerativeAI({
+    model: MODEL_CONFIG.fallback,
+    temperature: 0,
+    apiKey:
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      "dummy-key",
+  });
+
+  const llm = primaryLlm.withFallbacks([fallbackLlm]);
 
   const ingestResumeNode = async (
     state: typeof OnboardingStateAnnotation.State

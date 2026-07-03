@@ -46,6 +46,9 @@ vi.mock("@langchain/google-genai", () => {
   MockChatGoogleGenerativeAI.prototype.withStructuredOutput = function () {
     return { invoke: mockStructuredInvoke };
   };
+  MockChatGoogleGenerativeAI.prototype.withFallbacks = function () {
+    return this;
+  };
   MockChatGoogleGenerativeAI.prototype.invoke = globalMockInvoke;
   return {
     ChatGoogleGenerativeAI: MockChatGoogleGenerativeAI,
