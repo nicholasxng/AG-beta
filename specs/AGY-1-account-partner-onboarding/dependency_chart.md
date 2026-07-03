@@ -63,6 +63,7 @@
    [x] AGY-34: Save Logic & State Sync [Gemini 3.1 Pro]
    [x] AGY-57: SearchBriefMatrix UI [Gemini 3.5 Flash]
    [ ] AGY-58: Vitest UI Unit Tests [Gemini 3.1 Pro (High)]
+   [ ] AGY-65: Extract candidate name and render in ProfileView [Gemini 3.1 Pro (High)]
 
 [ Phase 6: Polish ] (Partially Complete)
    [x] AGY-41: LoadingAnimation async states [Gemini 3.5 Flash]

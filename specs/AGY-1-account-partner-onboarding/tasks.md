@@ -157,6 +157,7 @@
 - [x] AGY-34 [US4] Implement Profile Editor Save Logic & State Sync [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-57 [US4] Implement SearchBriefMatrix.tsx and AddSignalModal.tsx components for Profile Editor [Model: Gemini 3.5 Flash (High)]
 - [ ] AGY-58 [US4] Add Vitest unit tests for frontend UI components (LoginScreen, OnboardingModal, ChatInterface, Profile Editor) [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-65 [US4] Extract candidate name from Resume to UserProfile and render in ProfileView [Model: Gemini 3.1 Pro (High)]
 
 ### Phase 5 Retrospective (In Progress)
 - **AGY-34 (Profile Editor Save Logic & State Sync)**: Data mismatch discovered during implementation. The UI `Profile` model (rich display) and AI `UserProfile` (LangGraph flat strings) were out of sync. Rather than mutating both models to match, we adopted "Separated Models with Mapping" (Option B). The frontend validates against `zod`, saves `Profile` to Firestore via `setDoc`, and triggers a new Express endpoint `POST /api/onboarding/profile-sync/:threadId` which flattens the profile into `UserProfile` and pushes it strictly into LangGraph's checkpointer using `workflow.updateState`. All unit tests remain green.
