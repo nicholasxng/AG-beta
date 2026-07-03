@@ -24,6 +24,13 @@ export function ChatInterface({
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
 
+  // Trigger the AI's first greeting if the conversation is empty
+  useEffect(() => {
+    if (workflowThreadId && messages.length === 0 && !isStreaming) {
+      startStream();
+    }
+  }, [workflowThreadId, messages.length, isStreaming]);
+
   const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputText;
     if (!text.trim() || !workflowThreadId || isStreaming) return;
@@ -98,12 +105,10 @@ export function ChatInterface({
           }));
         } else if (data.type === "done") {
           eventSource.close();
-          setIsStreaming(false);
           if (data.result && data.result.profile) {
              onProfileUpdate(data.result.profile);
           }
-          eventSource.close();
-          chatStore.setState({ isStreaming: false, streamError: data.error || "Stream disconnected unexpectedly." });
+          chatStore.setState({ isStreaming: false, streamError: data.error || null });
         }
       } catch (err) {
         console.error("Error parsing stream chunk:", err);

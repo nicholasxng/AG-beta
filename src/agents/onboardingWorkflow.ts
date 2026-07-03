@@ -127,6 +127,9 @@ export function detectRepetition(
   return lastContent !== "" && lastContent === newContent.trim();
 }
 
+// Use a module-level checkpointer so thread state persists across API requests
+const checkpointer = new MemorySaver();
+
 export function createOnboardingWorkflow() {
   const primaryLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.primary,
@@ -269,10 +272,14 @@ Guidelines:
 Output ONLY your message to the user. No preamble, no meta-commentary.`;
 
     try {
-      const response = await llm.invoke([
-        { role: "system", content: systemPrompt },
-        ...messages,
-      ]);
+      const inputMessages = messages.length > 0 
+        ? [{ role: "system", content: systemPrompt }, ...messages]
+        : [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: "Hi, I've just uploaded my resume. Please introduce yourself and let's get started!" }
+          ];
+
+      const response = await llm.invoke(inputMessages);
 
       const newContent = response.content?.toString() ?? "";
 
@@ -367,7 +374,6 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
     })
     .addEdge("finalizeProfile", "__end__");
 
-  const checkpointer = new MemorySaver();
   return workflow.compile({
     checkpointer,
     // interruptBefore fires before EVERY run of meetAndGreet, including

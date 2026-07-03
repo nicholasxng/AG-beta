@@ -82,6 +82,7 @@ export default function AppShell() {
     if (userProfile && setProfile) {
       setProfile((prev: any) => ({
         ...prev,
+        name: userProfile.name || prev.name,
         extractedSummary: userProfile.experience || userProfile.intangibles || prev.extractedSummary,
         skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
         experience: [
@@ -98,14 +99,8 @@ export default function AppShell() {
         readinessScore: 85
       }));
       
-      chatStore.setState({ messages: [
-        {
-          id: `welcome-${Date.now()}`,
-          sender: 'coach',
-          text: `Hello! I've successfully extracted your profile from the uploaded resume. I see your target is ${userProfile.nextRole || 'the next level in your career'}.\n\nTo help position you perfectly, tell me about the most complex technical bottleneck you resolved recently. Don't worry about formatting; just explain it to me as you would to a colleague.`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
-      ]});
+      // Clear the chat store so ChatInterface's useEffect triggers the true AI greeting
+      chatStore.setState({ messages: [] });
     }
     setShowOnboarding(false);
   };
@@ -125,6 +120,9 @@ export default function AppShell() {
       await handleLogout();
       setProfile(INITIAL_PROFILE);
       chatStore.reset();
+      if (workflowState?.clearWorkflowState) {
+        workflowState.clearWorkflowState();
+      }
     }
   };
 

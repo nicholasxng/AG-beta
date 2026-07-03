@@ -6,8 +6,10 @@ import { Profile } from '../types';
 describe('ProfileEditor', () => {
   const mockProfile: Profile = {
     name: 'Test Name',
-    experience: 'Test Experience',
+    experience: [{ id: '1', role: 'Test Experience', company: 'Test Company', period: '2020-2021' }],
     skills: ['React'],
+    extractedSummary: 'Test summary',
+    readinessScore: 80,
     status: 'COMPLETE'
   };
 
