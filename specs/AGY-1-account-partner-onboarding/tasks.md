@@ -205,4 +205,4 @@
 - [ ] AGY-69 [US5] Implement `POST /api/onboarding/replace-resume` endpoint to upload the new file, inject the visible system chat prompt, and trigger the `updateResume` node. [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-70 [US5] Update `ProfileEditor.tsx` UI to include an "Upload New Resume" button and wire it to the `/replace-resume` endpoint with loading states. [Model: Gemini 3.1 Pro (High)]
 - [ ] AGY-71 [US5] Write Supertest API tests verifying the `/replace-resume` endpoint boundary contract. [Model: Gemini 3.1 Pro (High)]
-- [ ] AGY-72 [US5] Write Playwright E2E tests for the Resume Replacement UI flow, using e2e/fixtures/test_resume_update_version.pdf to verify two specific changes are merged, and chat is acknowledged. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-72 [US5] Write Playwright E2E tests for the Resume Replacement UI flow. MUST use "Option A" (True Journey): Perform initial upload with test-resume.pdf first, then test replacement flow using test_resume_update_version.pdf to verify specific changes merge successfully. [Model: Gemini 3.1 Pro (High)]
