@@ -138,9 +138,9 @@ export function ChatInterface({
                 {msg.sender === 'user' ? (
                   <p>{msg.text}</p>
                 ) : (
-                  <p className="whitespace-pre-wrap text-gray-800">
+                  <div className="whitespace-pre-wrap text-gray-800">
                     {msg.text || (isStreaming && index === messages.length - 1 ? <LoadingAnimation size="sm" /> : "")}
-                  </p>
+                  </div>
                 )}
               </div>
             </div>
