@@ -18,3 +18,14 @@
    ```bash
    npx playwright test e2e/meet-and-greet.spec.ts --project=chromium
    ```
+
+## Validating Phase 7 (Resume Storage & Replacement)
+
+1. **Verify Resume Upload to Storage**:
+   Upload a new resume through the Profile Editor's "Upload New Resume" flow. Check the Firebase Storage bucket (via the Firebase console) to ensure the `.pdf` or `.docx` file is saved under `/resumes/{userId}/`.
+
+2. **Verify Smart Merge**:
+   After processing the new resume, inspect the updated User Profile JSON in the Profile Editor. Confirm that the new experience data was successfully merged and that the `resumeStorageUrl` field points to the uploaded file.
+
+3. **Verify Chat Acknowledgment**:
+   Return to the Partner View (chat interface). Verify that the Account Partner has automatically sent a message acknowledging the updated resume and summarizing the changes.

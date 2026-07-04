@@ -94,6 +94,22 @@ Users need the ability to view and manually edit their profile at any time to sa
 5. **Given** the user is viewing the Search Brief section of their profile, **When** they want to refine their preferences, **Then** the UI provides a structured matrix categorized by (Location, Compensation, Company Culture, Role). Each category has rows for fit levels (Excellent Fit, Good Fit, Borderline, Not a Fit). Each row displays existing signals as text pills and includes a "+ Add signal" button.
 6. **Given** the user clicks "+ Add signal" for a specific fit level, **When** the modal opens, **Then** they are presented with a text area to "Describe a signal that indicates this fit level..." and an example, allowing them to explicitly define criteria.
 
+---
+
+### User Story 5 - Resume Replacement & Profile Update (Priority: P2)
+
+Users need the ability to update their baseline professional background by uploading a new resume, ensuring their profile reflects their most current experience.
+
+**Why this priority**: Users frequently update their resumes; locking them into their initial upload would degrade the agent's usefulness over time.
+
+**Independent Test**: Can be fully tested by uploading a new resume for an existing user, verifying the old file is overwritten in Firebase Storage, checking that the Profile Canvas updates, and confirming the Account Partner sends a chat message summarizing the changes.
+
+**Acceptance Scenarios**:
+
+1. **Given** the user has an existing profile, **When** they trigger the "Upload New Resume" action in the Profile Editor, **Then** they are prompted to upload a `.pdf` or `.docx` file.
+2. **Given** a new resume is uploaded, **When** it is processed, **Then** the raw file replaces the existing one in Firebase Storage (no version control), and the Gemini API extracts the new data.
+3. **Given** the new data is extracted, **When** the profile is updated, **Then** the Account Partner sends a new chat message in the existing thread acknowledging the upload and summarizing what has changed compared to the previous profile.
+
 ### Edge Cases
 
 - What happens when a user uploads an invalid file type or a corrupted document?
@@ -135,6 +151,12 @@ Users need the ability to view and manually edit their profile at any time to sa
 - **FR-020**: For AGY-1, only the ProfileView and PartnerView MUST carry real, tested functionality. InboxView, JobsView, and DocumentsView MUST be navigable from the main layout but MUST render a "Coming Soon" placeholder state with no backend integration.
 - **FR-020.1**: ProfileView MUST contain both a read-only "profile canvas" summary display and the "Profile Editor" tab as distinct sub-views within the same top-level view.
 - **FR-020.2**: After component decomposition, JackAndJillLayout.tsx MUST be renamed to AppShell.tsx and reduced to a thin layout shell responsible only for sidebar navigation, view routing, and the split-panel structure. All view content and reusable subcomponents MUST reside in their own files.
+- **FR-021**: System MUST provide an "Upload New Resume" action within the Profile Editor interface.
+- **FR-022**: System MUST allow the user to upload a `.pdf` or `.docx` file to replace their existing resume (enforcing the same 10MB limit and validation as FR-002.1).
+- **FR-023**: System MUST overwrite the existing raw resume file in Firebase Storage (no versioning required).
+- **FR-024**: System MUST process the new resume via the Gemini multimodal API to extract updated professional information.
+- **FR-025**: System MUST update the existing User Profile with the newly extracted information using a smart merge that preserves manual edits or overrides previously made by the user in the Profile Editor.
+- **FR-026**: System MUST trigger the Account Partner to send a chat message in the active session acknowledging the new resume and explicitly summarizing the detected changes (e.g., "I see you've added your recent role at Acme Corp...").
 
 ### Key Entities
 
@@ -150,6 +172,7 @@ Users need the ability to view and manually edit their profile at any time to sa
 - **SC-002**: Resume extraction correctly populates the profile canvas and is available for user review within 15 seconds of upload.
 - **SC-003**: Users successfully modify incorrect profile data via natural language chat in at least 90% of correction attempts.
 - **SC-004**: The system successfully generates a comprehensive final summary containing all 5 required dimensions (experience, skills, intangibles, motivations, next role) at the conclusion of the chat.
+- **SC-005**: Users can successfully upload a replacement resume and receive an updated profile and chat acknowledgment within 20 seconds.
 
 ## Assumptions
 
