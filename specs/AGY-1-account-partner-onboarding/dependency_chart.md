@@ -67,6 +67,21 @@
    [x] AGY-29: Final UX Polish & Design System Alignment [Gemini 3.1 Pro (High)]
    [x] AGY-64: Enable strict TypeScript mode [Gemini 3.1 Pro (High)]
 
+[ Phase 7: Resume Storage & Replacement (US5) ] (Pending)
+   AGY-66: Firebase Storage Setup & Rules [Gemini 3.1 Pro (High)]
+      │
+      ├─► AGY-67: Update FTUE Upload to save to Storage [Gemini 3.1 Pro (High)]
+      │
+      └─► AGY-68: `updateResume` Node (Smart Merge) [Gemini 3.1 Pro (High)]
+             │
+             └─► AGY-69: POST /replace-resume API Endpoint [Gemini 3.1 Pro (High)]
+                    │
+                    ├─► AGY-70: ProfileEditor UI "Upload New Resume" [Gemini 3.1 Pro (High)]
+                    │      │
+                    │      └─► AGY-72: Playwright E2E Test [Gemini 3.1 Pro (High)]
+                    │
+                    └─► AGY-71: Supertest API Test [Gemini 3.1 Pro (High)]
+
 ========================================================================
                           ▼ PROJECT COMPLETE ▼
 ========================================================================

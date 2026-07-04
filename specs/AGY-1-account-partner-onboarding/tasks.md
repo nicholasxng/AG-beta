@@ -192,3 +192,17 @@
   - **Gemini 400 API Crash**: Starting a new chat with 0 messages caused the LangGraph `meetAndGreetNode` to send an empty `contents` array to the Gemini API (sending only the `systemInstruction`), resulting in a 400 Bad Request. **Fix**: Injected a hidden user kickoff message ("Hi, I've just uploaded my resume...") when the history is empty to satisfy the API payload constraints and generate an organic first greeting.
   - **Hardcoded Profile Name Bug**: The frontend `handleOnboardingComplete` was discarding the AI-extracted `name` field from the backend, forcing a fallback to the Google Auth name. **Fix**: Explicitly mapped `userProfile.name` into the local `Profile` state on complete.
   - **Hardcoded Mock Greeting Leak**: The UI was bypassing the LLM's first response with a hardcoded mock string. **Fix**: Removed the mock UI string and added a `useEffect` trigger to automatically hit the `/stream` endpoint on first load so the AI genuinely generates the first message contextually.
+
+## Phase 7: User Story 5 - Resume Storage & Replacement
+
+**Goal**: Store the raw resume securely in Firebase Storage and allow users to upload replacement resumes that trigger a "Smart Merge" of their existing profile, acknowledged by the AI in chat.
+
+### Implementation for User Story 5
+
+- [ ] AGY-66 [US5] Set up Firebase Storage initialization in `src/lib/firebase.ts` and deploy storage security rules allowing authenticated read/writes. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-67 [US5] Update `POST /api/onboarding/upload` to store the raw `.pdf/.docx` to Firebase Storage and pass the `resumeStorageUrl` into the LangGraph state. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-68 [US5] Create `updateResume` LangGraph node dedicated to performing the "Smart Merge" between an existing profile and new resume text. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-69 [US5] Implement `POST /api/onboarding/replace-resume` endpoint to upload the new file, inject the visible system chat prompt, and trigger the `updateResume` node. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-70 [US5] Update `ProfileEditor.tsx` UI to include an "Upload New Resume" button and wire it to the `/replace-resume` endpoint with loading states. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-71 [US5] Write Supertest API tests verifying the `/replace-resume` endpoint boundary contract. [Model: Gemini 3.1 Pro (High)]
+- [ ] AGY-72 [US5] Write Playwright E2E tests for the Resume Replacement UI flow, verifying the upload, merge, and chat acknowledgment. [Model: Gemini 3.1 Pro (High)]
