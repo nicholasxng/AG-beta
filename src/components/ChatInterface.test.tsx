@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatInterface } from './ChatInterface';
 import { chatStore } from '../lib/ChatStore';
@@ -41,7 +41,9 @@ describe('ChatInterface', () => {
     
     const input = screen.getByPlaceholderText(/Ask Jack anything/i) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Test message' } });
-    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    });
     
     expect(input.disabled).toBe(true);
     expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/message/thread-1', expect.any(Object));

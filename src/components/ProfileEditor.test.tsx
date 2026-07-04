@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ProfileEditor } from './ProfileEditor';
 import { Profile } from '../types';
@@ -38,7 +38,9 @@ describe('ProfileEditor', () => {
     
     // Click Save
     const saveButton = screen.getByRole('button', { name: /Save Changes/i });
-    fireEvent.click(saveButton);
+    await act(async () => {
+      fireEvent.click(saveButton);
+    });
     
     expect(onSaveMock).toHaveBeenCalledWith(updatedProfile);
   });
