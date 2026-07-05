@@ -57,7 +57,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     try {
       // 1. Upload to Firebase Storage (AGY-67 Option A)
       const userId = auth.currentUser?.uid || 'anonymous';
-      const storageRef = ref(storage, `resumes/${userId}/${Date.now()}-${file.name}`);
+      const storageRef = ref(storage, `resumes/${userId}/latest_resume`);
       await uploadBytes(storageRef, file);
       const resumeStorageUrl = await getDownloadURL(storageRef);
 

@@ -112,7 +112,7 @@ export function ChatInterface({
             let updatedMessages = prev.messages;
             if (data.result && data.result.lastAiMessage) {
               updatedMessages = updatedMessages.map(msg => 
-                msg.id === aiMessageId && !msg.text
+                msg.id === aiMessageId
                   ? { ...msg, text: data.result.lastAiMessage }
                   : msg
               );
@@ -204,14 +204,14 @@ export function ChatInterface({
             </button>
             <input 
               type="text" 
-              placeholder="Ask Atlas anything..." 
+              placeholder={isStreaming ? "Atlas is thinking..." : "Ask Atlas anything..."} 
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSend();
               }}
               disabled={isStreaming}
-              className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-400 min-w-0 disabled:opacity-50"
+              className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-500 min-w-0 disabled:opacity-60"
             />
             <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0">
               <Mic size={18} />

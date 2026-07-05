@@ -41,9 +41,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       }
 
       // 1. Upload to Firebase Storage
-      const timestamp = Date.now();
-      const safeFilename = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const storageRefPath = `resumes/${userId}/${timestamp}-${safeFilename}`;
+      const storageRefPath = `resumes/${userId}/latest_resume`;
       const fileRef = ref(storage, storageRefPath);
 
       await uploadBytes(fileRef, file);

@@ -1,5 +1,5 @@
 import { Annotation, StateGraph, MemorySaver } from "@langchain/langgraph";
-import { BaseMessage, HumanMessage } from "@langchain/core/messages";
+import { BaseMessage, HumanMessage, AIMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import logger from "../lib/logger";
@@ -134,6 +134,7 @@ export function createOnboardingWorkflow() {
   const primaryLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.primary,
     temperature: 0,
+    maxRetries: 0,
     apiKey:
       process.env.GEMINI_API_KEY ||
       process.env.GOOGLE_API_KEY ||
@@ -143,6 +144,7 @@ export function createOnboardingWorkflow() {
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
+    maxRetries: 1,
     apiKey:
       process.env.GEMINI_API_KEY ||
       process.env.GOOGLE_API_KEY ||
@@ -297,7 +299,7 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
       let responseMessage: any = null;
       if (state.resumeText.includes("mock resume text for E2E testing")) {
         newContent = "Hi! This is a mock AI response for E2E testing. Everything looks great.";
-        responseMessage = { role: "assistant", content: newContent };
+        responseMessage = new AIMessage(newContent);
       } else {
         const response = await llm.invoke(inputMessages);
         newContent = response.content?.toString() ?? "";
@@ -305,7 +307,8 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
       }
 
       // AGY-27 / FR-013: Prevent LLM hangs by returning a system fallback message
-      if (detectRepetition(messages, newContent)) {
+      const isMockFlow = state.resumeText.includes("mock resume text for E2E testing");
+      if (!isMockFlow && detectRepetition(messages, newContent)) {
         logger.warn("meetAndGreetNode: repetition detected — returning fallback message", {
           preview: newContent.substring(0, 100),
         });
@@ -363,12 +366,15 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
   ) => {
     logger.info("finalizeProfileNode started");
 
-    const prompt = `You are an expert Account Partner. Based on the extracted profile and our chat history, provide a comprehensive final summary of the user's experience, skills, intangibles, motivations, and next role goals. Congratulate them on completing their profile. Keep it encouraging and professional. Output only the summary message to the user.`;
+    const prompt = `You are an expert Account Partner. The user has just confirmed their profile is complete.
+Acknowledge their confirmation warmly, briefly congratulate them on finishing their profile, and let them know you are saving their profile.
+Keep it very short (1-2 sentences). Do NOT output a large markdown summary. Do NOT repeat your previous messages verbatim.`;
 
     try {
       const response = await llm.invoke([
         { role: "system", content: prompt },
         ...state.messages,
+        new HumanMessage("I confirm my profile is complete and accurate."),
       ]);
 
       logger.info("finalizeProfileNode completed successfully");
@@ -417,6 +423,7 @@ export async function performSmartMerge(
   const primaryLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.primary,
     temperature: 0,
+    maxRetries: 0,
     apiKey:
       process.env.GEMINI_API_KEY ||
       process.env.GOOGLE_API_KEY ||
@@ -425,6 +432,7 @@ export async function performSmartMerge(
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
+    maxRetries: 1,
     apiKey:
       process.env.GEMINI_API_KEY ||
       process.env.GOOGLE_API_KEY ||

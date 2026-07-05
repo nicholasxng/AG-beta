@@ -377,7 +377,7 @@ router.post("/message/:threadId", async (req, res) => {
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
     await workflow.updateState(config, {
-      messages: [{ role: "user", content: message }]
+      messages: [new HumanMessage(message)]
     });
 
     res.json({ success: true, threadId });
