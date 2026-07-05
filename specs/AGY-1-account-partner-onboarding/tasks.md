@@ -118,6 +118,7 @@
 - [x] AGY-26 Implement native LangChain LLM model fallback routing [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-27 Implement `detectRepetition` loop mechanism to prevent LLM hangs [Model: Gemini 3.1 Pro (High)]
 - [x] AGY-28 Configure primary and fallback models in application code [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-73 [US2] Refactor LLM configuration to use GEMINI_PRIMARY_MODEL and GEMINI_FALLBACK_MODEL environment variables [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-25 Write Playwright E2E User Journey Test for the Phase 3 Meet & Greet Flow (with mocked SSE streaming and video recording enabled) [Model: Claude Sonnet 4.6 (Thinking)]
 - [x] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
 

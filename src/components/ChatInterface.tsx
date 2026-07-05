@@ -108,7 +108,21 @@ export function ChatInterface({
           if (data.result && data.result.profile) {
              onProfileUpdate(data.result.profile);
           }
-          chatStore.setState({ isStreaming: false, streamError: data.error || null });
+          chatStore.setState(prev => {
+            let updatedMessages = prev.messages;
+            if (data.result && data.result.lastAiMessage) {
+              updatedMessages = updatedMessages.map(msg => 
+                msg.id === aiMessageId && !msg.text
+                  ? { ...msg, text: data.result.lastAiMessage }
+                  : msg
+              );
+            }
+            return {
+              messages: updatedMessages,
+              isStreaming: false,
+              streamError: data.error || null
+            };
+          });
         }
       } catch (err) {
         console.error("Error parsing stream chunk:", err);

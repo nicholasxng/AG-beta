@@ -52,7 +52,7 @@ Implement the "Account Partner" onboarding journey. Users log in via a full-page
 - Create `<ChatInterface />` component for real-time streamed chat.
 - Buffer `workflow.streamEvents()` natively via React's `EventSource` on `GET /stream/:threadId`.
 - Resume execution from `interruptBefore` via `POST /message/:threadId`.
-- Add loop guard (`detectRepetition`) and native LLM fallback routing.
+- Add loop guard (`detectRepetition`) and native LLM fallback routing (configured via `GEMINI_PRIMARY_MODEL` and `GEMINI_FALLBACK_MODEL` environment variables).
 
 ### Phase 4: User Story 3 (Final Profile Synthesis)
 - Implement `finalizeProfile` node to output summary to chat.

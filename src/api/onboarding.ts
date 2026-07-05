@@ -2,6 +2,8 @@ import express, { Response } from "express";
 import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
 import { createOnboardingWorkflow } from "../agents/onboardingWorkflow";
+import { HumanMessage } from "@langchain/core/messages";
+
 import logger from "../lib/logger";
 
 const router = express.Router();
@@ -40,25 +42,56 @@ async function extractResumeWithGemini(
     bytes: fileBuffer.length,
   });
 
-  const response = await genai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [
-      {
-        role: "user",
-        parts: [
+  const maxRetries = 5;
+  let attempt = 1;
+  const primaryModel = process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash";
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash";
+  let currentModel = primaryModel;
+  let response: any = null;
+
+  while (attempt <= maxRetries) {
+    try {
+      response = await genai.models.generateContent({
+        model: currentModel,
+        contents: [
           {
-            inlineData: {
-              mimeType,
-              data: base64Data,
-            },
-          },
-          {
-            text: "Extract the full text content of this resume document. Preserve all sections, dates, titles, roles, company names, skills, and accomplishments. Output only the extracted text — no commentary, no formatting.",
+            role: "user",
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64Data,
+                },
+              },
+              {
+                text: "Extract the full text content of this resume document. Preserve all sections, dates, titles, roles, company names, skills, and accomplishments. Output only the extracted text — no commentary, no formatting.",
+              },
+            ],
           },
         ],
-      },
-    ],
-  });
+      });
+      break; // Success, exit retry loop
+    } catch (e: any) {
+      const errorMessage = e.message || "";
+      const isRateLimit = errorMessage.includes('429') || errorMessage.includes('quota') || errorMessage.includes('RESOURCE_EXHAUSTED');
+      
+      if (!isRateLimit || attempt === maxRetries) {
+        throw e;
+      }
+
+      logger.warn(`[Gemini Multimodal] Rate limit hit on ${currentModel} (Attempt ${attempt}).`);
+
+      if (currentModel === primaryModel) {
+        currentModel = fallbackModel;
+        logger.info(`[Gemini Multimodal] Switching to fallback model: ${currentModel}`);
+      } else {
+        const backoff = Math.pow(2, attempt) * 1000;
+        logger.info(`[Gemini Multimodal] Backing off for ${backoff}ms before retrying...`);
+        await new Promise(resolve => setTimeout(resolve, backoff));
+      }
+      attempt++;
+    }
+  }
 
   const extractedText =
     response.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
@@ -159,7 +192,7 @@ router.post("/upload", express.json(), async (req, res) => {
 
     const messages = [];
     if (intent) {
-      messages.push({ role: "user", content: `(System Note: The user uploaded a resume and indicated they want help with: "${intent}"). Start the conversation by introducing yourself, verifying their extracted profile, and acknowledging their goal.` });
+      messages.push(new HumanMessage(`(System Note: The user uploaded a resume and indicated they want help with: "${intent}"). Start the conversation by introducing yourself, verifying their extracted profile, and acknowledging their goal.`));
     }
 
     logger.info("[Upload] Invoking onboarding workflow", { threadId });
@@ -197,7 +230,7 @@ router.post("/init", express.json(), async (req, res) => {
     
     const messages = [];
     if (intent) {
-      messages.push({ role: "user", content: `(System Note: The user skipped uploading a resume, but indicated they want help with: "${intent}"). Acknowledge this and ask how you can help them get started today.` });
+      messages.push(new HumanMessage(`(System Note: The user skipped uploading a resume, but indicated they want help with: "${intent}"). Acknowledge this and ask how you can help them get started today.`));
     }
 
     // Invoke with empty resume text to start the graph
@@ -311,9 +344,13 @@ router.get("/stream/:threadId", async (req, res) => {
     
     // Fetch the final state after the graph pauses again (or finishes)
     const finalState = await workflow.getState(config);
+    const messages = finalState.values?.messages || [];
+    const lastAiMessage = messages.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
+    
     return { 
       status: finalState.values?.profile?.status || "VERIFYING",
-      profile: finalState.values?.profile || null
+      profile: finalState.values?.profile || null,
+      lastAiMessage: lastAiMessage ? lastAiMessage.content?.toString() : null
     };
   });
 });

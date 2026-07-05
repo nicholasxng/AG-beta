@@ -6,8 +6,8 @@ import logger from "../lib/logger";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
-  primary: "gemini-2.5-flash",
-  fallback: "gemini-2.5-pro",
+  primary: process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash",
+  fallback: process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash",
 };
 
 export interface UserProfile {

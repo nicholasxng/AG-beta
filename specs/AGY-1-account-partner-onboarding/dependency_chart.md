@@ -45,6 +45,7 @@
             ├─► [x] AGY-15: GET /stream API endpoint [Gemini 3.5 Flash]
             ├─► [x] AGY-16: POST /message API endpoint [Gemini 3.1 Pro]
             ├─► [x] AGY-26: LLM Model Fallback Routing [Gemini 3.1 Pro (High)]
+            ├─► [x] AGY-73: Refactor LLM config to use environment variables [Gemini 3.5 Flash]
             └─► [x] AGY-27: `detectRepetition` Loop Guard [Gemini 3.1 Pro (High)]
 
 [ Phase 3: Meet & Greet Frontend ] (Completed)

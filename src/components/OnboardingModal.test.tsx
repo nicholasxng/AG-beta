@@ -6,12 +6,13 @@ import { uploadResumeApi } from '../lib/apiClient';
 // Mock the dependencies
 vi.mock('../lib/apiClient', () => ({
   uploadResumeApi: vi.fn(),
+  initOnboardingThreadApi: vi.fn().mockResolvedValue({ thread_id: 'test-thread', profile: {} }),
 }));
 
-// Mock framer-motion to avoid animation delays in tests
 vi.mock('motion/react', () => ({
   motion: {
     div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+    p: ({ children, ...props }: any) => <p {...props}>{children}</p>,
   },
   AnimatePresence: ({ children }: any) => <>{children}</>,
 }));
@@ -60,7 +61,7 @@ describe('OnboardingModal', () => {
     expect(screen.getByText(/Got a resume to hand/i)).toBeDefined();
   });
   
-  it('calls onComplete with dummy thread id when skipping upload', () => {
+  it('calls onComplete with dummy thread id when skipping upload', async () => {
     const onCompleteMock = vi.fn();
     render(<OnboardingModal onClose={() => {}} onComplete={onCompleteMock} />);
     
@@ -73,6 +74,8 @@ describe('OnboardingModal', () => {
     const skipButton = screen.getByRole('button', { name: /Skip for now/i });
     fireEvent.click(skipButton);
     
-    expect(onCompleteMock).toHaveBeenCalledWith('test-thread', {});
+    await waitFor(() => {
+      expect(onCompleteMock).toHaveBeenCalledWith('test-thread', {});
+    });
   });
 });
