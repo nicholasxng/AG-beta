@@ -122,15 +122,35 @@ export const resumeWorkflowJsonApi = async (payload: any) => {
   return result;
 };
 
-export const uploadResumeApi = async (file: File) => {
-  const formData = new FormData();
-  formData.append('resume', file);
-  
+export const uploadResumeApi = async (resumeStorageUrl: string, mimeType: string, intent?: string) => {
   const res = await fetch('/api/onboarding/upload', {
     method: 'POST',
-    body: formData
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeStorageUrl, mimeType, intent })
   });
   
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const initOnboardingThreadApi = async (intent?: string) => {
+  const res = await fetch('/api/onboarding/init', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ intent })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const replaceResumeApi = async (threadId: string, resumeStorageUrl: string, mimeType: string) => {
+  const res = await fetch('/api/onboarding/replace-resume', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threadId, resumeStorageUrl, mimeType })
+  });
   const data = await res.json();
   if (data.error) throw new Error(data.error);
   return data;

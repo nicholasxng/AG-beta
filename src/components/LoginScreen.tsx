@@ -13,11 +13,11 @@ export function LoginScreen({ handleLogin, isAuthLoading }: LoginScreenProps) {
         <div className="max-w-md w-full flex flex-col items-center text-center">
           
           <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mb-10 shadow-sm border border-gray-200">
-            <span className="text-2xl font-bold text-gray-900">J</span>
+            <span className="text-2xl font-bold text-gray-900">A</span>
           </div>
           
           <p className="text-[16px] text-gray-700 mb-10 leading-relaxed font-medium">
-            Hey I'm Jack. Here to help you find and land a job you'll love. Let's get the admin out of the way first, it'll only take a minute.
+            Hey I'm Atlas. Here to help you find and land a job you'll love. Let's get the admin out of the way first, it'll only take a minute.
           </p>
 
           <button
@@ -38,7 +38,7 @@ export function LoginScreen({ handleLogin, isAuthLoading }: LoginScreenProps) {
           <div className="w-[260px] h-[260px] border border-gray-400 rounded-[32px] opacity-40 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-6 transition-transform duration-700"></div>
           <div className="w-[140px] h-[140px] border-2 border-gray-900 rounded-2xl relative bg-white/40 backdrop-blur-sm shadow-md flex items-center justify-center">
              <div className="w-16 h-16 bg-gray-900 rounded-xl flex items-center justify-center">
-                <span className="text-2xl font-bold text-white">J</span>
+                <span className="text-2xl font-bold text-white">A</span>
              </div>
           </div>
         </div>

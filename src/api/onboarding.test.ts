@@ -11,7 +11,20 @@ vi.mock('../agents/onboardingWorkflow', () => ({
         experience: 'Mocked experience extracted from test.',
         skills: ['JavaScript', 'TypeScript']
       }
-    })
+    }),
+    getState: vi.fn().mockResolvedValue({
+      values: {
+        profile: {
+          experience: 'Old experience',
+          skills: ['Old skill']
+        }
+      }
+    }),
+    updateState: vi.fn().mockResolvedValue(undefined)
+  }),
+  performSmartMerge: vi.fn().mockResolvedValue({
+    experience: 'New merged experience',
+    skills: ['New merged skill']
   })
 }));
 
@@ -44,18 +57,24 @@ describe('Onboarding API Routes (AGY-22)', () => {
   });
 
   describe('POST /api/onboarding/upload', () => {
-    it('should return 400 if no resume file is provided', async () => {
+    it('should return 400 if no resumeStorageUrl is provided', async () => {
       const response = await request(app)
-        .post('/api/onboarding/upload');
+        .post('/api/onboarding/upload')
+        .send({ mimeType: 'application/pdf' });
       
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({ error: 'No resume file provided' });
+      expect(response.body).toEqual({ error: 'No resumeStorageUrl provided' });
     });
 
     it('should process a text file and return thread_id and profile strictly adhering to the JSON contract', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+      });
+
       const response = await request(app)
         .post('/api/onboarding/upload')
-        .attach('resume', Buffer.from('My resume text content'), 'resume.txt');
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
       
       expect(response.status).toBe(200);
       
@@ -69,6 +88,39 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body.profile).toEqual({
         experience: 'Mocked experience extracted from test.',
         skills: ['JavaScript', 'TypeScript']
+      });
+    });
+  });
+
+  describe('POST /api/onboarding/replace-resume', () => {
+    it('should return 400 if threadId or resumeStorageUrl is missing', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'threadId and resumeStorageUrl are required' });
+    });
+
+    it('should successfully replace resume and return merged profile', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+      });
+
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ 
+          threadId: 'thread-123', 
+          resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf', 
+          mimeType: 'application/pdf' 
+        });
+      
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.profile).toEqual({
+        experience: 'New merged experience',
+        skills: ['New merged skill']
       });
     });
   });

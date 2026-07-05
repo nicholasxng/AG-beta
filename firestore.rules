@@ -68,6 +68,13 @@ service cloud.firestore {
       allow update: if isOwner(userId) && isValidId(userId) && isValidUserSettings(incoming());
     }
 
+    match /user_profiles/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId);
+      allow update: if isOwner(userId) && isValidId(userId);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
     match /seen_jobs/{recordId} {
       // List query enforced: must filter by userId
       allow list: if isEmailVerified() && resource.data.userId == request.auth.uid;

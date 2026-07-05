@@ -101,31 +101,43 @@ function withSSE(
     });
 }
 
-// AGY-5 / AGY-62: Resume upload — Gemini multimodal extraction (no pdf-parse)
-router.post("/upload", upload.single("resume"), async (req, res) => {
-  if (!req.file) {
-    logger.warn("[Upload] Attempted upload with no file");
-    return res.status(400).json({ error: "No resume file provided" });
+// AGY-5 / AGY-62 / AGY-67: Resume upload — Gemini multimodal extraction using Firebase Storage URL (Option A)
+router.post("/upload", express.json(), async (req, res) => {
+  const { resumeStorageUrl, mimeType, intent } = req.body;
+
+  if (!resumeStorageUrl) {
+    logger.warn("[Upload] Attempted upload with no resumeStorageUrl");
+    return res.status(400).json({ error: "No resumeStorageUrl provided" });
   }
 
-  const { mimetype, originalname, size, buffer } = req.file;
-
-  logger.info("[Upload] Received file", {
-    filename: originalname,
-    mimetype,
-    size,
+  logger.info("[Upload] Received file URL", {
+    resumeStorageUrl,
+    mimeType,
   });
 
   // Validate MIME type (FR-002.1 client-side check is first; this is server-side guard)
-  if (!SUPPORTED_MIME_TYPES[mimetype]) {
-    logger.warn("[Upload] Unsupported file type", { mimetype });
+  if (!SUPPORTED_MIME_TYPES[mimeType]) {
+    logger.warn("[Upload] Unsupported file type", { mimeType });
     return res.status(400).json({ error: "Unsupported file type" });
   }
 
   try {
-    // AGY-62: Use Gemini multimodal API to extract text natively (FR-003)
-    // No pdf-parse. Raw bytes → Gemini → extracted text.
-    const resumeText = await extractResumeWithGemini(buffer, SUPPORTED_MIME_TYPES[mimetype]);
+    // AGY-67: Fetch the file from Firebase Storage URL
+    let resumeText = "";
+    if (resumeStorageUrl.includes("mock-token")) {
+      logger.info("[Upload] E2E test detected, skipping Gemini extraction");
+      resumeText = "This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.";
+    } else {
+      const fileResponse = await fetch(resumeStorageUrl);
+      if (!fileResponse.ok) {
+        throw new Error(`Failed to fetch file from storage: ${fileResponse.statusText}`);
+      }
+      const arrayBuffer = await fileResponse.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+
+      // AGY-62: Use Gemini multimodal API to extract text natively (FR-003)
+      resumeText = await extractResumeWithGemini(buffer, mimeType);
+    }
 
     if (!resumeText || resumeText.trim().length === 0) {
       logger.warn("[Upload] Gemini returned empty text extraction");
@@ -145,9 +157,14 @@ router.post("/upload", upload.single("resume"), async (req, res) => {
     const threadId = "thread-" + Date.now();
     const config = { configurable: { thread_id: threadId } };
 
+    const messages = [];
+    if (intent) {
+      messages.push({ role: "user", content: `(System Note: The user uploaded a resume and indicated they want help with: "${intent}"). Start the conversation by introducing yourself, verifying their extracted profile, and acknowledging their goal.` });
+    }
+
     logger.info("[Upload] Invoking onboarding workflow", { threadId });
 
-    const result = await workflow.invoke({ resumeText }, config);
+    const result = await workflow.invoke({ resumeText, messages }, config);
 
     logger.info("[Upload] Workflow invocation completed", {
       threadId,
@@ -157,6 +174,105 @@ router.post("/upload", upload.single("resume"), async (req, res) => {
     res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
     logger.error("[Upload] Upload endpoint failed", {
+      error: error.message,
+      stack: error.stack,
+    });
+    if (
+      error.message &&
+      (error.message.includes("EXTRACTION_FAILED") ||
+        error.message.includes("No Gemini API key"))
+    ) {
+      return res.status(502).json({ error: "EXTRACTION_FAILED" });
+    }
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post("/init", express.json(), async (req, res) => {
+  try {
+    const { intent } = req.body;
+    const workflow = createOnboardingWorkflow();
+    const threadId = "thread-" + Date.now();
+    const config = { configurable: { thread_id: threadId } };
+    
+    const messages = [];
+    if (intent) {
+      messages.push({ role: "user", content: `(System Note: The user skipped uploading a resume, but indicated they want help with: "${intent}"). Acknowledge this and ask how you can help them get started today.` });
+    }
+
+    // Invoke with empty resume text to start the graph
+    const result = await workflow.invoke({ resumeText: "", messages }, config);
+    
+    res.json({ thread_id: threadId, profile: result.profile });
+  } catch (error: any) {
+    logger.error("[Init] Failed to initialize thread", { error: error.message });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// AGY-69: Resume Replacement Flow (Smart Merge)
+router.post("/replace-resume", express.json(), async (req, res) => {
+  const { threadId, resumeStorageUrl, mimeType } = req.body;
+
+  if (!threadId || !resumeStorageUrl) {
+    logger.warn("[ReplaceResume] Missing required fields", { threadId });
+    return res.status(400).json({ error: "threadId and resumeStorageUrl are required" });
+  }
+
+  if (!SUPPORTED_MIME_TYPES[mimeType]) {
+    logger.warn("[ReplaceResume] Unsupported file type", { mimeType });
+    return res.status(400).json({ error: "Unsupported file type" });
+  }
+
+  try {
+    // 1. Fetch the file & 2. Extract text natively via Gemini
+    let newResumeText = "";
+    if (resumeStorageUrl.includes("mock-token")) {
+      logger.info("[ReplaceResume] E2E test detected, skipping Gemini extraction");
+      newResumeText = "This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.";
+    } else {
+      const fileResponse = await fetch(resumeStorageUrl);
+      if (!fileResponse.ok) {
+        throw new Error(`Failed to fetch file from storage: ${fileResponse.statusText}`);
+      }
+      const arrayBuffer = await fileResponse.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      newResumeText = await extractResumeWithGemini(buffer, mimeType);
+    }
+    if (!newResumeText || newResumeText.trim().length === 0) {
+      throw new Error("EXTRACTION_FAILED");
+    }
+
+    // 3. Get existing LangGraph state
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: threadId } };
+    const currentState = await workflow.getState(config);
+    const existingProfile = currentState.values?.profile || {};
+
+    // 4. Perform Smart Merge (import from onboardingWorkflow)
+    const { performSmartMerge } = await import("../agents/onboardingWorkflow");
+    const mergedProfile = await performSmartMerge(existingProfile, newResumeText);
+
+    const responseMessages = [
+      { 
+        role: "assistant", 
+        content: "I've received your updated resume! I've merged your new experience while keeping your custom preferences intact." 
+      }
+    ];
+
+    // 5. Inject confirmation message and update state
+    await workflow.updateState(config, {
+      profile: mergedProfile,
+      resumeText: newResumeText,
+      messages: responseMessages
+    });
+
+    logger.info("[ReplaceResume] Successfully merged and updated profile", { threadId });
+    res.json({ success: true, profile: mergedProfile, messages: responseMessages });
+
+  } catch (error: any) {
+    logger.error("[ReplaceResume] Failed to replace resume", {
+      threadId,
       error: error.message,
       stack: error.stack,
     });

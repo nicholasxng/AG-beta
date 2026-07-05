@@ -1,18 +1,87 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Profile, SearchBrief } from '../types';
 import { SearchBriefMatrix } from './SearchBriefMatrix';
-import { Info, Save, AlertCircle } from 'lucide-react';
+import { Info, Save, AlertCircle, UploadCloud, Loader2 } from 'lucide-react';
+import { replaceResumeApi } from '../lib/apiClient';
+import { storage } from '../lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 interface ProfileEditorProps {
   profile: Profile;
   onSave: (updatedProfile: Profile) => Promise<void>;
   isReadOnly?: boolean;
+  threadId?: string | null;
+  userId?: string;
 }
 
-export function ProfileEditor({ profile, onSave, isReadOnly = false }: ProfileEditorProps) {
+export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, userId }: ProfileEditorProps) {
   const [jsonText, setJsonText] = useState(JSON.stringify(profile, null, 2));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!threadId || !userId) {
+      setError("Cannot upload resume: Missing thread ID or user context.");
+      return;
+    }
+
+    try {
+      setIsUploading(true);
+      setError(null);
+      
+      const MAX_FILE_SIZE = 5 * 1024 * 1024;
+      if (file.size > MAX_FILE_SIZE) {
+        throw new Error("File is too large. Please select a file under 5MB.");
+      }
+
+      // 1. Upload to Firebase Storage
+      const timestamp = Date.now();
+      const safeFilename = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const storageRefPath = `resumes/${userId}/${timestamp}-${safeFilename}`;
+      const fileRef = ref(storage, storageRefPath);
+
+      await uploadBytes(fileRef, file);
+      const downloadURL = await getDownloadURL(fileRef);
+
+      // 2. Call our backend endpoint to extract and perform Smart Merge
+      const data = await replaceResumeApi(threadId, downloadURL, file.type);
+      
+      if (data.profile) {
+        setJsonText(JSON.stringify(data.profile, null, 2));
+        await onSave(data.profile);
+      }
+      
+      if (data.messages && data.messages.length > 0) {
+        const { chatStore } = await import('../lib/ChatStore');
+        data.messages.forEach((msg: any) => {
+          chatStore.setState((prev) => ({
+            messages: [
+              ...prev.messages,
+              {
+                id: Date.now().toString() + Math.random(),
+                text: msg.content,
+                sender: msg.role === 'assistant' ? 'coach' : 'user',
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              }
+            ]
+          }));
+        });
+      }
+    } catch (err: any) {
+      setError(`Failed to upload resume: ${err.message}`);
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
 
   const handleJsonChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setJsonText(e.target.value);
@@ -90,13 +159,30 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false }: ProfileEd
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
         <div className="bg-gray-50 border-b border-gray-200 p-4 flex items-center justify-between">
           <h3 className="text-[15px] font-semibold text-gray-900">Raw JSON Profile Data</h3>
-          <button 
-            onClick={handleSave}
-            disabled={isReadOnly || !!error || isSaving}
-            className="flex items-center gap-2 bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
-          </button>
+          <div className="flex items-center gap-3">
+            <input 
+              type="file" 
+              accept=".pdf,.doc,.docx" 
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden" 
+            />
+            <button 
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isReadOnly || isUploading}
+              className="flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isUploading ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />} 
+              {isUploading ? 'Uploading...' : 'Upload New Resume'}
+            </button>
+            <button 
+              onClick={handleSave}
+              disabled={isReadOnly || !!error || isSaving}
+              className="flex items-center gap-2 bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
         </div>
         
         {error && (

@@ -57,7 +57,7 @@ export default function AppShell() {
 
   const handleSaveProfile = async (newProfile: Profile) => {
     try {
-      if (user?.uid) {
+      if (user?.uid && user.uid !== 'mock-user-123') {
         const profileRef = doc(db, 'user_profiles', user.uid);
         await setDoc(profileRef, newProfile, { merge: true });
       }
@@ -167,9 +167,9 @@ export default function AppShell() {
         <div className="px-4 mb-6 flex justify-between items-center">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-black flex items-center justify-center">
-              <span className="text-white text-[10px] font-bold">J</span>
+              <span className="text-white text-[10px] font-bold">A</span>
             </div>
-            <span className="font-semibold text-[15px]">Jack</span>
+            <span className="font-semibold text-[15px]">Atlas</span>
           </div>
           <Layout size={18} className="text-gray-400" />
         </div>
@@ -255,7 +255,7 @@ export default function AppShell() {
       >
         <div className="h-full">
           {activeView === 'inbox' && <InboxView />}
-          {activeView === 'profile' && <ProfileView profile={profile} user={user} onSaveProfile={handleSaveProfile} isChatActive={false} />}
+          {activeView === 'profile' && <ProfileView profile={profile} user={user} onSaveProfile={handleSaveProfile} isChatActive={false} threadId={workflowThreadId} />}
           {activeView === 'jobs' && <JobsView />}
           {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}

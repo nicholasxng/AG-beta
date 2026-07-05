@@ -23,7 +23,7 @@ describe('OnboardingModal', () => {
 
   it('renders welcome step initially', () => {
     render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
-    expect(screen.getByText(/Hey I'm Jack/i)).toBeDefined();
+    expect(screen.getByText(/Hey I'm Atlas/i)).toBeDefined();
     expect(screen.getByRole('button', { name: /Get started/i })).toBeDefined();
   });
 

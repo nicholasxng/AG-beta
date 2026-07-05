@@ -71,20 +71,20 @@
                           ▼ WE ARE HERE ▼
 ========================================================================
 
-[ Phase 7: Resume Storage & Replacement (US5) ] (Pending)
-   AGY-66: Firebase Storage Setup & Rules [Gemini 3.1 Pro (High)]
+[ Phase 7: Resume Storage & Replacement ] (Completed)
+   [x] AGY-66: Set up Firebase Storage & security rules [Gemini 3.1 Pro (High)]
       │
-      ├─► AGY-67: Update FTUE Upload to save to Storage [Gemini 3.1 Pro (High)]
+      ├─► [x] AGY-67: Update `POST /upload` for Firebase Storage [Gemini 3.1 Pro (High)]
       │
-      └─► AGY-68: `updateResume` Node (Smart Merge) [Gemini 3.1 Pro (High)]
+      └─► [x] AGY-68: Create `updateResume` LangGraph node [Gemini 3.1 Pro (High)]
              │
-             └─► AGY-69: POST /replace-resume API Endpoint [Gemini 3.1 Pro (High)]
-                    │
-                    ├─► AGY-70: ProfileEditor UI "Upload New Resume" [Gemini 3.1 Pro (High)]
-                    │      │
-                    │      └─► AGY-72: Playwright E2E Test [Gemini 3.1 Pro (High)]
-                    │
-                    └─► AGY-71: Supertest API Test [Gemini 3.1 Pro (High)]
+             ├─► [x] AGY-69: Implement `POST /replace-resume` endpoint [Gemini 3.1 Pro (High)]
+             │      │
+             │      └─► [x] AGY-70: Update `ProfileEditor.tsx` UI [Gemini 3.1 Pro (High)]
+             │
+             ├─► [x] AGY-71: Supertest API tests for `/replace-resume` [Gemini 3.1 Pro (High)]
+             │
+             └─► [x] AGY-72: Playwright E2E tests for Resume Replacement flow [Gemini 3.1 Pro (High)]
 
 ========================================================================
                           ▼ PROJECT COMPLETE ▼

@@ -1,11 +1,13 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  ArrowRight, ArrowLeft, Phone, 
+import { ArrowRight, ArrowLeft, Phone, 
   FileText, Compass, Search, Briefcase, GraduationCap, 
   BarChart, HelpCircle, Play, Square, Upload
 } from 'lucide-react';
-import { uploadResumeApi } from '../lib/apiClient';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { auth } from '../lib/auth';
+import { storage } from '../lib/firebase';
+import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
 import { LoadingAnimation } from './LoadingAnimation';
 
 interface OnboardingModalProps {
@@ -53,7 +55,15 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     setError(null);
 
     try {
-      const data = await uploadResumeApi(file);
+      // 1. Upload to Firebase Storage (AGY-67 Option A)
+      const userId = auth.currentUser?.uid || 'anonymous';
+      const storageRef = ref(storage, `resumes/${userId}/${Date.now()}-${file.name}`);
+      await uploadBytes(storageRef, file);
+      const resumeStorageUrl = await getDownloadURL(storageRef);
+
+      // 2. Pass the URL to the backend
+      const intentLabel = intentOptions.find(o => o.id === intent)?.label;
+      const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel);
       // Wait an extra second for smooth UX
       await new Promise(r => setTimeout(r, 1000));
       
@@ -65,12 +75,20 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     }
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     if (onComplete && uploadResult?.thread_id) {
       onComplete(uploadResult.thread_id, uploadResult.profile);
     } else if (onComplete) {
-      // Fallback (e.g., user skipped upload)
-      onComplete('test-thread', {});
+      // Fallback: user skipped upload. Initialize an empty LangGraph thread.
+      try {
+        setStep('loading');
+        const intentLabel = intentOptions.find(o => o.id === intent)?.label;
+        const data = await initOnboardingThreadApi(intentLabel);
+        onComplete(data.thread_id, data.profile);
+      } catch (err) {
+        console.error("Failed to init thread", err);
+        onComplete('test-thread', {});
+      }
     }
   };
 
@@ -86,10 +104,10 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
         return (
           <div className="flex flex-col items-center text-center max-w-md mx-auto mt-20">
             <div className="w-32 h-32 bg-gray-100 flex items-center justify-center mb-8 relative">
-               <span className="text-4xl font-bold font-mono">J</span>
+               <span className="text-4xl font-bold font-mono">A</span>
             </div>
             <p className="text-[17px] text-gray-800 leading-relaxed mb-8">
-              Hey I'm Jack. Here to help you find and land a job you'll love. Let's get the admin out of the way first, it'll only take a minute.
+              Hey I'm Atlas. Here to help you find and land a job you'll love. Let's get the admin out of the way first, it'll only take a minute.
             </p>
             <button 
               onClick={() => setStep('intent')}
@@ -201,9 +219,9 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
           <div className="max-w-md mx-auto w-full mt-20 text-center">
             <div className="inline-flex items-center gap-2 bg-gray-100 px-4 py-2 rounded-full mb-8">
               <div className="w-6 h-6 rounded bg-black flex items-center justify-center shrink-0">
-                 <span className="text-white text-[10px] font-bold">J</span>
+                 <span className="text-white text-[10px] font-bold">A</span>
               </div>
-              <span className="text-[13px] font-medium">You have a new voicemail from Jack!</span>
+              <span className="text-[13px] font-medium">You have a new voicemail from Atlas!</span>
             </div>
 
             <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm mb-8 relative">
@@ -220,13 +238,13 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
                   </div>
                </div>
                <div className="text-[14px] text-gray-600 font-medium text-left">
-                 Hi There, I'm Jack, your career agent from Jack and Jill...
+                 Hi There, I'm Atlas, your career agent from Atlas...
                </div>
             </div>
 
             <div className="flex flex-col gap-3 items-center">
               <button className="flex items-center justify-center gap-2 w-full max-w-[250px] bg-white border border-gray-300 hover:bg-gray-50 text-gray-900 px-6 py-3 rounded-full font-medium transition-colors shadow-sm">
-                <Phone size={16} /> Jump on a call with Jack
+                <Phone size={16} /> Jump on a call with Atlas
               </button>
               <button 
                 onClick={() => handleFinish()}
@@ -285,7 +303,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
           )}
           {(step === 'intent' || step === 'upload') && (
             <div className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center mt-6">
-              <span className="text-gray-500 text-[10px] font-bold">J</span>
+              <span className="text-gray-500 text-[10px] font-bold">A</span>
             </div>
           )}
         </div>

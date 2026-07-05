@@ -15,9 +15,10 @@ interface ProfileViewProps {
   user: any;
   onSaveProfile: (p: Profile) => Promise<void>;
   isChatActive: boolean;
+  threadId?: string | null;
 }
 
-export function ProfileView({ profile, user, onSaveProfile, isChatActive }: ProfileViewProps) {
+export function ProfileView({ profile, user, onSaveProfile, isChatActive, threadId }: ProfileViewProps) {
   const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
 
   return (
@@ -103,7 +104,7 @@ export function ProfileView({ profile, user, onSaveProfile, isChatActive }: Prof
           </div>
         </>
       ) : (
-        <ProfileEditor profile={profile} onSave={onSaveProfile} isReadOnly={isChatActive} />
+        <ProfileEditor profile={profile} onSave={onSaveProfile} isReadOnly={isChatActive} threadId={threadId} userId={user?.uid} />
       )}
     </div>
   );

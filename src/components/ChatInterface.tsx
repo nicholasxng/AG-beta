@@ -131,7 +131,7 @@ export function ChatInterface({
             <div key={msg.id || index} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.sender === 'coach' && (
                 <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
-                  <span className="text-white text-[11px] font-bold">J</span>
+                  <span className="text-white text-[11px] font-bold">A</span>
                 </div>
               )}
               <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
@@ -184,7 +184,7 @@ export function ChatInterface({
             </button>
             <input 
               type="text" 
-              placeholder="Ask Jack anything..." 
+              placeholder="Ask Atlas anything..." 
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {

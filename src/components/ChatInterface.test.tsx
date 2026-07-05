@@ -39,7 +39,7 @@ describe('ChatInterface', () => {
   it('disables input while streaming', async () => {
     render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
     
-    const input = screen.getByPlaceholderText(/Ask Jack anything/i) as HTMLInputElement;
+    const input = screen.getByPlaceholderText(/Ask Atlas anything/i) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Test message' } });
     await act(async () => {
       fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });

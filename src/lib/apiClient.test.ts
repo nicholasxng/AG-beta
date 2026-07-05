@@ -49,8 +49,7 @@ describe('apiClient', () => {
         ok: true,
         json: () => Promise.resolve({ error: 'Upload failed' })
       });
-      const mockFile = new File([''], 'resume.pdf', { type: 'application/pdf' });
-      await expect(uploadResumeApi(mockFile)).rejects.toThrow('Upload failed');
+      await expect(uploadResumeApi('http://mock', 'application/pdf')).rejects.toThrow('Upload failed');
     });
 
     it('returns data on success', async () => {
@@ -58,8 +57,7 @@ describe('apiClient', () => {
         ok: true,
         json: () => Promise.resolve({ thread_id: 'thread-1', profile: {} })
       });
-      const mockFile = new File([''], 'resume.pdf', { type: 'application/pdf' });
-      const result = await uploadResumeApi(mockFile);
+      const result = await uploadResumeApi('http://mock', 'application/pdf');
       expect(result).toEqual({ thread_id: 'thread-1', profile: {} });
     });
   });

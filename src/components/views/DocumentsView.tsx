@@ -50,7 +50,7 @@ export function DocumentsView() {
           <TabButton label="CVs" active />
           <TabButton label="Documents" />
           <TabButton label="Call notes" />
-          <TabButton label="Jack internal" />
+          <TabButton label="Atlas internal" />
         </div>
         <div className="flex gap-3 items-center">
            <div className="flex bg-gray-100 rounded-md p-0.5">
@@ -64,7 +64,7 @@ export function DocumentsView() {
       </div>
 
       <div className="flex gap-4 flex-wrap">
-        <DocCard title="Search brief" tag="Jack internal" isSearch />
+        <DocCard title="Search brief" tag="Atlas internal" isSearch />
         <DocCard title="Nicholas Ng.pdf" tag="CV" subTag="Public" time="Updated 13h ago" />
       </div>
     </div>

@@ -6,7 +6,7 @@ describe('LoginScreen', () => {
   it('renders branding and sign in button', () => {
     render(<LoginScreen handleLogin={() => {}} isAuthLoading={false} />);
     
-    expect(screen.getByText(/Hey I'm Jack/i)).toBeDefined();
+    expect(screen.getByText(/Hey I'm Atlas/i)).toBeDefined();
     expect(screen.getByRole('button', { name: /Sign in with Google/i })).toBeDefined();
   });
 

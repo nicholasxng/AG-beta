@@ -38,7 +38,7 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
     await page.goto('/');
 
     // 5. Complete the Onboarding flow (Welcome -> Intent -> Upload CV)
-    await expect(page.getByText(/Hey I'm Jack/i)).toBeVisible();
+    await expect(page.getByText(/Hey I'm Atlas/i)).toBeVisible();
     await page.getByRole('button', { name: /Get started/i }).click();
 
     await expect(page.getByText('What would you like help with?')).toBeVisible();
@@ -52,14 +52,14 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
     await fileChooser.setFiles(path.resolve('e2e/fixtures/test-resume.pdf'));
 
     // Wait for the voicemail/onboarding completion step
-    await expect(page.getByText('You have a new voicemail from Jack!')).toBeVisible({ timeout: 60000 });
+    await expect(page.getByText('You have a new voicemail from Atlas!')).toBeVisible({ timeout: 60000 });
     await page.getByRole('button', { name: /or continue in chat/i }).click();
 
     // 6. Navigate to the Coaching/Partner View (which houses the chat interface)
     await page.click('text=Partner');
 
     // 7. Verify that the chat input area is visible
-    const chatInput = page.getByPlaceholder('Ask Jack anything...');
+    const chatInput = page.getByPlaceholder('Ask Atlas anything...');
     await expect(chatInput).toBeVisible();
 
     // 8. Type and send a message to the Account Partner
