@@ -9,7 +9,9 @@ import {
   uploadResumeApi,
   syncLangGraphProfileApi,
   startWorkflowStreamingApi,
-  resumeWorkflowStreamingApi
+  resumeWorkflowStreamingApi,
+  initOnboardingThreadApi,
+  replaceResumeApi
 } from './apiClient';
 
 describe('apiClient', () => {
@@ -21,6 +23,48 @@ describe('apiClient', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
+  });
+
+  // Tests: apiClient "initOnboardingThreadApi" method
+  describe('initOnboardingThreadApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Init failed' })
+      });
+      await expect(initOnboardingThreadApi('intent-1')).rejects.toThrow('Init failed');
+    });
+
+    it('returns data if successful', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ thread_id: 'thread-1' })
+      });
+      const result = await initOnboardingThreadApi('intent-1');
+      expect(result).toEqual({ thread_id: 'thread-1' });
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/init', expect.any(Object));
+    });
+  });
+
+  // Tests: apiClient "replaceResumeApi" method
+  describe('replaceResumeApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Replace failed' })
+      });
+      await expect(replaceResumeApi('thread-1', 'url-1', 'mime-1')).rejects.toThrow('Replace failed');
+    });
+
+    it('returns data if successful', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ profile: {} })
+      });
+      const result = await replaceResumeApi('thread-1', 'url-1', 'mime-1');
+      expect(result).toEqual({ profile: {} });
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/replace-resume', expect.any(Object));
+    });
   });
 
   describe('syncLangGraphProfileApi', () => {
