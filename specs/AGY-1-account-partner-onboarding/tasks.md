@@ -212,3 +212,30 @@
 - **AGY-66–AGY-67**: We implemented "Option A" where the frontend directly uploads the resume to Firebase Storage and passes the secure Download URL to the backend. This saves Express API bandwidth and correctly routes the file.
 - **AGY-68–AGY-71**: The `replace-resume` API calls the newly built `performSmartMerge` logic. Crucially, when we injected the confirmation message ("I've received your updated resume!") back into the chat via `ChatStore`, we initially hit a runtime error because we called a non-existent method `chatStore.getState().addMessage()`. This was fixed by using the robust `chatStore.setState(prev => ...)` pattern. We also standardized the `sender` as `'coach'` so the Avatar correctly renders as "J" (Jack).
 - **AGY-72**: The E2E tests for the replacement flow uncovered an issue where hitting the backend with E2E mocked data caused LangChain to fall back indefinitely (timeout at 60s) because it was attempting real network requests using a `dummy-key`. We intercepted the `mock-token` in `onboardingWorkflow.ts` and instantly returned mock LLM data when running E2E tests, which instantly eliminated test flakiness and drastically reduced test execution time.
+
+## Core Engineer Testing & Validation (No Phase)
+
+**Purpose**: Achieving 100% test coverage across the most critical backend systems and LangGraph AI agent workflows, owned by Antigravity and the User. Jules Coverage agent will sweep up the rest.
+
+- [x] AGY-74 Add unit tests for Express API boundaries in `src/api/routes.ts` [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-75 Add unit tests for Express API boundaries in `src/api/onboarding.ts` [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-76 Add integration tests for LangGraph workflows in `src/agents/workflow.ts` [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-77 Add integration tests for LangGraph workflows in `src/agents/onboardingWorkflow.ts` [Model: Claude Sonnet 4.6 (Thinking)]
+
+### Core Engineer Testing Retrospective
+- **AGY-76**: Wrote 16 integration tests covering full pipeline execution, interrupt/resume cycles, thread isolation, edge cases (empty/inactive jobs, missing selection), Zod schema error recovery in all 3 nodes, and Zod schema unit tests. Fixed mock setup issues — `mockResolvedValue` (permanent) was leaking across tests because `vi.clearAllMocks()` does not clear permanent implementations; switched to `mockResolvedValueOnce` + `vi.resetAllMocks()` for proper isolation.
+- **AGY-77**: Wrote 16 integration tests covering full E2E pipeline (ingestResume → meetAndGreet → finalizeProfile), conditional edge routing, thread isolation, multi-turn conversation with 4+ user correction turns, state transition integrity (PENDING → VERIFYING → COMPLETE), utility exports (`isProfileComplete`, `detectRepetition`), and `performSmartMerge` integration with error fallback. Same mock isolation fix applied.
+
+- **AGY-74/AGY-75 Retrospective**: Implemented comprehensive unit tests for `src/api/routes.ts` and `src/api/onboarding.ts` using Vitest and Supertest. We achieved 100% test coverage for `routes.ts` and 88.52% for `onboarding.ts`, hitting complex cases like SSE stream errors, fallback error handling, and multimodal Gemini integration logic without requiring live network access (E2E tokens correctly bypassed live APIs). The testing uncovered that we needed to use `vi.hoisted` for proper class constructor mocking of `GoogleGenAI`.
+
+## Phase 8: Bug Fixes
+
+**Purpose**: Addressing E2E and smoke test bugs
+
+- [x] AGY-78 Fix LangGraph state message reduction in meetAndGreetNode [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-79 Handle SSE error events in ChatInterface.tsx [Model: Claude Sonnet 4.6 (Thinking)]
+
+### Phase 8 Retrospective
+- **E2E Smoke Test Hang (AGY-78 / AGY-79)**: A bug was reported where the UI would hang immediately after the user's first text reply. Root cause analysis revealed a boundary failure between the frontend SSE consumer and the Gemini API constraints. Gemini strictly enforces that a multi-turn chat history must begin with a `User` message. During the first `/stream` run, `meetAndGreetNode` generated the initial AI greeting but failed to save the synthetic kickoff `User` message to the LangGraph state. Thus, the state history became `[AIMessage, HumanMessage]`. When sent to Gemini on the next turn, Gemini threw a `400 Bad Request`.
+- To compound the issue, the frontend `ChatInterface.tsx` was written to silently ignore SSE payloads of `type: "error"`, leaving the `isStreaming` flag locked to `true` forever. 
+- We patched this by explicitly saving `new HumanMessage("...")` alongside the `responseMessage` in `meetAndGreetNode` when the history is empty, and added an `else if (data.type === "error")` block to `ChatInterface.tsx` to handle streaming failures gracefully. Tests continue to pass.

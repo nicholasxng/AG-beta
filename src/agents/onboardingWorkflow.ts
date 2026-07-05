@@ -1,5 +1,5 @@
 import { Annotation, StateGraph, MemorySaver } from "@langchain/langgraph";
-import { BaseMessage } from "@langchain/core/messages";
+import { BaseMessage, HumanMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import logger from "../lib/logger";
@@ -332,7 +332,12 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
       });
 
       return {
-        messages: [responseMessage],
+        messages: messages.length === 0 
+          ? [
+              new HumanMessage("Hi, I've just uploaded my resume. Please introduce yourself and let's get started!"),
+              responseMessage
+            ]
+          : [responseMessage],
         interviewComplete: complete,
       };
     } catch (error: any) {

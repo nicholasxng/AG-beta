@@ -22,6 +22,9 @@ import {
   createOnboardingWorkflow,
   OnboardingStateAnnotation,
   EMPTY_PROFILE,
+  isProfileComplete,
+  detectRepetition,
+  performSmartMerge,
   type UserProfile,
 } from "./onboardingWorkflow";
 
@@ -668,6 +671,506 @@ describe("finalizeProfile node", () => {
     expect(result.profile.status).toBe("COMPLETE");
     expect(result.messages.length).toBeGreaterThan(0);
     expect(globalMockInvoke).toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AGY-77: Integration Tests for Onboarding Workflow
+//
+// Tests focus on orchestration across multiple nodes, state persistence,
+// conditional routing, thread isolation, and smart merge integration.
+// ---------------------------------------------------------------------------
+describe("AGY-77: Onboarding Workflow Integration", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  // -----------------------------------------------------------------------
+  // Full E2E Pipeline: ingestResume → meetAndGreet → finalizeProfile
+  // -----------------------------------------------------------------------
+  describe("Full E2E pipeline", () => {
+    it("completes the full ingestResume → meetAndGreet → finalizeProfile flow", async () => {
+      mockStructuredInvoke.mockResolvedValueOnce({
+        name: "Jane Smith",
+        experience: "Senior Engineer at DataCorp 2018–2024",
+        skills: ["Python", "Machine Learning", "Kubernetes"],
+        intangibles: "Detail-oriented, collaborative",
+        motivations: "Building AI products that impact millions",
+        nextRole: "ML Engineering Lead",
+      });
+
+      globalMockInvoke
+        // meetAndGreet turn 1: greeting
+        .mockResolvedValueOnce({
+          content: "Hi Jane! I've reviewed your profile. Can you confirm your experience at DataCorp is accurate?",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // meetAndGreet turn 2: user confirms → interview complete
+        .mockResolvedValueOnce({
+          content: "Great, thank you for confirming! Let me synthesize your profile.",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // finalizeProfile synthesis
+        .mockResolvedValueOnce({
+          content:
+            "Here's your complete profile: Senior Engineer at DataCorp with Python, ML, and Kubernetes skills...",
+          _getType: () => "ai",
+          role: "assistant",
+        });
+
+      const workflow = createOnboardingWorkflow();
+      const config = { configurable: { thread_id: `agy77-e2e-${Date.now()}` } };
+
+      // Phase 1: ingestResume → pauses before meetAndGreet
+      await workflow.invoke({ resumeText: "Jane Smith — Senior Engineer at DataCorp" }, config);
+      let state = await workflow.getState(config);
+      expect(state.values.profile.status).toBe("VERIFYING");
+      expect(state.next).toContain("meetAndGreet");
+
+      // Phase 2: meetAndGreet turn 1 (greeting) → pauses again
+      await workflow.invoke(null, config);
+      state = await workflow.getState(config);
+      expect(state.values.messages.length).toBeGreaterThanOrEqual(1);
+      expect(state.next).toContain("meetAndGreet");
+
+      // User confirms profile
+      await workflow.updateState(config, {
+        messages: [{ role: "user", content: "Yes, that looks correct!" }],
+      });
+
+      // Phase 3: meetAndGreet turn 2 → interview complete → finalizeProfile runs
+      await workflow.invoke(null, config);
+      state = await workflow.getState(config);
+
+      expect(state.values.profile.status).toBe("COMPLETE");
+      expect(state.next).toEqual([]);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Conditional Edge Routing (routeAfterMeetAndGreet)
+  // -----------------------------------------------------------------------
+  describe("Conditional edge routing", () => {
+    it("routes to meetAndGreet again when interviewComplete is false", async () => {
+      mockStructuredInvoke.mockResolvedValueOnce({
+        name: "Test User",
+        experience: "Junior Dev at Startup",
+        skills: ["JavaScript"],
+        intangibles: "",
+        motivations: "",
+        nextRole: "",
+      });
+
+      globalMockInvoke.mockResolvedValueOnce({
+        content: "Tell me more about what motivates you.",
+        _getType: () => "ai",
+        role: "assistant",
+      });
+
+      const workflow = createOnboardingWorkflow();
+      const config = { configurable: { thread_id: `agy77-route-loop-${Date.now()}` } };
+
+      await workflow.invoke({ resumeText: "Junior Dev at Startup" }, config);
+      await workflow.invoke(null, config);
+
+      // Profile is incomplete (missing intangibles, motivations, nextRole)
+      let state = await workflow.getState(config);
+      expect(state.values.interviewComplete).toBe(false);
+      // Next node should still be meetAndGreet (not finalizeProfile)
+      expect(state.next).toContain("meetAndGreet");
+    });
+
+    it("routes to finalizeProfile when interviewComplete is true", async () => {
+      mockStructuredInvoke.mockResolvedValueOnce({
+        name: "Complete User",
+        experience: "Full profile",
+        skills: ["Skill A", "Skill B"],
+        intangibles: "Focused",
+        motivations: "Growth",
+        nextRole: "Director",
+      });
+
+      globalMockInvoke
+        .mockResolvedValueOnce({
+          content: "Greeting message.",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        .mockResolvedValueOnce({
+          content: "Acknowledged. Let me finalize.",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        .mockResolvedValueOnce({
+          content: "Final summary here.",
+          _getType: () => "ai",
+          role: "assistant",
+        });
+
+      const workflow = createOnboardingWorkflow();
+      const config = { configurable: { thread_id: `agy77-route-final-${Date.now()}` } };
+
+      // ingestResume — all 5 dimensions populated
+      await workflow.invoke({ resumeText: "Complete resume text" }, config);
+      // meetAndGreet turn 1
+      await workflow.invoke(null, config);
+
+      // User confirmation → makes userMessages.length > 0
+      await workflow.updateState(config, {
+        messages: [{ role: "user", content: "Everything is correct." }],
+      });
+
+      // meetAndGreet turn 2 → interviewComplete = true → conditional edge routes to finalizeProfile
+      const result = await workflow.invoke(null, config);
+
+      expect(result.profile.status).toBe("COMPLETE");
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Thread Isolation
+  // -----------------------------------------------------------------------
+  describe("Thread isolation across concurrent workflows", () => {
+    it("maintains separate state for two concurrent onboarding threads", async () => {
+      mockStructuredInvoke
+        // Thread A
+        .mockResolvedValueOnce({
+          name: "Alice",
+          experience: "Designer at CreativeCo",
+          skills: ["Figma", "UI/UX"],
+          intangibles: "Creative",
+          motivations: "Impact",
+          nextRole: "Lead Designer",
+        })
+        // Thread B
+        .mockResolvedValueOnce({
+          name: "Bob",
+          experience: "Developer at CodeInc",
+          skills: ["Go", "Rust"],
+          intangibles: "Analytical",
+          motivations: "Mastery",
+          nextRole: "Staff Engineer",
+        });
+
+      // Both threads need greeting + confirm + finalize (3 calls each = 6 total)
+      globalMockInvoke.mockResolvedValue({
+        content: "Mock response.",
+        _getType: () => "ai",
+        role: "assistant",
+      });
+
+      const workflow = createOnboardingWorkflow();
+      const configA = { configurable: { thread_id: `agy77-thread-A-${Date.now()}` } };
+      const configB = { configurable: { thread_id: `agy77-thread-B-${Date.now()}` } };
+
+      // Run ingestResume for both threads
+      await workflow.invoke({ resumeText: "Alice resume" }, configA);
+      await workflow.invoke({ resumeText: "Bob resume" }, configB);
+
+      // Verify each thread has correct profile data
+      const stateA = await workflow.getState(configA);
+      const stateB = await workflow.getState(configB);
+
+      expect(stateA.values.profile.name).toBe("Alice");
+      expect(stateB.values.profile.name).toBe("Bob");
+      expect(stateA.values.resumeText).toBe("Alice resume");
+      expect(stateB.values.resumeText).toBe("Bob resume");
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Multi-turn Conversation
+  // -----------------------------------------------------------------------
+  describe("Multi-turn conversation with corrections", () => {
+    it("handles multiple user correction turns before completing the interview", async () => {
+      mockStructuredInvoke.mockResolvedValueOnce({
+        name: "Test User",
+        experience: "Initial experience",
+        skills: ["Skill"],
+        intangibles: "",
+        motivations: "",
+        nextRole: "",
+      });
+
+      globalMockInvoke
+        // Turn 1: greeting
+        .mockResolvedValueOnce({
+          content: "Is your experience correct?",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // Turn 2: acknowledges correction 1
+        .mockResolvedValueOnce({
+          content: "Got it! I've updated your experience.",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // Turn 3: asks about motivations
+        .mockResolvedValueOnce({
+          content: "What drives you in your work?",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // Turn 4: acknowledges motivations
+        .mockResolvedValueOnce({
+          content: "Thanks for sharing! Now, what about your intangibles?",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // Turn 5: wrap up (after all fields populated)
+        .mockResolvedValueOnce({
+          content: "I think I have a complete picture now.",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        // Turn 6: finalizeProfile
+        .mockResolvedValueOnce({
+          content: "Final summary for the user.",
+          _getType: () => "ai",
+          role: "assistant",
+        });
+
+      const workflow = createOnboardingWorkflow();
+      const config = { configurable: { thread_id: `agy77-multiturn-${Date.now()}` } };
+
+      // Start: ingestResume → pause
+      await workflow.invoke({ resumeText: "Test resume" }, config);
+
+      // Turn 1: meetAndGreet greeting
+      await workflow.invoke(null, config);
+
+      // Turn 2: user correction
+      await workflow.updateState(config, {
+        messages: [{ role: "user", content: "I was actually a Senior Engineer, not Junior." }],
+      });
+      await workflow.invoke(null, config);
+
+      // Turn 3: user responds about motivations
+      await workflow.updateState(config, {
+        messages: [{ role: "user", content: "I'm motivated by solving hard problems." }],
+      });
+      await workflow.invoke(null, config);
+
+      // Turn 4: user responds about intangibles
+      await workflow.updateState(config, {
+        messages: [{ role: "user", content: "I'm very collaborative and detail-oriented." }],
+      });
+      await workflow.invoke(null, config);
+
+      // Turn 5: after multiple turns, update profile with all fields and user confirms
+      await workflow.updateState(config, {
+        profile: {
+          experience: "Senior Engineer at Acme",
+          skills: ["TypeScript", "React", "Go"],
+          intangibles: "Collaborative, detail-oriented",
+          motivations: "Solving hard problems",
+          nextRole: "Principal Engineer",
+        },
+        messages: [{ role: "user", content: "Yes, that's all correct." }],
+      });
+
+      // This turn should complete the interview and route to finalizeProfile
+      const result = await workflow.invoke(null, config);
+
+      expect(result.profile.status).toBe("COMPLETE");
+      // Verify the conversation history includes all turns
+      const userMessages = result.messages.filter((m: any) => m.role === "user" || m._getType?.() === "human");
+      expect(userMessages.length).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // state transition integrity (PENDING → VERIFYING → COMPLETE)
+  // -----------------------------------------------------------------------
+  describe("State transition integrity", () => {
+    it("starts with PENDING, transitions to VERIFYING on ingest, then COMPLETE on finalize", async () => {
+      mockStructuredInvoke.mockResolvedValueOnce({
+        name: "Test",
+        experience: "Full experience",
+        skills: ["A", "B"],
+        intangibles: "Intangible",
+        motivations: "Motivation",
+        nextRole: "Next role",
+      });
+
+      globalMockInvoke
+        .mockResolvedValueOnce({
+          content: "Hi there!",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        .mockResolvedValueOnce({
+          content: "Confirming.",
+          _getType: () => "ai",
+          role: "assistant",
+        })
+        .mockResolvedValueOnce({
+          content: "Final summary.",
+          _getType: () => "ai",
+          role: "assistant",
+        });
+
+      const workflow = createOnboardingWorkflow();
+      const config = { configurable: { thread_id: `agy77-states-${Date.now()}` } };
+
+      // After ingestResume → VERIFYING
+      await workflow.invoke({ resumeText: "Full resume data" }, config);
+      let state = await workflow.getState(config);
+      expect(state.values.profile.status).toBe("VERIFYING");
+
+      // After meetAndGreet greeting (profile stays VERIFYING)
+      await workflow.invoke(null, config);
+      state = await workflow.getState(config);
+      expect(state.values.profile.status).toBe("VERIFYING");
+
+      // User confirms
+      await workflow.updateState(config, {
+        messages: [{ role: "user", content: "All good." }],
+      });
+
+      // meetAndGreet → finalizeProfile → COMPLETE
+      await workflow.invoke(null, config);
+      state = await workflow.getState(config);
+      expect(state.values.profile.status).toBe("COMPLETE");
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // isProfileComplete export test
+  // -----------------------------------------------------------------------
+  describe("isProfileComplete utility", () => {
+    it("returns true when all 5 dimensions + name are populated", () => {
+      const profile: UserProfile = {
+        name: "John",
+        experience: "Experience text",
+        skills: ["Skill A"],
+        intangibles: "Intangible text",
+        motivations: "Motivation text",
+        nextRole: "Next role text",
+        status: "VERIFYING",
+      };
+      expect(isProfileComplete(profile)).toBe(true);
+    });
+
+    it("returns false when experience is missing", () => {
+      const profile: UserProfile = {
+        name: "John",
+        experience: "",
+        skills: ["Skill A"],
+        intangibles: "Intangible text",
+        motivations: "Motivation text",
+        nextRole: "Next role text",
+        status: "VERIFYING",
+      };
+      expect(isProfileComplete(profile)).toBe(false);
+    });
+
+    it("returns false when skills array is empty", () => {
+      const profile: UserProfile = {
+        name: "John",
+        experience: "Experience",
+        skills: [],
+        intangibles: "Intangible",
+        motivations: "Motivation",
+        nextRole: "Next role",
+        status: "VERIFYING",
+      };
+      expect(isProfileComplete(profile)).toBe(false);
+    });
+
+    it("returns false for a completely empty profile", () => {
+      expect(isProfileComplete(EMPTY_PROFILE)).toBe(false);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // detectRepetition export test
+  // -----------------------------------------------------------------------
+  describe("detectRepetition utility", () => {
+    it("returns true when last AI message matches new content", () => {
+      const messages = [
+        { role: "assistant", content: "Hello, how can I help?", _getType: () => "ai" },
+        { role: "user", content: "Hi" },
+        { role: "assistant", content: "Hello, how can I help?", _getType: () => "ai" },
+      ];
+      expect(detectRepetition(messages as any, "Hello, how can I help?")).toBe(true);
+    });
+
+    it("returns false when new content differs from last AI message", () => {
+      const messages = [
+        { role: "assistant", content: "What is your experience?", _getType: () => "ai" },
+        { role: "user", content: "I'm an engineer" },
+      ];
+      expect(detectRepetition(messages as any, "What is your background?")).toBe(false);
+    });
+
+    it("returns false when there are no AI messages", () => {
+      expect(detectRepetition([], "some content")).toBe(false);
+    });
+
+    it("matches messages via role field when _getType is unavailable", () => {
+      const messages = [
+        { role: "assistant", content: "Repeat message" },
+      ];
+      expect(detectRepetition(messages as any, "Repeat message")).toBe(true);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // performSmartMerge Integration
+  // -----------------------------------------------------------------------
+  describe("performSmartMerge integration", () => {
+    it("preserves intangibles, motivations, and nextRole from existing profile (E2E mock path)", async () => {
+      const existingProfile: UserProfile = {
+        name: "Jack Test",
+        experience: "Senior Software Engineer with 10 years of experience.",
+        skills: ["React", "TypeScript", "Node.js"],
+        intangibles: "Great team player and mentor",
+        motivations: "Looking for a role with high ownership",
+        nextRole: "Staff Engineer",
+        status: "VERIFYING",
+      };
+
+      const result = await performSmartMerge(
+        existingProfile,
+        "mock resume text for E2E testing"
+      );
+
+      // E2E mock path returns updated experience/skills but preserves intangibles/motivations/nextRole
+      expect(result.name).toBe("Jack Test Updated");
+      expect(result.experience).toContain("12 years");
+      expect(result.skills).toContain("Python");
+      expect(result.intangibles).toBe("Great team player and mentor");
+      expect(result.motivations).toBe("Looking for a role with high ownership");
+      expect(result.nextRole).toBe("Staff Engineer");
+      expect(result.status).toBe("VERIFYING");
+    });
+
+    it("falls back to existing profile when LLM call throws an error", async () => {
+      // Make the structured invoke throw
+      mockStructuredInvoke.mockRejectedValueOnce(new Error("LLM unavailable"));
+
+      const existingProfile: UserProfile = {
+        name: "Jack",
+        experience: "Existing experience",
+        skills: ["Existing Skill"],
+        intangibles: "Persistent",
+        motivations: "Keep going",
+        nextRole: "Keep role",
+        status: "VERIFYING",
+      };
+
+      const result = await performSmartMerge(existingProfile, "Some new resume text");
+
+      // Should return existing profile unchanged on error
+      expect(result.name).toBe("Jack");
+      expect(result.experience).toBe("Existing experience");
+      expect(result.skills).toContain("Existing Skill");
+      expect(result.intangibles).toBe("Persistent");
+      expect(result.status).toBe("VERIFYING");
+    });
   });
 });
 

@@ -123,6 +123,12 @@ export function ChatInterface({
               streamError: data.error || null
             };
           });
+        } else if (data.type === "error") {
+          eventSource.close();
+          chatStore.setState({
+            isStreaming: false,
+            streamError: data.error || "An unknown error occurred during the response."
+          });
         }
       } catch (err) {
         console.error("Error parsing stream chunk:", err);
