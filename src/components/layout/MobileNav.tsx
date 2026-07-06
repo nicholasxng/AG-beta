@@ -23,7 +23,7 @@ export default function MobileNav({ activeTab, onNavigate, isOpen, setIsOpen }: 
           onClick={() => handleNav('Strategic Overview')}
           className="text-xl font-black text-brand-primary tracking-tight focus:outline-none cursor-pointer hover:opacity-85 transition-opacity"
         >
-          Amber Agency
+          Atlas Collective
         </button>
         <div className="flex items-center gap-2">
           <button
