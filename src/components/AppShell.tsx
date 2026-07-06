@@ -240,6 +240,7 @@ export default function AppShell() {
       <ChatInterface 
         workflowThreadId={workflowThreadId || null}
         onProfileUpdate={handleProfileUpdate}
+        onViewJobs={() => setActiveView('jobs')}
       />
 
       {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}

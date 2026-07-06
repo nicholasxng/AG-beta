@@ -6,8 +6,8 @@ import logger from "../lib/logger";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
-  primary: process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash",
-  fallback: process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash",
+  get primary() { return process.env.GEMINI_PRIMARY_MODEL || "gemini-2.5-flash"; },
+  get fallback() { return process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-pro"; },
 };
 
 export interface UserProfile {
@@ -174,7 +174,8 @@ export function createOnboardingWorkflow() {
 
     const prompt = `You are an expert technical recruiter and account partner.
 Extract a comprehensive professional profile from the following resume text.
-If any information is not explicitly stated, make a reasonable, professional inference based on their background.
+Extract ONLY the Name, Experience, and Skills.
+LEAVE 'intangibles', 'motivations', and 'nextRole' entirely EMPTY. Do not guess or infer them.
 
 Resume Text:
 ${state.resumeText}
@@ -191,9 +192,9 @@ ${state.resumeText}
           name: "Jack Test",
           experience: "Senior Software Engineer with 10 years of experience.",
           skills: ["React", "TypeScript", "Node.js"],
-          intangibles: "Great team player",
-          motivations: "Looking for a new challenge",
-          nextRole: "Principal Engineer"
+          intangibles: "",
+          motivations: "",
+          nextRole: ""
         };
       } else {
         const rawExtracted = await structuredLlm.invoke(prompt);
@@ -260,32 +261,78 @@ ${state.resumeText}
       profileComplete: isProfileComplete(profile),
     });
 
+    // AGY-XX: Incremental State Synthesis
+    // Run a background LLM to extract new profile info from the chat history
+    let currentProfile = { ...profile };
+    const userMessages = messages.filter(
+      (m: any) => m._getType?.() === "human" || m.role === "user"
+    );
+
+    if (userMessages.length > 0) {
+      const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
+      const structuredFallbackLlm = fallbackLlm.withStructuredOutput(profileSchema);
+      const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
+
+      const updatePrompt = `You are a background profile synthesizer.
+Review the conversation history and extract any NEW information the user has provided about their:
+- intangibles (working style, soft skills)
+- motivations (what drives them)
+- nextRole (what they are looking for)
+
+Current Profile Snapshot:
+${JSON.stringify(currentProfile, null, 2)}
+
+Only output fields where you found NEW, explicit information in the user's latest messages. If a field was not discussed, leave it empty in your output.`;
+
+      try {
+        const rawUpdates = await structuredLlm.invoke([
+          { role: "system", content: updatePrompt },
+          ...messages
+        ]);
+        
+        if (rawUpdates) {
+           if (rawUpdates.intangibles?.trim()) currentProfile.intangibles = rawUpdates.intangibles;
+           if (rawUpdates.motivations?.trim()) currentProfile.motivations = rawUpdates.motivations;
+           if (rawUpdates.nextRole?.trim()) currentProfile.nextRole = rawUpdates.nextRole;
+           // If they corrected their name, experience, or skills, update those too
+           if (rawUpdates.name?.trim()) currentProfile.name = rawUpdates.name;
+           if (rawUpdates.experience?.trim()) currentProfile.experience = rawUpdates.experience;
+           if (Array.isArray(rawUpdates.skills) && rawUpdates.skills.length > 0) {
+              currentProfile.skills = Array.from(new Set([...(currentProfile.skills || []), ...rawUpdates.skills]));
+           }
+        }
+        logger.info("meetAndGreetNode incremental synthesis completed", { currentProfile });
+      } catch (e: any) {
+        logger.warn("Incremental synthesis failed, continuing with previous profile...", { error: e.message });
+      }
+    }
+
     // Build a concise profile snapshot for the system prompt context
     const profileSummary = [
-      `Name: ${profile.name?.trim() || "(not yet gathered)"}`,
-      `Experience: ${profile.experience?.trim() || "(not yet gathered)"}`,
-      `Skills: ${profile.skills?.join(", ") || "(not yet gathered)"}`,
-      `Intangibles: ${profile.intangibles?.trim() || "(not yet gathered)"}`,
-      `Motivations: ${profile.motivations?.trim() || "(not yet gathered)"}`,
-      `Next Role: ${profile.nextRole?.trim() || "(not yet gathered)"}`,
+      `Name: ${currentProfile.name?.trim() || "(not yet gathered)"}`,
+      `Experience: ${currentProfile.experience?.trim() || "(not yet gathered)"}`,
+      `Skills: ${currentProfile.skills?.join(", ") || "(not yet gathered)"}`,
+      `Intangibles: ${currentProfile.intangibles?.trim() || "(not yet gathered)"}`,
+      `Motivations: ${currentProfile.motivations?.trim() || "(not yet gathered)"}`,
+      `Next Role: ${currentProfile.nextRole?.trim() || "(not yet gathered)"}`,
     ].join("\n");
 
-    const systemPrompt = `You are an expert Account Partner at a recruiting firm. Your role is to conduct a warm, engaging meet-and-greet with the user to verify their resume information and deepen your understanding of them beyond the resume.
+    const systemPrompt = `You are an expert Account Partner at a recruiting firm. Your role is to conduct a warm, engaging meet-and-greet with the user to verify their resume and deepen your understanding of them beyond the resume.
 
 Current profile snapshot:
 ${profileSummary}
 
 Guidelines:
 - If this is your first message (no prior conversation):
-  - If their profile is entirely empty, explicitly acknowledge that they haven't uploaded a resume yet and ask them how you can help them today.
-  - If they have profile data, greet them warmly and ask them to verify the key information extracted from their profile.
-- If the user has confirmed information or provided corrections, acknowledge naturally and continue the conversation
-- Explore any dimensions not yet addressed: working style, intangibles, motivations, and career goals
-- Do NOT repeat questions you have already asked
-- Be conversational, warm, and professional — like a trusted colleague
-- Keep responses concise and focused on one thing at a time
+  - If their profile is entirely empty, acknowledge that they haven't uploaded a resume yet and ask how you can help.
+  - If they have profile data, greet them warmly and ask them to verify the key information extracted.
+- If the user confirms information or provides corrections, acknowledge naturally.
+- YOUR GOAL is to fill in the "(not yet gathered)" fields above.
+- Ask ONE focused question at a time to explore their intangibles (working style), motivations, and what they want in their nextRole.
+- Do NOT repeat questions you have already asked.
+- Be conversational, warm, and professional.
 
-Output ONLY your message to the user. No preamble, no meta-commentary.`;
+Output ONLY your message to the user. No preamble.`;
 
     try {
       const inputMessages = messages.length > 0 
@@ -306,27 +353,19 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
         responseMessage = response;
       }
 
-      // AGY-27 / FR-013: Prevent LLM hangs by returning a system fallback message
       const isMockFlow = state.resumeText.includes("mock resume text for E2E testing");
       if (!isMockFlow && detectRepetition(messages, newContent)) {
         logger.warn("meetAndGreetNode: repetition detected — returning fallback message", {
           preview: newContent.substring(0, 100),
         });
         return {
+          profile: currentProfile,
           messages: [{ role: "assistant", content: "I'm sorry, I'm having trouble understanding. Could you rephrase your last point?" }],
           interviewComplete: false,
         };
       }
 
-      // Exit condition (SC-004 / FR-008):
-      // All 5 profile dimensions must be populated AND at least one user message
-      // must have been exchanged before we allow progression to finalizeProfile.
-      // This prevents the graph from immediately exiting on a full resume without
-      // any conversation having taken place.
-      const userMessages = messages.filter(
-        (m: any) => m._getType?.() === "human" || m.role === "user"
-      );
-      const complete = isProfileComplete(profile) && userMessages.length > 0;
+      const complete = isProfileComplete(currentProfile) && userMessages.length > 0;
 
       logger.info("meetAndGreetNode completed", {
         responseLength: newContent.length,
@@ -335,6 +374,7 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
       });
 
       return {
+        profile: currentProfile,
         messages: messages.length === 0 
           ? [
               new HumanMessage("Hi, I've just uploaded my resume. Please introduce yourself and let's get started!"),
@@ -367,8 +407,9 @@ Output ONLY your message to the user. No preamble, no meta-commentary.`;
     logger.info("finalizeProfileNode started");
 
     const prompt = `You are an expert Account Partner. The user has just confirmed their profile is complete.
-Acknowledge their confirmation warmly, briefly congratulate them on finishing their profile, and let them know you are saving their profile.
-Keep it very short (1-2 sentences). Do NOT output a large markdown summary. Do NOT repeat your previous messages verbatim.`;
+Briefly congratulate them on finishing their profile, and summarize the key selling points (skills, intangibles, motivations) you've learned about them.
+Let them know you are saving their profile and they can click "Finish Setup" to view matched jobs.
+Keep it concise and warm. Do NOT output a large markdown summary, just a conversational read-back. Do NOT repeat your previous messages verbatim.`;
 
     try {
       const response = await llm.invoke([
@@ -393,10 +434,42 @@ Keep it very short (1-2 sentences). Do NOT output a large markdown summary. Do N
     }
   };
 
+  // AGY-14: Open chat node to allow the relationship to continue after onboarding
+  const casualChatNode = async (
+    state: typeof OnboardingStateAnnotation.State
+  ) => {
+    logger.info("casualChatNode started");
+
+    const prompt = `You are an expert Account Partner at a recruiting firm. 
+The user's profile is complete and finalized.
+You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.
+Keep it conversational, warm, and professional.`;
+
+    try {
+      const response = await llm.invoke([
+        { role: "system", content: prompt },
+        ...state.messages,
+      ]);
+
+      logger.info("casualChatNode completed");
+
+      return {
+        messages: [response],
+      };
+    } catch (error: any) {
+      logger.error("casualChatNode failed", {
+        error: error.message,
+        stack: error.stack,
+      });
+      throw error;
+    }
+  };
+
   const workflow = new StateGraph(OnboardingStateAnnotation)
     .addNode("ingestResume", ingestResumeNode)
     .addNode("meetAndGreet", meetAndGreetNode)
     .addNode("finalizeProfile", finalizeProfileNode)
+    .addNode("casualChat", casualChatNode)
     .addEdge("__start__", "ingestResume")
     .addEdge("ingestResume", "meetAndGreet")
     // AGY-14: Self-loop conditional edge — loops back until interviewComplete = true
@@ -404,14 +477,14 @@ Keep it very short (1-2 sentences). Do NOT output a large markdown summary. Do N
       meetAndGreet: "meetAndGreet",
       finalizeProfile: "finalizeProfile",
     })
-    .addEdge("finalizeProfile", "__end__");
+    .addEdge("finalizeProfile", "casualChat")
+    .addEdge("casualChat", "casualChat"); // Infinite chat loop
 
   return workflow.compile({
     checkpointer,
-    // interruptBefore fires before EVERY run of meetAndGreet, including
-    // when it loops back to itself. This is the mechanism that pauses the
-    // graph between each user turn.
-    interruptBefore: ["meetAndGreet"],
+    // interruptBefore fires before EVERY run of meetAndGreet and casualChat. 
+    // This is the mechanism that pauses the graph between each user turn.
+    interruptBefore: ["meetAndGreet", "casualChat"],
   });
 }
 

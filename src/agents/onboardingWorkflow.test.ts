@@ -745,7 +745,7 @@ describe("AGY-77: Onboarding Workflow Integration", () => {
       state = await workflow.getState(config);
 
       expect(state.values.profile.status).toBe("COMPLETE");
-      expect(state.next).toEqual([]);
+      expect(state.next).toEqual(["casualChat"]);
     });
   });
 

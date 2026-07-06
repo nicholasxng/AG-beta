@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Plus, Mic, Phone, RotateCcw } from 'lucide-react';
+import { Plus, Mic, Phone, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
 import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
@@ -9,13 +9,16 @@ import { chatStore, useChatStore } from '../lib/ChatStore';
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
   onProfileUpdate: (profile: any) => void;
+  onViewJobs?: () => void;
 }
 
 export function ChatInterface({ 
   workflowThreadId, 
-  onProfileUpdate
+  onProfileUpdate,
+  onViewJobs
 }: ChatInterfaceProps) {
   const [inputText, setInputText] = useState("");
+  const [isComplete, setIsComplete] = useState(false);
   const { messages, isStreaming, streamError } = useChatStore();
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -107,6 +110,9 @@ export function ChatInterface({
           eventSource.close();
           if (data.result && data.result.profile) {
              onProfileUpdate(data.result.profile);
+             if (data.result.profile.status === 'COMPLETE') {
+               setIsComplete(true);
+             }
           }
           chatStore.setState(prev => {
             let updatedMessages = prev.messages;
