@@ -1,5 +1,7 @@
 import { Profile, Message } from './types';
 
+export const MOCK_USER_ID = "mock-user-123";
+
 const EMPTY_CATEGORY = { excellent: [], good: [], borderline: [], not_a_fit: [] };
 
 export const INITIAL_PROFILE: Profile = {

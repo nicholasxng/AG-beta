@@ -21,6 +21,17 @@ export function ChatInterface({
   const [isComplete, setIsComplete] = useState(false);
   const { messages, isStreaming, streamError } = useChatStore();
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
+
+  // Cleanup EventSource on unmount
+  useEffect(() => {
+    return () => {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+      }
+    };
+  }, []);
 
   // Auto-scroll to bottom when messages update
   useEffect(() => {
@@ -82,7 +93,11 @@ export function ChatInterface({
 
     chatStore.setState({ isStreaming: true, streamError: null });
 
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+    }
     const eventSource = new EventSource(`/api/onboarding/stream/${workflowThreadId}`);
+    eventSourceRef.current = eventSource;
     
     // Add an empty assistant message to accumulate chunks
     const aiMessageId = `m-ai-${Date.now()}`;

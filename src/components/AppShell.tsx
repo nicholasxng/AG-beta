@@ -39,7 +39,7 @@ import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
 
 import { Profile } from '../types';
-import { INITIAL_PROFILE } from '../mockData';
+import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
 import { syncLangGraphProfileApi } from '../lib/apiClient';
@@ -57,7 +57,7 @@ export default function AppShell() {
 
   const handleSaveProfile = async (newProfile: Profile) => {
     try {
-      if (user?.uid && user.uid !== 'mock-user-123') {
+      if (user?.uid && user.uid !== MOCK_USER_ID) {
         const profileRef = doc(db, 'user_profiles', user.uid);
         await setDoc(profileRef, newProfile, { merge: true });
       }
@@ -122,7 +122,7 @@ export default function AppShell() {
   };
 
   const handleResetProfile = async () => {
-    if (user && user.uid !== 'mock-user-123') {
+    if (user && user.uid !== MOCK_USER_ID) {
       try {
         await Promise.race([
           deleteDoc(doc(db, 'user_profiles', user.uid)),

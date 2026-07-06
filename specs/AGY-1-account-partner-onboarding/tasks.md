@@ -244,12 +244,25 @@
 
 **Goal**: Address the architectural and code duplication feedback from PR #15 review (Ticket: AGY-78 Bug).
 
-- [ ] AGY-79 [P] Extract duplicated `withSSE` helper to `src/lib/sse.ts` and update routes
-- [ ] AGY-80 [P] Remove duplicated LLM retry logic in `extractResumeWithGemini` by reusing `callLLM`
-- [ ] AGY-81 [P] Fix mock data leak in `src/lib/ChatStore.ts` by defaulting `messages` to `[]`
-- [ ] AGY-82 [P] Fix EventSource connection leak in `src/components/ChatInterface.tsx`
-- [ ] AGY-83 [P] Preserve structured `experience` array format in `src/api/onboarding.ts`
-- [ ] AGY-84 [P] Extract `mock-user-123` into a constant in `src/mockData.ts` and apply globally
-- [ ] AGY-85 [P] Rename `/chat/coach` endpoint to `/chat/partner` in API and tests
-- [x] AGY-86 [P] Fix workflow re-entry bug where completed profiles were trapped in onboarding loop
+- [x] AGY-79 [P] Extract duplicated `withSSE` helper to `src/lib/sse.ts` and update routes
+- [x] AGY-80 [P] Remove duplicated LLM retry logic in `extractResumeWithGemini` by reusing `callLLM`
+- [x] AGY-81 [P] Fix mock data leak in `src/lib/ChatStore.ts` by defaulting `messages` to `[]`
+- [x] AGY-82 [P] Fix EventSource connection leak in `src/components/ChatInterface.tsx`
+- [x] AGY-83 [P] Preserve structured `experience` array format in `src/api/onboarding.ts`
+- [x] AGY-84 [P] Extract `mock-user-123` into a constant in `src/mockData.ts` and apply globally
+- [x] AGY-85 [P] Rename `/chat/coach` endpoint to `/chat/partner` in API and tests
+- [x] AGY-87 [P] Remove hardcoded LLM model strings globally to enforce environment variable defaults
 
+### Phase 9 Retrospective
+* **Mistakes/Gaps**: 
+  - `EventSource` connections in `ChatInterface.tsx` were accumulating because they weren't cleaned up on unmount or before creating a new one.
+  - Profile `experience` field was wrongly converted from an array to a string when syncing with LangGraph, breaking structured frontend rendering.
+  - LLM models were hardcoded in the frontend (`DEFAULT_MODELS`) and API routes (`gemini-3.5-flash`), causing errors on free tier accounts without access to `gemini-2.5-pro` or similar models.
+* **Fixes**:
+  - Implemented `eventSourceRef` in `ChatInterface.tsx` to explicitly call `.close()` before opening new streams and on component unmount.
+  - Refactored `profile/sync` endpoint in `onboarding.ts` to preserve the `experience` array.
+  - Removed `DEFAULT_FALLBACK_MODEL` from `WorkflowService.ts`, defaulting models to `process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL` in all AI calls.
+  - Updated `/api/models` to return server default model info.
+  - Removed `DEFAULT_MODELS` from frontend; frontend now sends `""` (empty string) to request the server's environment variable defaults.
+  - Centralized the mock user ID to `MOCK_USER_ID` in `mockData.ts` to prevent data leakage across sessions.
+  - Extracted SSE logic to a shared `src/lib/sse.ts` and normalized `callLLM` logic in `onboarding.ts` to reduce code duplication and enforce consistency.

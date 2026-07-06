@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
+import { MOCK_USER_ID } from '../mockData';
 import type { User } from 'firebase/auth';
 import { Profile } from '../types';
 
@@ -20,7 +21,7 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
         return;
       }
 
-      if (user.uid === 'mock-user-123') {
+      if (user.uid === MOCK_USER_ID) {
         setShowOnboarding(true);
         return;
       }

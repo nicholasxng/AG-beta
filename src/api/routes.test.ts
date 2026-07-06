@@ -102,8 +102,22 @@ describe('Express API Routes', () => {
       const res = await request(app).get('/api/models');
       expect(res.status).toBe(200);
       expect(res.body.models).toHaveLength(2);
-      expect(res.body.models[0].name).toBe('models/gemini-1.5-pro');
+      expect(res.body.models[0].name).toBe('gemini-1.5-pro');
     });
+
+    it('should return primary and fallback models from environment', async () => {
+      process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash';
+      process.env.GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
+      
+      const res = await request(app).get('/api/models');
+      expect(res.status).toBe(200);
+      expect(res.body.primaryModel).toBe('gemini-3.5-flash');
+      expect(res.body.fallbackModel).toBe('gemini-2.5-flash');
+      
+      delete process.env.GEMINI_PRIMARY_MODEL;
+      delete process.env.GEMINI_FALLBACK_MODEL;
+    });
+
 
     it('should handle errors', async () => {
       mockList.mockRejectedValueOnce(new Error('Model error'));
@@ -232,23 +246,23 @@ describe('Express API Routes', () => {
     });
   });
 
-  describe('POST /api/chat/coach', () => {
+  describe('POST /api/chat/partner', () => {
     it('should require messages array', async () => {
-      const res = await request(app).post('/api/chat/coach').send({});
+      const res = await request(app).post('/api/chat/partner').send({});
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('messages array is required');
     });
 
     it('should return chat response', async () => {
       mockGenerateContent.mockResolvedValueOnce({ text: 'mock reply' });
-      const res = await request(app).post('/api/chat/coach').send({ messages: [{ sender: 'user', text: 'hi' }] });
+      const res = await request(app).post('/api/chat/partner').send({ messages: [{ sender: 'user', text: 'hi' }] });
       expect(res.status).toBe(200);
       expect(res.body.reply).toBe('mock reply');
     });
 
     it('should handle errors', async () => {
       mockGenerateContent.mockRejectedValueOnce(new Error('Chat error'));
-      const res = await request(app).post('/api/chat/coach').send({ messages: [{ sender: 'user', text: 'hi' }] });
+      const res = await request(app).post('/api/chat/partner').send({ messages: [{ sender: 'user', text: 'hi' }] });
       expect(res.status).toBe(500);
       expect(res.body.error).toBe('Chat error');
     });

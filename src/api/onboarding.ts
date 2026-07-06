@@ -4,7 +4,9 @@ import { GoogleGenAI } from "@google/genai";
 import { createOnboardingWorkflow } from "../agents/onboardingWorkflow";
 import { HumanMessage } from "@langchain/core/messages";
 
-import logger from "../lib/logger";
+import logger from "../lib/logger.ts";
+import { withSSE } from "../lib/sse.ts";
+import { callLLM } from "../lib/llm.ts";
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -34,7 +36,6 @@ async function extractResumeWithGemini(
     throw new Error("No Gemini API key configured");
   }
 
-  const genai = new GoogleGenAI({ apiKey });
   const base64Data = fileBuffer.toString("base64");
 
   logger.info("[Gemini Multimodal] Sending document for text extraction", {
@@ -42,59 +43,28 @@ async function extractResumeWithGemini(
     bytes: fileBuffer.length,
   });
 
-  const maxRetries = 5;
-  let attempt = 1;
-  const primaryModel = process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash";
-  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash";
-  let currentModel = primaryModel;
-  let response: any = null;
-
-  while (attempt <= maxRetries) {
-    try {
-      response = await genai.models.generateContent({
-        model: currentModel,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                inlineData: {
-                  mimeType,
-                  data: base64Data,
-                },
-              },
-              {
-                text: "Extract the full text content of this resume document. Preserve all sections, dates, titles, roles, company names, skills, and accomplishments. Output only the extracted text — no commentary, no formatting.",
-              },
-            ],
+  const parts = [
+    {
+      role: "user",
+      parts: [
+        {
+          inlineData: {
+            mimeType,
+            data: base64Data,
           },
-        ],
-      });
-      break; // Success, exit retry loop
-    } catch (e: any) {
-      const errorMessage = e.message || "";
-      const isRateLimit = errorMessage.includes('429') || errorMessage.includes('quota') || errorMessage.includes('RESOURCE_EXHAUSTED');
-      
-      if (!isRateLimit || attempt === maxRetries) {
-        throw e;
-      }
+        },
+        {
+          text: "Extract the full text content of this resume document. Preserve all sections, dates, titles, roles, company names, skills, and accomplishments. Output only the extracted text — no commentary, no formatting.",
+        },
+      ],
+    },
+  ];
 
-      logger.warn(`[Gemini Multimodal] Rate limit hit on ${currentModel} (Attempt ${attempt}).`);
-
-      if (currentModel === primaryModel) {
-        currentModel = fallbackModel;
-        logger.info(`[Gemini Multimodal] Switching to fallback model: ${currentModel}`);
-      } else {
-        const backoff = Math.pow(2, attempt) * 1000;
-        logger.info(`[Gemini Multimodal] Backing off for ${backoff}ms before retrying...`);
-        await new Promise(resolve => setTimeout(resolve, backoff));
-      }
-      attempt++;
-    }
-  }
-
-  const extractedText =
-    response.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  const extractedText = await callLLM(parts, {
+    geminiApiKey: apiKey,
+    primaryModel: process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash",
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash"
+  });
 
   logger.info("[Gemini Multimodal] Document extraction complete", {
     extractedLength: extractedText.length,
@@ -103,36 +73,7 @@ async function extractResumeWithGemini(
   return extractedText;
 }
 
-function withSSE(
-  res: Response,
-  handler: (onChunk: (chunk: string) => void) => Promise<any>
-) {
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("X-Accel-Buffering", "no");
 
-  const onChunk = (chunk: string) => {
-    res.write(`data: ${JSON.stringify({ type: "chunk", text: chunk })}\n\n`);
-  };
-
-  handler(onChunk)
-    .then((result) => {
-      logger.info("[SSE] Stream ended successfully", { result });
-      res.write(`data: ${JSON.stringify({ type: "done", result })}\n\n`);
-      res.end();
-    })
-    .catch((error) => {
-      logger.error("[SSE] Stream error", {
-        error: error.message,
-        stack: error.stack,
-      });
-      res.write(
-        `data: ${JSON.stringify({ type: "error", error: error.message })}\n\n`
-      );
-      res.end();
-    });
-}
 
 // AGY-5 / AGY-62 / AGY-67: Resume upload — Gemini multimodal extraction using Firebase Storage URL (Option A)
 router.post("/upload", express.json(), async (req, res) => {
@@ -409,15 +350,9 @@ router.post("/profile-sync/:threadId", async (req, res) => {
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
 
-    const experienceString = Array.isArray(profile.experience)
-      ? profile.experience
-          .map((e: any) => `${e.role} at ${e.company} (${e.period})`)
-          .join("\n")
-      : "";
-
     const mappedUserProfile = {
       name: profile.name || "",
-      experience: experienceString,
+      experience: Array.isArray(profile.experience) ? profile.experience : [],
       skills: profile.skills || [],
       intangibles: profile.intangibles || "",
       motivations: profile.motivations || "",

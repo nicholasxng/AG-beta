@@ -1,7 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import { Message } from '../types';
-import { INITIAL_MESSAGES } from '../mockData';
-
 export interface ChatState {
   messages: Message[];
   isStreaming: boolean;
@@ -9,7 +7,7 @@ export interface ChatState {
 }
 
 const defaultState: ChatState = {
-  messages: INITIAL_MESSAGES,
+  messages: [],
   isStreaming: false,
   streamError: null,
 };
