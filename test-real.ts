@@ -29,12 +29,12 @@ async function run() {
         console.log("STREAM CHUNK:", event.data.chunk?.content);
       }
     }
-  } catch (e) {
+  } catch (e: any) {
     console.error("STREAM ERROR:", e.message);
   }
 
   const finalState = await workflow.getState(config);
-  const lastAi = finalState.values.messages.filter((m) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
+  const lastAi = finalState.values.messages.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
   console.log("LAST AI MESSAGE:", lastAi?.content);
 }
 

@@ -10,7 +10,7 @@ export class WorkflowService {
   static buildLLMConfig(llmConfig: any, onChunk?: ChunkHandler): LLMConfig {
     return {
       ...llmConfig,
-      fallbackModel: llmConfig?.fallbackModel || DEFAULT_FALLBACK_MODEL,
+      fallbackModel: llmConfig?.fallbackModel || (process.env.GEMINI_FALLBACK_MODEL as string),
       geminiApiKey: process.env.GEMINI_API_KEY,
       ...(onChunk ? { onChunk } : {}),
     };

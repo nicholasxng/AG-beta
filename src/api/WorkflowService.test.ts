@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { WorkflowService, DEFAULT_FALLBACK_MODEL } from './WorkflowService';
+import { WorkflowService } from './WorkflowService';
 import { createWorkflow } from '../agents/workflow';
 import { isLinkTrulyActive } from '../lib/link_checker';
 
@@ -10,6 +10,7 @@ describe('WorkflowService', () => {
   let mockWorkflow: any;
 
   beforeEach(() => {
+    process.env.GEMINI_FALLBACK_MODEL = 'test-fallback';
     vi.clearAllMocks();
     mockWorkflow = {
       invoke: vi.fn(),
@@ -22,7 +23,7 @@ describe('WorkflowService', () => {
   describe('buildLLMConfig', () => {
     it('applies default fallback model if missing', () => {
       const config = WorkflowService.buildLLMConfig({ model: 'gemini-1.5-pro' });
-      expect(config.fallbackModel).toBe(DEFAULT_FALLBACK_MODEL);
+      expect(config.fallbackModel).toBe('test-fallback');
     });
 
     it('preserves existing fallback model', () => {
@@ -82,7 +83,7 @@ describe('WorkflowService', () => {
           jobs: expect.arrayContaining([expect.objectContaining({ title: 'Job 1' })]),
           llmConfig: expect.objectContaining({
             model: 'test-model',
-            fallbackModel: DEFAULT_FALLBACK_MODEL,
+            fallbackModel: 'test-fallback',
             onChunk
           }),
         }),
@@ -122,7 +123,7 @@ describe('WorkflowService', () => {
         {
           llmConfig: expect.objectContaining({
             model: 'new-model',
-            fallbackModel: DEFAULT_FALLBACK_MODEL,
+            fallbackModel: 'test-fallback',
             onChunk
           })
         }

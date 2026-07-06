@@ -187,7 +187,7 @@ Return a JSON object with:
 Return ONLY valid JSON. Do not use markdown blocks.`;
 
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_PRIMARY_MODEL,
+      model: process.env.GEMINI_PRIMARY_MODEL as string,
       contents: prompt,
       config: {
         responseMimeType: "application/json"
@@ -216,7 +216,7 @@ router.post("/chat/partner", async (req, res) => {
       messages.map((m: any) => `${m.sender.toUpperCase()}: ${m.text}`).join("\\n");
 
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_PRIMARY_MODEL,
+      model: process.env.GEMINI_PRIMARY_MODEL as string,
       contents: prompt,
     });
 
