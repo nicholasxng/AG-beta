@@ -42,7 +42,7 @@ import { Profile } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
-import { syncLangGraphProfileApi } from '../lib/apiClient';
+import { syncLangGraphProfileApi, fetchChatHistoryApi } from '../lib/apiClient';
 import { chatStore } from '../lib/ChatStore';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
@@ -77,10 +77,20 @@ export default function AppShell() {
     if (fetchedProfile && profile === INITIAL_PROFILE) {
       setProfile(fetchedProfile);
       if (!workflowThreadId && setWorkflowThreadId) {
-        const newThreadId = crypto.randomUUID();
+        const newThreadId = user?.uid || crypto.randomUUID();
         // Must await sync BEFORE setting thread ID so the backend doesn't start the FTUE
         syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: 'COMPLETE' })
-          .then(() => setWorkflowThreadId(newThreadId))
+          .then(async () => {
+            try {
+              const history = await fetchChatHistoryApi(newThreadId);
+              if (history.messages && history.messages.length > 0) {
+                chatStore.setState({ messages: history.messages });
+              }
+            } catch (e) {
+              console.error("Failed to fetch history:", e);
+            }
+            setWorkflowThreadId(newThreadId);
+          })
           .catch(err => {
             console.error("Failed to sync returning user profile:", err);
             setWorkflowThreadId(newThreadId);

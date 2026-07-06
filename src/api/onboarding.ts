@@ -77,7 +77,7 @@ async function extractResumeWithGemini(
 
 // AGY-5 / AGY-62 / AGY-67: Resume upload — Gemini multimodal extraction using Firebase Storage URL (Option A)
 router.post("/upload", express.json(), async (req, res) => {
-  const { resumeStorageUrl, mimeType, intent } = req.body;
+  const { resumeStorageUrl, mimeType, intent, threadId: providedThreadId } = req.body;
 
   if (!resumeStorageUrl) {
     logger.warn("[Upload] Attempted upload with no resumeStorageUrl");
@@ -128,7 +128,7 @@ router.post("/upload", express.json(), async (req, res) => {
     });
 
     const workflow = createOnboardingWorkflow();
-    const threadId = "thread-" + Date.now();
+    const threadId = providedThreadId || "thread-" + Date.now();
     const config = { configurable: { thread_id: threadId } };
 
     const messages = [];
@@ -164,9 +164,9 @@ router.post("/upload", express.json(), async (req, res) => {
 
 router.post("/init", express.json(), async (req, res) => {
   try {
-    const { intent } = req.body;
+    const { intent, threadId: providedThreadId } = req.body;
     const workflow = createOnboardingWorkflow();
-    const threadId = "thread-" + Date.now();
+    const threadId = providedThreadId || "thread-" + Date.now();
     const config = { configurable: { thread_id: threadId } };
     
     const messages = [];
@@ -372,6 +372,31 @@ router.post("/profile-sync/:threadId", async (req, res) => {
       error: error.message,
       stack: error.stack,
     });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get("/history/:threadId", async (req, res) => {
+  try {
+    const { threadId } = req.params;
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: threadId } };
+    const state = await workflow.getState(config);
+    
+    const messages = state.values?.messages || [];
+    
+    // Only return the last N messages for continuity
+    const recentMessages = messages.slice(-50);
+    
+    const formattedMessages = recentMessages.map((m: any, index: number) => ({
+      id: `history-${Date.now()}-${index}`,
+      sender: m._getType?.() === 'ai' || m.role === 'assistant' ? 'coach' : 'user',
+      text: m.content?.toString() || ""
+    }));
+
+    res.json({ messages: formattedMessages });
+  } catch (error: any) {
+    logger.error("[History] Failed", { error: error.message });
     res.status(500).json({ error: error.message });
   }
 });

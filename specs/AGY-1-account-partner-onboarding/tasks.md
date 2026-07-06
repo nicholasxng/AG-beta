@@ -266,3 +266,16 @@
   - Removed `DEFAULT_MODELS` from frontend; frontend now sends `""` (empty string) to request the server's environment variable defaults.
   - Centralized the mock user ID to `MOCK_USER_ID` in `mockData.ts` to prevent data leakage across sessions.
   - Extracted SSE logic to a shared `src/lib/sse.ts` and normalized `callLLM` logic in `onboarding.ts` to reduce code duplication and enforce consistency.
+
+## Phase 10: Returning User Continuity Fix
+
+**Goal**: Ensure that returning users (with an existing profile) maintain chat history continuity instead of starting a new session on every login.
+
+- [x] AGY-88 Fix returning user bypass bug in `useOnboarding.ts` and `onboardingWorkflow.ts` by checking for `status: "COMPLETE"`.
+- [x] AGY-89 Implement permanent thread IDs by using `user.uid` as the LangGraph `thread_id` across all API calls (`/upload`, `/init`).
+- [x] AGY-90 Implement `GET /api/onboarding/history/:threadId` endpoint in backend to fetch the last 50 messages from LangGraph's checkpointer.
+- [x] AGY-91 Update `AppShell.tsx` to pre-fetch and hydrate `ChatStore` with conversation history before initializing the `workflowThreadId` for returning users.
+
+### Phase 10 Retrospective
+* **Bug**: When users refreshed or logged back in, the system generated a random `crypto.randomUUID()` for their `threadId` and skipped the onboarding modal, which caused LangGraph to initialize a completely blank state and presented either mock data or a broken chat.
+* **Fix**: By standardizing on `user.uid` as the permanent `threadId`, LangGraph's checkpointer inherently maintains the user's state. Adding the `/history/:threadId` API allowed the frontend to explicitly re-hydrate the React store with the user's prior conversation, providing a seamless LLM continuation experience.

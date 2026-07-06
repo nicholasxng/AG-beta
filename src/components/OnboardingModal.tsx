@@ -63,7 +63,8 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
 
       // 2. Pass the URL to the backend
       const intentLabel = intentOptions.find(o => o.id === intent)?.label;
-      const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel);
+      const threadId = auth.currentUser?.uid || 'anonymous';
+      const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel, threadId);
       // Wait an extra second for smooth UX
       await new Promise(r => setTimeout(r, 1000));
       
@@ -83,7 +84,8 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
       try {
         setStep('loading');
         const intentLabel = intentOptions.find(o => o.id === intent)?.label;
-        const data = await initOnboardingThreadApi(intentLabel);
+        const threadId = auth.currentUser?.uid || 'anonymous';
+        const data = await initOnboardingThreadApi(intentLabel, threadId);
         onComplete(data.thread_id, data.profile);
       } catch (err) {
         console.error("Failed to init thread", err);
