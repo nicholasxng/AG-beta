@@ -30,7 +30,8 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
         onClick={() => onNavigate('Strategic Overview')}
         className="mb-6 px-3 flex flex-col gap-1 text-left w-full focus:outline-none hover:opacity-85 active:scale-[0.98] transition-all cursor-pointer"
       >
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
+          <img src="/atlas-logo.jpg" alt="Atlas Collective Logo" className="w-8 h-8 object-contain rounded-md" />
           <span className="text-2xl font-black text-brand-primary tracking-tight">Atlas Collective</span>
         </div>
         <span className="text-[10px] font-bold text-brand-outline tracking-wider uppercase">

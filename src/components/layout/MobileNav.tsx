@@ -21,9 +21,10 @@ export default function MobileNav({ activeTab, onNavigate, isOpen, setIsOpen }: 
       <nav className="md:hidden flex justify-between items-center w-full px-5 h-16 fixed top-0 bg-brand-surface border-b border-brand-outline-variant z-50 shadow-sm shrink-0">
         <button 
           onClick={() => handleNav('Strategic Overview')}
-          className="text-xl font-black text-brand-primary tracking-tight focus:outline-none cursor-pointer hover:opacity-85 transition-opacity"
+          className="flex items-center gap-2 focus:outline-none cursor-pointer hover:opacity-85 transition-opacity"
         >
-          Atlas Collective
+          <img src="/atlas-logo.jpg" alt="Atlas Collective Logo" className="w-6 h-6 object-contain rounded" />
+          <span className="text-xl font-black text-brand-primary tracking-tight">Atlas Collective</span>
         </button>
         <div className="flex items-center gap-2">
           <button
