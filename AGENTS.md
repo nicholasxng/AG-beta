@@ -1,12 +1,15 @@
-# AI Auto-Applier Project Guidelines
+# AI AGY Project Guidelines
+<!-- SECTION_COUNT: 4 -->
 
-You are an expert AI engineering assistant helping to build and maintain the "Auto-Applier", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
+You are an expert AI engineering assistant helping to build and maintain the "AI-AG", a full-stack web application designed to automate the job application process using a Human-in-the-Loop AI workflow.
 
 ## Architecture Context
 - **Frontend**: React (Vite), Tailwind CSS, Lucide icons.
 - **Backend**: Express backend (`server.ts`) serving as the API and LangGraph orchestrator.
 - **Orchestration**: LangGraph (`StateGraph`, `MemorySaver`) for executing multi-agent workflows.
 - **User Data**: Firebase Firestore for user configurations, Google Sheets/Docs for reading jobs and writing resumes.
+
+<!-- PROTECTED -->
 
 ## Core Engineering Principles
 
@@ -31,8 +34,10 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 
 ### 5. Code & Test Quality
 - **Testing Standard**: Vitest is our standard test framework. You MUST write and run tests for EVERY new feature and change.
+- **Coverage Target**: We MUST maintain 100% test coverage across all implemented logic (focusing heavily on LangGraph nodes, API routes, and core UI workflows).
+- **Coverage Delegation (Jules)**: Core engineers (Antigravity/User) own all complex E2E user journeys, API boundaries, and LangGraph node integration tests. The nightly "Jules Coverage" agent is formally delegated to sweep up remaining unit tests for React components, utility functions, and edge-case branches. Jules must NOT unilaterally write mocks for core AI workflows without review.
 - **Unit Tests**: Test individual utility functions (like `link_checker.ts`) and mock complex dependencies (like LLM API calls) when testing LangGraph StateMachine compilation and transitions.
-- **Feature/Integration Tests**: The infrastructure supports feature testing. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for frontend components. Avoid full browser-based E2E frameworks (like Playwright/Cypress) as container OS dependencies for headless browsers may be limited; rely on robust DOM/API integration tests instead.
+- **Feature/Integration Tests**: The infrastructure supports full user journey testing. Use **Playwright** for complete End-to-End (E2E) testing to validate real browser flows. Use `Supertest` for backend Express routes and `React Testing Library` (with `jsdom`) for component-level DOM tests.
 - **Full-Stack Execution**: Always ensure development commands (`npm run dev`/`npm run build`) are respected, and Express correctly proxies requests to backend routes.
 
 ### 6. DevOps & Continuous Verification
@@ -47,6 +52,80 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - **Continuous Integration**: Features MUST be broken out surgically and branches checked in multiple times a day.
 - **Minimize Drift**: Development MUST NOT stray too far from the `main` branch to ensure continuous integration and minimize merge conflicts.
 
+### 9. Design System Adherence
+- **Strict Compliance**: All UI components MUST adhere strictly to the visual principles, component patterns, and typography defined in `DESIGN.md` (Azure Minimalist).
+- **Core Aesthetics**: Minimalist high-contrast aesthetics, Epilogue font, and specified color palettes MUST be used consistently.
+
+### 10. Phase Retrospective & Ticket Synchronization
+- **Phase Reviews**: As the engineer of a phase, you MUST capture mistakes, gaps, and fixes in a "Phase Retrospective" section at the end of the corresponding phase block in `tasks.md` upon completion.
+- **JIRA Synchronization**: You MUST proactively push these retrospective notes as comments to the relevant JIRA tickets via the Atlassian integration to maintain an accurate audit trail of execution.
+### 11. LLM Model Selection Rubric
+
+**Purpose**: Guide task-to-model assignment during `/speckit-plan` and `/speckit-tasks` phases.
+**Available Models**: Gemini 3.5 Flash (Low/Medium/High), Gemini 3.1 Pro (Low/High), Claude Sonnet 4.6 (Thinking), Claude Opus 4.6 (Thinking), GPT-OSS 120B (Medium)
+
+#### Model Profiles
+
+**Gemini 3.5 Flash (Low / Medium / High)**
+- **Strengths**: Speed, cost efficiency, standard UI/frontend work, CSS/Tailwind sweeps, simple SDK wiring, rename/copy/refactor tasks with clear specs.
+- **Context window**: 1M tokens — use High when full-repo context is needed.
+- **Use for**: Pure frontend layout and component scaffolding, CSS/Tailwind sweeps, simple boolean state/flag management, Firebase/Google SDK wiring, rename/copy/restyle tasks with explicit acceptance criteria, mock data cleanup, and `LoadingAnimation` wiring across async states.
+- **Avoid for**: LangGraph internals, adversarial test writing, architectural decisions, complex state reasoning.
+
+**Gemini 3.1 Pro (Low / High)**
+- **Strengths**: Deep reasoning, full-repo cross-file context (1M window), Google stack expertise, prompt engineering, state synthesis.
+- **Context window**: 1M tokens — use High when task requires reasoning across multiple files simultaneously.
+- **Use for**: LangGraph workflow design, state schema definition, cross-file ideation/planning, `prompts.ts` iteration, state synthesis (e.g., `finalizeProfile`), context injector logic, Profile Editor save logic, fallback/retry logic design, structured logging, and ephemeral state architecture.
+- **Avoid for**: LangGraph interrupt/resume API shapes (hallucination risk), adversarial testing, monolith refactoring abstractions.
+
+**Claude Sonnet 4.6 (Thinking)**
+- **Strengths**: LangGraph/LangChain library accuracy, adversarial red-teaming, robust TypeScript, test writing, bounded implementation tasks, SSE wiring, interrupt/resume patterns.
+- **Context window**: 250k tokens — sufficient for any single-feature surface area.
+- **Use for**: LangGraph node implementation (`interruptBefore`/`interruptAfter`, `updateState`), SSE stream wiring, JSON parsing hardening, adversarial/edge-case unit tests (Vitest), Playwright E2E test writing, LLM model fallback routing, loop detection logic, ephemeral state isolation, API contract boundary hardening, and bounded single-file refactors.
+- **Avoid for**: Tasks requiring full-repo cross-file context simultaneously, CSS/design sweeps, pure Firebase SDK wiring.
+
+**Claude Opus 4.6 (Thinking)**
+- **Strengths**: Big-picture architectural reasoning, identifying clean abstractions across large/messy codebases, irreversible structural decisions.
+- **Context window**: 250k tokens.
+- **Use for**: Monolith decomposition, architectural review passes, cases where Sonnet has failed or produced mediocre output, and decisions that are expensive or disruptive to redo.
+- **Avoid for**: Routine implementation, test writing, CSS work, anything Sonnet can handle. Reserve Opus for tasks where judgment about *what to build* is the hard part.
+
+**GPT-OSS 120B (Medium)**
+- **Strengths**: Open-source, general-purpose, no API cost against commercial quotas.
+- **Use for**: Utility functions with no LangGraph or Google stack dependencies, standalone TypeScript helpers, formatters, validators, tasks where output will be heavily reviewed, and experimentation/spike work.
+- **Avoid for**: Production LangGraph logic, adversarial testing, architectural decisions, deep library-specific accuracy.
+
+#### Decision Flowchart
+- **LangGraph interrupt/resume, SSE wiring, or adversarial testing?** → Claude Sonnet 4.6 (Thinking)
+- **Monolith refactor or irreversible architectural abstraction?** → Claude Opus 4.6 (Thinking)
+- **Cross-file reasoning, prompt engineering, or Google/Firebase stack?** → Gemini 3.1 Pro (High)
+- **Frontend layout, CSS/Tailwind, simple SDK wiring, or rename/copy?** → Gemini 3.5 Flash (High for context, Medium/Low for isolated files)
+- **Standalone utility or spike with no production dependencies?** → GPT-OSS 120B (Medium)
+
+#### Escalation Rule
+Start with the recommended model. If output quality is poor after one attempt, escalate one tier:
+- Flash → Pro (High)
+- Pro → Sonnet Thinking
+- Sonnet Thinking → Opus Thinking
+
+Do not start at Opus for tasks Sonnet can handle — reserve it for architectural judgment calls.
+
+### 12. ASCII Dependency Charts
+When asked to create a dependency chart or track remaining work across phases, you MUST use the following ASCII bracket/branching style and output it as a markdown artifact (`dependency_chart.md`):
+
+```text
+[ Phase X: Name ] (Status)
+   AGY-XX: Task Description [Model]
+      │
+      └─► AGY-YY: Dependent Task [Model]
+             │
+             ├─► AGY-ZZ: Parallel Dependent Task
+             └─► AGY-AA: Parallel Dependent Task
+```
+Use `[x]` to mark completed tasks and `[ ]` for pending tasks in the chart where appropriate.
+
+<!-- /PROTECTED -->
+
 <!-- 
 
 ## Workflow & Communication - reserved for AI Studio use only
@@ -56,8 +135,35 @@ You are an expert AI engineering assistant helping to build and maintain the "Au
 - In this mode, default to asking clarifying questions until you are 100% sure you understand the user's request. 
 - Do NOT implement code changes while in Planning Mode; focus entirely on fleshing out the architecture, behavior, and design through discussion. -->
 
+<!-- PROTECTED -->
+## Self-Maintenance Protocol
+
+This file is modified by automated scripts during any `/speckit-*` command.
+After any automated write, the agent MUST:
+
+### On Every Write Pass
+1. **Preserve section structure** — never delete or reorder existing `##` or `###` headers
+2. **Deduplicate** — if a principle, model entry, or rule already exists, update in-place rather than appending a second copy
+3. **Enforce fence boundaries** — all speckit-generated content MUST live between its designated markers (e.g., `<!-- SPECKIT START -->` / `<!-- SPECKIT END -->`); never write outside them
+4. **Remove stale entries** — if a phase completes and its scaffolding is no longer needed (e.g., a temporary task hint), delete it on the next write
+5. **Validate schema** — after writing, re-read the file and confirm no section header is duplicated, no marker is unclosed, and no commented-out block was accidentally uncommented
+6. **Merge conflict guard** — if any `<<<<<<<`, `=======`, or `>>>>>>>` markers are detected anywhere in the file after writing, halt immediately and surface the conflict to the human engineer before proceeding.
+
+### Guarded Regions
+Sections marked with the `PROTECTED` HTML comment must NEVER be modified by automated scripts.
+Only the human engineer (Nicholas / Antigravity) may edit protected sections.
+
+### Lint Rule
+Before closing any `/speckit-*` phase, execute:
+  `grep -c "^## " AGENTS.md`
+Assert the count matches the baseline recorded in `<!-- SECTION_COUNT: N -->` at the top of this file. If mismatched, halt and report.
+Check that the count of the opening `PROTECTED` tag exactly matches the closing `/PROTECTED` tag.
+Assert the `SPECKIT` block is properly closed.
+If any check fails, halt and fix the file before reporting.
+<!-- /PROTECTED -->
+
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan:
-[plan.md](file:///d:/Oahu/AG-beta/specs/001-auto-applier-workflow/plan.md)
+shell commands, and other important information, read the current plan
+at specs/AGY-1-account-partner-onboarding/plan.md
 <!-- SPECKIT END -->

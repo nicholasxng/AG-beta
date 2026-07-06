@@ -42,7 +42,7 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
             Welcome back, Alex.
           </h2>
           <p className="text-lg text-brand-on-surface-variant font-medium mt-1">
-            Here is your Amber Agency strategic overview for today.
+            Here is your Atlas Collective strategic overview for today.
           </p>
         </div>
         <div>
@@ -65,7 +65,7 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Gauge size={16} className="text-brand-primary" />
-                <h3 className="text-xs font-bold tracking-wider uppercase text-brand-on-surface">Career Coach</h3>
+                <h3 className="text-xs font-bold tracking-wider uppercase text-brand-on-surface">Account Partner</h3>
               </div>
               <h4 className="text-2xl font-bold tracking-tight text-brand-on-surface">Profile Readiness</h4>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { initAuth, googleSignIn, logout } from "../lib/auth";
 import type { User } from "firebase/auth";
+import { MOCK_USER_ID } from '../mockData';
 
 export interface AuthContextType {
   user: User | null;
@@ -28,7 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof localStorage !== 'undefined' && localStorage.getItem('E2E_MOCK_USER')) {
-      setUser({ uid: 'mock-user-123', email: 'test@example.com' } as User);
+      setUser({ uid: MOCK_USER_ID, email: 'test@example.com' } as User);
       setLoading(false);
       return;
     }

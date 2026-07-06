@@ -1,0 +1,313 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import request from 'supertest';
+import express from 'express';
+import onboardingRoutes from './onboarding';
+
+// Mock the LangGraph workflow so we don't actually hit the Gemini API during integration tests
+vi.mock('../agents/onboardingWorkflow', () => ({
+  createOnboardingWorkflow: vi.fn().mockReturnValue({
+    invoke: vi.fn().mockResolvedValue({
+      profile: {
+        experience: 'Mocked experience extracted from test.',
+        skills: ['JavaScript', 'TypeScript']
+      }
+    }),
+    getState: vi.fn().mockResolvedValue({
+      values: {
+        profile: {
+          experience: 'Old experience',
+          skills: ['Old skill']
+        }
+      }
+    }),
+    updateState: vi.fn().mockResolvedValue(undefined)
+  }),
+  performSmartMerge: vi.fn().mockResolvedValue({
+    experience: 'New merged experience',
+    skills: ['New merged skill']
+  })
+}));
+
+const { mockGenerateContent } = vi.hoisted(() => {
+  return {
+    mockGenerateContent: vi.fn().mockResolvedValue({
+      candidates: [{
+        content: {
+          parts: [{ text: 'Extracted raw resume text mock' }]
+        }
+      }]
+    })
+  };
+});
+
+// Mock the raw GoogleGenAI client (used by extractResumeWithGemini)
+vi.mock('@google/genai', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@google/genai')>();
+  return {
+    ...actual,
+    GoogleGenAI: class {
+      models = {
+        generateContent: mockGenerateContent
+      };
+    }
+  };
+});
+// Provide a dummy API key for the test environment so the validation logic passes
+process.env.GEMINI_API_KEY = "test-api-key";
+
+const app = express();
+app.use(express.json());
+app.use('/api/onboarding', onboardingRoutes);
+
+describe('Onboarding API Routes (AGY-22)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('POST /api/onboarding/upload', () => {
+    it('should return 400 if no resumeStorageUrl is provided', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/upload')
+        .send({ mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'No resumeStorageUrl provided' });
+    });
+
+    it('should process a text file and return thread_id and profile strictly adhering to the JSON contract', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+      });
+
+      const response = await request(app)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(200);
+      
+      // Verify strict JSON schema response contract
+      expect(response.body).toHaveProperty('thread_id');
+      expect(typeof response.body.thread_id).toBe('string');
+      expect(response.body.thread_id).toMatch(/^thread-\d+$/);
+      
+      expect(response.body).toHaveProperty('profile');
+      expect(typeof response.body.profile).toBe('object');
+      expect(response.body.profile).toEqual({
+        experience: 'Mocked experience extracted from test.',
+        skills: ['JavaScript', 'TypeScript']
+      });
+    });
+    it('should return 400 for unsupported mime type', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'image/png' });
+      
+      expect(response.status).toBe(400);
+    });
+
+    it('should handle fetch errors', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        statusText: 'Not Found'
+      });
+      const response = await request(app)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(500);
+    });
+
+    it('should handle E2E mock token gracefully', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(200);
+      expect(response.body.thread_id).toBeDefined();
+    });
+
+    it('should handle empty extraction', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: '' }] } }]
+      });
+
+      const response = await request(app)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/empty.pdf', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(200);
+      expect(response.body.thread_id).toBeNull();
+      expect(response.body.profile.status).toBe('PENDING');
+    });
+  });
+
+  describe('POST /api/onboarding/init', () => {
+    it('should return thread_id and profile without resume', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/init')
+        .send({ intent: 'I want a job' });
+      
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty('thread_id');
+      expect(response.body).toHaveProperty('profile');
+    });
+
+    it('should handle errors', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      vi.mocked(createOnboardingWorkflow().invoke).mockRejectedValueOnce(new Error('Init error'));
+      const response = await request(app).post('/api/onboarding/init').send();
+      expect(response.status).toBe(500);
+    });
+  });
+
+  describe('POST /api/onboarding/replace-resume', () => {
+    it('should return 400 if threadId or resumeStorageUrl is missing', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'threadId and resumeStorageUrl are required' });
+    });
+
+    it('should return 400 for unsupported mime type', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
+      
+      expect(response.status).toBe(400);
+    });
+
+    it('should handle E2E mock token gracefully', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it('should successfully replace resume and return merged profile', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+      });
+
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ 
+          threadId: 'thread-123', 
+          resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf', 
+          mimeType: 'application/pdf' 
+        });
+      
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.profile).toEqual({
+        experience: 'New merged experience',
+        skills: ['New merged skill']
+      });
+    });
+
+    it('should handle extraction errors', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: '' }] } }]
+      });
+
+      const response = await request(app)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
+      
+      expect(response.status).toBe(502);
+      expect(response.body.error).toBe('EXTRACTION_FAILED');
+    });
+  });
+
+  describe('GET /api/onboarding/stream/:threadId', () => {
+    it('should stream events', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockStream = {
+        async *[Symbol.asyncIterator]() {
+          yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } } };
+          yield { event: 'other_event', data: {} };
+        }
+      };
+      
+      // We need to properly mock workflow methods just for this test
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: { profile: { status: 'COMPLETE' }, messages: [{ role: 'assistant', content: 'final' }] }
+      });
+
+      const response = await request(app).get('/api/onboarding/stream/t1');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('chunk 1');
+      expect(response.text).toContain('done');
+      expect(response.text).toContain('COMPLETE');
+    });
+  });
+
+  describe('POST /api/onboarding/message/:threadId', () => {
+    it('should require message', async () => {
+      const response = await request(app).post('/api/onboarding/message/t1').send({});
+      expect(response.status).toBe(400);
+    });
+
+    it('should update state with message', async () => {
+      const response = await request(app).post('/api/onboarding/message/t1').send({ message: 'hello' });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it('should handle errors', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      vi.mocked(createOnboardingWorkflow().updateState).mockRejectedValueOnce(new Error('Msg error'));
+      const response = await request(app).post('/api/onboarding/message/t1').send({ message: 'hello' });
+      expect(response.status).toBe(500);
+    });
+  });
+
+  describe('POST /api/onboarding/profile-sync/:threadId', () => {
+    it('should require profile', async () => {
+      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({});
+      expect(response.status).toBe(400);
+    });
+
+    it('should update state with formatted profile', async () => {
+      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({
+        profile: {
+          experience: [{ role: 'R', company: 'C', period: 'P' }],
+          skills: ['S']
+        }
+      });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it('should update state with non-array experience', async () => {
+      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({
+        profile: { experience: 'string exp' }
+      });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it('should handle errors', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      vi.mocked(createOnboardingWorkflow().updateState).mockRejectedValueOnce(new Error('Sync error'));
+      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({ profile: {} });
+      expect(response.status).toBe(500);
+    });
+  });
+});

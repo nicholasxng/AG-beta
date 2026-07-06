@@ -1,0 +1,190 @@
+import { test, expect } from '@playwright/test';
+import path from 'path';
+
+test.describe('Onboarding Flow (User Story 1)', () => {
+  test('User can upload a resume and see their profile canvas', async ({ page }) => {
+    test.setTimeout(120000); // 120s timeout for this test to account for LLM processing on two uploads
+    // 1. Bypass authentication using the built-in mock flag
+    await page.addInitScript(() => {
+      window.localStorage.setItem('E2E_MOCK_USER', 'true');
+    });
+
+    // Mock Firebase Storage upload
+    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async route => {
+      const request = route.request();
+      if (request.method() === 'POST' || request.method() === 'PUT') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS'
+          },
+          body: JSON.stringify({
+            name: 'mock-resume.pdf',
+            bucket: 'mock-bucket',
+            generation: '1612345678901234',
+            metageneration: '1',
+            contentType: 'application/pdf',
+            timeCreated: '2021-02-03T12:34:56.789Z',
+            updated: '2021-02-03T12:34:56.789Z',
+            storageClass: 'STANDARD',
+            size: '12345',
+            md5Hash: 'mock-md5',
+            contentEncoding: 'identity',
+            contentDisposition: 'inline; filename*=utf-8\'\'mock-resume.pdf',
+            crc32c: 'mock-crc',
+            etag: 'mock-etag',
+            downloadTokens: 'mock-token'
+          })
+        });
+      } else if (request.method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: {
+            'Access-Control-Allow-Origin': '*'
+          },
+          body: JSON.stringify({
+            downloadTokens: 'mock-token'
+          })
+        });
+      } else if (request.method() === 'OPTIONS') {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers': '*'
+          }
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    // 2. Open the application
+    await page.goto('/');
+
+    // 3. Assert the Welcome Step is visible
+    await expect(page.getByText(/Hey I'm Atlas/i)).toBeVisible();
+    await page.getByRole('button', { name: /Get started/i }).click();
+
+    // 4. Intent Step
+    await expect(page.getByText('What would you like help with?')).toBeVisible();
+    await page.getByRole('button', { name: 'Find a new role' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    
+    // 5. Upload Step
+    await expect(page.getByText('Got a resume to hand?')).toBeVisible();
+    
+    // Upload the real PDF file
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Upload CV' }).click();
+    const fileChooser = await fileChooserPromise;
+    
+    // Use the fixture PDF
+    await fileChooser.setFiles(path.resolve('e2e/fixtures/test-resume.pdf'));
+
+    // 6. Assert that the loading state appears
+    await expect(page.getByText('Getting everything ready...')).toBeVisible();
+
+    // 7. Voicemail Step (wait up to 60s for Gemini extraction + 1s UX delay)
+    await expect(page.getByText('You have a new voicemail from Atlas!')).toBeVisible({ timeout: 60000 });
+    await page.getByRole('button', { name: /or continue in chat/i }).click();
+
+    // 8. Assert that the UI navigates to the "Account Partner" tab and chat starts
+    // Wait for the AI's first message to appear (LLM response takes a few seconds)
+    await expect(page.getByPlaceholder(/Ask Atlas anything.../i)).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.whitespace-pre-wrap')).toBeVisible();
+
+    // --- AGY-72: Replace Resume Flow ---
+    
+    // 9. Go to Profile Tab
+    await page.getByText('Profile', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+
+    // 10. Switch to Editor Tab
+    await page.getByRole('button', { name: 'Editor' }).click();
+    await expect(page.getByText('Raw JSON Profile Data')).toBeVisible();
+
+    // 11. Upload updated resume
+    const newFileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Upload New Resume' }).click();
+    const newFileChooser = await newFileChooserPromise;
+    await newFileChooser.setFiles(path.resolve('e2e/fixtures/test_resume_update_version.pdf'));
+
+    // Wait for the upload to complete
+    await expect(page.getByRole('button', { name: 'Uploading...' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upload New Resume' })).toBeVisible({ timeout: 45000 }); // Wait for it to revert from Uploading...
+
+    // 12. Go back to Partner tab to verify system message
+    await page.getByText('Partner', { exact: true }).click();
+    // Verify system message or just any message indicating success
+    await expect(page.locator('.whitespace-pre-wrap').last()).toContainText(/I've received your updated resume/i, { timeout: 10000 });
+  });
+
+  test('User can skip resume upload and proceed to onboarding manually', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('E2E_MOCK_USER', 'true');
+    });
+
+    // Mock Firebase Storage upload
+    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async route => {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            name: 'mock-resume.pdf',
+            bucket: 'mock-bucket',
+            generation: '1612345678901234',
+            metageneration: '1',
+            contentType: 'application/pdf',
+            timeCreated: '2021-02-03T12:34:56.789Z',
+            updated: '2021-02-03T12:34:56.789Z',
+            storageClass: 'STANDARD',
+            size: '12345',
+            md5Hash: 'mock-md5',
+            contentEncoding: 'identity',
+            contentDisposition: 'inline; filename*=utf-8\'\'mock-resume.pdf',
+            crc32c: 'mock-crc',
+            etag: 'mock-etag',
+            downloadTokens: 'mock-token'
+          })
+        });
+      } else if (request.method() === 'GET') {
+        // Handle getDownloadURL mock
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            downloadTokens: 'mock-token'
+          })
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.goto('/');
+
+    await expect(page.getByText(/Hey I'm Atlas/i)).toBeVisible();
+    await page.getByRole('button', { name: /Get started/i }).click();
+
+    await expect(page.getByText('What would you like help with?')).toBeVisible();
+    await page.getByRole('button', { name: 'Not sure yet' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    
+    await expect(page.getByText('Got a resume to hand?')).toBeVisible();
+    
+    // Click 'Skip for now'
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+
+    // Should go straight to dashboard/chat since there's no LLM extraction time
+    await expect(page.getByPlaceholder(/Ask Atlas anything.../i)).toBeVisible({ timeout: 15000 });
+    // Wait for the AI's first message bubble to appear (either loading or text)
+    await expect(page.locator('.whitespace-pre-wrap')).toBeVisible();
+  });
+});

@@ -11,7 +11,7 @@ import { getFirestore } from 'firebase/firestore';
 // We'll read this from the root provided by AI Studio
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
@@ -27,7 +27,7 @@ let isSigningIn = false;
 let cachedAccessToken: string | null = null;
 
 export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
+  onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
   return onAuthStateChanged(auth, async (user: User | null) => {
@@ -36,9 +36,10 @@ export const initAuth = (
         if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
       } else if (!isSigningIn) {
         // If we have a user but no token, and not in middle of sign in flow,
-        // it means we're in a fresh session and need to re-auth to get the scope-enabled token.
-        // We handle this by resetting but letting the component trigger login if needed.
-        if (onAuthFailure) onAuthFailure();
+        // it means we're in a fresh session (e.g., page reload).
+        // Instead of logging out, we keep them logged in but with a null token.
+        // The app can prompt for re-auth later if Sheets access is needed.
+        if (onAuthSuccess) onAuthSuccess(user, null);
       }
     } else {
       cachedAccessToken = null;

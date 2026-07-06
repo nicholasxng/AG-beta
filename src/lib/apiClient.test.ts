@@ -1,106 +1,267 @@
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fetchModelsApi, startWorkflowStreamingApi, resumeWorkflowStreamingApi } from './apiClient';
+import {
+  fetchModelsApi,
+  fetchJobsApi,
+  readGoogleDocApi,
+  createGoogleDocApi,
+  resumeWorkflowJsonApi,
+  uploadResumeApi,
+  syncLangGraphProfileApi,
+  startWorkflowStreamingApi,
+  resumeWorkflowStreamingApi,
+  initOnboardingThreadApi,
+  replaceResumeApi
+} from './apiClient';
 
 describe('apiClient', () => {
+  let originalFetch: typeof fetch;
   beforeEach(() => {
-    vi.stubGlobal('fetch', vi.fn());
+    vi.clearAllMocks();
+    originalFetch = global.fetch;
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    global.fetch = originalFetch;
   });
 
-  it('fetchModelsApi returns data on success', async () => {
-    const mockData = { models: ['a', 'b'] };
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: true,
-      json: async () => mockData
-    } as any);
+  // Tests: apiClient "initOnboardingThreadApi" method
+  describe('initOnboardingThreadApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Init failed' })
+      });
+      await expect(initOnboardingThreadApi('intent-1')).rejects.toThrow('Init failed');
+    });
 
-    const data = await fetchModelsApi();
-    expect(data).toEqual(mockData);
-    expect(fetch).toHaveBeenCalledWith('/api/models');
+    it('returns data if successful', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ thread_id: 'thread-1' })
+      });
+      const result = await initOnboardingThreadApi('intent-1');
+      expect(result).toEqual({ thread_id: 'thread-1' });
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/init', expect.any(Object));
+    });
   });
 
-  it('fetchModelsApi throws on failure', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce({
-      ok: false,
-    } as any);
+  // Tests: apiClient "replaceResumeApi" method
+  describe('replaceResumeApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Replace failed' })
+      });
+      await expect(replaceResumeApi('thread-1', 'url-1', 'mime-1')).rejects.toThrow('Replace failed');
+    });
 
-    await expect(fetchModelsApi()).rejects.toThrow('Failed to fetch models');
+    it('returns data if successful', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ profile: {} })
+      });
+      const result = await replaceResumeApi('thread-1', 'url-1', 'mime-1');
+      expect(result).toEqual({ profile: {} });
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/replace-resume', expect.any(Object));
+    });
   });
 
-  describe('readSSEStream', () => {
-    function createMockReader(chunks: string[]) {
-      let index = 0;
-      return {
-        read: vi.fn().mockImplementation(() => {
-          if (index >= chunks.length) {
-            return Promise.resolve({ done: true, value: undefined });
-          }
-          const text = chunks[index++];
-          return Promise.resolve({ done: false, value: new TextEncoder().encode(text) });
-        })
-      };
-    }
+  describe('syncLangGraphProfileApi', () => {
+    it('throws error if response is not ok (has error)', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Sync failed' })
+      });
+      await expect(syncLangGraphProfileApi('thread-1', {})).rejects.toThrow('Sync failed');
+    });
 
-    it('parses SSE chunks correctly', async () => {
-      const mockReader = createMockReader([
-        'data: {"type":"chunk","text":"Hello"}\n\ndata: {"type":"chunk","text":" World"}\n\n',
-        'data: {"type":"done","result":{"success":true}}\n\n'
-      ]);
-
-      vi.mocked(fetch).mockResolvedValueOnce({
-        body: { getReader: () => mockReader }
-      } as any);
-
-      const onChunk = vi.fn();
-      const abortController = new AbortController();
-      
-      const result = await startWorkflowStreamingApi({ background: 'test' }, abortController.signal, onChunk);
-
-      expect(onChunk).toHaveBeenCalledTimes(2);
-      expect(onChunk).toHaveBeenNthCalledWith(1, 'Hello');
-      expect(onChunk).toHaveBeenNthCalledWith(2, ' World');
+    it('returns data if successful', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ success: true })
+      });
+      const result = await syncLangGraphProfileApi('thread-1', {});
       expect(result).toEqual({ success: true });
-    });
-
-    it('handles fragmented JSON across chunks', async () => {
-      // Sometimes SSE streams fragment the JSON string
-      const mockReader = createMockReader([
-        'data: {"type":"chu',
-        'nk","text":"Partial"}\n\n',
-        'data: {"type":"done","result":"ok"}\n\n'
-      ]);
-
-      vi.mocked(fetch).mockResolvedValueOnce({
-        body: { getReader: () => mockReader }
-      } as any);
-
-      const onChunk = vi.fn();
-      const abortController = new AbortController();
-      
-      const result = await startWorkflowStreamingApi({}, abortController.signal, onChunk);
-
-      expect(onChunk).toHaveBeenCalledTimes(1);
-      expect(onChunk).toHaveBeenCalledWith('Partial');
-      expect(result).toEqual("ok");
-    });
-
-    it('throws on server error event', async () => {
-      const mockReader = createMockReader([
-        'data: {"type":"error","error":"Server crashed"}\n\n'
-      ]);
-
-      vi.mocked(fetch).mockResolvedValueOnce({
-        body: { getReader: () => mockReader }
-      } as any);
-
-      const onChunk = vi.fn();
-      const abortController = new AbortController();
-      
-      await expect(startWorkflowStreamingApi({}, abortController.signal, onChunk))
-        .rejects.toThrow('Server crashed');
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/profile-sync/thread-1', expect.any(Object));
     });
   });
+
+  describe('uploadResumeApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Upload failed' })
+      });
+      await expect(uploadResumeApi('http://mock', 'application/pdf')).rejects.toThrow('Upload failed');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ thread_id: 'thread-1', profile: {} })
+      });
+      const result = await uploadResumeApi('http://mock', 'application/pdf');
+      expect(result).toEqual({ thread_id: 'thread-1', profile: {} });
+    });
+  });
+
+  describe('resumeWorkflowJsonApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Resume failed' })
+      });
+      await expect(resumeWorkflowJsonApi({})).rejects.toThrow('Resume failed');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ result: 'ok' })
+      });
+      const result = await resumeWorkflowJsonApi({});
+      expect(result).toEqual({ result: 'ok' });
+    });
+  });
+
+  describe('readGoogleDocApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Read failed' })
+      });
+      await expect(readGoogleDocApi('doc-1', 'token')).rejects.toThrow('Read failed');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ text: 'doc content' })
+      });
+      const result = await readGoogleDocApi('doc-1', 'token');
+      expect(result).toEqual({ text: 'doc content' });
+    });
+  });
+
+  describe('createGoogleDocApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Create failed' })
+      });
+      await expect(createGoogleDocApi('title', 'content', 'token')).rejects.toThrow('Create failed');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ documentId: 'doc-1' })
+      });
+      const result = await createGoogleDocApi('title', 'content', 'token');
+      expect(result).toEqual({ documentId: 'doc-1' });
+    });
+  });
+
+  describe('fetchJobsApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Fetch failed' })
+      });
+      await expect(fetchJobsApi('sheet-1', 'token')).rejects.toThrow('Fetch failed');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ jobs: [] })
+      });
+      const result = await fetchJobsApi('sheet-1', 'token');
+      expect(result).toEqual({ jobs: [] });
+    });
+  });
+
+  describe('fetchModelsApi', () => {
+    it('throws error if response is not ok', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+      });
+      await expect(fetchModelsApi()).rejects.toThrow('Failed to fetch models');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ models: [] })
+      });
+      const result = await fetchModelsApi();
+      expect(result).toEqual({ models: [] });
+    });
+  });
+
+  describe('SSE stream functions', () => {
+    it('handles fragmented JSON across chunks', async () => {
+      const mockStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","te'));
+          controller.enqueue(new TextEncoder().encode('xt":"Hel'));
+          controller.enqueue(new TextEncoder().encode('lo"}\n\n'));
+          controller.enqueue(new TextEncoder().encode('data: {"type":"done","result":"ok"}\n\n'));
+          controller.close();
+        }
+      });
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        body: mockStream
+      });
+
+      const onChunk = vi.fn();
+      const controller = new AbortController();
+      const result = await startWorkflowStreamingApi({}, controller.signal, onChunk);
+
+      expect(result).toBe('ok');
+      expect(onChunk).toHaveBeenCalledWith('Hello');
+    });
+
+    it('startWorkflowStreamingApi processes chunks correctly', async () => {
+      const mockStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","text":"Hello"}\n\n'));
+          controller.enqueue(new TextEncoder().encode('data: {"type":"done","result":"ok"}\n\n'));
+          controller.close();
+        }
+      });
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        body: mockStream
+      });
+
+      const onChunk = vi.fn();
+      const controller = new AbortController();
+      const result = await startWorkflowStreamingApi({}, controller.signal, onChunk);
+      
+      expect(result).toBe('ok');
+      expect(onChunk).toHaveBeenCalledWith('Hello');
+    });
+
+    it('resumeWorkflowStreamingApi processes chunks and errors correctly', async () => {
+      const mockStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","text":"Resume"}\n\n'));
+          controller.enqueue(new TextEncoder().encode('data: {"type":"error","error":"Stream Failed"}\n\n'));
+          controller.close();
+        }
+      });
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        body: mockStream
+      });
+
+      const onChunk = vi.fn();
+      await expect(resumeWorkflowStreamingApi({}, onChunk)).rejects.toThrow('Stream Failed');
+      expect(onChunk).toHaveBeenCalledWith('Resume');
+    });
+  });
+
 });

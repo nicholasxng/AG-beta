@@ -43,41 +43,36 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // Helper to migrate legacy / deprecated configurations safely
   const migrateConfig = (conf: any): AgentConfig => {
     if (!conf) return {
-      model: 'gemini-3.5-flash',
-      fallbackModel: 'gemini-2.5-flash',
+      model: '',
+      fallbackModel: '',
       temperature: 0.7,
       thinkingLevel: 'HIGH'
     };
-    const m = conf.model;
-    const f = conf.fallbackModel;
-    const isDeprecatedM = !m || m === 'gemini-2.0-flash' || m === 'gemini-1.5-flash' || m === 'gemini-1.5-pro' || m === 'gemini-pro';
-    const isDeprecatedF = !f || f === 'gemini-1.5-flash' || f === 'gemini-1.5-pro' || f === 'gemini-pro';
     return {
       ...conf,
-      model: isDeprecatedM ? 'gemini-3.5-flash' : m,
-      fallbackModel: isDeprecatedF ? 'gemini-2.5-flash' : f,
+      model: conf.model || '',
+      fallbackModel: conf.fallbackModel || '',
     };
   };
 
-  // Per-Agent Tuning Configs - default to Gemini 3.5 Flash and Gemini 2.5 Flash recovery
+  // Per-Agent Tuning Configs - default to backend environment variables
   const [assessmentConfig, setAssessmentConfig] = useState<AgentConfig>({
-    model: 'gemini-3.5-flash',
-    fallbackModel: 'gemini-2.5-flash',
+    model: '',
+    fallbackModel: '',
     temperature: 0.7,
     thinkingLevel: 'HIGH'
   });
   const [writerConfig, setWriterConfig] = useState<AgentConfig>({
-    model: 'gemini-3.5-flash',
-    fallbackModel: 'gemini-2.5-flash',
+    model: '',
+    fallbackModel: '',
     temperature: 0.7,
     thinkingLevel: 'HIGH'
   });
   const [applicationConfig, setApplicationConfig] = useState<AgentConfig>({
-    model: 'gemini-3.5-flash',
-    fallbackModel: 'gemini-2.5-flash',
+    model: '',
+    fallbackModel: '',
     temperature: 0.7,
     thinkingLevel: 'HIGH'
   });
@@ -124,7 +119,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         try {
           settingsSnap = await Promise.race([
             getDoc(settingsRef),
-            new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 3000))
+            new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 10000))
           ]);
         } catch (innerErr) {
           handleFirestoreError(innerErr, OperationType.GET, `user_settings/${user.uid}`);
@@ -198,7 +193,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
             applicationConfig: apConf || applicationConfig,
             updatedAt: serverTimestamp()
           }, { merge: true }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore settings save timed out")), 3000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore settings save timed out")), 10000))
         ]);
       } catch (innerErr) {
         handleFirestoreError(innerErr, OperationType.WRITE, `user_settings/${user.uid}`);

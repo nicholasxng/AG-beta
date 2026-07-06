@@ -21,19 +21,13 @@ export interface WorkflowUIContextType {
 
 export const WorkflowUIContext = createContext<WorkflowUIContextType | null>(null);
 
-const DEFAULT_MODELS: ModelOption[] = [
-  { name: "gemini-3.5-flash", displayName: "Gemini 3.5 Flash (Recommended)" },
-  { name: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash" },
-  { name: "gemini-3.1-pro-preview", displayName: "Gemini 3.1 Pro (Advanced)" },
-  { name: "gemini-1.5-pro", displayName: "Gemini 1.5 Pro (Deprecated)" }
-];
 
 export const WorkflowUIProvider = ({ children }: { children: React.ReactNode }) => {
   const [showDiff, setShowDiff] = useState(false);
   const [isTuningExpanded, setIsTuningExpanded] = useState(false);
   const [tuningTab, setTuningTab] = useState<'agents'>('agents');
   const [activeTuningAgent, setActiveTuningAgent] = useState<'assessment' | 'writer' | 'application'>('assessment');
-  const [availableModels, setAvailableModels] = useState<ModelOption[]>(DEFAULT_MODELS);
+  const [availableModels, setAvailableModels] = useState<ModelOption[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -49,10 +43,20 @@ export const WorkflowUIProvider = ({ children }: { children: React.ReactNode }) 
             }))
             .sort((a: any, b: any) => b.name.localeCompare(a.name));
             
-          // Add default fallback model if not present
-          const hasFallback = geminiModels.some((m: any) => m.name === "gemini-2.5-flash");
-          if (!hasFallback) {
-             geminiModels.push({ name: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash (Fallback Default)" });
+          
+          // Server default
+          if (data.primaryModel) {
+            const primary = geminiModels.find((m: any) => m.name === data.primaryModel);
+            if (!primary) {
+              geminiModels.unshift({ name: "", displayName: "Server Default" });
+            } else {
+              primary.displayName = `${primary.displayName} (Server Default)`;
+              // Move to top
+              geminiModels.splice(geminiModels.indexOf(primary), 1);
+              geminiModels.unshift(primary);
+            }
+          } else if (geminiModels.length > 0) {
+            geminiModels.unshift({ name: "", displayName: "Server Default" });
           }
             
           setAvailableModels(geminiModels);

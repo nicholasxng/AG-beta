@@ -121,3 +121,56 @@ export const resumeWorkflowJsonApi = async (payload: any) => {
   if (result.error) throw new Error(result.error);
   return result;
 };
+
+export const uploadResumeApi = async (resumeStorageUrl: string, mimeType: string, intent?: string, threadId?: string) => {
+  const res = await fetch('/api/onboarding/upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeStorageUrl, mimeType, intent, threadId })
+  });
+  
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const initOnboardingThreadApi = async (intent?: string, threadId?: string) => {
+  const res = await fetch('/api/onboarding/init', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ intent, threadId })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const replaceResumeApi = async (threadId: string, resumeStorageUrl: string, mimeType: string) => {
+  const res = await fetch('/api/onboarding/replace-resume', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threadId, resumeStorageUrl, mimeType })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const syncLangGraphProfileApi = async (threadId: string, profile: any) => {
+  const res = await fetch(`/api/onboarding/profile-sync/${threadId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile })
+  });
+  
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const fetchChatHistoryApi = async (threadId: string) => {
+  const res = await fetch(`/api/onboarding/history/${threadId}`);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};

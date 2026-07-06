@@ -360,6 +360,14 @@ export function WorkflowStateProvider({ children }: { children: React.ReactNode 
     setVisibleJobsCount(5);
     setBackground('');
     setCurrentStep('setup');
+    setAssessedJobs([]);
+    setAssessments([]);
+    setSelectedJobIndex(null);
+    setGeneratedResume('');
+    setApplicationMapping(null);
+    setDroppedJob(null);
+    setWorkflowThreadId(null);
+    setError(null);
   };
 
   const loadMoreJobs = () => {

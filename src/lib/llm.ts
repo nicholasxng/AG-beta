@@ -13,7 +13,7 @@ export interface LLMConfig {
   responseSchema?: any;
 }
 
-export async function callLLM(prompt: string, config: LLMConfig): Promise<string> {
+export async function callLLM(prompt: string | any[], config: LLMConfig): Promise<string> {
   const maxRetries = 5;
   let lastError: any;
 
@@ -92,7 +92,7 @@ function detectRepetition(text: string, windowSize = 50, maxRepeats = 3): boolea
   return count >= maxRepeats;
 }
 
-async function executeLLM(prompt: string, config: LLMConfig, attempt: number): Promise<string> {
+async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: number): Promise<string> {
   const onChunk = config.onChunk;
   if (!config.geminiApiKey) {
     throw new Error("Gemini API key is required");
