@@ -239,3 +239,17 @@
 - **E2E Smoke Test Hang (AGY-78 / AGY-79)**: A bug was reported where the UI would hang immediately after the user's first text reply. Root cause analysis revealed a boundary failure between the frontend SSE consumer and the Gemini API constraints. Gemini strictly enforces that a multi-turn chat history must begin with a `User` message. During the first `/stream` run, `meetAndGreetNode` generated the initial AI greeting but failed to save the synthetic kickoff `User` message to the LangGraph state. Thus, the state history became `[AIMessage, HumanMessage]`. When sent to Gemini on the next turn, Gemini threw a `400 Bad Request`.
 - To compound the issue, the frontend `ChatInterface.tsx` was written to silently ignore SSE payloads of `type: "error"`, leaving the `isStreaming` flag locked to `true` forever. 
 - We patched this by explicitly saving `new HumanMessage("...")` alongside the `responseMessage` in `meetAndGreetNode` when the history is empty, and added an `else if (data.type === "error")` block to `ChatInterface.tsx` to handle streaming failures gracefully. Tests continue to pass.
+
+## Phase 9: PR 15 CodeRabbit Review Fixes (Priority: P1)
+
+**Goal**: Address the architectural and code duplication feedback from PR #15 review (Ticket: AGY-78 Bug).
+
+- [ ] AGY-79 [P] Extract duplicated `withSSE` helper to `src/lib/sse.ts` and update routes
+- [ ] AGY-80 [P] Remove duplicated LLM retry logic in `extractResumeWithGemini` by reusing `callLLM`
+- [ ] AGY-81 [P] Fix mock data leak in `src/lib/ChatStore.ts` by defaulting `messages` to `[]`
+- [ ] AGY-82 [P] Fix EventSource connection leak in `src/components/ChatInterface.tsx`
+- [ ] AGY-83 [P] Preserve structured `experience` array format in `src/api/onboarding.ts`
+- [ ] AGY-84 [P] Extract `mock-user-123` into a constant in `src/mockData.ts` and apply globally
+- [ ] AGY-85 [P] Rename `/chat/coach` endpoint to `/chat/partner` in API and tests
+- [x] AGY-86 [P] Fix workflow re-entry bug where completed profiles were trapped in onboarding loop
+

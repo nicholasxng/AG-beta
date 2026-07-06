@@ -71,7 +71,23 @@ export default function AppShell() {
     }
   };
   
-  const { showOnboarding, setShowOnboarding, isChecking } = useOnboarding(user, workflowThreadId || null);
+  const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(user, workflowThreadId || null);
+
+  useEffect(() => {
+    if (fetchedProfile && profile === INITIAL_PROFILE) {
+      setProfile(fetchedProfile);
+      if (!workflowThreadId && setWorkflowThreadId) {
+        const newThreadId = crypto.randomUUID();
+        // Must await sync BEFORE setting thread ID so the backend doesn't start the FTUE
+        syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: 'COMPLETE' })
+          .then(() => setWorkflowThreadId(newThreadId))
+          .catch(err => {
+            console.error("Failed to sync returning user profile:", err);
+            setWorkflowThreadId(newThreadId);
+          });
+      }
+    }
+  }, [fetchedProfile, profile, workflowThreadId, setWorkflowThreadId]);
 
   const [activeView, setActiveView] = useState<ViewState>('inbox');
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders

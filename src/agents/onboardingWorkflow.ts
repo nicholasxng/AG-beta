@@ -6,8 +6,14 @@ import logger from "../lib/logger";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
-  get primary() { return process.env.GEMINI_PRIMARY_MODEL || "gemini-2.5-flash"; },
-  get fallback() { return process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-pro"; },
+  get primary() { 
+    if (!process.env.GEMINI_PRIMARY_MODEL) throw new Error("Missing required environment variable: GEMINI_PRIMARY_MODEL");
+    return process.env.GEMINI_PRIMARY_MODEL; 
+  },
+  get fallback() { 
+    if (!process.env.GEMINI_FALLBACK_MODEL) throw new Error("Missing required environment variable: GEMINI_FALLBACK_MODEL");
+    return process.env.GEMINI_FALLBACK_MODEL; 
+  },
 };
 
 export interface UserProfile {
@@ -465,12 +471,22 @@ Keep it conversational, warm, and professional.`;
     }
   };
 
+  const routeFromStart = (state: typeof OnboardingStateAnnotation.State): string => {
+    if (state.profile?.status === "COMPLETE") {
+      return "casualChat";
+    }
+    return "ingestResume";
+  };
+
   const workflow = new StateGraph(OnboardingStateAnnotation)
     .addNode("ingestResume", ingestResumeNode)
     .addNode("meetAndGreet", meetAndGreetNode)
     .addNode("finalizeProfile", finalizeProfileNode)
     .addNode("casualChat", casualChatNode)
-    .addEdge("__start__", "ingestResume")
+    .addConditionalEdges("__start__", routeFromStart, {
+      ingestResume: "ingestResume",
+      casualChat: "casualChat",
+    })
     .addEdge("ingestResume", "meetAndGreet")
     // AGY-14: Self-loop conditional edge — loops back until interviewComplete = true
     .addConditionalEdges("meetAndGreet", routeAfterMeetAndGreet, {

@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
 import type { User } from 'firebase/auth';
+import { Profile } from '../types';
 
 export function useOnboarding(user: User | null, workflowThreadId: string | null) {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  const [fetchedProfile, setFetchedProfile] = useState<Profile | null>(null);
 
   useEffect(() => {
     async function checkResume() {
@@ -35,6 +37,7 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
           setShowOnboarding(true);
         } else {
           const data = profileDoc.data();
+          setFetchedProfile(data as Profile);
           if (!data.experience || data.experience.length === 0) {
             setShowOnboarding(true);
           } else {
@@ -55,6 +58,7 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
   return {
     showOnboarding,
     setShowOnboarding,
-    isChecking
+    isChecking,
+    fetchedProfile
   };
 }
