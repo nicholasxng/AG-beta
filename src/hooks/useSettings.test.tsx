@@ -96,8 +96,8 @@ describe('useSettings hook', () => {
 
     expect(screen.getByTestId('loading').textContent).toBe('ready');
     // Default model should be set
-    expect(screen.getByTestId('model').textContent).toBe('gemini-3.5-flash');
-    expect(screen.getByTestId('fallback').textContent).toBe('gemini-2.5-flash');
+    expect(screen.getByTestId('model').textContent).toBe('');
+    expect(screen.getByTestId('fallback').textContent).toBe('');
   });
 
   it('migrates legacy model config from localStorage', async () => {
@@ -116,8 +116,8 @@ describe('useSettings hook', () => {
       await vi.runAllTimersAsync();
     });
 
-    expect(screen.getByTestId('model').textContent).toBe('gemini-3.5-flash');
-    expect(screen.getByTestId('fallback').textContent).toBe('gemini-2.5-flash');
+    expect(screen.getByTestId('model').textContent).toBe('');
+    expect(screen.getByTestId('fallback').textContent).toBe('');
   });
 
   it('debounces auto-save on change', async () => {

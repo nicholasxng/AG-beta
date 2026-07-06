@@ -452,10 +452,16 @@ You are now in open chat mode. Answer their questions, provide advice, or just c
 Keep it conversational, warm, and professional.`;
 
     try {
-      const response = await llm.invoke([
-        { role: "system", content: prompt },
-        ...state.messages,
-      ]);
+      // Gemini requires at least one non-system message. If state.messages is empty 
+      // (e.g. for returning users jumping straight to COMPLETE), provide a fallback.
+      const inputMessages = state.messages.length > 0
+        ? [{ role: "system", content: prompt }, ...state.messages]
+        : [
+            { role: "system", content: prompt },
+            new HumanMessage("Hi! Let's chat about my career.")
+          ];
+
+      const response = await llm.invoke(inputMessages);
 
       logger.info("casualChatNode completed");
 
