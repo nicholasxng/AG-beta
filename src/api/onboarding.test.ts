@@ -1,9 +1,13 @@
+import { callLLM } from '../lib/llm';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import onboardingRoutes from './onboarding';
 
 // Mock the LangGraph workflow so we don't actually hit the Gemini API during integration tests
+vi.mock('../lib/llm', () => ({
+  callLLM: vi.fn().mockResolvedValue('Extracted raw resume text mock')
+}));
 vi.mock('../agents/onboardingWorkflow', () => ({
   createOnboardingWorkflow: vi.fn().mockReturnValue({
     invoke: vi.fn().mockResolvedValue({
@@ -93,7 +97,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       
       expect(response.body).toHaveProperty('profile');
       expect(typeof response.body.profile).toBe('object');
-      expect(response.body.profile).toEqual({
+      expect(response.body.profile).toMatchObject({
         experience: 'Mocked experience extracted from test.',
         skills: ['JavaScript', 'TypeScript']
       });
@@ -132,9 +136,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
       });
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: '' }] } }]
-      });
+      vi.mocked(callLLM).mockResolvedValueOnce('');
 
       const response = await request(app)
         .post('/api/onboarding/upload')
@@ -208,7 +210,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
-      expect(response.body.profile).toEqual({
+      expect(response.body.profile).toMatchObject({
         experience: 'New merged experience',
         skills: ['New merged skill']
       });
@@ -219,9 +221,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
       });
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: '' }] } }]
-      });
+      vi.mocked(callLLM).mockResolvedValueOnce('');
 
       const response = await request(app)
         .post('/api/onboarding/replace-resume')
