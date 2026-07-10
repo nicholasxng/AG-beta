@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Bell, Menu, X } from 'lucide-react';
 import { NAV_ITEMS } from './Sidebar';
+import logo from '../../assets/atlas-logo.jpg';
 
 interface MobileNavProps {
   activeTab: string;
@@ -23,7 +24,7 @@ export default function MobileNav({ activeTab, onNavigate, isOpen, setIsOpen }: 
           onClick={() => handleNav('Strategic Overview')}
           className="flex items-center gap-2 focus:outline-none cursor-pointer hover:opacity-85 transition-opacity"
         >
-          <img src="/atlas-logo.jpg" alt="Atlas Collective Logo" className="w-6 h-6 object-contain rounded" />
+          <img src={logo} alt="Atlas Collective Logo" className="w-6 h-6 object-contain rounded" />
           <span className="text-xl font-black text-brand-primary tracking-tight">Atlas Collective</span>
         </button>
         <div className="flex items-center gap-2">

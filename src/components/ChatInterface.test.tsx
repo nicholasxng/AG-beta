@@ -37,6 +37,7 @@ describe('ChatInterface', () => {
   });
 
   it('disables input while streaming', async () => {
+    chatStore.setState({ messages: [{ id: '1', sender: 'coach', text: 'Hello', timestamp: '10:00' }] });
     render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
     
     const input = screen.getByPlaceholderText(/Ask Atlas anything/i) as HTMLInputElement;
