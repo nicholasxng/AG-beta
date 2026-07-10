@@ -59,20 +59,20 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   // Per-Agent Tuning Configs - default to backend environment variables
   const [assessmentConfig, setAssessmentConfig] = useState<AgentConfig>({
-    model: 'gemini-3.5-flash',
-    fallbackModel: 'gemini-2.5-flash',
+    model: '',
+    fallbackModel: '',
     temperature: 0.7,
     thinkingLevel: 'HIGH'
   });
   const [writerConfig, setWriterConfig] = useState<AgentConfig>({
-    model: 'gemini-3.5-flash',
-    fallbackModel: 'gemini-2.5-flash',
+    model: '',
+    fallbackModel: '',
     temperature: 0.7,
     thinkingLevel: 'HIGH'
   });
   const [applicationConfig, setApplicationConfig] = useState<AgentConfig>({
-    model: 'gemini-3.5-flash',
-    fallbackModel: 'gemini-2.5-flash',
+    model: '',
+    fallbackModel: '',
     temperature: 0.7,
     thinkingLevel: 'HIGH'
   });

@@ -1,5 +1,3 @@
-process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash';
-process.env.GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
 /**
  * AGY-31: Adversarial Unit Tests for ingestResume & State Edge Cases
  * AGY-63: TDD Contract Tests for meetAndGreet LangGraph Node
