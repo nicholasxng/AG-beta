@@ -220,7 +220,10 @@ export function ChatInterface({
 
           {/* Input Box */}
           <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 focus-within:shadow-md transition-all">
-            <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 transition-colors shrink-0">
+            <button
+              aria-label="Add attachment"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 transition-colors shrink-0"
+            >
               <Plus size={20} />
             </button>
             <input 
@@ -234,10 +237,14 @@ export function ChatInterface({
               disabled={isStreaming}
               className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-500 min-w-0 disabled:opacity-60"
             />
-            <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0">
+            <button
+              aria-label="Use voice input"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0"
+            >
               <Mic size={18} />
             </button>
             <button 
+              aria-label="Send message"
               onClick={() => handleSend()}
               disabled={isStreaming}
               className="w-10 h-10 rounded-full bg-black hover:bg-gray-800 flex items-center justify-center text-white transition-colors shrink-0 shadow-sm disabled:opacity-50"
