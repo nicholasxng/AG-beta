@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { progressStore } from "../lib/ProgressStore";
 import { type Job, type Assessment, type ApplicationMapping, type AgentConfig, type Step } from "../types";
 import { fetchJobsApi, startWorkflowStreamingApi, resumeWorkflowStreamingApi, resumeWorkflowJsonApi, readGoogleDocApi, createGoogleDocApi } from "../lib/apiClient";
-import { collection, query, where, getDocs, setDoc, doc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, setDoc, doc, serverTimestamp, QueryDocumentSnapshot, DocumentData } from "firebase/firestore";
 import { db } from "../lib/auth";
 import type { User } from "firebase/auth";
 import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
@@ -100,7 +100,7 @@ export function WorkflowStateProvider({ children }: { children: React.ReactNode 
         }
         
         if (querySnapshot && querySnapshot.docs) {
-          querySnapshot.docs.forEach((docSnap: any) => {
+          querySnapshot.docs.forEach((docSnap: QueryDocumentSnapshot<DocumentData>) => {
             const jId = docSnap.data().jobId;
             if (jId) seenJobIds.add(jId);
           });
