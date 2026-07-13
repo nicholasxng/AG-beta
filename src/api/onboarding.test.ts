@@ -30,13 +30,7 @@ vi.mock('../agents/onboardingWorkflow', () => ({
 
 const { mockGenerateContent } = vi.hoisted(() => {
   return {
-    mockGenerateContent: vi.fn().mockResolvedValue({
-      candidates: [{
-        content: {
-          parts: [{ text: 'Extracted raw resume text mock' }]
-        }
-      }]
-    })
+    mockGenerateContent: vi.fn().mockResolvedValue({ text: 'Extracted raw resume text mock' })
   };
 });
 
@@ -132,9 +126,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
       });
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: '' }] } }]
-      });
+      mockGenerateContent.mockResolvedValueOnce({ text: '' });
 
       const response = await request(app)
         .post('/api/onboarding/upload')
