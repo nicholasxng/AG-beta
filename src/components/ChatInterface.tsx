@@ -12,6 +12,37 @@ interface ChatInterfaceProps {
   onViewJobs?: () => void;
 }
 
+// ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
+const ChatMessageItem = React.memo(({ msg, isStreaming, isLast }: { msg: Message, isStreaming: boolean, isLast: boolean }) => (
+  <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+    {msg.sender === 'coach' && (
+      <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
+        <span className="text-white text-[11px] font-bold">A</span>
+      </div>
+    )}
+    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
+      {msg.sender === 'user' ? (
+        <p>{msg.text}</p>
+      ) : (
+        <div className="whitespace-pre-wrap text-gray-800">
+          {msg.text || (isStreaming && isLast ? <LoadingAnimation size="sm" /> : "")}
+        </div>
+      )}
+    </div>
+  </div>
+), (prevProps, nextProps) => {
+  // Only re-render if the text changed (for streaming updates)
+  // or if its streaming status changed (for the last message loading state)
+  // Check sender to ensure it's not a completely different message
+  return (
+    prevProps.msg.id === nextProps.msg.id &&
+    prevProps.msg.text === nextProps.msg.text &&
+    prevProps.msg.sender === nextProps.msg.sender &&
+    prevProps.isStreaming === nextProps.isStreaming &&
+    prevProps.isLast === nextProps.isLast
+  );
+});
+
 export function ChatInterface({ 
   workflowThreadId, 
   onProfileUpdate,
@@ -169,22 +200,12 @@ export function ChatInterface({
       <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
         <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800">
           {messages.map((msg, index) => (
-            <div key={msg.id || index} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-              {msg.sender === 'coach' && (
-                <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
-                  <span className="text-white text-[11px] font-bold">A</span>
-                </div>
-              )}
-              <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
-                {msg.sender === 'user' ? (
-                  <p>{msg.text}</p>
-                ) : (
-                  <div className="whitespace-pre-wrap text-gray-800">
-                    {msg.text || (isStreaming && index === messages.length - 1 ? <LoadingAnimation size="sm" /> : "")}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ChatMessageItem
+              key={msg.id || index}
+              msg={msg}
+              isStreaming={isStreaming}
+              isLast={index === messages.length - 1}
+            />
           ))}
           
           {streamError && (
