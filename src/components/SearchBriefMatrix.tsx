@@ -50,7 +50,8 @@ const SignalPill = React.memo(({ signal, catId, levelId, idx, pillColor, isReadO
   );
 });
 
-export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchBrief, isReadOnly = false }: SearchBriefMatrixProps) {
+// ⚡ Bolt: Memoize SearchBriefMatrix to avoid re-rendering entire matrix on parent keystrokes (json editor)
+export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchBrief, isReadOnly = false }: SearchBriefMatrixProps) {
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
     category: 'location' | 'compensation' | 'culture' | 'role';
@@ -178,4 +179,4 @@ export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchB
       )}
     </div>
   );
-}
+});

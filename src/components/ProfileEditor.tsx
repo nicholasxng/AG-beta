@@ -19,6 +19,12 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   
+  // ⚡ Bolt: Maintain latest jsonText in a ref to avoid stale closures in handleSearchBriefUpdate without causing re-renders
+  const jsonTextRef = useRef(jsonText);
+  React.useEffect(() => {
+    jsonTextRef.current = jsonText;
+  }, [jsonText]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -103,11 +109,12 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
     }
   };
 
-  const handleSearchBriefUpdate = async (updatedSearchBrief: SearchBrief) => {
+  // ⚡ Bolt: Memoize callback to prevent SearchBriefMatrix re-renders on every json text keystroke
+  const handleSearchBriefUpdate = React.useCallback(async (updatedSearchBrief: SearchBrief) => {
     try {
       setIsSaving(true);
       setError(null);
-      const currentProfile = JSON.parse(jsonText);
+      const currentProfile = JSON.parse(jsonTextRef.current);
       const newProfile = { ...currentProfile, searchBrief: updatedSearchBrief };
       setJsonText(JSON.stringify(newProfile, null, 2));
       await onSave(newProfile);
@@ -116,7 +123,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [onSave]);
 
   return (
     <div className="w-full max-w-6xl mx-auto font-['Epilogue',sans-serif] text-[#1d1b1a]">
