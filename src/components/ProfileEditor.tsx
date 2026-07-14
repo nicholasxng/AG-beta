@@ -123,7 +123,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
     } finally {
       setIsSaving(false);
     }
-  }, [onSave]);
+  }, [onSave]); // `jsonText` is intentionally excluded and read via ref to avoid stale closures and keep the callback stable
 
   return (
     <div className="w-full max-w-6xl mx-auto font-['Epilogue',sans-serif] text-[#1d1b1a]">
