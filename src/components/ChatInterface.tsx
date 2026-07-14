@@ -12,6 +12,37 @@ interface ChatInterfaceProps {
   onViewJobs?: () => void;
 }
 
+// ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
+const ChatMessageItem = React.memo(({ msg, isStreaming, isLast }: { msg: Message, isStreaming: boolean, isLast: boolean }) => (
+  <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+    {msg.sender === 'coach' && (
+      <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
+        <span className="text-white text-[11px] font-bold">A</span>
+      </div>
+    )}
+    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
+      {msg.sender === 'user' ? (
+        <p>{msg.text}</p>
+      ) : (
+        <div className="whitespace-pre-wrap text-gray-800">
+          {msg.text || (isStreaming && isLast ? <LoadingAnimation size="sm" /> : "")}
+        </div>
+      )}
+    </div>
+  </div>
+), (prevProps, nextProps) => {
+  // Only re-render if the text changed (for streaming updates)
+  // or if its streaming status changed (for the last message loading state)
+  // Check sender to ensure it's not a completely different message
+  return (
+    prevProps.msg.id === nextProps.msg.id &&
+    prevProps.msg.text === nextProps.msg.text &&
+    prevProps.msg.sender === nextProps.msg.sender &&
+    prevProps.isStreaming === nextProps.isStreaming &&
+    prevProps.isLast === nextProps.isLast
+  );
+});
+
 export function ChatInterface({ 
   workflowThreadId, 
   onProfileUpdate,
@@ -169,22 +200,12 @@ export function ChatInterface({
       <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
         <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800">
           {messages.map((msg, index) => (
-            <div key={msg.id || index} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-              {msg.sender === 'coach' && (
-                <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
-                  <span className="text-white text-[11px] font-bold">A</span>
-                </div>
-              )}
-              <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
-                {msg.sender === 'user' ? (
-                  <p>{msg.text}</p>
-                ) : (
-                  <div className="whitespace-pre-wrap text-gray-800">
-                    {msg.text || (isStreaming && index === messages.length - 1 ? <LoadingAnimation size="sm" /> : "")}
-                  </div>
-                )}
-              </div>
-            </div>
+            <ChatMessageItem
+              key={msg.id || index}
+              msg={msg}
+              isStreaming={isStreaming}
+              isLast={index === messages.length - 1}
+            />
           ))}
           
           {streamError && (
@@ -220,7 +241,10 @@ export function ChatInterface({
 
           {/* Input Box */}
           <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 focus-within:shadow-md transition-all">
-            <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 transition-colors shrink-0">
+            <button
+              aria-label="Add attachment"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 transition-colors shrink-0"
+            >
               <Plus size={20} />
             </button>
             <input 
@@ -234,10 +258,14 @@ export function ChatInterface({
               disabled={isStreaming}
               className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-500 min-w-0 disabled:opacity-60"
             />
-            <button className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0">
+            <button
+              aria-label="Use voice input"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0"
+            >
               <Mic size={18} />
             </button>
             <button 
+              aria-label="Send message"
               onClick={() => handleSend()}
               disabled={isStreaming}
               className="w-10 h-10 rounded-full bg-black hover:bg-gray-800 flex items-center justify-center text-white transition-colors shrink-0 shadow-sm disabled:opacity-50"

@@ -36,7 +36,7 @@ async function run() {
         process.stdout.write(event.data.chunk?.content || "");
       }
     }
-  } catch (e) {
+  } catch (e: any) {
     console.error("\nError during streamEvents:", e.message);
   }
 }

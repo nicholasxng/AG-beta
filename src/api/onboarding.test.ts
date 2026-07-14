@@ -30,13 +30,7 @@ vi.mock('../agents/onboardingWorkflow', () => ({
 
 const { mockGenerateContent } = vi.hoisted(() => {
   return {
-    mockGenerateContent: vi.fn().mockResolvedValue({
-      candidates: [{
-        content: {
-          parts: [{ text: 'Extracted raw resume text mock' }]
-        }
-      }]
-    })
+    mockGenerateContent: vi.fn().mockResolvedValue({ text: 'Extracted raw resume text mock' })
   };
 });
 
@@ -132,9 +126,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
       });
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: '' }] } }]
-      });
+      mockGenerateContent.mockResolvedValueOnce({ text: '' });
 
       const response = await request(app)
         .post('/api/onboarding/upload')
@@ -308,6 +300,47 @@ describe('Onboarding API Routes (AGY-22)', () => {
       vi.mocked(createOnboardingWorkflow().updateState).mockRejectedValueOnce(new Error('Sync error'));
       const response = await request(app).post('/api/onboarding/profile-sync/t1').send({ profile: {} });
       expect(response.status).toBe(500);
+    });
+  });
+
+  describe('GET /api/onboarding/history/:threadId', () => {
+    it('should return formatted message history', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          messages: [
+            { _getType: () => 'human', role: 'user', content: 'hello' },
+            { _getType: () => 'ai', role: 'assistant', content: 'hi there' }
+          ]
+        }
+      });
+
+      const response = await request(app).get('/api/onboarding/history/t1');
+      expect(response.status).toBe(200);
+      expect(response.body.messages).toHaveLength(2);
+
+      expect(response.body.messages[0]).toMatchObject({
+        sender: 'user',
+        text: 'hello'
+      });
+      expect(response.body.messages[0].id).toMatch(/^history-\d+-0$/);
+
+      expect(response.body.messages[1]).toMatchObject({
+        sender: 'coach',
+        text: 'hi there'
+      });
+      expect(response.body.messages[1].id).toMatch(/^history-\d+-1$/);
+    });
+
+    it('should handle errors', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockRejectedValue(new Error('History error'));
+
+      const response = await request(app).get('/api/onboarding/history/t1');
+      expect(response.status).toBe(500);
+      expect(response.body.error).toBe('History error');
     });
   });
 });

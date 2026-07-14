@@ -17,6 +17,10 @@ vi.mock('motion/react', () => ({
   AnimatePresence: ({ children }: any) => <>{children}</>,
 }));
 
+vi.mock('../lib/storage', () => ({
+  uploadResumeToStorage: vi.fn()
+}));
+
 describe('OnboardingModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();

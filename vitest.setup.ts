@@ -1,3 +1,6 @@
+import dotenv from 'dotenv';
+dotenv.config();
+
 import '@testing-library/jest-dom';
 import { beforeAll, afterEach, afterAll, vi } from 'vitest';
 import { server } from './src/mocks/server';
@@ -11,6 +14,11 @@ beforeAll(() => {
     clear: vi.fn(),
   };
   global.localStorage = localStorageMock as any;
+
+  process.env.GEMINI_API_KEY = 'test-key';
+  process.env.GOOGLE_API_KEY = 'test-key';
+  process.env.GEMINI_PRIMARY_MODEL = 'test-primary-model';
+  process.env.GEMINI_FALLBACK_MODEL = 'test-fallback-model';
 
   server.listen({
     onUnhandledRequest: (request, print) => {

@@ -4,9 +4,8 @@ import { ArrowRight, ArrowLeft, Phone,
   FileText, Compass, Search, Briefcase, GraduationCap, 
   BarChart, HelpCircle, Play, Square, Upload
 } from 'lucide-react';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { auth } from '../lib/auth';
-import { storage } from '../lib/firebase';
+import { uploadResumeToStorage } from '../lib/storage';
 import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
 import { LoadingAnimation } from './LoadingAnimation';
 
@@ -57,9 +56,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     try {
       // 1. Upload to Firebase Storage (AGY-67 Option A)
       const userId = auth.currentUser?.uid || 'anonymous';
-      const storageRef = ref(storage, `resumes/${userId}/latest_resume`);
-      await uploadBytes(storageRef, file);
-      const resumeStorageUrl = await getDownloadURL(storageRef);
+      const resumeStorageUrl = await uploadResumeToStorage(userId, file);
 
       // 2. Pass the URL to the backend
       const intentLabel = intentOptions.find(o => o.id === intent)?.label;

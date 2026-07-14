@@ -46,12 +46,12 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
 
 ## 🛠️ Stack & Infrastructure Architecture
 
-*   **Frontend**: React (Vite), Tailwind CSS, Lucide Icons, and `@motion/react` layout transitions.
+*   **Frontend**: React (Vite), Tailwind CSS, Lucide Icons, and `motion` layout transitions.
 *   **Backend**: Express Server (`server.ts`) hosting API proxy endpoints and serving compiled static builds in production.
 *   **Orchestration**: LangGraph (`StateGraph`, `MemorySaver`) for executing multi-agent workflows and managing state via human-in-the-loop interrupts.
 *   **Data & Storage**: Firebase Firestore for user configuration data, with Google Sheets/Docs integration for reading job listings and exporting tailored resumes.
-*   **Models & SDKs**: `@google/genai` TypeScript SDK (leveraging `gemini-3.5-flash`), featuring fallback safety handlers when offline.
-*   **Design Framework**: Custom Amber Slate design pairing elegant "Epilogue" display typography with system "JetBrains Mono" indicator metrics.
+*   **Models & SDKs**: `@google/genai` TypeScript SDK (leveraging `gemini-2.5-flash` by default), featuring fallback safety handlers when offline.
+*   **Design Framework**: Azure Minimalist design pairing elegant "Epilogue" display typography with high-contrast minimalist styling.
 
 ---
 
@@ -65,7 +65,9 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
 2. **Configure Environment Variables**:
    Create a local `.env` matching `.env.example`:
    ```env
-   GEMINI_API_KEY=your-api-key-here
+   GEMINI_API_KEY="your-gemini-api-key"
+   APP_URL="your-app-url"
+   GEMINI_MODEL="gemini-2.5-flash"
    ```
 
 3. **Start Development Server**:

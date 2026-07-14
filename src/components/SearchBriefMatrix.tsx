@@ -31,7 +31,27 @@ const DEFAULT_BRIEF: SearchBrief = {
   role: { ...DEFAULT_CATEGORY }
 };
 
-export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchBrief, isReadOnly = false }: SearchBriefMatrixProps) {
+// ⚡ Bolt: Memoize signals in the search matrix to prevent re-rendering all signals on every keystroke
+const SignalPill = React.memo(({ signal, catId, levelId, idx, pillColor, isReadOnly, onRemove }: { signal: string, catId: 'location' | 'compensation' | 'culture' | 'role', levelId: FitLevel, idx: number, pillColor: string, isReadOnly: boolean, onRemove: (cat: 'location' | 'compensation' | 'culture' | 'role', fitLevel: FitLevel, signalIndex: number) => void }) => {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium border border-gray-100 shadow-xxs ${pillColor}`}
+    >
+      {signal}
+      {!isReadOnly && (
+        <button
+          onClick={() => onRemove(catId, levelId, idx)}
+          className="text-gray-400 hover:text-gray-600 transition-colors"
+        >
+          <X size={12} />
+        </button>
+      )}
+    </span>
+  );
+});
+
+// ⚡ Bolt: Memoize SearchBriefMatrix to avoid re-rendering entire matrix on parent keystrokes (json editor)
+export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchBrief, isReadOnly = false }: SearchBriefMatrixProps) {
   const [modalState, setModalState] = useState<{
     isOpen: boolean;
     category: 'location' | 'compensation' | 'culture' | 'role';
@@ -58,7 +78,7 @@ export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchB
     onUpdateSearchBrief(updatedBrief);
   };
 
-  const handleRemoveSignal = (category: 'location' | 'compensation' | 'culture' | 'role', fitLevel: FitLevel, signalIndex: number) => {
+  const handleRemoveSignal = React.useCallback((category: 'location' | 'compensation' | 'culture' | 'role', fitLevel: FitLevel, signalIndex: number) => {
     if (isReadOnly) return;
 
     const currentCategory = searchBrief[category];
@@ -73,7 +93,7 @@ export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchB
     };
 
     onUpdateSearchBrief(updatedBrief);
-  };
+  }, [searchBrief, onUpdateSearchBrief, isReadOnly]);
 
   return (
     <div className="space-y-6 font-['Epilogue',sans-serif]">
@@ -114,20 +134,16 @@ export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchB
 
                       <div className="flex-1 flex flex-wrap items-center gap-2">
                         {signals.map((signal, idx) => (
-                          <span 
+                          <SignalPill
                             key={idx}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium border border-gray-100 shadow-xxs ${level.pillColor}`}
-                          >
-                            {signal}
-                            {!isReadOnly && (
-                              <button
-                                onClick={() => handleRemoveSignal(cat.id, level.id, idx)}
-                                className="text-gray-400 hover:text-gray-600 transition-colors"
-                              >
-                                <X size={12} />
-                              </button>
-                            )}
-                          </span>
+                            signal={signal}
+                            catId={cat.id}
+                            levelId={level.id}
+                            pillColor={level.pillColor}
+                            idx={idx}
+                            isReadOnly={isReadOnly}
+                            onRemove={handleRemoveSignal}
+                          />
                         ))}
 
                         {!isReadOnly && (
@@ -163,4 +179,4 @@ export function SearchBriefMatrix({ searchBrief = DEFAULT_BRIEF, onUpdateSearchB
       )}
     </div>
   );
-}
+});
