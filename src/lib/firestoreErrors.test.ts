@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
 
 // Tests: Error handling utility for Firestore
@@ -14,7 +14,7 @@ vi.mock('../lib/auth', () => ({
 }));
 
 describe('handleFirestoreError', () => {
-  let consoleErrorSpy: any;
+  let consoleErrorSpy: MockInstance;
 
   beforeEach(() => {
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -36,7 +36,7 @@ describe('handleFirestoreError', () => {
     const loggedString = consoleErrorSpy.mock.calls[0][1];
     const loggedError = JSON.parse(loggedString);
 
-    expect(loggedError).toMatchObject({
+    expect(loggedError).toStrictEqual({
       error: 'Permission denied',
       operationType: 'get',
       path: 'users/123',
@@ -61,10 +61,16 @@ describe('handleFirestoreError', () => {
     const loggedString = consoleErrorSpy.mock.calls[0][1];
     const loggedError = JSON.parse(loggedString);
 
-    expect(loggedError).toMatchObject({
+    expect(loggedError).toStrictEqual({
       error: 'Some string error',
       operationType: 'list',
       path: null,
+      authInfo: {
+        userId: 'test-user-123',
+        email: 'test@example.com',
+        emailVerified: true,
+        isAnonymous: false,
+      }
     });
   });
 });
