@@ -302,4 +302,45 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(500);
     });
   });
+
+  describe('GET /api/onboarding/history/:threadId', () => {
+    it('should return formatted message history', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          messages: [
+            { _getType: () => 'human', role: 'user', content: 'hello' },
+            { _getType: () => 'ai', role: 'assistant', content: 'hi there' }
+          ]
+        }
+      });
+
+      const response = await request(app).get('/api/onboarding/history/t1');
+      expect(response.status).toBe(200);
+      expect(response.body.messages).toHaveLength(2);
+
+      expect(response.body.messages[0]).toMatchObject({
+        sender: 'user',
+        text: 'hello'
+      });
+      expect(response.body.messages[0].id).toMatch(/^history-\d+-0$/);
+
+      expect(response.body.messages[1]).toMatchObject({
+        sender: 'coach',
+        text: 'hi there'
+      });
+      expect(response.body.messages[1].id).toMatch(/^history-\d+-1$/);
+    });
+
+    it('should handle errors', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockRejectedValue(new Error('History error'));
+
+      const response = await request(app).get('/api/onboarding/history/t1');
+      expect(response.status).toBe(500);
+      expect(response.body.error).toBe('History error');
+    });
+  });
 });
