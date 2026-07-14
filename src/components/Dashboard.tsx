@@ -26,7 +26,8 @@ interface DashboardProps {
 
 export default function Dashboard({ profile, matches, onNavigate }: DashboardProps) {
   // Sort matches to find highest ones
-  const activeMatches = [...matches].sort((a, b) => b.matchScore - a.matchScore);
+  // ⚡ Bolt: Memoize sorted matches to prevent expensive O(n log n) recalculation on every re-render
+  const activeMatches = React.useMemo(() => [...matches].sort((a, b) => b.matchScore - a.matchScore), [matches]);
 
   return (
     <motion.div 
