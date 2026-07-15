@@ -481,6 +481,9 @@ Keep it conversational, warm, and professional.`;
     if (state.profile?.status === "COMPLETE") {
       return "casualChat";
     }
+    if (state.profile?.status === "VERIFYING") {
+      return "meetAndGreet";
+    }
     return "ingestResume";
   };
 

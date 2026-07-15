@@ -362,8 +362,10 @@ router.post("/profile-sync/:threadId", async (req, res) => {
 
     const updateObj: any = { profile: mappedUserProfile };
 
+    const currentState = await workflow.getState(config);
+    const isNewThread = !currentState.values || Object.keys(currentState.values).length === 0;
+
     if (Array.isArray(messages) && messages.length > 0) {
-      const currentState = await workflow.getState(config);
       if (!currentState.values?.messages || currentState.values.messages.length === 0) {
         const langChainMessages = messages.map(m => {
           if (m.sender === "user") return new HumanMessage(m.text);
@@ -373,7 +375,11 @@ router.post("/profile-sync/:threadId", async (req, res) => {
       }
     }
 
-    await workflow.updateState(config, updateObj);
+    if (isNewThread) {
+      await workflow.updateState(config, updateObj, "__start__");
+    } else {
+      await workflow.updateState(config, updateObj);
+    }
 
     logger.info("[ProfileSync] Successfully updated LangGraph state", {
       threadId,

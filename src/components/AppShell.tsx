@@ -88,7 +88,7 @@ export default function AppShell() {
           }
           
           try {
-            await syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: 'COMPLETE' }, savedMessages);
+            await syncLangGraphProfileApi(newThreadId, fetchedProfile, savedMessages);
             
             if (savedMessages.length > 0) {
               chatStore.setState({ messages: savedMessages });
