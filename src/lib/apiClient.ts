@@ -156,11 +156,11 @@ export const replaceResumeApi = async (threadId: string, resumeStorageUrl: strin
   return data;
 };
 
-export const syncLangGraphProfileApi = async (threadId: string, profile: any) => {
+export const syncLangGraphProfileApi = async (threadId: string, profile: any, messages?: any[]) => {
   const res = await fetch(`/api/onboarding/profile-sync/${threadId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profile })
+    body: JSON.stringify({ profile, messages })
   });
   
   const data = await res.json();

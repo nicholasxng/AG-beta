@@ -5,6 +5,8 @@ import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
 
 import { chatStore, useChatStore } from '../lib/ChatStore';
+import { db } from '../lib/auth';
+import { doc, setDoc } from 'firebase/firestore';
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
@@ -75,6 +77,16 @@ export function ChatInterface({
       startStream();
     }
   }, [workflowThreadId, messages.length, isStreaming]);
+
+  // Save chat history to Firestore whenever it changes and streaming completes
+  useEffect(() => {
+    if (!isStreaming && workflowThreadId && messages.length > 0) {
+      const historyRef = doc(db, 'user_chat_history', workflowThreadId);
+      setDoc(historyRef, { messages }, { merge: true }).catch(err => {
+        console.error("Failed to save chat history to Firestore:", err);
+      });
+    }
+  }, [messages, isStreaming, workflowThreadId]);
 
   const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputText;

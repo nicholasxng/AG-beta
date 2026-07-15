@@ -2,7 +2,7 @@ import express, { Response } from "express";
 import multer from "multer";
 import { GoogleGenAI } from "@google/genai";
 import { createOnboardingWorkflow } from "../agents/onboardingWorkflow";
-import { HumanMessage } from "@langchain/core/messages";
+import { HumanMessage, AIMessage } from "@langchain/core/messages";
 
 import logger from "../lib/logger.ts";
 import { withSSE } from "../lib/sse.ts";
@@ -335,7 +335,7 @@ router.post("/message/:threadId", async (req, res) => {
 // AGY-34: Sync UI Profile with LangGraph State
 router.post("/profile-sync/:threadId", async (req, res) => {
   const { threadId } = req.params;
-  const { profile } = req.body;
+  const { profile, messages } = req.body;
 
   if (!profile) {
     logger.warn("[ProfileSync] Profile missing in request body", { threadId });
@@ -360,7 +360,20 @@ router.post("/profile-sync/:threadId", async (req, res) => {
       status: profile.status || "VERIFYING",
     };
 
-    await workflow.updateState(config, { profile: mappedUserProfile });
+    const updateObj: any = { profile: mappedUserProfile };
+
+    if (Array.isArray(messages) && messages.length > 0) {
+      const currentState = await workflow.getState(config);
+      if (!currentState.values?.messages || currentState.values.messages.length === 0) {
+        const langChainMessages = messages.map(m => {
+          if (m.sender === "user") return new HumanMessage(m.text);
+          return new AIMessage(m.text);
+        });
+        updateObj.messages = langChainMessages;
+      }
+    }
+
+    await workflow.updateState(config, updateObj);
 
     logger.info("[ProfileSync] Successfully updated LangGraph state", {
       threadId,
