@@ -245,4 +245,18 @@ describe('useAuth hook', () => {
     expect(result.current.user).toBeNull();
     expect(result.current.token).toBeNull();
   });
+
+
+  it('calls unsubscribe on unmount', () => {
+    // Tests cleanup of authentication listener
+    const unsubscribeMock = vi.fn();
+    vi.mocked(authLib.initAuth).mockReturnValue(unsubscribeMock);
+
+    const { unmount } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    unmount();
+
+    expect(unsubscribeMock).toHaveBeenCalled();
+  });
+
 });
