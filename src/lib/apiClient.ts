@@ -18,6 +18,22 @@ export const fetchJobsApi = async (sheetId: string, accessToken: string) => {
   return data;
 };
 
+export const postChatMessageApi = async (threadId: string, message: string) => {
+  const res = await fetch(`/api/onboarding/message/${threadId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message })
+  });
+  if (!res.ok) {
+    throw new Error("Failed to send message to graph");
+  }
+  return res;
+};
+
+export const createChatEventSource = (threadId: string) => {
+  return new EventSource(`/api/onboarding/stream/${threadId}`);
+};
+
 export const readGoogleDocApi = async (documentId: string, accessToken: string) => {
   const res = await fetch('/api/docs/read', {
     method: 'POST',
