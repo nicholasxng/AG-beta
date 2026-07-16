@@ -3,8 +3,7 @@ import { Profile, SearchBrief } from '../types';
 import { SearchBriefMatrix } from './SearchBriefMatrix';
 import { Info, Save, AlertCircle, UploadCloud, Loader2 } from 'lucide-react';
 import { replaceResumeApi } from '../lib/apiClient';
-import { storage } from '../lib/firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { uploadResumeToStorage } from '../lib/storage';
 
 interface ProfileEditorProps {
   profile: Profile;
@@ -47,11 +46,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       }
 
       // 1. Upload to Firebase Storage
-      const storageRefPath = `resumes/${userId}/latest_resume`;
-      const fileRef = ref(storage, storageRefPath);
-
-      await uploadBytes(fileRef, file);
-      const downloadURL = await getDownloadURL(fileRef);
+      const downloadURL = await uploadResumeToStorage(userId, file);
 
       // 2. Call our backend endpoint to extract and perform Smart Merge
       const data = await replaceResumeApi(threadId, downloadURL, file.type);
