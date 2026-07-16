@@ -2,25 +2,30 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatInterface } from './ChatInterface';
 import { chatStore } from '../lib/ChatStore';
+import * as apiClient from '../lib/apiClient';
+
 // Mock scrollIntoView
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
+vi.mock('../lib/apiClient', async () => {
+  const actual = await vi.importActual('../lib/apiClient');
+  return {
+    ...actual,
+    postChatMessageApi: vi.fn(),
+    startChatStreamApi: vi.fn()
+  };
+});
 
 describe('ChatInterface', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     chatStore.reset();
-    global.fetch = vi.fn(() => 
-      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-    ) as any;
     
-    // Mock EventSource
-    class MockEventSource {
-      onmessage: any = null;
-      onerror: any = null;
-      close = vi.fn();
-      constructor(url: string) {}
-    }
-    global.EventSource = MockEventSource as any;
+    (apiClient.postChatMessageApi as any).mockResolvedValue({ ok: true });
+
+    (apiClient.startChatStreamApi as any).mockReturnValue({
+      close: vi.fn()
+    });
   });
 
   it('renders messages correctly', () => {
@@ -47,6 +52,6 @@ describe('ChatInterface', () => {
     });
     
     expect(input.disabled).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/message/thread-1', expect.any(Object));
+    expect(apiClient.postChatMessageApi).toHaveBeenCalledWith('thread-1', 'Test message');
   });
 });
