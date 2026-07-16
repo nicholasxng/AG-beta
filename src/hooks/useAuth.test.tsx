@@ -41,7 +41,7 @@ describe('useAuth hook', () => {
 
   it('initializes with mock user if E2E_MOCK_USER is set', () => {
     // Tests bypass logic for E2E testing environments
-    vi.mocked(localStorage.getItem).mockReturnValue('true');
+    vi.mocked(localStorage.getItem).mockImplementation((key) => key === 'E2E_MOCK_USER' ? 'true' : null);
 
     const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
 
