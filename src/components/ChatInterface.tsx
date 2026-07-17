@@ -43,7 +43,7 @@ const ChatMessageItem = React.memo(({ msg, isStreaming, isLast }: { msg: Message
   );
 });
 
-export function ChatInterface({ 
+export const ChatInterface = React.memo(function ChatInterface({
   workflowThreadId, 
   onProfileUpdate,
   onViewJobs
@@ -277,4 +277,4 @@ export function ChatInterface({
       </div>
     </div>
   );
-}
+});
