@@ -2,16 +2,23 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChatInterface } from './ChatInterface';
 import { chatStore } from '../lib/ChatStore';
+import * as apiClient from '../lib/apiClient';
+
 // Mock scrollIntoView
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
+
+vi.mock('../lib/apiClient', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual as any,
+    postOnboardingMessageApi: vi.fn(() => Promise.resolve({ ok: true }))
+  };
+});
 
 describe('ChatInterface', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     chatStore.reset();
-    global.fetch = vi.fn(() => 
-      Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-    ) as any;
     
     // Mock EventSource
     class MockEventSource {
@@ -47,6 +54,6 @@ describe('ChatInterface', () => {
     });
     
     expect(input.disabled).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/message/thread-1', expect.any(Object));
+    expect(apiClient.postOnboardingMessageApi).toHaveBeenCalledWith('thread-1', 'Test message');
   });
 });
