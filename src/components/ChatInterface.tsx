@@ -5,6 +5,7 @@ import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
 
 import { chatStore, useChatStore } from '../lib/ChatStore';
+import { postChatMessageApi, startChatStreamApi } from '../lib/apiClient';
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
@@ -100,15 +101,7 @@ export function ChatInterface({
 
     try {
       // 1. Post the message to the thread
-      const postRes = await fetch(`/api/onboarding/message/${workflowThreadId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text })
-      });
-
-      if (!postRes.ok) {
-        throw new Error("Failed to send message to graph");
-      }
+      await postChatMessageApi(workflowThreadId, text);
 
       // 2. Start SSE stream
       startStream();
@@ -127,8 +120,6 @@ export function ChatInterface({
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
     }
-    const eventSource = new EventSource(`/api/onboarding/stream/${workflowThreadId}`);
-    eventSourceRef.current = eventSource;
     
     // Add an empty assistant message to accumulate chunks
     const aiMessageId = `m-ai-${Date.now()}`;
@@ -141,56 +132,59 @@ export function ChatInterface({
       }]
     }));
 
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === "chunk") {
-          chatStore.setState(prev => ({
-            messages: prev.messages.map(msg => 
-              msg.id === aiMessageId 
-                ? { ...msg, text: msg.text + data.text } 
-                : msg
-            )
-          }));
-        } else if (data.type === "done") {
-          eventSource.close();
-          if (data.result && data.result.profile) {
-             onProfileUpdate(data.result.profile);
-             if (data.result.profile.status === 'COMPLETE') {
-               setIsComplete(true);
-             }
-          }
-          chatStore.setState(prev => {
-            let updatedMessages = prev.messages;
-            if (data.result && data.result.lastAiMessage) {
-              updatedMessages = updatedMessages.map(msg => 
+    const eventSource = startChatStreamApi(
+      workflowThreadId,
+      (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "chunk") {
+            chatStore.setState(prev => ({
+              messages: prev.messages.map(msg =>
                 msg.id === aiMessageId
-                  ? { ...msg, text: data.result.lastAiMessage }
+                  ? { ...msg, text: msg.text + data.text }
                   : msg
-              );
+              )
+            }));
+          } else if (data.type === "done") {
+            eventSource.close();
+            if (data.result && data.result.profile) {
+               onProfileUpdate(data.result.profile);
+               if (data.result.profile.status === 'COMPLETE') {
+                 setIsComplete(true);
+               }
             }
-            return {
-              messages: updatedMessages,
+            chatStore.setState(prev => {
+              let updatedMessages = prev.messages;
+              if (data.result && data.result.lastAiMessage) {
+                updatedMessages = updatedMessages.map(msg =>
+                  msg.id === aiMessageId
+                    ? { ...msg, text: data.result.lastAiMessage }
+                    : msg
+                );
+              }
+              return {
+                messages: updatedMessages,
+                isStreaming: false,
+                streamError: data.error || null
+              };
+            });
+          } else if (data.type === "error") {
+            eventSource.close();
+            chatStore.setState({
               isStreaming: false,
-              streamError: data.error || null
-            };
-          });
-        } else if (data.type === "error") {
-          eventSource.close();
-          chatStore.setState({
-            isStreaming: false,
-            streamError: data.error || "An unknown error occurred during the response."
-          });
+              streamError: data.error || "An unknown error occurred during the response."
+            });
+          }
+        } catch (err) {
+          console.error("Error parsing stream chunk:", err);
         }
-      } catch (err) {
-        console.error("Error parsing stream chunk:", err);
+      },
+      () => {
+        eventSource.close();
+        chatStore.setState({ isStreaming: false, streamError: "Connection to the stream was lost." });
       }
-    };
-
-    eventSource.onerror = () => {
-      eventSource.close();
-      chatStore.setState({ isStreaming: false, streamError: "Connection to the stream was lost." });
-    };
+    );
+    eventSourceRef.current = eventSource;
   };
 
   return (

@@ -174,3 +174,28 @@ export const fetchChatHistoryApi = async (threadId: string) => {
   if (data.error) throw new Error(data.error);
   return data;
 };
+
+export const postChatMessageApi = async (threadId: string | null, message: string) => {
+  if (!threadId) throw new Error('No threadId provided');
+  const res = await fetch(`/api/onboarding/message/${threadId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message })
+  });
+  if (!res.ok) {
+    throw new Error("Failed to send message to graph");
+  }
+  return res; // We don't usually await json() here since ChatInterface didn't
+};
+
+export const startChatStreamApi = (
+  threadId: string | null,
+  onMessage: (event: MessageEvent) => void,
+  onError: (event: Event) => void
+) => {
+  if (!threadId) throw new Error('No threadId provided');
+  const eventSource = new EventSource(`/api/onboarding/stream/${threadId}`);
+  eventSource.onmessage = onMessage;
+  eventSource.onerror = onError;
+  return eventSource;
+};
