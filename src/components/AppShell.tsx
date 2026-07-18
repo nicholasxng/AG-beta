@@ -55,7 +55,7 @@ export default function AppShell() {
   
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
 
-  const handleSaveProfile = async (newProfile: Profile) => {
+  const handleSaveProfile = useCallback(async (newProfile: Profile) => {
     try {
       if (user?.uid && user.uid !== MOCK_USER_ID) {
         const profileRef = doc(db, 'user_profiles', user.uid);
@@ -69,7 +69,7 @@ export default function AppShell() {
       console.error("Error saving profile:", err);
       throw err;
     }
-  };
+  }, [user?.uid, workflowThreadId]);
   
   const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(user, workflowThreadId || null);
 

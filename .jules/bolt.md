@@ -8,3 +8,6 @@
 ## 2024-05-24 - React Memoization for Unnecessary Component Renders
 **Learning:** Passing unmemoized, inline-defined callback functions to heavy components can cause those components to re-render needlessly when an unrelated piece of state in the parent changes (e.g., changing tabs).
 **Action:** When a parent passes down functions (like `onUpdateProfile` or `onViewJobs`) to a heavy component (like a chat interface), wrap the functions in `useCallback` and the heavy component in `React.memo` to skip re-rendering the chat interface on unrelated parent state changes.
+## 2024-05-24 - React Memoization for Unnecessary Component Renders
+**Learning:** Passing unmemoized, inline-defined callback functions to heavy components can cause those components to re-render needlessly when an unrelated piece of state in the parent changes (e.g., changing tabs).
+**Action:** When a parent passes down functions (like `onSaveProfile`) to a heavy component (like `ProfileView`), wrap the functions in `useCallback` and the heavy component in `React.memo` to skip re-rendering the interface on unrelated parent state changes.

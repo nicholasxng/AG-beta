@@ -18,7 +18,9 @@ interface ProfileViewProps {
   threadId?: string | null;
 }
 
-export function ProfileView({ profile, user, onSaveProfile, isChatActive, threadId }: ProfileViewProps) {
+// ⚡ Bolt: Memoize ProfileView to prevent unnecessary re-renders when parent state (like activeView or sidebar actions) changes.
+// We also ensure onSaveProfile passed down from AppShell is stable.
+export const ProfileView = React.memo(function ProfileView({ profile, user, onSaveProfile, isChatActive, threadId }: ProfileViewProps) {
   const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
 
   return (
@@ -108,4 +110,4 @@ export function ProfileView({ profile, user, onSaveProfile, isChatActive, thread
       )}
     </div>
   );
-}
+});
