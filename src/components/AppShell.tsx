@@ -11,7 +11,7 @@
  * All inline subcomponents and view definitions have been extracted
  * into feature-grouped files per AGY-59 and AGY-60.
  */
-import React, { useState, useEffect, useRef, useContext } from 'react';
+import React, { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
 import { 
   Inbox, User, Users, Briefcase, FileText, 
@@ -152,12 +152,14 @@ export default function AppShell() {
     }
   };
 
-  const handleProfileUpdate = (updatedProfile: any) => {
+  const handleProfileUpdate = useCallback((updatedProfile: any) => {
     setProfile(prev => ({
       ...prev,
       ...updatedProfile
     }));
-  };
+  }, []);
+
+  const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
   // AGY-61: Drag resize logic moved to usePanelResize hook
 
@@ -266,7 +268,7 @@ export default function AppShell() {
       <ChatInterface 
         workflowThreadId={workflowThreadId || null}
         onProfileUpdate={handleProfileUpdate}
-        onViewJobs={() => setActiveView('jobs')}
+        onViewJobs={handleViewJobs}
       />
 
       {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
