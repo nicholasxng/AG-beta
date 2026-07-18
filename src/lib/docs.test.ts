@@ -59,4 +59,85 @@ describe('Google Docs API', () => {
     expect(mockDocsBatchUpdate).toHaveBeenCalled();
     expect(docId).toBe('new-doc-123');
   });
+
+  it('should return empty string if body content is missing', async () => {
+    mockDocsGet.mockResolvedValueOnce({
+      data: {
+        body: {}
+      }
+    });
+
+    const text = await readGoogleDoc('doc1', 'token1');
+    expect(text).toBe('');
+  });
+
+  it('should throw error when reading a document fails', async () => {
+    const error = new Error('Read failed');
+    mockDocsGet.mockRejectedValueOnce(error);
+
+    await expect(readGoogleDoc('doc1', 'token1')).rejects.toThrow('Read failed');
+  });
+
+  it('should throw error when creating a document fails', async () => {
+    const error = new Error('Create failed');
+    mockDocsCreate.mockRejectedValueOnce(error);
+
+    await expect(createGoogleDoc('My Title', 'My Markdown', 'token1')).rejects.toThrow('Create failed');
+  });
+
+  it('should throw error when document id is not returned upon creation', async () => {
+    mockDocsCreate.mockResolvedValueOnce({
+      data: {}
+    });
+
+    await expect(createGoogleDoc('My Title', 'My Markdown', 'token1')).rejects.toThrow('Failed to create Google Doc');
+  });
+
+  it('should extract text from a google doc containing tables and tableOfContents', async () => {
+    mockDocsGet.mockResolvedValueOnce({
+      data: {
+        body: {
+          content: [
+            {
+              table: {
+                tableRows: [
+                  {
+                    tableCells: [
+                      {
+                        content: [
+                          {
+                            paragraph: {
+                              elements: [
+                                { textRun: { content: "Table cell content" } }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              tableOfContents: {
+                content: [
+                  {
+                    paragraph: {
+                      elements: [
+                        { textRun: { content: "TOC content" } }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    });
+
+    const text = await readGoogleDoc('doc1', 'token1');
+    expect(text).toBe('Table cell contentTOC content');
+  });
 });
