@@ -42,16 +42,40 @@ describe('ChatInterface', () => {
   });
 
   it('disables input while streaming', async () => {
-    chatStore.setState({ messages: [{ id: '1', sender: 'coach', text: 'Hello', timestamp: '10:00' }] });
+    chatStore.setState({ messages: [{ id: '1', sender: 'coach', text: 'Hello', timestamp: '10:00' }], isStreaming: true });
     render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
     
-    const input = screen.getByPlaceholderText(/Ask Atlas anything/i) as HTMLInputElement;
+    const input = screen.getByPlaceholderText(/Atlas is thinking.../i) as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Test message' } });
     await act(async () => {
       fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
     });
     
     expect(input.disabled).toBe(true);
-    expect(apiClient.postChatMessageApi).toHaveBeenCalledWith('thread-1', 'Test message');
+    expect(apiClient.postChatMessageApi).not.toHaveBeenCalled();
+  });
+
+  it('handles stream messages correctly', async () => {
+    let onMessageCb: any;
+    (apiClient.startChatStreamApi as any).mockImplementation((threadId: any, onMessage: any, onError: any) => {
+      onMessageCb = onMessage;
+      return { close: vi.fn() };
+    });
+
+    render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
+
+
+    expect(apiClient.startChatStreamApi).toHaveBeenCalled();
+    expect(onMessageCb).toBeDefined();
+
+    // Trigger a chunk event
+    await act(async () => {
+      onMessageCb({ data: JSON.stringify({ type: 'chunk', text: 'Hello stream' }) });
+    });
+
+    // Check if store state updated correctly
+    const state = chatStore.getState();
+    const lastMsg = state.messages[state.messages.length - 1];
+    expect(lastMsg.text).toBe('Hello stream');
   });
 });
