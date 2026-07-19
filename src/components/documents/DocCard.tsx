@@ -20,7 +20,11 @@ export function DocCard({ title, tag, subTag, time, isSearch }: DocCardProps) {
          <div className="w-10 h-10 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400">
            {isSearch ? <Search size={20} /> : <FileText size={20} />}
          </div>
-         {!isSearch && <button><MoreHorizontal size={16} className="text-gray-400" /></button>}
+         {!isSearch && (
+           <button aria-label="More options" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded">
+             <MoreHorizontal size={16} className="text-gray-400" />
+           </button>
+         )}
       </div>
       <div className="flex-1">
         <h4 className="text-[14px] font-semibold text-gray-900 mb-2 leading-snug line-clamp-2">{title}</h4>
