@@ -9,9 +9,10 @@ interface UseResumeUploadOptions {
   onSave: (profile: any) => Promise<void>;
   setJsonText: (text: string) => void;
   setError: (error: string | null) => void;
+  onMessagesReceived?: (messages: any[]) => void;
 }
 
-export function useResumeUpload({ threadId, userId, onSave, setJsonText, setError }: UseResumeUploadOptions) {
+export function useResumeUpload({ threadId, userId, onSave, setJsonText, setError, onMessagesReceived }: UseResumeUploadOptions) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -44,21 +45,8 @@ export function useResumeUpload({ threadId, userId, onSave, setJsonText, setErro
         await onSave(data.profile);
       }
 
-      if (data.messages && data.messages.length > 0) {
-        const { chatStore } = await import('../lib/ChatStore');
-        data.messages.forEach((msg: any) => {
-          chatStore.setState((prev) => ({
-            messages: [
-              ...prev.messages,
-              {
-                id: Date.now().toString() + Math.random(),
-                text: msg.content,
-                sender: msg.role === 'assistant' ? 'coach' : 'user',
-                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              }
-            ]
-          }));
-        });
+      if (data.messages && data.messages.length > 0 && onMessagesReceived) {
+        onMessagesReceived(data.messages);
       }
     } catch (err: any) {
       setError(`Failed to upload resume: ${err.message}`);

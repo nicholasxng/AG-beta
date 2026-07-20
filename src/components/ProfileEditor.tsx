@@ -29,7 +29,23 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
     userId,
     onSave,
     setJsonText,
-    setError
+    setError,
+    onMessagesReceived: async (messages) => {
+      const { chatStore } = await import('../lib/ChatStore');
+      messages.forEach((msg: any) => {
+        chatStore.setState((prev) => ({
+          messages: [
+            ...prev.messages,
+            {
+              id: Date.now().toString() + Math.random(),
+              text: msg.content,
+              sender: msg.role === 'assistant' ? 'coach' : 'user',
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            }
+          ]
+        }));
+      });
+    }
   });
 
   const handleJsonChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
