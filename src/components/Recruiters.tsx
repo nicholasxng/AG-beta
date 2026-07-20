@@ -29,6 +29,64 @@ interface RecruitersProps {
   onPassToWriter?: (match: JobMatch) => void;
 }
 
+// ⚡ Bolt: Extract pure function outside component to avoid recreation on every render
+const getCompanyNews = (company: string) => {
+  if (company === "Vercel") {
+    return {
+      title: "Vercel acquires split-testing platform to bolster Edge functionality.",
+      time: "2 days ago"
+    };
+  } else if (company === "FinTech Innovators Inc.") {
+    return {
+      title: "FinTech Innovators closes $45M Series C expansion to bolster API integrations.",
+      time: "1 week ago"
+    };
+  } else {
+    return {
+      title: "Stark Industries signs deep cloud automation deal with global security agencies.",
+      time: "3 days ago"
+    };
+  }
+};
+
+// ⚡ Bolt: Memoize ScoreGauge to prevent SVG recreation and layout recalculations on every scanning tick
+const ScoreGauge = React.memo(({ score }: { score: number }) => {
+  const radius = 28;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (score / 100) * circumference;
+
+  return (
+    <div className="relative w-16 h-16 flex items-center justify-center shrink-0 bg-brand-surface-lowest rounded-full border border-brand-outline-variant shadow-sm z-10">
+      <svg className="absolute inset-0 w-full h-full -rotate-90">
+        <circle
+          r={radius}
+          cx="32"
+          cy="32"
+          fill="transparent"
+          stroke="var(--color-brand-surface-variant)"
+          strokeWidth="3.5"
+        />
+        <motion.circle
+          r={radius}
+          cx="32"
+          cy="32"
+          fill="transparent"
+          stroke="var(--color-brand-secondary)"
+          strokeWidth="3.5"
+          strokeDasharray={circumference}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 1 }}
+        />
+      </svg>
+      <div className="flex flex-col items-center">
+        <span className="text-lg font-bold font-mono text-brand-on-surface leading-none shrink-0">{score}</span>
+        <span className="text-[8px] font-extrabold uppercase tracking-widest text-brand-secondary leading-none mt-1">FIT</span>
+      </div>
+    </div>
+  );
+});
+
 export default function Recruiters({ matches, profile, onUpdateMatches, onUpdateProfile, onPassToWriter }: RecruitersProps) {
   const [selectedMatchIndex, setSelectedMatchIndex] = useState(0);
   // Crawl States
@@ -80,64 +138,7 @@ export default function Recruiters({ matches, profile, onUpdateMatches, onUpdate
   };
 
   // Get dynamic news feed matching company keyword
-  const getCompanyNews = (company: string) => {
-    if (company === "Vercel") {
-      return {
-        title: "Vercel acquires split-testing platform to bolster Edge functionality.",
-        time: "2 days ago"
-      };
-    } else if (company === "FinTech Innovators Inc.") {
-      return {
-        title: "FinTech Innovators closes $45M Series C expansion to bolster API integrations.",
-        time: "1 week ago"
-      };
-    } else {
-      return {
-        title: "Stark Industries signs deep cloud automation deal with global security agencies.",
-        time: "3 days ago"
-      };
-    }
-  };
-
-  const currentNews = getCompanyNews(selectedMatch?.company || "");
-
-  // Render score circle gauge
-  const renderScoreGauge = (score: number) => {
-    const radius = 28;
-    const circumference = 2 * Math.PI * radius;
-    const offset = circumference - (score / 100) * circumference;
-
-    return (
-      <div className="relative w-16 h-16 flex items-center justify-center shrink-0 bg-brand-surface-lowest rounded-full border border-brand-outline-variant shadow-sm z-10">
-        <svg className="absolute inset-0 w-full h-full -rotate-90">
-          <circle 
-            r={radius} 
-            cx="32" 
-            cy="32" 
-            fill="transparent" 
-            stroke="var(--color-brand-surface-variant)" 
-            strokeWidth="3.5" 
-          />
-          <motion.circle 
-            r={radius} 
-            cx="32" 
-            cy="32" 
-            fill="transparent" 
-            stroke="var(--color-brand-secondary)" 
-            strokeWidth="3.5"
-            strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
-            animate={{ strokeDashoffset: offset }}
-            transition={{ duration: 1 }}
-          />
-        </svg>
-        <div className="flex flex-col items-center">
-          <span className="text-lg font-bold font-mono text-brand-on-surface leading-none shrink-0">{score}</span>
-          <span className="text-[8px] font-extrabold uppercase tracking-widest text-brand-secondary leading-none mt-1">FIT</span>
-        </div>
-      </div>
-    );
-  };
+  const currentNews = React.useMemo(() => getCompanyNews(selectedMatch?.company || ""), [selectedMatch?.company]);
 
   return (
     <motion.div 
@@ -302,7 +303,7 @@ export default function Recruiters({ matches, profile, onUpdateMatches, onUpdate
                 </div>
               </div>
               
-              {renderScoreGauge(selectedMatch?.matchScore || 85)}
+              <ScoreGauge score={selectedMatch?.matchScore || 85} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
