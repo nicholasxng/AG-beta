@@ -1,0 +1,85 @@
+/**
+ * Extracted state and network side-effects for the Onboarding workflow to decouple UI rendering from logic.
+ */
+import React, { useState } from 'react';
+import { auth } from '../lib/auth';
+import { uploadResumeToStorage } from '../lib/storage';
+import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
+
+export type Step = 'welcome' | 'intent' | 'upload' | 'loading' | 'voicemail';
+
+interface UseOnboardingUploadOptions {
+  intent: string;
+  intentOptions: Array<{ id: string; label: string; icon: React.ReactNode }>;
+  onComplete?: (threadId: string, profile?: any) => void;
+}
+
+export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOnboardingUploadOptions) {
+  const [step, setStep] = useState<Step>('welcome');
+  const [uploadResult, setUploadResult] = useState<{ thread_id: string; profile?: any } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError('File is too large. Please upload a file smaller than 10MB.');
+      return;
+    }
+
+    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    if (!validTypes.includes(file.type) && !file.name.endsWith('.docx') && !file.name.endsWith('.pdf')) {
+      setError('Invalid file type. Please upload a PDF or DOCX file.');
+      return;
+    }
+
+    setStep('loading');
+    setError(null);
+
+    try {
+      // 1. Upload to Firebase Storage (AGY-67 Option A)
+      const userId = auth.currentUser?.uid || 'anonymous';
+      const resumeStorageUrl = await uploadResumeToStorage(userId, file);
+
+      // 2. Pass the URL to the backend
+      const intentLabel = intentOptions.find(o => o.id === intent)?.label;
+      const threadId = auth.currentUser?.uid || 'anonymous';
+      const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel, threadId);
+      // Wait an extra second for smooth UX
+      await new Promise(r => setTimeout(r, 1000));
+
+      setUploadResult(data);
+      setStep('voicemail');
+    } catch (err: any) {
+      setError(err.message || 'Failed to upload resume');
+      setStep('upload'); // Go back to upload step on error
+    }
+  };
+
+  const handleFinish = async () => {
+    if (onComplete && uploadResult?.thread_id) {
+      onComplete(uploadResult.thread_id, uploadResult.profile);
+    } else if (onComplete) {
+      // Fallback: user skipped upload. Initialize an empty LangGraph thread.
+      try {
+        setStep('loading');
+        const intentLabel = intentOptions.find(o => o.id === intent)?.label;
+        const threadId = auth.currentUser?.uid || 'anonymous';
+        const data = await initOnboardingThreadApi(intentLabel, threadId);
+        onComplete(data.thread_id, data.profile);
+      } catch (err) {
+        console.error("Failed to init thread", err);
+        onComplete('test-thread', {});
+      }
+    }
+  };
+
+  return {
+    step,
+    setStep,
+    error,
+    handleFileChange,
+    handleFinish
+  };
+}
