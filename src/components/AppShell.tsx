@@ -161,6 +161,9 @@ export default function AppShell() {
 
   const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
+  // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
+  const handleNavClick = useCallback((view: string) => setActiveView(view as ViewState), []);
+
   // AGY-61: Drag resize logic moved to usePanelResize hook
 
   if (!user) {
@@ -204,36 +207,41 @@ export default function AppShell() {
 
         <nav className="space-y-[2px] px-2 flex-1">
           <NavItem 
-            icon={<Inbox size={18} />} 
+            id="inbox"
+            icon={Inbox}
             label="Inbox" 
             badge="3"
             active={activeView === 'inbox'} 
-            onClick={() => setActiveView('inbox')} 
+            onClick={handleNavClick}
           />
           <NavItem 
-            icon={<User size={18} />} 
+            id="profile"
+            icon={User}
             label="Profile" 
             active={activeView === 'profile'} 
-            onClick={() => setActiveView('profile')} 
+            onClick={handleNavClick}
           />
           <NavItem 
-            icon={<Briefcase size={18} />} 
+            id="jobs"
+            icon={Briefcase}
             label="Jobs" 
             active={activeView === 'jobs'} 
-            onClick={() => setActiveView('jobs')} 
+            onClick={handleNavClick}
           />
           <NavItem 
-            icon={<FileText size={18} />} 
+            id="documents"
+            icon={FileText}
             label="Documents" 
             active={activeView === 'documents'} 
-            onClick={() => setActiveView('documents')} 
+            onClick={handleNavClick}
           />
           {/* AGY-60: Renamed "Coaching" → "Partner", icon GraduationCap → Users */}
           <NavItem 
-            icon={<Users size={18} />} 
+            id="partner"
+            icon={Users}
             label="Partner" 
             active={activeView === 'partner'} 
-            onClick={() => setActiveView('partner')} 
+            onClick={handleNavClick}
           />
 
           <div className="pt-6 pb-2 px-3 text-[11px] font-medium text-gray-500 uppercase tracking-wider">
