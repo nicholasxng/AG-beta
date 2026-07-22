@@ -11,3 +11,6 @@
 ## 2026-07-19 - Extract handleFileChange from ProfileEditor
 **Learning:** `ProfileEditor.tsx` had complex inline resume upload logic mixing Firebase storage upload, backend API calling, and global chat store state manipulation. This made the component hard to test and bloated.
 **Action:** Extracted the complex, side-effect heavy `handleFileChange` function into a custom hook `src/hooks/useResumeUpload.tsx`. This adheres to the boundaries of one structural change, keeps the PR small, and strictly preserves component behavior while vastly improving code organization and testability.
+## 2026-07-22 - Extract Server-Sent Events orchestration from ChatInterface
+**Learning:** `ChatInterface.tsx` directly handled `EventSource` initialization, stream parsing, and state updates inline, making the component overgrown and mixing UI concerns with network side-effects. Extracting this orchestration into `src/hooks/useChatManager.ts` greatly simplified the component.
+**Action:** Extract complex event-stream or connection orchestration logic out of UI components and into dedicated React hooks, ensuring side-effect isolation and improving code readability.
