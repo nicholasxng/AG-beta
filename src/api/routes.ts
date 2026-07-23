@@ -90,7 +90,6 @@ router.post("/workflow/start", async (req, res) => {
   const { background, jobs, llmConfig, thread_id } = req.body;
   
   if (req.query.stream === "true") {
-    console.log(`[Workflow] Starting Workflow Stream for thread: ${thread_id}`);
     withSSE(res, async (onChunk) => {
       const state = await WorkflowService.startAssessment({
         background,
