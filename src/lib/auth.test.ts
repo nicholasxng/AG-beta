@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { googleSignIn, logout, initAuth } from './auth';
-import { signInWithPopup, getAuth } from 'firebase/auth';
+import { signInWithPopup, getAuth, onAuthStateChanged, GoogleAuthProvider } from 'firebase/auth';
 
 vi.mock('../../firebase-applet-config.json', () => ({
   default: {
@@ -39,8 +39,105 @@ vi.mock('firebase/auth', () => {
 });
 
 describe('Auth Service', () => {
+  let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
+  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Tests: Authentication edge cases
+  describe('googleSignIn', () => {
+    it('should prevent duplicate sign-in requests', async () => {
+      vi.mocked(signInWithPopup).mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve({
+        user: { uid: '123' },
+        token: 'mock-access-token'
+      } as any), 100)));
+
+      // Fire off two requests concurrently
+      const promise1 = googleSignIn();
+      const promise2 = googleSignIn();
+
+      const [result1, result2] = await Promise.all([promise1, promise2]);
+
+      expect(result1).toBeDefined();
+      expect(result2).toBeNull();
+      expect(consoleWarnSpy).toHaveBeenCalledWith('Sign-in already in progress. Ignoring duplicate request.');
+    });
+
+    it('should throw an error if no access token is available in credential', async () => {
+      vi.mocked(signInWithPopup).mockResolvedValueOnce({
+        user: { uid: '123' }
+      } as any);
+
+      // Override the credential getter to return no token
+      vi.spyOn(GoogleAuthProvider, 'credentialFromResult').mockReturnValueOnce({ accessToken: undefined } as any);
+
+      await expect(googleSignIn()).rejects.toThrow('Failed to get access token from Firebase Auth');
+      expect(consoleErrorSpy).toHaveBeenCalled();
+    });
+
+    it('should rethrow non-cancellation errors', async () => {
+      const genericError = new Error('Generic error');
+      vi.mocked(signInWithPopup).mockRejectedValueOnce(genericError);
+
+      await expect(googleSignIn()).rejects.toThrow('Generic error');
+      expect(consoleErrorSpy).toHaveBeenCalledWith('Sign in error:', genericError);
+    });
+  });
+
+  // Tests: Auth Initialization states
+  describe('initAuth', () => {
+    it('should call onAuthSuccess with null token if no token is cached and not signing in', async () => {
+      // Clear out any cached state by logging out first
+      await logout();
+
+      const mockSuccess = vi.fn();
+      const mockFailure = vi.fn();
+      initAuth(mockSuccess, mockFailure);
+
+      // Trigger the mock callback
+      const authCallback = vi.mocked(onAuthStateChanged).mock.calls[0][1] as Function;
+      authCallback({ uid: '123' });
+
+      expect(mockSuccess).toHaveBeenCalledWith({ uid: '123' }, null);
+      expect(mockFailure).not.toHaveBeenCalled();
+    });
+
+    it('should call onAuthFailure when no user is present', () => {
+      const mockSuccess = vi.fn();
+      const mockFailure = vi.fn();
+      initAuth(mockSuccess, mockFailure);
+
+      const authCallback = vi.mocked(onAuthStateChanged).mock.calls[0][1] as Function;
+      authCallback(null);
+
+      expect(mockFailure).toHaveBeenCalled();
+      expect(mockSuccess).not.toHaveBeenCalled();
+    });
+
+    it('should call onAuthSuccess with cached token if one exists', async () => {
+      // First sign in to set the cached token
+      vi.mocked(signInWithPopup).mockResolvedValueOnce({
+        user: { uid: '123' },
+        token: 'cached-token-123'
+      } as any);
+      await googleSignIn();
+
+      const mockSuccess = vi.fn();
+      initAuth(mockSuccess);
+
+      const authCallback = vi.mocked(onAuthStateChanged).mock.calls[0][1] as Function;
+      authCallback({ uid: '123' });
+
+      expect(mockSuccess).toHaveBeenCalledWith({ uid: '123' }, 'cached-token-123');
+    });
   });
 
   it('should authenticate user and return token', async () => {

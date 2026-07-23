@@ -11,3 +11,7 @@
 ## 2026-07-19 - Extract handleFileChange from ProfileEditor
 **Learning:** `ProfileEditor.tsx` had complex inline resume upload logic mixing Firebase storage upload, backend API calling, and global chat store state manipulation. This made the component hard to test and bloated.
 **Action:** Extracted the complex, side-effect heavy `handleFileChange` function into a custom hook `src/hooks/useResumeUpload.tsx`. This adheres to the boundaries of one structural change, keeps the PR small, and strictly preserves component behavior while vastly improving code organization and testability.
+
+## 2026-07-22 - Extract SourcingEngine from Recruiters
+**Learning:** `Recruiters.tsx` was over 400 lines and mixed top-level job feed layout with localized, complex animation and polling state for a "Sourcing Engine" scanner. By extracting the state variables and simulation logic to a dedicated `SourcingEngine.tsx` component, we improved readability and decoupled the state updates from the overall component tree.
+**Action:** Always extract distinct, complex sub-domain UI and state management (like polling indicators or mock simulations) out of main layout components to keep file sizes manageable and isolate React re-renders.
