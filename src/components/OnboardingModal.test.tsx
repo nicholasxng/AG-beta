@@ -65,7 +65,7 @@ describe('OnboardingModal', () => {
     expect(screen.getByText(/Got a resume to hand/i)).toBeDefined();
   });
   
-  it('calls onComplete with dummy thread id when skipping upload', async () => {
+  it('calls onComplete with resolved thread id when skipping upload', async () => {
     const onCompleteMock = vi.fn();
     render(<OnboardingModal onClose={() => {}} onComplete={onCompleteMock} />);
     

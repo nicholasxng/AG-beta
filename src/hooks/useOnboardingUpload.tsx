@@ -51,8 +51,8 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
 
       setUploadResult(data);
       setStep('voicemail');
-    } catch (err: any) {
-      setError(err.message || 'Failed to upload resume');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload resume');
       setStep('upload'); // Go back to upload step on error
     }
   };
@@ -70,7 +70,8 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
         onComplete(data.thread_id, data.profile);
       } catch (err) {
         console.error("Failed to init thread", err);
-        onComplete('test-thread', {});
+        setError(err instanceof Error ? err.message : 'Failed to initialize thread');
+        setStep('upload'); // Go back to upload step to show error
       }
     }
   };
