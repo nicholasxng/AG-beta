@@ -4,92 +4,35 @@ import { ArrowRight, ArrowLeft, Phone,
   FileText, Compass, Search, Briefcase, GraduationCap, 
   BarChart, HelpCircle, Play, Square, Upload
 } from 'lucide-react';
-import { auth } from '../lib/auth';
-import { uploadResumeToStorage } from '../lib/storage';
-import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
 import { LoadingAnimation } from './LoadingAnimation';
+import { useOnboardingUpload, Step } from '../hooks/useOnboardingUpload';
 
 interface OnboardingModalProps {
   onClose: () => void;
   onComplete?: (threadId: string, profile?: any) => void;
 }
 
-type Step = 'welcome' | 'intent' | 'upload' | 'loading' | 'voicemail';
-
 export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
-  const [step, setStep] = useState<Step>('welcome');
   const [intent, setIntent] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadResult, setUploadResult] = useState<{ thread_id: string; profile?: any } | null>(null);
-
-  const [error, setError] = useState<string | null>(null);
 
   // Intent Options
-  const intentOptions = [
+  const intentOptions = useMemo(() => [
     { id: 'find_role', label: 'Find a new role', icon: <Search size={16} /> },
     { id: 'discuss_job', label: 'Discuss a job I saw', icon: <Briefcase size={16} /> },
     { id: 'improve_cv', label: 'Improve my CV', icon: <FileText size={16} /> },
     { id: 'coaching', label: 'Career coaching', icon: <GraduationCap size={16} /> },
     { id: 'market_value', label: 'Know my market value', icon: <BarChart size={16} /> },
     { id: 'not_sure', label: 'Not sure yet', icon: <HelpCircle size={16} /> },
-  ];
+  ], []);
 
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 10 * 1024 * 1024) {
-      setError('File is too large. Please upload a file smaller than 10MB.');
-      return;
-    }
-
-    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    if (!validTypes.includes(file.type) && !file.name.endsWith('.docx') && !file.name.endsWith('.pdf')) {
-      setError('Invalid file type. Please upload a PDF or DOCX file.');
-      return;
-    }
-
-    setStep('loading');
-    setError(null);
-
-    try {
-      // 1. Upload to Firebase Storage (AGY-67 Option A)
-      const userId = auth.currentUser?.uid || 'anonymous';
-      const resumeStorageUrl = await uploadResumeToStorage(userId, file);
-
-      // 2. Pass the URL to the backend
-      const intentLabel = intentOptions.find(o => o.id === intent)?.label;
-      const threadId = auth.currentUser?.uid || 'anonymous';
-      const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel, threadId);
-      // Wait an extra second for smooth UX
-      await new Promise(r => setTimeout(r, 1000));
-      
-      setUploadResult(data);
-      setStep('voicemail');
-    } catch (err: any) {
-      setError(err.message || 'Failed to upload resume');
-      setStep('upload'); // Go back to upload step on error
-    }
-  };
-
-  const handleFinish = async () => {
-    if (onComplete && uploadResult?.thread_id) {
-      onComplete(uploadResult.thread_id, uploadResult.profile);
-    } else if (onComplete) {
-      // Fallback: user skipped upload. Initialize an empty LangGraph thread.
-      try {
-        setStep('loading');
-        const intentLabel = intentOptions.find(o => o.id === intent)?.label;
-        const threadId = auth.currentUser?.uid || 'anonymous';
-        const data = await initOnboardingThreadApi(intentLabel, threadId);
-        onComplete(data.thread_id, data.profile);
-      } catch (err) {
-        console.error("Failed to init thread", err);
-        onComplete('test-thread', {});
-      }
-    }
-  };
+  const {
+    step,
+    setStep,
+    error,
+    handleFileChange,
+    handleFinish
+  } = useOnboardingUpload({ intent, intentOptions, onComplete });
 
   // Stable waveform heights — generated once, not on every render
   const waveformHeights = useMemo(
