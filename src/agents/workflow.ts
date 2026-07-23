@@ -135,8 +135,6 @@ const GraphState = Annotation.Root({
  * Recruiting Node: Analyzes jobs against background.
  */
 const recruitingNode = async (state: typeof GraphState.State) => {
-  console.log("--- STARTING RECRUITING ASSESSMENT ---");
-  
   const activeJobs = state.jobs.filter(j => !j.inactive);
   const prompt = RECRUITING_AGENT_PROMPT
     .replace("{background}", state.background)
@@ -145,23 +143,16 @@ const recruitingNode = async (state: typeof GraphState.State) => {
   let activeAssessments = [];
   if (activeJobs.length > 0) {
     try {
-      console.log(`[Recruiter] Sending ${activeJobs.length} active job(s) for assessment. Prompt length: ${prompt.length} chars`);
-      
       const result = await callLLM(prompt, {
         ...state.llmConfig,
         responseMimeType: "application/json",
         responseSchema: RecruitingResponseSchema,
       });
       
-      console.log(`[Recruiter] Raw LLM result (first 500 chars): ${result.substring(0, 500)}`);
-      console.log(`[Recruiter] Raw LLM result length: ${result.length}`);
-      
       const parsed = JSON.parse(result);
-      console.log(`[Recruiter] Parsed JSON successfully. Keys: ${Object.keys(parsed).join(', ')}. Assessments count: ${parsed.assessments?.length ?? 'N/A'}`);
       
       try {
         activeAssessments = AssessmentsResponseZodSchema.parse(parsed).assessments;
-        console.log(`[Recruiter] Zod validation passed. ${activeAssessments.length} assessment(s) validated.`);
       } catch (zodError) {
         console.warn("[Recruiter] Zod validation warned, falling back to parsed JSON:", zodError);
         activeAssessments = parsed.assessments || parsed;
@@ -218,8 +209,6 @@ const writerNode = async (state: typeof GraphState.State) => {
     return { logs: [...state.logs, "Selected job not found."] };
   }
 
-  console.log(`--- WRITING RESUME FOR: ${job.title || 'Unknown'} ---`);
-  
   const prompt = RESUME_WRITER_PROMPT
     .replace("{background}", state.background)
     .replace("{job_details}", JSON.stringify(job))
@@ -245,8 +234,6 @@ const applicationNode = async (state: typeof GraphState.State) => {
   if (!job) {
     return { logs: [...state.logs, "Selected job not found for app prep."] };
   }
-  
-  console.log("--- PREPARING APPLICATION DATA ---");
   
   const prompt = APPLICATION_AGENT_PROMPT
     .replace("{job}", JSON.stringify(job))
