@@ -10,7 +10,8 @@ export interface RecentJobItemProps {
   title: string;
 }
 
-export function RecentJobItem({ company, title }: RecentJobItemProps) {
+// ⚡ Bolt: Memoize RecentJobItem to prevent re-renders when parent state changes
+export const RecentJobItem = React.memo(function RecentJobItem({ company, title }: RecentJobItemProps) {
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-gray-100 rounded-md group text-[13px]">
       <Star size={12} className="text-gray-400 group-hover:text-gray-600 shrink-0" />
@@ -18,4 +19,4 @@ export function RecentJobItem({ company, title }: RecentJobItemProps) {
       <span className="text-gray-400 truncate">· {title}</span>
     </div>
   );
-}
+});
