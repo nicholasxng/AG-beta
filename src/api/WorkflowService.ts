@@ -17,15 +17,30 @@ export class WorkflowService {
   }
 
   static async validateJobLinks(jobs: Job[]): Promise<Job[]> {
-    return Promise.all(jobs.map(async (job) => {
-      if (job.link) {
-        const linkStatus = await isLinkTrulyActive(job.link);
-        if (!linkStatus.active) {
-          return { ...job, inactive: true, inactiveReason: linkStatus.reason };
+    const CONCURRENCY_LIMIT = 5;
+    const results: Job[] = new Array(jobs.length);
+    let currentIndex = 0;
+
+    const worker = async () => {
+      while (currentIndex < jobs.length) {
+        const index = currentIndex++;
+        const job = jobs[index];
+
+        if (job.link) {
+          const linkStatus = await isLinkTrulyActive(job.link);
+          if (!linkStatus.active) {
+            results[index] = { ...job, inactive: true, inactiveReason: linkStatus.reason };
+            continue;
+          }
         }
+        results[index] = job;
       }
-      return job;
-    }));
+    };
+
+    const workers = Array.from({ length: Math.min(CONCURRENCY_LIMIT, jobs.length) }).map(worker);
+    await Promise.all(workers);
+
+    return results;
   }
 
   static async startAssessment(params: {
