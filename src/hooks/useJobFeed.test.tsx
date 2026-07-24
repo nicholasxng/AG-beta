@@ -10,7 +10,7 @@ import * as apiClient from "../lib/apiClient";
 vi.mock("../lib/apiClient");
 vi.mock("../lib/auth", () => ({ db: {}, auth: null }));
 vi.mock("../lib/firestoreErrors", () => ({
-  handleFirestoreError: vi.fn(), // suppress throw so localStorage fallback is reached
+  handleFirestoreError: vi.fn((err) => { throw err; }),
   OperationType: { LIST: "list", WRITE: "write" },
 }));
 vi.mock("firebase/firestore", () => ({

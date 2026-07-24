@@ -43,7 +43,7 @@ export function WorkflowStateProvider({ children }: { children: React.ReactNode 
   const jobFeed = useJobFeed({ user, token, sheetId, docId, saveSettings, setError });
   const backgroundDoc = useBackgroundDoc({ token, docId, sheetId, saveSettings, setError });
   const dragDrop = useDragDrop();
-  const assessment = useAssessment({ user, token, assessmentConfig, workflowThreadId, setWorkflowThreadId, background: backgroundDoc.background, setCurrentStep, setError });
+  const assessment = useAssessment({ user, token, assessmentConfig, workflowThreadId, setWorkflowThreadId, background: backgroundDoc.background, setCurrentStep, setError, onAfterAssessment: () => dragDrop.resetDragDrop() });
   const resumeGen = useResumeGen({ token, writerConfig, workflowThreadId, assessedJobs: assessment.assessedJobs, setCurrentStep, setError });
   const prepApp = usePrepApplication({ applicationConfig, workflowThreadId, setCurrentStep, setError });
 

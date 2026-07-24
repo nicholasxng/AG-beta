@@ -13,6 +13,7 @@ import { db } from "../lib/auth";
 import type { User } from "firebase/auth";
 import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
 import type { Job } from "../types";
+import { getJobId } from "../lib/jobUtils";
 
 export interface UseJobFeedParams {
   user: User | null;
@@ -48,13 +49,6 @@ export function useJobFeed({
   const [jobs, setJobs] = useState<Job[]>([]);
   const [allUnseenJobs, setAllUnseenJobs] = useState<Job[]>([]);
   const [visibleJobsCount, setVisibleJobsCount] = useState(5);
-
-  const getJobId = (job: Job): string => {
-    return `${job.company || "unknown"}-${job.title || "untitled"}`
-      .replace(/[^a-zA-Z0-9]/g, "-")
-      .toLowerCase()
-      .slice(0, 100);
-  };
 
   const refreshJobs = async () => {
     if (!sheetId) {

@@ -10,6 +10,7 @@ import { db } from "../lib/auth";
 import type { User } from "firebase/auth";
 import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
 import type { Job, Assessment, AgentConfig, Step } from "../types";
+import { getJobId } from "../lib/jobUtils";
 
 export interface UseAssessmentParams {
   user: User | null;
@@ -20,6 +21,7 @@ export interface UseAssessmentParams {
   background: string;
   setCurrentStep: (step: Step) => void;
   setError: (err: string | null) => void;
+  onAfterAssessment?: () => void;
 }
 
 export interface UseAssessmentResult {
@@ -45,6 +47,7 @@ export function useAssessment({
   background,
   setCurrentStep,
   setError,
+  onAfterAssessment,
 }: UseAssessmentParams): UseAssessmentResult {
   const [assessedJobs, setAssessedJobs] = useState<Job[]>([]);
   const [assessments, setAssessments] = useState<Assessment[]>([]);
@@ -111,10 +114,7 @@ export function useAssessment({
       if (result.error) throw new Error(result.error);
 
       // Mark job as seen — Firestore with localStorage fallback
-      const jobId = `${job.company || "unknown"}-${job.title || "untitled"}`
-        .replace(/[^a-zA-Z0-9]/g, "-")
-        .toLowerCase()
-        .slice(0, 100);
+      const jobId = getJobId(job);
 
       try {
         try {
@@ -158,6 +158,7 @@ export function useAssessment({
       setAssessments(result.assessments);
       setCurrentStep("assessment");
       progressStore.setState(() => ({ logs: ["Assessment complete!"] }));
+      onAfterAssessment?.();
     } catch (err: any) {
       setError(err.message);
     } finally {
