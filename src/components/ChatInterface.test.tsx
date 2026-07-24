@@ -78,4 +78,11 @@ describe('ChatInterface', () => {
     const lastMsg = state.messages[state.messages.length - 1];
     expect(lastMsg.text).toBe('Hello stream');
   });
+
+  it('does not auto-start stream when isHistoryLoading is true', () => {
+    chatStore.setState({ messages: [], isStreaming: false });
+    render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} isHistoryLoading={true} />);
+    
+    expect(apiClient.startChatStreamApi).not.toHaveBeenCalled();
+  });
 });

@@ -4,7 +4,7 @@ import { SuggestionChip } from './chat/SuggestionChip';
 import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
 
-import { useChatStore } from '../lib/ChatStore';
+import { useChatStore, chatStore } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 
 
@@ -12,6 +12,7 @@ interface ChatInterfaceProps {
   workflowThreadId: string | null;
   onProfileUpdate: (profile: any) => void;
   onViewJobs?: () => void;
+  isHistoryLoading?: boolean;
 }
 
 // ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
@@ -48,7 +49,8 @@ const ChatMessageItem = React.memo(({ msg, isStreaming, isLast }: { msg: Message
 export const ChatInterface = React.memo(function ChatInterface({
   workflowThreadId, 
   onProfileUpdate,
-  onViewJobs
+  onViewJobs,
+  isHistoryLoading = false
 }: ChatInterfaceProps) {
   const [inputText, setInputText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
@@ -58,17 +60,20 @@ export const ChatInterface = React.memo(function ChatInterface({
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
   const { startStream, handleSend: handleSendManager } = useChatManager(workflowThreadId, onProfileUpdate, setIsComplete);
 
+
+
   // Auto-scroll to bottom when messages update
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
 
-  // Trigger the AI's first greeting if the conversation is empty
+  // Trigger the AI's first greeting if the conversation is empty and history is not loading
   useEffect(() => {
-    if (workflowThreadId && messages.length === 0 && !isStreaming) {
+    if (workflowThreadId && messages.length === 0 && !isStreaming && !isHistoryLoading && !chatStore.getState().hasAutoGreeted) {
+      chatStore.setState({ hasAutoGreeted: true });
       startStream();
     }
-  }, [workflowThreadId, messages.length, isStreaming, startStream]);
+  }, [workflowThreadId, messages.length, isStreaming, isHistoryLoading, startStream]);
 
   const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputText;

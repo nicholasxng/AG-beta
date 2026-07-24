@@ -8,6 +8,7 @@ import { chatStore } from '../lib/ChatStore';
 import { postChatMessageApi, startChatStreamApi } from '../lib/apiClient';
 import { Message } from '../types';
 
+
 export function useChatManager(
   workflowThreadId: string | null,
   onProfileUpdate: (profile: any) => void,
@@ -74,6 +75,7 @@ export function useChatManager(
                     ? { ...msg, text: data.result.lastAiMessage }
                     : msg
                 );
+
               }
               return {
                 messages: updatedMessages,
@@ -118,6 +120,8 @@ export function useChatManager(
       streamError: null,
       isStreaming: true
     }));
+
+
 
     try {
       // 1. Post the message to the thread

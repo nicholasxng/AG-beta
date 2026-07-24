@@ -73,6 +73,11 @@ Implement the "Account Partner" onboarding journey. Users log in via a full-page
 - Create new API logic to overwrite the resume in Storage, extract text with Gemini, and perform a "Smart Merge" with the existing profile JSON.
 - Inject a hidden user message into the LangGraph state to force the Account Partner to acknowledge the resume update and summarize changes.
 
+### Phase 8: User Story 6 (Returning User Continuity)
+- Implement a Firestore message log (`users/{userId}/messages/{messageId}`) as a durable parallel store to LangGraph's MemorySaver.
+- Update `/history/:threadId`, `/message/:threadId`, and `/stream/:threadId` endpoints to read/write from the Firestore messages subcollection.
+- Update `AppShell.tsx` and `ChatInterface.tsx` to properly hydrate history for returning users without race conditions (avoiding auto-triggered greetings if history already exists).
+
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*

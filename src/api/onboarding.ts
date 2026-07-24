@@ -7,6 +7,7 @@ import { HumanMessage } from "@langchain/core/messages";
 import logger from "../lib/logger.ts";
 import { withSSE } from "../lib/sse.ts";
 import { callLLM } from "../lib/llm.ts";
+import { saveChatMessage, getChatHistory } from "../lib/firestore.ts";
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -145,6 +146,16 @@ router.post("/upload", express.json(), async (req, res) => {
       profileStatus: result.profile?.status,
     });
 
+    // Save initial assistant message if available
+    const lastAiMsg = result.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
+    if (lastAiMsg?.content) {
+      try {
+        await saveChatMessage(threadId, { text: lastAiMsg.content.toString(), sender: 'coach' });
+      } catch (err: any) {
+        logger.warn("[Upload] Could not save initial AI message to Firestore", { error: err.message });
+      }
+    }
+
     res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
     logger.error("[Upload] Upload endpoint failed", {
@@ -227,10 +238,11 @@ router.post("/replace-resume", express.json(), async (req, res) => {
     const { performSmartMerge } = await import("../agents/onboardingWorkflow");
     const mergedProfile = await performSmartMerge(existingProfile, newResumeText);
 
+    const assistantMsgText = "I've received your updated resume! I've merged your new experience while keeping your custom preferences intact.";
     const responseMessages = [
       { 
         role: "assistant", 
-        content: "I've received your updated resume! I've merged your new experience while keeping your custom preferences intact." 
+        content: assistantMsgText 
       }
     ];
 
@@ -240,6 +252,12 @@ router.post("/replace-resume", express.json(), async (req, res) => {
       resumeText: newResumeText,
       messages: responseMessages
     });
+
+    try {
+      await saveChatMessage(threadId, { text: assistantMsgText, sender: 'coach' });
+    } catch (err: any) {
+      logger.warn("[ReplaceResume] Could not save replacement notice to Firestore", { error: err.message });
+    }
 
     logger.info("[ReplaceResume] Successfully merged and updated profile", { threadId });
     res.json({ success: true, profile: mergedProfile, messages: responseMessages });
@@ -287,6 +305,14 @@ router.get("/stream/:threadId", async (req, res) => {
     const finalState = await workflow.getState(config);
     const messages = finalState.values?.messages || [];
     const lastAiMessage = messages.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
+
+    if (lastAiMessage && lastAiMessage.content) {
+      try {
+        await saveChatMessage(threadId, { text: lastAiMessage.content.toString(), sender: 'coach' });
+      } catch (err: any) {
+        logger.warn("[SSE] Could not save AI message to Firestore", { error: err.message });
+      }
+    }
     
     return { 
       status: finalState.values?.profile?.status || "VERIFYING",
@@ -320,6 +346,12 @@ router.post("/message/:threadId", async (req, res) => {
     await workflow.updateState(config, {
       messages: [new HumanMessage(message)]
     });
+
+    try {
+      await saveChatMessage(threadId, { text: message, sender: 'user' });
+    } catch (err: any) {
+      logger.warn("[Message] Could not save user message to Firestore", { error: err.message });
+    }
 
     res.json({ success: true, threadId });
   } catch (error: any) {
@@ -379,6 +411,24 @@ router.post("/profile-sync/:threadId", async (req, res) => {
 router.get("/history/:threadId", async (req, res) => {
   try {
     const { threadId } = req.params;
+
+    // Attempt to fetch from Firestore first
+    let firestoreMessages: any[] = [];
+    try {
+      firestoreMessages = await getChatHistory(threadId);
+    } catch (e: any) {
+      logger.warn("[History] Firestore fetch warning, falling back to checkpointer", { error: e.message });
+    }
+
+    if (firestoreMessages && firestoreMessages.length > 0) {
+      const formattedMessages = firestoreMessages.map((m, index) => ({
+        id: m.id || `history-${Date.now()}-${index}`,
+        sender: m.sender,
+        text: m.text,
+      }));
+      return res.json({ messages: formattedMessages });
+    }
+
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
     const state = await workflow.getState(config);
