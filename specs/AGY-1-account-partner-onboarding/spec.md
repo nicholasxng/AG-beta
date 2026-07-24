@@ -110,6 +110,20 @@ Users need the ability to update their baseline professional background by uploa
 2. **Given** a new resume is uploaded, **When** it is processed, **Then** the raw file replaces the existing one in Firebase Storage (no version control), and the Gemini API extracts the new data.
 3. **Given** the new data is extracted, **When** the profile is updated, **Then** the Account Partner sends a new chat message in the existing thread acknowledging the upload and summarizing what has changed compared to the previous profile.
 
+### User Story 6 - Returning User Continuity (Priority: P1)
+
+Users who have previously completed onboarding or have an ongoing chat session need to resume their conversation exactly where they left off when they log back into the application.
+
+**Why this priority**: Without continuity, users would lose their progress and be forced to restart the FTUE or meet-and-greet session upon every login, leading to a broken user experience.
+
+**Independent Test**: Can be fully tested by logging in as an existing user with an ongoing or completed chat, verifying the FTUE is bypassed, and confirming the chat interface loads their entire conversation history.
+
+**Acceptance Scenarios**:
+
+1. **Given** a returning user with a stored resume logs in, **When** the dashboard logic runs, **Then** the FTUE (resume upload) is bypassed and they are taken directly to the main dashboard.
+2. **Given** the user navigates to the PartnerView (chat interface), **When** the chat initializes, **Then** the system fetches the conversation history from the LangGraph checkpointer and displays the previous messages.
+3. **Given** a returning user with no prior messages opens the chat, **When** the LLM generates a response, **Then** the system successfully initiates the conversation using a fallback human message to prevent API errors caused by empty histories.
+
 ### Edge Cases
 
 - What happens when a user uploads an invalid file type or a corrupted document?
@@ -158,6 +172,10 @@ Users need the ability to update their baseline professional background by uploa
 - **FR-025**: System MUST update the existing User Profile with the newly extracted information using a smart merge that preserves manual edits or overrides previously made by the user in the Profile Editor.
 - **FR-026**: System MUST trigger the Account Partner to send a chat message in the active session acknowledging the new resume and explicitly summarizing the detected changes (e.g., "I see you've added your recent role at Acme Corp...").
 
+- **FR-027**: System MUST bypass the FTUE (First Time User Experience) for users who already have a stored resume in their profile upon login.
+- **FR-028**: System MUST fetch and hydrate the chat interface with the user's historical conversation messages from the LangGraph checkpointer when a returning user loads the PartnerView.
+- **FR-029**: System MUST handle cases where a returning user bypassed FTUE but has no existing chat history by safely injecting a fallback user message into the LLM context to prevent empty-content API errors.
+
 ### Key Entities
 
 - **User Profile**: Represents the user's professional identity, containing extracted resume data, verified experience, skills, intangibles, motivations, and career goals. (Persisted as a single Firestore document at the end of the chat, maintained in LangGraph state during the session). Includes a reference (Storage path/URL) to the raw resume file stored in Firebase Storage. Displayed via the "profile canvas" (read-only summary) and editable via the "Profile Editor" tab, both housed within ProfileView.
@@ -173,6 +191,7 @@ Users need the ability to update their baseline professional background by uploa
 - **SC-003**: Users successfully modify incorrect profile data via natural language chat in at least 90% of correction attempts.
 - **SC-004**: The system successfully generates a comprehensive final summary containing all 5 required dimensions (experience, skills, intangibles, motivations, next role) at the conclusion of the chat.
 - **SC-005**: Users can successfully upload a replacement resume and receive an updated profile and chat acknowledgment within 20 seconds.
+- **SC-006**: 100% of returning users bypass the FTUE and have their previous chat history successfully loaded without generating empty-state API errors.
 
 ## Assumptions
 
