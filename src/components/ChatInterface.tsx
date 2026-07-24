@@ -4,7 +4,7 @@ import { SuggestionChip } from './chat/SuggestionChip';
 import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
 
-import { useChatStore } from '../lib/ChatStore';
+import { useChatStore, chatStore } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 
 
@@ -60,7 +60,7 @@ export const ChatInterface = React.memo(function ChatInterface({
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
   const { startStream, handleSend: handleSendManager } = useChatManager(workflowThreadId, onProfileUpdate, setIsComplete);
 
-  const hasAutoGreeted = useRef(false);
+
 
   // Auto-scroll to bottom when messages update
   useEffect(() => {
@@ -69,8 +69,8 @@ export const ChatInterface = React.memo(function ChatInterface({
 
   // Trigger the AI's first greeting if the conversation is empty and history is not loading
   useEffect(() => {
-    if (workflowThreadId && messages.length === 0 && !isStreaming && !isHistoryLoading && !hasAutoGreeted.current) {
-      hasAutoGreeted.current = true;
+    if (workflowThreadId && messages.length === 0 && !isStreaming && !isHistoryLoading && !chatStore.getState().hasAutoGreeted) {
+      chatStore.setState({ hasAutoGreeted: true });
       startStream();
     }
   }, [workflowThreadId, messages.length, isStreaming, isHistoryLoading, startStream]);

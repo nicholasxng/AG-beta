@@ -4,12 +4,14 @@ export interface ChatState {
   messages: Message[];
   isStreaming: boolean;
   streamError: string | null;
+  hasAutoGreeted: boolean;
 }
 
 const defaultState: ChatState = {
   messages: [],
   isStreaming: false,
   streamError: null,
+  hasAutoGreeted: false,
 };
 
 type Listener = () => void;

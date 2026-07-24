@@ -20,14 +20,14 @@ export interface ChatLogMessage {
  * Saves a single chat message to the subcollection `users/{userId}/messages`
  */
 export async function saveChatMessage(
-  userId: string, 
+  threadId: string, 
   message: { text: string; sender: 'user' | 'coach' }
 ): Promise<void> {
-  if (!userId || userId.trim() === '') {
-    throw new Error('userId is required to save chat message');
+  if (!threadId || threadId.trim() === '') {
+    throw new Error('threadId is required to save chat message');
   }
 
-  const messagesRef = collection(db, 'user_profiles', userId, 'messages');
+  const messagesRef = collection(db, 'user_profiles', threadId, 'messages');
   await addDoc(messagesRef, {
     text: message.text,
     sender: message.sender,
@@ -39,14 +39,14 @@ export async function saveChatMessage(
  * Retrieves the chat history for a user from `user_profiles/{userId}/messages`, ordered by timestamp.
  */
 export async function getChatHistory(
-  userId: string, 
+  threadId: string, 
   maxResults = 50
 ): Promise<ChatLogMessage[]> {
-  if (!userId || userId.trim() === '') {
+  if (!threadId || threadId.trim() === '') {
     return [];
   }
 
-  const messagesRef = collection(db, 'user_profiles', userId, 'messages');
+  const messagesRef = collection(db, 'user_profiles', threadId, 'messages');
   const q = query(messagesRef, orderBy('timestamp', 'asc'), limitQuery(maxResults));
   const snapshot = await getDocs(q);
 

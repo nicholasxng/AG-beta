@@ -40,8 +40,8 @@ describe('firestore chat helpers', () => {
       );
     });
 
-    it('should throw error if userId is empty', async () => {
-      await expect(saveChatMessage('', { text: 'Hi', sender: 'user' })).rejects.toThrow('userId is required');
+    it('should throw error if threadId is empty', async () => {
+      await expect(saveChatMessage('', { text: 'Hi', sender: 'user' })).rejects.toThrow('threadId is required');
     });
   });
 

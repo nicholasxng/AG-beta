@@ -7,7 +7,7 @@ import { useRef, useEffect, useCallback } from 'react';
 import { chatStore } from '../lib/ChatStore';
 import { postChatMessageApi, startChatStreamApi } from '../lib/apiClient';
 import { Message } from '../types';
-import { saveChatMessage } from '../lib/firestore';
+
 
 export function useChatManager(
   workflowThreadId: string | null,
@@ -75,9 +75,7 @@ export function useChatManager(
                     ? { ...msg, text: data.result.lastAiMessage }
                     : msg
                 );
-                // Save AI message to Firestore directly from client
-                saveChatMessage(workflowThreadId, { text: data.result.lastAiMessage, sender: 'coach' })
-                  .catch(err => console.warn("[ChatManager] Failed to save AI message to Firestore:", err));
+
               }
               return {
                 messages: updatedMessages,
@@ -123,9 +121,7 @@ export function useChatManager(
       isStreaming: true
     }));
 
-    // Save user message to Firestore directly from client
-    saveChatMessage(workflowThreadId, { text: text, sender: 'user' })
-      .catch(err => console.warn("[ChatManager] Failed to save user message to Firestore:", err));
+
 
     try {
       // 1. Post the message to the thread
