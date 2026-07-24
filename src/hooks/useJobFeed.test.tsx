@@ -33,6 +33,7 @@ const DEFAULT_PARAMS = {
   sheetId: "sheet-1",
   docId: "doc-1",
   saveSettings: vi.fn(),
+  setError: vi.fn(),
 };
 
 // Simple test harness

@@ -20,6 +20,7 @@ export interface UseJobFeedParams {
   sheetId: string;
   docId: string;
   saveSettings: (sheetId: string, docId: string) => void;
+  setError: (error: string | null) => void;
 }
 
 export interface UseJobFeedResult {
@@ -42,6 +43,7 @@ export function useJobFeed({
   sheetId,
   docId,
   saveSettings,
+  setError,
 }: UseJobFeedParams): UseJobFeedResult {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [allUnseenJobs, setAllUnseenJobs] = useState<Job[]>([]);
@@ -56,6 +58,7 @@ export function useJobFeed({
 
   const refreshJobs = async () => {
     if (!sheetId) {
+      setError("Please provide a Google Sheet ID.");
       progressStore.setState({ isFetchingJobs: false });
       return;
     }
@@ -63,6 +66,7 @@ export function useJobFeed({
       isFetchingJobs: true,
       logs: ["Refreshing jobs from Google Sheet..."],
     });
+    setError(null);
 
     try {
       const data = await fetchJobsApi(sheetId, token!);
@@ -129,6 +133,8 @@ export function useJobFeed({
         ],
       }));
       saveSettings(sheetId, docId);
+    } catch (err: any) {
+      setError(err.message);
     } finally {
       progressStore.setState({ isFetchingJobs: false });
     }
