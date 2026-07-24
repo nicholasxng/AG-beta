@@ -19,7 +19,7 @@ function createMockDragEvent(overrides: Partial<React.DragEvent> = {}): React.Dr
 }
 
 function TestHarness() {
-  const { droppedJob, handleDragStart, handleDrop, handleDragOver } = useDragDrop();
+  const { droppedJob, handleDragStart, handleDrop, handleDragOver, resetDragDrop } = useDragDrop();
   const dragEvent = useRef(createMockDragEvent());
 
   return (
@@ -38,20 +38,39 @@ function TestHarness() {
         Drop
       </button>
       <button
+        data-testid="btn-drop-empty"
+        onClick={() => {
+          const emptyEvent = createMockDragEvent();
+          emptyEvent.dataTransfer.getData = vi.fn(() => "");
+          handleDrop(emptyEvent);
+        }}
+      >
+        Drop Empty
+      </button>
+      <button
         data-testid="btn-dragover"
         onClick={() => handleDragOver(dragEvent.current)}
       >
         DragOver
       </button>
+      <button
+        data-testid="btn-reset"
+        onClick={resetDragDrop}
+      >
+        Reset
+      </button>
     </div>
   );
 }
 
+// Tests: README / Architecture mapping of "Job Drag and Drop" feature
+// Ensures pure event handlers work as expected without side effects
 describe("useDragDrop", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  // Verifies that a job object is properly stringified and set on the drag event
   it("handleDragStart sets serialised job on dataTransfer", async () => {
     render(<TestHarness />);
 
@@ -67,6 +86,7 @@ describe("useDragDrop", () => {
     expect(screen.getByTestId("dropped-job").textContent).toContain("Acme");
   });
 
+  // Verifies that dropping a valid JSON payload successfully sets the droppedJob state
   it("handleDrop parses job from dataTransfer and sets droppedJob", async () => {
     render(<TestHarness />);
 
@@ -83,6 +103,7 @@ describe("useDragDrop", () => {
     );
   });
 
+  // Verifies that dragging over an element calls preventDefault to allow dropping
   it("handleDragOver calls preventDefault", async () => {
     render(<TestHarness />);
     await act(async () => {
@@ -92,8 +113,38 @@ describe("useDragDrop", () => {
     expect(screen.getByTestId("dropped-job").textContent).toBe("none");
   });
 
+  // Verifies the initial state of droppedJob is null
   it("droppedJob is null before any drop", () => {
     render(<TestHarness />);
+    expect(screen.getByTestId("dropped-job").textContent).toBe("none");
+  });
+
+  // Verifies that missing or empty data on drop does not modify the state (covers branch: if (data))
+  it("handleDrop ignores drop if data is empty", async () => {
+    render(<TestHarness />);
+    await act(async () => {
+      screen.getByTestId("btn-drop-empty").click();
+    });
+    expect(screen.getByTestId("dropped-job").textContent).toBe("none");
+  });
+
+  // Verifies that the resetDragDrop function successfully clears a previously set droppedJob
+  it("resetDragDrop clears droppedJob", async () => {
+    render(<TestHarness />);
+
+    // Set a job first
+    await act(async () => {
+      screen.getByTestId("btn-drag-start").click();
+    });
+    await act(async () => {
+      screen.getByTestId("btn-drop").click();
+    });
+    expect(screen.getByTestId("dropped-job").textContent).toContain("Acme");
+
+    // Reset it
+    await act(async () => {
+      screen.getByTestId("btn-reset").click();
+    });
     expect(screen.getByTestId("dropped-job").textContent).toBe("none");
   });
 });
