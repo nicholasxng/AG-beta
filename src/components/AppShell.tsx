@@ -43,6 +43,7 @@ import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
 import { syncLangGraphProfileApi, fetchChatHistoryApi } from '../lib/apiClient';
+import { getChatHistory } from '../lib/firestore';
 import { chatStore } from '../lib/ChatStore';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
@@ -54,6 +55,7 @@ export default function AppShell() {
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
   
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+  const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
 
   const handleSaveProfile = useCallback(async (newProfile: Profile) => {
     try {
@@ -73,26 +75,43 @@ export default function AppShell() {
   
   const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(user, workflowThreadId || null);
 
+  // When a user successfully authenticates, check if they exist in LangGraph memory
   useEffect(() => {
     if (fetchedProfile && profile === INITIAL_PROFILE) {
       setProfile(fetchedProfile);
       if (!workflowThreadId && setWorkflowThreadId) {
         const newThreadId = user?.uid || crypto.randomUUID();
+        setIsHistoryLoading(true);
         // Must await sync BEFORE setting thread ID so the backend doesn't start the FTUE
         syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: 'COMPLETE' })
           .then(async () => {
             try {
-              const history = await fetchChatHistoryApi(newThreadId);
-              if (history.messages && history.messages.length > 0) {
-                chatStore.setState({ messages: history.messages });
+              // Direct client-side Firestore fetch (authenticated via Firebase Auth context)
+              const firestoreMsgs = await getChatHistory(newThreadId);
+              if (firestoreMsgs && firestoreMsgs.length > 0) {
+                const formatted = firestoreMsgs.map((m, idx) => ({
+                  id: m.id || `hist-${Date.now()}-${idx}`,
+                  sender: m.sender,
+                  text: m.text,
+                  timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString()
+                }));
+                chatStore.setState({ messages: formatted });
+              } else {
+                const history = await fetchChatHistoryApi(newThreadId);
+                if (history.messages && history.messages.length > 0) {
+                  chatStore.setState({ messages: history.messages });
+                }
               }
             } catch (e) {
               console.error("Failed to fetch history:", e);
+            } finally {
+              setIsHistoryLoading(false);
             }
             setWorkflowThreadId(newThreadId);
           })
           .catch(err => {
             console.error("Failed to sync returning user profile:", err);
+            setIsHistoryLoading(false);
             setWorkflowThreadId(newThreadId);
           });
       }
@@ -277,6 +296,7 @@ export default function AppShell() {
         workflowThreadId={workflowThreadId || null}
         onProfileUpdate={handleProfileUpdate}
         onViewJobs={handleViewJobs}
+        isHistoryLoading={isHistoryLoading}
       />
 
       {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}

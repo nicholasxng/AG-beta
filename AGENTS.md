@@ -144,7 +144,7 @@ After any automated write, the agent MUST:
 ### On Every Write Pass
 1. **Preserve section structure** — never delete or reorder existing `##` or `###` headers
 2. **Deduplicate** — if a principle, model entry, or rule already exists, update in-place rather than appending a second copy
-3. **Enforce fence boundaries** — all speckit-generated content MUST live between its designated markers (e.g., `<!-- SPECKIT START -->` / `<!-- SPECKIT END -->`); never write outside them
+3. **Enforce fence boundaries** — all speckit-generated content MUST live between its designated markers (e.g., `<!-- SPECKIT START` / `SPECKIT END -->`); never write outside them
 4. **Remove stale entries** — if a phase completes and its scaffolding is no longer needed (e.g., a temporary task hint), delete it on the next write
 5. **Validate schema** — after writing, re-read the file and confirm no section header is duplicated, no marker is unclosed, and no commented-out block was accidentally uncommented
 6. **Merge conflict guard** — if any `<<<<<<<`, `=======`, or `>>>>>>>` markers are detected anywhere in the file after writing, halt immediately and surface the conflict to the human engineer before proceeding.

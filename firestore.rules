@@ -73,6 +73,14 @@ service cloud.firestore {
       allow create: if isOwner(userId) && isValidId(userId);
       allow update: if isOwner(userId) && isValidId(userId);
       allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow read, write: if isOwner(userId) && isValidId(userId);
+      }
+    }
+
+    match /users/{userId}/messages/{messageId} {
+      allow read, write: if isOwner(userId) && isValidId(userId);
     }
 
     match /seen_jobs/{recordId} {

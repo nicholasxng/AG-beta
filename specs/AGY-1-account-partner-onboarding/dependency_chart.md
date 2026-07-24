@@ -88,6 +88,21 @@
              └─► [x] AGY-72: Playwright E2E tests for Resume Replacement flow [Gemini 3.1 Pro (High)]
 
 ========================================================================
+                          ▼ WE ARE HERE ▼
+========================================================================
+
+[ Phase 8 / 11: Durable History & Hydration (Firestore Message Log) ] (Completed)
+   [x] AGY-91: Create Firestore messages subcollection helper methods [Gemini 3.5 Flash (High)]
+      │
+      └─► [x] AGY-92: Update Express API endpoints (/history, /message, /stream) to use Firestore [Gemini 3.5 Flash (High)]
+             │
+             ├─► [x] AGY-93: Add isHistoryLoading state to AppShell [Gemini 3.5 Flash (High)]
+             │      │
+             │      └─► [x] AGY-94: Update ChatInterface auto-greeting logic [Gemini 3.5 Flash (High)]
+             │
+             └─► [x] AGY-95: Unit & Integration Tests for Firestore message history [Gemini 3.5 Flash (High)]
+
+========================================================================
                           ▼ PROJECT COMPLETE ▼
 ========================================================================
 ```

@@ -283,3 +283,14 @@
 * **Fix**: By standardizing on `user.uid` as the permanent `threadId`, LangGraph's checkpointer inherently maintains the user's state. Adding the `/history/:threadId` API allowed the frontend to explicitly re-hydrate the React store with the user's prior conversation, providing a seamless LLM continuation experience.
 * **Returning User API Bug (AGY-88)**: Returning users were bypassing the onboarding flow correctly, but this caused their checkpointer to start with an empty `messages` array if no chat existed. The `ChatInterface` initialized and triggered `startStream()` which routed them to `casualChatNode`. Because `state.messages` was empty, the `contents` array sent to Gemini was also empty, causing a `400 Bad Request: contents is not specified` error. **Fix**: We patched this by injecting a fallback `HumanMessage` ("Hi! Let's chat about my career.") when `state.messages` is empty in `casualChatNode`.
 * **Layout Bug (AGY-89)**: The logo was not visible in the layout because it was being referenced via a hardcoded absolute path to the public directory (`/atlas-logo.jpg`) which caused issues in some environments, and the `LoginScreen` was still using the abstract placeholder graphic "A". **Fix**: Moved the logo to `src/assets` and used explicit ESM imports in `Sidebar`, `MobileNav`, and `LoginScreen` so Vite automatically bundles and serves it correctly.
+
+## Phase 11: Durable History & Hydration (Firestore Message Log)
+
+**Goal**: Implement a Firestore message log (`users/{userId}/messages/{messageId}`) as a durable parallel store to LangGraph's MemorySaver and fix returning user chat hydration race conditions.
+
+- [x] AGY-91 [US6] Create Firestore messages subcollection schema and helper methods for message persistence in `src/lib/firestore.ts` [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-92 [US6] Update Express API endpoints (`/history/:threadId`, `/message/:threadId`, `/stream/:threadId`, `/upload`, `/init`) to read/write messages to Firestore in `src/api/onboarding.ts` [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-93 [US6] Add `isHistoryLoading` state to `AppShell.tsx` and pass it down to `ChatInterface.tsx` [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-94 [US6] Update `ChatInterface.tsx` auto-greeting logic to prevent race conditions during history hydration [Model: Gemini 3.5 Flash (High)]
+- [x] AGY-95 [US6] Write integration and unit tests for the Firestore message history flow in `src/api/onboarding.test.ts` and `src/components/ChatInterface.test.tsx` [Model: Gemini 3.5 Flash (High)]
+
