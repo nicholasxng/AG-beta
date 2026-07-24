@@ -91,11 +91,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           getDocFromServer(doc(db, '_health_check', 'connection')),
           new Promise((_, reject) => setTimeout(() => reject(new Error("Firebase connection test timed out")), 2000))
         ]);
-        console.log("Firestore connection verified");
       } catch (e: any) {
         if (e.message.includes('permission-denied') || e.message.includes('NOT_FOUND')) {
           // Expected 404 or 403 on healthy connection to non-existent path
-          console.log("Firestore connection confirmed (gatekeepers active)");
         } else {
           console.warn("Firestore might be struggling:", e.message);
         }
@@ -151,7 +149,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
               setApplicationConfig(migrated);
               localStorage.setItem(`recruiter_applicationConfig_${user.uid}`, JSON.stringify(migrated));
             }
-            console.log("Cached settings loaded from Firestore");
           }
         }
       } catch (err: any) {
