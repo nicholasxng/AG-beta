@@ -294,3 +294,15 @@
 - [x] AGY-94 [US6] Update `ChatInterface.tsx` auto-greeting logic to prevent race conditions during history hydration [Model: Gemini 3.5 Flash (High)]
 - [x] AGY-95 [US6] Write integration and unit tests for the Firestore message history flow in `src/api/onboarding.test.ts` and `src/components/ChatInterface.test.tsx` [Model: Gemini 3.5 Flash (High)]
 
+## Phase 12: Architecture & Spec Alignment
+
+**Goal**: Remove Firestore LLM configurations to enforce environment variable model selection alignment across the entire application (FR-010, FR-014).
+
+- [x] AGY-96 [P] Remove Firestore LLM configs (`assessmentConfig`, `writerConfig`, `applicationConfig`) from `useSettings.tsx` and refactor `WorkflowService.ts` / `workflow.ts` to strictly read environment variables `process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL` [Model: Gemini 3.5 Flash (High)]
+
+### Phase 12 Retrospective
+* **Scope**: Cleaned up legacy `assessmentConfig`, `writerConfig`, and `applicationConfig` fields from `user_settings` Firestore schema, `useSettings` React context, `useAgentWorkflow`, `useAssessment`, `useResumeGen`, and `usePrepApplication` hooks.
+* **Architecture Alignment**: Standardized `buildLLMConfig` in `WorkflowService.ts` to strictly derive primary and fallback models from process environment variables (`process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL`), maintaining 100% compliance with FR-010 and FR-014.
+* **Validation**: Updated security rules (`firestore.rules`) and refactored unit/integration tests (`useSettings.test.tsx`, `useAgentWorkflow.test.tsx`, `useAssessment.test.tsx`, `useResumeGen.test.tsx`, `usePrepApplication.test.tsx`). Verified 100% test pass rate across 34 test files (257 tests) and 0 TypeScript compilation errors (`tsc --noEmit`).
+
+

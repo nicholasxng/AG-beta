@@ -53,12 +53,8 @@ function renderWithProviders(ui: React.ReactElement, background: string = 'test 
     }}>
       <SettingsContext.Provider value={{
         sheetId: 'sheet-1', docId: 'doc-1',
-        assessmentConfig: { model: 'm1', fallbackModel: 'f1', temperature: 0.5, thinkingLevel: 'HIGH' },
-        writerConfig: { model: 'm2', fallbackModel: 'f2', temperature: 0.5, thinkingLevel: 'HIGH' },
-        applicationConfig: { model: 'm3', fallbackModel: 'f3', temperature: 0.5, thinkingLevel: 'HIGH' },
         isSettingsLoading: false, setIsSettingsLoading: vi.fn(), setDocId: vi.fn(), setSheetId: vi.fn(),
-        useFallback: false, setUseFallback: vi.fn(), setAssessmentConfig: vi.fn(), setWriterConfig: vi.fn(),
-        setApplicationConfig: vi.fn(), saveSettings: vi.fn(), clearSettings: vi.fn()
+        useFallback: false, setUseFallback: vi.fn(), saveSettings: vi.fn(), clearSettings: vi.fn()
       }}>
         <WorkflowStateProvider>
           {/* We need a way to set the background so assessSpecificJob won't fail early */}

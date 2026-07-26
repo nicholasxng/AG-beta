@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { progressStore } from "../lib/ProgressStore";
 import { resumeWorkflowJsonApi } from "../lib/apiClient";
-import type { ApplicationMapping, AgentConfig, Step } from "../types";
+import type { ApplicationMapping, Step } from "../types";
 
 export interface UsePrepApplicationParams {
-  applicationConfig: AgentConfig;
   workflowThreadId: string | null;
   setCurrentStep: (step: Step) => void;
   setError: (err: string | null) => void;
@@ -22,7 +21,6 @@ export interface UsePrepApplicationResult {
  * via the resumeWorkflowJsonApi.
  */
 export function usePrepApplication({
-  applicationConfig,
   workflowThreadId,
   setCurrentStep,
   setError,
@@ -42,13 +40,6 @@ export function usePrepApplication({
     try {
       const result = await resumeWorkflowJsonApi({
         thread_id: workflowThreadId,
-        llmConfig: {
-          primaryModel: applicationConfig.model,
-          fallbackModel: applicationConfig.fallbackModel,
-          useFallback: false,
-          temperature: applicationConfig.temperature,
-          thinkingLevel: applicationConfig.thinkingLevel,
-        },
       });
       setApplicationMapping(result.applicationMapping);
       progressStore.setState((prev) => ({

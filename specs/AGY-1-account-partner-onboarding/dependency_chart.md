@@ -103,6 +103,14 @@
              └─► [x] AGY-95: Unit & Integration Tests for Firestore message history [Gemini 3.5 Flash (High)]
 
 ========================================================================
-                          ▼ PROJECT COMPLETE ▼
+                          ▼ WE ARE HERE ▼
+========================================================================
+
+[ Phase 12: Architecture & Spec Alignment ] (Completed)
+   [x] AGY-96: Remove Firestore LLM configs & enforce env var alignment [Gemini 3.5 Flash (High)]
+
+========================================================================
+                          ▼ ALL PHASES COMPLETED ▼
 ========================================================================
 ```
+

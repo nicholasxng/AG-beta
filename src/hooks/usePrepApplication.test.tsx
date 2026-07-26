@@ -9,19 +9,11 @@ import * as apiClient from "../lib/apiClient";
 
 vi.mock("../lib/apiClient");
 
-const mockApplicationConfig = {
-  model: "model-1",
-  fallbackModel: "fallback-1",
-  temperature: 0.5,
-  thinkingLevel: "HIGH" as const,
-};
-
 function TestHarness() {
   const setCurrentStep = vi.fn();
   const setError = vi.fn();
 
   const { applicationMapping, prepApplication } = usePrepApplication({
-    applicationConfig: mockApplicationConfig,
     workflowThreadId: "thread-123",
     setCurrentStep,
     setError,
@@ -43,7 +35,6 @@ function StatefulHarness() {
   const [error, setError] = React.useState<string | null>(null);
 
   const { applicationMapping, prepApplication } = usePrepApplication({
-    applicationConfig: mockApplicationConfig,
     workflowThreadId: "thread-123",
     setCurrentStep: (s) => setStep(s as string),
     setError,
@@ -84,13 +75,6 @@ describe("usePrepApplication", () => {
     
     expect(apiClient.resumeWorkflowJsonApi).toHaveBeenCalledWith({
       thread_id: "thread-123",
-      llmConfig: {
-        primaryModel: "model-1",
-        fallbackModel: "fallback-1",
-        useFallback: false,
-        temperature: 0.5,
-        thinkingLevel: "HIGH",
-      },
     });
   });
 

@@ -29,7 +29,7 @@ const mockUser = { uid: 'test-user-123' };
 function TestComponent() {
   const { 
     sheetId, docId, isSettingsLoading, 
-    assessmentConfig, saveSettings, setSheetId 
+    saveSettings, setSheetId 
   } = useSettings();
   
   return (
@@ -37,8 +37,6 @@ function TestComponent() {
       <div data-testid="loading">{isSettingsLoading ? 'loading' : 'ready'}</div>
       <div data-testid="sheet">{sheetId}</div>
       <div data-testid="doc">{docId}</div>
-      <div data-testid="model">{assessmentConfig?.model}</div>
-      <div data-testid="fallback">{assessmentConfig?.fallbackModel}</div>
       <button onClick={() => setSheetId('new-sheet')} data-testid="btn-change">Change Sheet</button>
       <button onClick={() => saveSettings('s1', 'd1')} data-testid="btn-save">Save</button>
     </div>
@@ -71,7 +69,7 @@ function renderWithProvider(ui: React.ReactElement, user: any = mockUser) {
 describe('useSettings hook', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.useFakeTimers();
   });
   
@@ -81,8 +79,8 @@ describe('useSettings hook', () => {
 
   it('loads default config when no local storage or firestore exists', async () => {
     // Mock firestore throwing or returning empty
-    (firestore.getDocFromServer as any).mockRejectedValue(new Error('not found'));
-    (firestore.getDoc as any).mockResolvedValue({ exists: () => false });
+    (firestore.getDocFromServer as any).mockImplementation(() => Promise.reject(new Error('not found')));
+    (firestore.getDoc as any).mockImplementation(() => Promise.resolve({ exists: () => false }));
 
     renderWithProvider(<TestComponent />);
     
@@ -95,20 +93,16 @@ describe('useSettings hook', () => {
     });
 
     expect(screen.getByTestId('loading').textContent).toBe('ready');
-    // Default model should be set
-    expect(screen.getByTestId('model').textContent).toBe('');
-    expect(screen.getByTestId('fallback').textContent).toBe('');
+    expect(screen.getByTestId('sheet').textContent).toBe('');
+    expect(screen.getByTestId('doc').textContent).toBe('');
   });
 
-  it('migrates legacy model config from localStorage', async () => {
-    localStorage.setItem(`recruiter_assessmentConfig_${mockUser.uid}`, JSON.stringify({
-      model: 'gemini-1.5-pro',
-      fallbackModel: 'gemini-1.5-flash',
-      temperature: 0.7
-    }));
+  it('loads cached sheetId and docId from localStorage', async () => {
+    localStorage.setItem(`recruiter_sheetId_${mockUser.uid}`, 'sheet-123');
+    localStorage.setItem(`recruiter_docId_${mockUser.uid}`, 'doc-456');
 
-    (firestore.getDocFromServer as any).mockResolvedValue({ exists: () => true });
-    (firestore.getDoc as any).mockResolvedValue({ exists: () => false });
+    (firestore.getDocFromServer as any).mockImplementation(() => Promise.resolve({ exists: () => true }));
+    (firestore.getDoc as any).mockImplementation(() => Promise.resolve({ exists: () => false }));
 
     renderWithProvider(<TestComponent />);
     
@@ -116,13 +110,13 @@ describe('useSettings hook', () => {
       await vi.runAllTimersAsync();
     });
 
-    expect(screen.getByTestId('model').textContent).toBe('');
-    expect(screen.getByTestId('fallback').textContent).toBe('');
+    expect(screen.getByTestId('sheet').textContent).toBe('sheet-123');
+    expect(screen.getByTestId('doc').textContent).toBe('doc-456');
   });
 
   it('debounces auto-save on change', async () => {
-    (firestore.getDocFromServer as any).mockResolvedValue({ exists: () => true });
-    (firestore.getDoc as any).mockResolvedValue({ exists: () => false });
+    (firestore.getDocFromServer as any).mockImplementation(() => Promise.resolve({ exists: () => true }));
+    (firestore.getDoc as any).mockImplementation(() => Promise.resolve({ exists: () => false }));
     
     renderWithProvider(<TestComponent />);
     

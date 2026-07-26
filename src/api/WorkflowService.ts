@@ -7,11 +7,12 @@ import logger from "../lib/logger.ts";
 type ChunkHandler = (chunk: string) => void;
 
 export class WorkflowService {
-  static buildLLMConfig(llmConfig: any, onChunk?: ChunkHandler): LLMConfig {
+  static buildLLMConfig(llmConfig?: any, onChunk?: ChunkHandler): LLMConfig {
     return {
-      ...llmConfig,
-      fallbackModel: llmConfig?.fallbackModel || (process.env.GEMINI_FALLBACK_MODEL as string),
+      primaryModel: process.env.GEMINI_PRIMARY_MODEL as string,
+      fallbackModel: process.env.GEMINI_FALLBACK_MODEL as string,
       geminiApiKey: process.env.GEMINI_API_KEY,
+      ...llmConfig,
       ...(onChunk ? { onChunk } : {}),
     };
   }
@@ -46,7 +47,7 @@ export class WorkflowService {
   static async startAssessment(params: {
     background: string;
     jobs: Job[];
-    llmConfig: any;
+    llmConfig?: any;
     threadId: string;
     onChunk?: ChunkHandler;
   }) {
@@ -77,15 +78,13 @@ export class WorkflowService {
       await workflow.updateState(config, params.stateUpdates);
     }
     
-    if (params.llmConfig) {
-      const currentState = await workflow.getState(config);
-      await workflow.updateState(config, {
-        llmConfig: {
-          ...currentState.values.llmConfig,
-          ...this.buildLLMConfig(params.llmConfig, params.onChunk),
-        }
-      });
-    }
+    const currentState = await workflow.getState(config);
+    await workflow.updateState(config, {
+      llmConfig: {
+        ...currentState.values?.llmConfig,
+        ...this.buildLLMConfig(params.llmConfig, params.onChunk),
+      }
+    });
     
     await workflow.invoke(null, config);
     return workflow.getState(config);

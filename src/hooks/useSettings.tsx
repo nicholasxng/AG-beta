@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import { doc, getDocFromServer, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/auth";
 import { useAuth } from "./useAuth";
-import type { AgentConfig } from "../types";
 import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
 
 export interface SettingsContextType {
@@ -14,13 +13,7 @@ export interface SettingsContextType {
   setIsSettingsLoading: React.Dispatch<React.SetStateAction<boolean>>;
   useFallback: boolean;
   setUseFallback: React.Dispatch<React.SetStateAction<boolean>>;
-  assessmentConfig: AgentConfig;
-  setAssessmentConfig: React.Dispatch<React.SetStateAction<AgentConfig>>;
-  writerConfig: AgentConfig;
-  setWriterConfig: React.Dispatch<React.SetStateAction<AgentConfig>>;
-  applicationConfig: AgentConfig;
-  setApplicationConfig: React.Dispatch<React.SetStateAction<AgentConfig>>;
-  saveSettings: (sId: string, dId: string, aConf?: any, wConf?: any, apConf?: any) => Promise<void>;
+  saveSettings: (sId: string, dId: string) => Promise<void>;
   clearSettings: () => void;
 }
 
@@ -43,40 +36,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const migrateConfig = (conf: any): AgentConfig => {
-    if (!conf) return {
-      model: '',
-      fallbackModel: '',
-      temperature: 0.7,
-      thinkingLevel: 'HIGH'
-    };
-    return {
-      ...conf,
-      model: conf.model || '',
-      fallbackModel: conf.fallbackModel || '',
-    };
-  };
-
-  // Per-Agent Tuning Configs - default to backend environment variables
-  const [assessmentConfig, setAssessmentConfig] = useState<AgentConfig>({
-    model: '',
-    fallbackModel: '',
-    temperature: 0.7,
-    thinkingLevel: 'HIGH'
-  });
-  const [writerConfig, setWriterConfig] = useState<AgentConfig>({
-    model: '',
-    fallbackModel: '',
-    temperature: 0.7,
-    thinkingLevel: 'HIGH'
-  });
-  const [applicationConfig, setApplicationConfig] = useState<AgentConfig>({
-    model: '',
-    fallbackModel: '',
-    temperature: 0.7,
-    thinkingLevel: 'HIGH'
-  });
-
   // Load cached settings
   useEffect(() => {
     async function loadSettings() {
@@ -85,11 +44,21 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Test connection once per user session
+      // 1. Immediately hydrate from local storage cache for instant UI rendering
+      const localSheet = localStorage.getItem(`recruiter_sheetId_${user.uid}`);
+      const localDoc = localStorage.getItem(`recruiter_docId_${user.uid}`);
+      
+      if (localSheet) setSheetId(localSheet);
+      if (localDoc) setDocId(localDoc);
+
+      // 2. Test connection once per user session
+      let connTimeoutId: any;
       try {
         await Promise.race([
           getDocFromServer(doc(db, '_health_check', 'connection')),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Firebase connection test timed out")), 2000))
+          new Promise((_, reject) => {
+            connTimeoutId = setTimeout(() => reject(new Error("Firebase connection test timed out")), 2000);
+          })
         ]);
       } catch (e: any) {
         if (e.message.includes('permission-denied') || e.message.includes('NOT_FOUND')) {
@@ -97,30 +66,25 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         } else {
           console.warn("Firestore might be struggling:", e.message);
         }
+      } finally {
+        clearTimeout(connTimeoutId);
       }
-
-      const localSheet = localStorage.getItem(`recruiter_sheetId_${user.uid}`);
-      const localDoc = localStorage.getItem(`recruiter_docId_${user.uid}`);
-      const localAssessConfig = localStorage.getItem(`recruiter_assessmentConfig_${user.uid}`);
-      const localWriterConfig = localStorage.getItem(`recruiter_writerConfig_${user.uid}`);
-      const localAppConfig = localStorage.getItem(`recruiter_applicationConfig_${user.uid}`);
-      
-      if (localSheet) setSheetId(localSheet);
-      if (localDoc) setDocId(localDoc);
-      if (localAssessConfig) setAssessmentConfig(migrateConfig(JSON.parse(localAssessConfig)));
-      if (localWriterConfig) setWriterConfig(migrateConfig(JSON.parse(localWriterConfig)));
-      if (localAppConfig) setApplicationConfig(migrateConfig(JSON.parse(localAppConfig)));
 
       try {
         const settingsRef = doc(db, 'user_settings', user.uid);
         let settingsSnap;
+        let fetchTimeoutId: any;
         try {
           settingsSnap = await Promise.race([
             getDoc(settingsRef),
-            new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 10000))
+            new Promise<any>((_, reject) => {
+              fetchTimeoutId = setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 10000);
+            })
           ]);
         } catch (innerErr) {
           handleFirestoreError(innerErr, OperationType.GET, `user_settings/${user.uid}`);
+        } finally {
+          clearTimeout(fetchTimeoutId);
         }
 
         if (settingsSnap && typeof settingsSnap.exists === 'function' && settingsSnap.exists()) {
@@ -134,21 +98,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
               setDocId(data.docId);
               localStorage.setItem(`recruiter_docId_${user.uid}`, data.docId);
             }
-            if (data.assessmentConfig) {
-              const migrated = migrateConfig(data.assessmentConfig);
-              setAssessmentConfig(migrated);
-              localStorage.setItem(`recruiter_assessmentConfig_${user.uid}`, JSON.stringify(migrated));
-            }
-            if (data.writerConfig) {
-              const migrated = migrateConfig(data.writerConfig);
-              setWriterConfig(migrated);
-              localStorage.setItem(`recruiter_writerConfig_${user.uid}`, JSON.stringify(migrated));
-            }
-            if (data.applicationConfig) {
-              const migrated = migrateConfig(data.applicationConfig);
-              setApplicationConfig(migrated);
-              localStorage.setItem(`recruiter_applicationConfig_${user.uid}`, JSON.stringify(migrated));
-            }
           }
         }
       } catch (err: any) {
@@ -160,34 +109,35 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     loadSettings();
   }, [user]);
 
+  const isInitialMount = React.useRef(true);
+
   // Debounced auto-save for settings
   useEffect(() => {
     if (!user || isSettingsLoading) return;
     
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+
     const timer = setTimeout(() => {
-      saveSettings(sheetId, docId, assessmentConfig, writerConfig, applicationConfig);
+      saveSettings(sheetId, docId);
     }, 2000); // Save 2 seconds after last change
 
     return () => clearTimeout(timer);
-  }, [sheetId, docId, assessmentConfig, writerConfig, applicationConfig, user, isSettingsLoading]);
+  }, [sheetId, docId, user, isSettingsLoading]);
 
-  const saveSettings = async (sId: string, dId: string, aConf?: any, wConf?: any, apConf?: any) => {
+  const saveSettings = async (sId: string, dId: string) => {
     if (!user) return;
     try {
       localStorage.setItem(`recruiter_sheetId_${user.uid}`, sId);
       localStorage.setItem(`recruiter_docId_${user.uid}`, dId);
-      if (aConf) localStorage.setItem(`recruiter_assessmentConfig_${user.uid}`, JSON.stringify(aConf));
-      if (wConf) localStorage.setItem(`recruiter_writerConfig_${user.uid}`, JSON.stringify(wConf));
-      if (apConf) localStorage.setItem(`recruiter_applicationConfig_${user.uid}`, JSON.stringify(apConf));
 
       try {
         await Promise.race([
           setDoc(doc(db, 'user_settings', user.uid), {
             sheetId: sId,
             docId: dId,
-            assessmentConfig: aConf || assessmentConfig,
-            writerConfig: wConf || writerConfig,
-            applicationConfig: apConf || applicationConfig,
             updatedAt: serverTimestamp()
           }, { merge: true }),
           new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore settings save timed out")), 10000))
@@ -215,12 +165,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setIsSettingsLoading,
     useFallback,
     setUseFallback,
-    assessmentConfig,
-    setAssessmentConfig,
-    writerConfig,
-    setWriterConfig,
-    applicationConfig,
-    setApplicationConfig,
     saveSettings,
     clearSettings
   };
@@ -235,4 +179,5 @@ export function useSettings() {
   }
   return context;
 }
+
 

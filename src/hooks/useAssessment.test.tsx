@@ -41,7 +41,6 @@ function TestHarness({
   const { assessedJobs, assessments, assessSpecificJob } = useAssessment({
     user: mockUser,
     token: "test-token",
-    assessmentConfig: mockAssessmentConfig,
     workflowThreadId: null,
     setWorkflowThreadId,
     background,
@@ -74,7 +73,6 @@ function StatefulHarness({ background = "My background" }: { background?: string
   const { assessedJobs, assessSpecificJob } = useAssessment({
     user: mockUser,
     token: "test-token",
-    assessmentConfig: mockAssessmentConfig,
     workflowThreadId: null,
     setWorkflowThreadId,
     background,

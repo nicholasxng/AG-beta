@@ -9,13 +9,6 @@ import * as apiClient from "../lib/apiClient";
 
 vi.mock("../lib/apiClient");
 
-const mockWriterConfig = {
-  model: "model-1",
-  fallbackModel: "fallback-1",
-  temperature: 0.5,
-  thinkingLevel: "HIGH" as const,
-};
-
 const mockJobs = [{ company: "Acme", title: "Engineer" } as any];
 
 // Stateful harness to observe step and error transitions
@@ -25,7 +18,6 @@ function StatefulHarness() {
 
   const { generatedResume, selectedJobIndex, generateResume, exportToGoogleDocs } = useResumeGen({
     token: "test-token",
-    writerConfig: mockWriterConfig,
     workflowThreadId: "thread-123",
     assessedJobs: mockJobs,
     setCurrentStep: (s) => setStep(s as string),

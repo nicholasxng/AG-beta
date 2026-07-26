@@ -6,12 +6,13 @@ import { beforeAll, afterEach, afterAll, vi } from 'vitest';
 import { server } from './src/mocks/server';
 
 beforeAll(() => {
-  // Mock localStorage for jsdom
+  // Mock localStorage for jsdom with backing store
+  const store: Record<string, string> = {};
   const localStorageMock = {
-    getItem: vi.fn(),
-    setItem: vi.fn(),
-    removeItem: vi.fn(),
-    clear: vi.fn(),
+    getItem: vi.fn((key: string) => store[key] || null),
+    setItem: vi.fn((key: string, value: string) => { store[key] = value; }),
+    removeItem: vi.fn((key: string) => { delete store[key]; }),
+    clear: vi.fn(() => { for (const k in store) delete store[k]; }),
   };
   global.localStorage = localStorageMock as any;
 
