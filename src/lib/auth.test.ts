@@ -42,10 +42,11 @@ describe('Auth Service', () => {
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await logout(); // Reset module-level cachedAccessToken
   });
 
   afterEach(() => {
@@ -137,6 +138,51 @@ describe('Auth Service', () => {
       authCallback({ uid: '123' });
 
       expect(mockSuccess).toHaveBeenCalledWith({ uid: '123' }, 'cached-token-123');
+    });
+
+    it('should safely do nothing if user is present but onAuthSuccess is omitted', async () => {
+      // First sign in to set the cached token
+      vi.mocked(signInWithPopup).mockResolvedValueOnce({
+        user: { uid: '123' },
+        token: 'cached-token-123'
+      } as any);
+      await googleSignIn();
+
+      initAuth();
+      const authCallback = vi.mocked(onAuthStateChanged).mock.calls[0][1] as Function;
+
+      expect(() => authCallback({ uid: '123' })).not.toThrow();
+    });
+
+    it('should safely do nothing if user is null but onAuthFailure is omitted', () => {
+      initAuth();
+      const authCallback = vi.mocked(onAuthStateChanged).mock.calls[0][1] as Function;
+
+      expect(() => authCallback(null)).not.toThrow();
+    });
+
+    it('should not call onAuthSuccess if user is present but isSigningIn is true and no token is cached', async () => {
+      await logout(); // Ensure no token cached
+
+      // Delay sign in to keep isSigningIn = true
+      let resolveSignIn: any;
+      const signInPromise = new Promise((resolve) => { resolveSignIn = resolve; });
+      vi.mocked(signInWithPopup).mockImplementationOnce(() => signInPromise as any);
+
+      const signin = googleSignIn(); // Sets isSigningIn to true
+
+      const mockSuccess = vi.fn();
+      initAuth(mockSuccess);
+      const authCallback = vi.mocked(onAuthStateChanged).mock.calls[0][1] as Function;
+
+      // Trigger callback while isSigningIn is true
+      authCallback({ uid: '123' });
+
+      expect(mockSuccess).not.toHaveBeenCalled();
+
+      // Clean up
+      resolveSignIn({ user: { uid: '123' }, token: 'mock' });
+      await signin;
     });
   });
 
