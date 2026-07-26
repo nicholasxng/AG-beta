@@ -9,13 +9,12 @@ import {
 import { db } from "../lib/auth";
 import type { User } from "firebase/auth";
 import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
-import type { Job, Assessment, AgentConfig, Step } from "../types";
+import type { Job, Assessment, Step } from "../types";
 import { getJobId } from "../lib/jobUtils";
 
 export interface UseAssessmentParams {
   user: User | null;
   token: string | null;
-  assessmentConfig: AgentConfig;
   workflowThreadId: string | null;
   setWorkflowThreadId: (id: string) => void;
   background: string;
@@ -41,7 +40,6 @@ export interface UseAssessmentResult {
 export function useAssessment({
   user,
   token,
-  assessmentConfig,
   workflowThreadId,
   setWorkflowThreadId,
   background,
@@ -78,13 +76,6 @@ export function useAssessment({
           thread_id: newThreadId,
           background,
           jobs: [job],
-          llmConfig: {
-            primaryModel: assessmentConfig.model,
-            fallbackModel: assessmentConfig.fallbackModel,
-            useFallback: false,
-            temperature: assessmentConfig.temperature,
-            thinkingLevel: assessmentConfig.thinkingLevel,
-          },
         },
         controller.signal,
         (chunk: string) => {

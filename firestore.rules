@@ -41,10 +41,7 @@ service cloud.firestore {
       return data.keys().hasAll(['updatedAt']) &&
              data.updatedAt == request.time &&
              (data.sheetId == null || data.sheetId is string) &&
-             (data.docId == null || data.docId is string) &&
-             (data.assessmentConfig == null || data.assessmentConfig is map) &&
-             (data.writerConfig == null || data.writerConfig is map) &&
-             (data.applicationConfig == null || data.applicationConfig is map);
+             (data.docId == null || data.docId is string);
     }
 
     function isValidSeenJob(data) {

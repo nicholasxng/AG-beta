@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { progressStore } from "../lib/ProgressStore";
 import { resumeWorkflowStreamingApi, createGoogleDocApi } from "../lib/apiClient";
-import type { Job, AgentConfig, Step } from "../types";
+import type { Job, Step } from "../types";
 
 export interface UseResumeGenParams {
   token: string | null;
-  writerConfig: AgentConfig;
   workflowThreadId: string | null;
   assessedJobs: Job[];
   setCurrentStep: (step: Step) => void;
@@ -27,7 +26,6 @@ export interface UseResumeGenResult {
  */
 export function useResumeGen({
   token,
-  writerConfig,
   workflowThreadId,
   assessedJobs,
   setCurrentStep,
@@ -52,13 +50,6 @@ export function useResumeGen({
         {
           thread_id: workflowThreadId,
           stateUpdates: { selectedJobIndex: index },
-          llmConfig: {
-            primaryModel: writerConfig.model,
-            fallbackModel: writerConfig.fallbackModel,
-            useFallback: false,
-            temperature: writerConfig.temperature,
-            thinkingLevel: writerConfig.thinkingLevel,
-          },
         },
         (chunk: string) => {
           progressStore.setState((prev) => {
