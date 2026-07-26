@@ -15,3 +15,6 @@
 ## 2026-07-22 - Extract SourcingEngine from Recruiters
 **Learning:** `Recruiters.tsx` was over 400 lines and mixed top-level job feed layout with localized, complex animation and polling state for a "Sourcing Engine" scanner. By extracting the state variables and simulation logic to a dedicated `SourcingEngine.tsx` component, we improved readability and decoupled the state updates from the overall component tree.
 **Action:** Always extract distinct, complex sub-domain UI and state management (like polling indicators or mock simulations) out of main layout components to keep file sizes manageable and isolate React re-renders.
+## 2026-07-25 - Extract Profile Sync Side-Effect out of AppShell
+**Learning:** `AppShell.tsx` had a large `useEffect` responsible for initializing a LangGraph thread ID, syncing profile data, and fetching initial chat history. This side-effect coupled the top-level layout component directly to network logic.
+**Action:** Extracting this logic into a custom `useProfileSync` hook reduces the size of `AppShell.tsx` and isolates the business logic surrounding application bootstrapping and state restoration into a testable boundary.
