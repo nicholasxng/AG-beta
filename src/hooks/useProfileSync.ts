@@ -60,14 +60,14 @@ export function useProfileSync({
             } catch (e) {
               console.error("Failed to fetch history:", e);
             } finally {
+              setWorkflowThreadId(newThreadId);
               setIsHistoryLoading(false);
             }
-            setWorkflowThreadId(newThreadId);
           })
           .catch(err => {
             console.error("Failed to sync returning user profile:", err);
-            setIsHistoryLoading(false);
             setWorkflowThreadId(newThreadId);
+            setIsHistoryLoading(false);
           });
       }
     }

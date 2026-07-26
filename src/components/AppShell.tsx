@@ -11,7 +11,7 @@
  * All inline subcomponents and view definitions have been extracted
  * into feature-grouped files per AGY-59 and AGY-60.
  */
-import React, { useState, useRef, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
 import { 
   Inbox, User, Users, Briefcase, FileText, 
@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
-import { useProfileSync } from '../hooks/useProfileSync';
 import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
 import { OnboardingModal } from './OnboardingModal';
 import { LoginScreen } from './LoginScreen';
@@ -43,7 +42,8 @@ import { Profile } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/auth';
-import { syncLangGraphProfileApi } from '../lib/apiClient';
+import { syncLangGraphProfileApi, fetchChatHistoryApi } from '../lib/apiClient';
+import { getChatHistory } from '../lib/firestore';
 import { chatStore } from '../lib/ChatStore';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
@@ -55,6 +55,7 @@ export default function AppShell() {
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
   
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+  const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
 
   const handleSaveProfile = useCallback(async (newProfile: Profile) => {
     try {
@@ -75,14 +76,47 @@ export default function AppShell() {
   const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(user, workflowThreadId || null);
 
   // When a user successfully authenticates, check if they exist in LangGraph memory
-  const { isHistoryLoading } = useProfileSync({
-    user,
-    fetchedProfile,
-    profile,
-    setProfile,
-    workflowThreadId: workflowThreadId || null,
-    setWorkflowThreadId
-  });
+  useEffect(() => {
+    if (fetchedProfile && profile === INITIAL_PROFILE) {
+      setProfile(fetchedProfile);
+      if (!workflowThreadId && setWorkflowThreadId) {
+        const newThreadId = user?.uid || crypto.randomUUID();
+        setIsHistoryLoading(true);
+        // Must await sync BEFORE setting thread ID so the backend doesn't start the FTUE
+        syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: 'COMPLETE' })
+          .then(async () => {
+            try {
+              // Direct client-side Firestore fetch (authenticated via Firebase Auth context)
+              const firestoreMsgs = await getChatHistory(newThreadId);
+              if (firestoreMsgs && firestoreMsgs.length > 0) {
+                const formatted = firestoreMsgs.map((m, idx) => ({
+                  id: m.id || `hist-${Date.now()}-${idx}`,
+                  sender: m.sender,
+                  text: m.text,
+                  timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString()
+                }));
+                chatStore.setState({ messages: formatted });
+              } else {
+                const history = await fetchChatHistoryApi(newThreadId);
+                if (history.messages && history.messages.length > 0) {
+                  chatStore.setState({ messages: history.messages });
+                }
+              }
+            } catch (e) {
+              console.error("Failed to fetch history:", e);
+            } finally {
+              setIsHistoryLoading(false);
+            }
+            setWorkflowThreadId(newThreadId);
+          })
+          .catch(err => {
+            console.error("Failed to sync returning user profile:", err);
+            setIsHistoryLoading(false);
+            setWorkflowThreadId(newThreadId);
+          });
+      }
+    }
+  }, [fetchedProfile, profile, workflowThreadId, setWorkflowThreadId]);
 
   const [activeView, setActiveView] = useState<ViewState>('inbox');
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
