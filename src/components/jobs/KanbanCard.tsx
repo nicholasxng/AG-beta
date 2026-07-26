@@ -11,7 +11,8 @@ export interface KanbanCardProps {
   date: string;
 }
 
-export function KanbanCard({ title, company, date }: KanbanCardProps) {
+// ⚡ Bolt: Memoize KanbanCard to prevent unnecessary re-renders in Kanban board lists
+export const KanbanCard = React.memo(function KanbanCard({ title, company, date }: KanbanCardProps) {
   return (
     <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm cursor-pointer hover:border-gray-300">
       <div className="flex gap-3 mb-4">
@@ -26,4 +27,4 @@ export function KanbanCard({ title, company, date }: KanbanCardProps) {
       </div>
     </div>
   );
-}
+});
