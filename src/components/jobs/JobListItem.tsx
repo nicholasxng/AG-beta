@@ -14,7 +14,8 @@ export interface JobListItemProps {
   isLast?: boolean;
 }
 
-export function JobListItem({ title, company, location, iconBg, isNew, isLast }: JobListItemProps) {
+// ⚡ Bolt: Memoize JobListItem to prevent unnecessary re-renders in the Inbox view
+export const JobListItem = React.memo(function JobListItem({ title, company, location, iconBg, isNew, isLast }: JobListItemProps) {
   return (
     <div className={`p-4 flex items-center justify-between hover:bg-gray-50 cursor-pointer ${!isLast ? 'border-b border-gray-100' : ''}`}>
       <div className="flex items-center gap-4 min-w-0">
@@ -36,4 +37,4 @@ export function JobListItem({ title, company, location, iconBg, isNew, isLast }:
       </button>
     </div>
   );
-}
+});

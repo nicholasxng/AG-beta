@@ -57,8 +57,9 @@ export function AddSignalModal({ isOpen, onClose, onAdd, category, fitLevel }: A
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs font-['Epilogue',sans-serif]">
       <div className="bg-white border border-gray-200 rounded-xl w-full max-w-md p-6 shadow-xl relative">
         <button 
+          aria-label="Close modal"
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"
+          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
         >
           <X size={18} />
         </button>

@@ -40,8 +40,9 @@ const SignalPill = React.memo(({ signal, catId, levelId, idx, pillColor, isReadO
       {signal}
       {!isReadOnly && (
         <button
+          aria-label={`Remove signal: ${signal}`}
           onClick={() => onRemove(catId, levelId, idx)}
-          className="text-gray-400 hover:text-gray-600 transition-colors"
+          className="text-gray-400 hover:text-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-full p-0.5"
         >
           <X size={12} />
         </button>
