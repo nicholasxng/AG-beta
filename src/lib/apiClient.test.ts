@@ -11,7 +11,10 @@ import {
   startWorkflowStreamingApi,
   resumeWorkflowStreamingApi,
   initOnboardingThreadApi,
-  replaceResumeApi
+  replaceResumeApi,
+  fetchChatHistoryApi,
+  postChatMessageApi,
+  startChatStreamApi
 } from './apiClient';
 
 describe('apiClient', () => {
@@ -197,6 +200,81 @@ describe('apiClient', () => {
       });
       const result = await fetchModelsApi();
       expect(result).toEqual({ models: [] });
+    });
+  });
+
+  // Tests: apiClient "fetchChatHistoryApi" method
+  describe('fetchChatHistoryApi', () => {
+    it('throws error if response has error', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ error: 'Fetch history failed' })
+      });
+      await expect(fetchChatHistoryApi('thread-1')).rejects.toThrow('Fetch history failed');
+    });
+
+    it('returns data on success', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ messages: [] })
+      });
+      const result = await fetchChatHistoryApi('thread-1');
+      expect(result).toEqual({ messages: [] });
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/history/thread-1');
+    });
+  });
+
+  // Tests: apiClient "postChatMessageApi" method
+  describe('postChatMessageApi', () => {
+    it('throws error if threadId is null', async () => {
+      await expect(postChatMessageApi(null, 'message')).rejects.toThrow('No threadId provided');
+    });
+
+    it('throws error if response is not ok', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+      });
+      await expect(postChatMessageApi('thread-1', 'message')).rejects.toThrow('Failed to send message to graph');
+    });
+
+    it('returns response object on success', async () => {
+      const mockResponse = { ok: true, json: () => Promise.resolve({}) };
+      global.fetch = vi.fn().mockResolvedValue(mockResponse);
+      const result = await postChatMessageApi('thread-1', 'message');
+      expect(result).toBe(mockResponse);
+      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/message/thread-1', expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ message: 'message' })
+      }));
+    });
+  });
+
+  // Tests: apiClient "startChatStreamApi" method
+  describe('startChatStreamApi', () => {
+    it('throws error if threadId is null', () => {
+      expect(() => startChatStreamApi(null, vi.fn(), vi.fn())).toThrow('No threadId provided');
+    });
+
+    it('initializes EventSource and attaches handlers', () => {
+      class MockEventSource {
+        url: string;
+        onmessage: any;
+        onerror: any;
+        constructor(url: string) {
+          this.url = url;
+        }
+      }
+      vi.stubGlobal('EventSource', MockEventSource);
+
+      const onMessage = vi.fn();
+      const onError = vi.fn();
+      const eventSource: any = startChatStreamApi('thread-1', onMessage, onError);
+
+      expect(eventSource.url).toBe('/api/onboarding/stream/thread-1');
+      expect(eventSource.onmessage).toBe(onMessage);
+      expect(eventSource.onerror).toBe(onError);
+
+      vi.unstubAllGlobals();
     });
   });
 
