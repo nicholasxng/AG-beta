@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
 
-**Note**: This template is filled in by the `/speckit-plan` command. See `.specify/templates/plan-template.md` for the execution workflow.
+**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
 
 ## Summary
 
@@ -40,14 +40,7 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-- [ ] Does this rely on native LangGraph schemas (No ad-hoc routing hacks)?
-- [ ] Are JSON schemas used for agent data exchange?
-- [ ] Are external dependencies pre-validated (Graceful degradation)?
-- [ ] Does this decompose large components and normalize state?
-- [ ] Are Vitest tests planned for all new features?
-- [ ] Are ephemeral states isolated outside of global React context?
-- [ ] Is this feature scoped surgically to allow multiple check-ins per day?
-- [ ] Are UI components adhering strictly to DESIGN.md?
+[Gates determined based on constitution file]
 
 ## Project Structure
 
