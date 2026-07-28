@@ -1,9 +1,8 @@
 {
-  "ai": "agy",
-  "ai_skills": true,
-  "branch_numbering": "sequential",
+  "ai": "opencode",
+  "feature_numbering": "sequential",
   "here": false,
-  "integration": "agy",
+  "integration": "opencode",
   "script": "sh",
-  "speckit_version": "0.9.4"
+  "speckit_version": "0.12.14"
 }

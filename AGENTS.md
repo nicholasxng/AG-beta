@@ -165,5 +165,5 @@ If any check fails, halt and fix the file before reporting.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/AGY-1-account-partner-onboarding/plan.md
+at specs/AGY-97-long-term-memory/plan.md
 <!-- SPECKIT END -->
