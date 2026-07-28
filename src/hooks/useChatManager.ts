@@ -26,7 +26,7 @@ export function useChatManager(
     };
   }, []);
 
-  const startStream = useCallback(() => {
+  const startStream = useCallback(async () => {
     if (!workflowThreadId) return;
 
     chatStore.setState({ isStreaming: true, streamError: null });
@@ -46,7 +46,7 @@ export function useChatManager(
       }]
     }));
 
-    const eventSource = startChatStreamApi(
+    const eventSource = await startChatStreamApi(
       workflowThreadId,
       (event: MessageEvent) => {
         try {

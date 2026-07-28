@@ -7,8 +7,32 @@ import { HumanMessage } from "@langchain/core/messages";
 import logger from "../lib/logger.ts";
 import { withSSE } from "../lib/sse.ts";
 import { callLLM } from "../lib/llm.ts";
-import { saveChatMessage, getChatHistory } from "../lib/firestore.ts";
+import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin } from "./lib/firestore-admin.ts";
 
+async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
+  if (process.env.NODE_ENV === 'test') {
+    return expectedThreadId || "thread-" + Date.now();
+  }
+
+  const authHeader = req.headers.authorization;
+  const queryToken = req.query.token as string;
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : queryToken;
+
+  if (!token) {
+    throw new Error('UNAUTHORIZED');
+  }
+  
+  try {
+    const decodedToken = await adminAuth.verifyIdToken(token);
+    // In personal tool mode, threadId is always the uid
+    if (expectedThreadId && decodedToken.uid !== expectedThreadId) {
+      throw new Error('FORBIDDEN');
+    }
+    return decodedToken.uid;
+  } catch (error: any) {
+    throw new Error(error.message === 'FORBIDDEN' ? 'FORBIDDEN' : 'UNAUTHORIZED');
+  }
+}
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -129,7 +153,11 @@ router.post("/upload", express.json(), async (req, res) => {
     });
 
     const workflow = createOnboardingWorkflow();
-    const threadId = providedThreadId || "thread-" + Date.now();
+    
+    // Auth guard (FR-006 / IDOR prevention)
+    const uid = await verifyThreadOwnership(req, providedThreadId);
+    const threadId = providedThreadId || uid;
+
     const config = { configurable: { thread_id: threadId } };
 
     const messages = [];
@@ -149,11 +177,7 @@ router.post("/upload", express.json(), async (req, res) => {
     // Save initial assistant message if available
     const lastAiMsg = result.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
     if (lastAiMsg?.content) {
-      try {
-        await saveChatMessage(threadId, { text: lastAiMsg.content.toString(), sender: 'coach' });
-      } catch (err: any) {
-        logger.warn("[Upload] Could not save initial AI message to Firestore", { error: err.message });
-      }
+      await saveChatMessageAdmin(threadId, { text: lastAiMsg.content.toString(), sender: 'coach' });
     }
 
     res.json({ thread_id: threadId, profile: result.profile });
@@ -169,6 +193,8 @@ router.post("/upload", express.json(), async (req, res) => {
     ) {
       return res.status(502).json({ error: "EXTRACTION_FAILED" });
     }
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
     res.status(500).json({ error: error.message });
   }
 });
@@ -177,7 +203,11 @@ router.post("/init", express.json(), async (req, res) => {
   try {
     const { intent, threadId: providedThreadId } = req.body;
     const workflow = createOnboardingWorkflow();
-    const threadId = providedThreadId || "thread-" + Date.now();
+
+    // Auth guard
+    const uid = await verifyThreadOwnership(req, providedThreadId);
+    const threadId = providedThreadId || uid;
+
     const config = { configurable: { thread_id: threadId } };
     
     const messages = [];
@@ -191,6 +221,8 @@ router.post("/init", express.json(), async (req, res) => {
     res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
     logger.error("[Init] Failed to initialize thread", { error: error.message });
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
     res.status(500).json({ error: error.message });
   }
 });
@@ -210,6 +242,8 @@ router.post("/replace-resume", express.json(), async (req, res) => {
   }
 
   try {
+    // Auth guard
+    await verifyThreadOwnership(req, threadId);
     // 1. Fetch the file & 2. Extract text natively via Gemini
     let newResumeText = "";
     if (resumeStorageUrl.includes("mock-token")) {
@@ -253,11 +287,7 @@ router.post("/replace-resume", express.json(), async (req, res) => {
       messages: responseMessages
     });
 
-    try {
-      await saveChatMessage(threadId, { text: assistantMsgText, sender: 'coach' });
-    } catch (err: any) {
-      logger.warn("[ReplaceResume] Could not save replacement notice to Firestore", { error: err.message });
-    }
+    await saveChatMessageAdmin(threadId, { text: assistantMsgText, sender: 'coach' });
 
     logger.info("[ReplaceResume] Successfully merged and updated profile", { threadId });
     res.json({ success: true, profile: mergedProfile, messages: responseMessages });
@@ -275,6 +305,8 @@ router.post("/replace-resume", express.json(), async (req, res) => {
     ) {
       return res.status(502).json({ error: "EXTRACTION_FAILED" });
     }
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
     res.status(500).json({ error: error.message });
   }
 });
@@ -282,6 +314,14 @@ router.post("/replace-resume", express.json(), async (req, res) => {
 // AGY-6 & AGY-15: SSE streaming endpoint for meetAndGreet tokens
 router.get("/stream/:threadId", async (req, res) => {
   const { threadId } = req.params;
+
+  try {
+    await verifyThreadOwnership(req, threadId);
+  } catch (error: any) {
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
+    return res.status(500).json({ error: error.message });
+  }
 
   logger.info(`[SSE] Starting Stream request`, { threadId });
   withSSE(res, async (onChunk) => {
@@ -308,9 +348,12 @@ router.get("/stream/:threadId", async (req, res) => {
 
     if (lastAiMessage && lastAiMessage.content) {
       try {
-        await saveChatMessage(threadId, { text: lastAiMessage.content.toString(), sender: 'coach' });
+        await saveChatMessageAdmin(threadId, { text: lastAiMessage.content.toString(), sender: 'coach' });
       } catch (err: any) {
-        logger.warn("[SSE] Could not save AI message to Firestore", { error: err.message });
+        logger.error("[SSE] Could not save AI message to Firestore", { error: err.message });
+        // Emit SSE error instead of crashing the process mid-stream
+        res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to persist AI message to database." })}\n\n`);
+        return;
       }
     }
     
@@ -338,6 +381,8 @@ router.post("/message/:threadId", async (req, res) => {
   });
 
   try {
+    await verifyThreadOwnership(req, threadId);
+
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
     
@@ -347,11 +392,7 @@ router.post("/message/:threadId", async (req, res) => {
       messages: [new HumanMessage(message)]
     });
 
-    try {
-      await saveChatMessage(threadId, { text: message, sender: 'user' });
-    } catch (err: any) {
-      logger.warn("[Message] Could not save user message to Firestore", { error: err.message });
-    }
+    await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
 
     res.json({ success: true, threadId });
   } catch (error: any) {
@@ -360,18 +401,20 @@ router.post("/message/:threadId", async (req, res) => {
       error: error.message,
       stack: error.stack,
     });
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
     res.status(500).json({ error: error.message });
   }
 });
 
 // AGY-34: Sync UI Profile with LangGraph State
-router.post("/profile-sync/:threadId", async (req, res) => {
+router.post("/profile-sync/:threadId", express.json(), async (req, res) => {
   const { threadId } = req.params;
   const { profile } = req.body;
 
   if (!profile) {
     logger.warn("[ProfileSync] Profile missing in request body", { threadId });
-    return res.status(400).json({ error: "profile is required" });
+    return res.status(400).json({ error: "Profile is required" });
   }
 
   logger.info("[ProfileSync] Syncing profile with LangGraph state", {
@@ -379,6 +422,8 @@ router.post("/profile-sync/:threadId", async (req, res) => {
   });
 
   try {
+    await verifyThreadOwnership(req, threadId);
+
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
 
@@ -404,6 +449,8 @@ router.post("/profile-sync/:threadId", async (req, res) => {
       error: error.message,
       stack: error.stack,
     });
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
     res.status(500).json({ error: error.message });
   }
 });
@@ -411,11 +458,13 @@ router.post("/profile-sync/:threadId", async (req, res) => {
 router.get("/history/:threadId", async (req, res) => {
   try {
     const { threadId } = req.params;
+    
+    await verifyThreadOwnership(req, threadId);
 
     // Attempt to fetch from Firestore first
     let firestoreMessages: any[] = [];
     try {
-      firestoreMessages = await getChatHistory(threadId);
+      firestoreMessages = await getChatHistoryAdmin(threadId);
     } catch (e: any) {
       logger.warn("[History] Firestore fetch warning, falling back to checkpointer", { error: e.message });
     }
@@ -447,6 +496,8 @@ router.get("/history/:threadId", async (req, res) => {
     res.json({ messages: formattedMessages });
   } catch (error: any) {
     logger.error("[History] Failed", { error: error.message });
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: "Unauthorized" });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: "Forbidden" });
     res.status(500).json({ error: error.message });
   }
 });

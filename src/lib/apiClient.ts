@@ -1,5 +1,14 @@
+import { auth } from './auth';
+
+async function getAuthHeaders() {
+  const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
 export const fetchModelsApi = async () => {
-  const res = await fetch('/api/models');
+  const res = await fetch('/api/models', {
+    headers: { ...(await getAuthHeaders()) }
+  });
   if (!res.ok) {
     throw new Error('Failed to fetch models');
   }
@@ -10,7 +19,7 @@ export const fetchModelsApi = async () => {
 export const fetchJobsApi = async (sheetId: string, accessToken: string) => {
   const jobsRes = await fetch('/api/sheets/jobs', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ sheetId, accessToken })
   });
   const data = await jobsRes.json();
@@ -125,7 +134,7 @@ export const resumeWorkflowJsonApi = async (payload: any) => {
 export const uploadResumeApi = async (resumeStorageUrl: string, mimeType: string, intent?: string, threadId?: string) => {
   const res = await fetch('/api/onboarding/upload', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ resumeStorageUrl, mimeType, intent, threadId })
   });
   
@@ -137,7 +146,7 @@ export const uploadResumeApi = async (resumeStorageUrl: string, mimeType: string
 export const initOnboardingThreadApi = async (intent?: string, threadId?: string) => {
   const res = await fetch('/api/onboarding/init', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ intent, threadId })
   });
   const data = await res.json();
@@ -148,7 +157,7 @@ export const initOnboardingThreadApi = async (intent?: string, threadId?: string
 export const replaceResumeApi = async (threadId: string, resumeStorageUrl: string, mimeType: string) => {
   const res = await fetch('/api/onboarding/replace-resume', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ threadId, resumeStorageUrl, mimeType })
   });
   const data = await res.json();
@@ -159,7 +168,7 @@ export const replaceResumeApi = async (threadId: string, resumeStorageUrl: strin
 export const syncLangGraphProfileApi = async (threadId: string, profile: any) => {
   const res = await fetch(`/api/onboarding/profile-sync/${threadId}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ profile })
   });
   
@@ -169,7 +178,9 @@ export const syncLangGraphProfileApi = async (threadId: string, profile: any) =>
 };
 
 export const fetchChatHistoryApi = async (threadId: string) => {
-  const res = await fetch(`/api/onboarding/history/${threadId}`);
+  const res = await fetch(`/api/onboarding/history/${threadId}`, {
+    headers: { ...(await getAuthHeaders()) }
+  });
   const data = await res.json();
   if (data.error) throw new Error(data.error);
   return data;
@@ -179,7 +190,7 @@ export const postChatMessageApi = async (threadId: string | null, message: strin
   if (!threadId) throw new Error('No threadId provided');
   const res = await fetch(`/api/onboarding/message/${threadId}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify({ message })
   });
   if (!res.ok) {
@@ -188,13 +199,15 @@ export const postChatMessageApi = async (threadId: string | null, message: strin
   return res; // We don't usually await json() here since ChatInterface didn't
 };
 
-export const startChatStreamApi = (
+export const startChatStreamApi = async (
   threadId: string | null,
   onMessage: (event: MessageEvent) => void,
   onError: (event: Event) => void
 ) => {
   if (!threadId) throw new Error('No threadId provided');
-  const eventSource = new EventSource(`/api/onboarding/stream/${threadId}`);
+  const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+  const url = token ? `/api/onboarding/stream/${threadId}?token=${token}` : `/api/onboarding/stream/${threadId}`;
+  const eventSource = new EventSource(url);
   eventSource.onmessage = onMessage;
   eventSource.onerror = onError;
   return eventSource;

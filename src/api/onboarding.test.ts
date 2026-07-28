@@ -49,6 +49,15 @@ vi.mock('@google/genai', async (importOriginal) => {
 // Provide a dummy API key for the test environment so the validation logic passes
 process.env.GEMINI_API_KEY = "test-api-key";
 
+// Mock the Firebase Admin SDK functions
+vi.mock('./lib/firestore-admin.ts', () => ({
+  adminAuth: {
+    verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-user' })
+  },
+  saveChatMessageAdmin: vi.fn().mockResolvedValue(undefined),
+  getChatHistoryAdmin: vi.fn().mockResolvedValue([])
+}));
+
 const app = express();
 app.use(express.json());
 app.use('/api/onboarding', onboardingRoutes);
