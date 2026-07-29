@@ -37,6 +37,23 @@ export async function saveChatMessageAdmin(
   });
 }
 
+export async function queueMemoryEventAdmin(
+  userId: string,
+  event: { text: string; sender: 'user' | 'coach' }
+): Promise<void> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to queue memory event');
+  }
+
+  const eventsRef = adminDb.collection('user_profiles').doc(userId).collection('memory_events');
+  await eventsRef.add({
+    text: event.text,
+    sender: event.sender,
+    created_at: new Date().toISOString(),
+    retry_count: 0
+  });
+}
+
 export async function getChatHistoryAdmin(
   userId: string, 
   maxResults = 50

@@ -62,11 +62,11 @@ You are an expert AI engineering assistant helping to build and maintain the "AI
 ### 11. LLM Model Selection Rubric
 
 **Purpose**: Guide task-to-model assignment during `/speckit-plan` and `/speckit-tasks` phases.
-**Available Models**: Gemini 3.5 Flash (Low/Medium/High), Gemini 3.1 Pro (Low/High), Claude Sonnet 4.6 (Thinking), Claude Opus 4.6 (Thinking), GPT-OSS 120B (Medium)
+**Available Models**: Gemini 3.6 Flash (Low/Medium/High), Gemini 3.5 Flash (Low/Medium/High), Gemini 3.1 Pro (Low/High), Claude Sonnet 4.6 (Thinking), Claude Opus 4.6 (Thinking), GPT-OSS 120B (Medium)
 
 #### Model Profiles
 
-**Gemini 3.5 Flash (Low / Medium / High)**
+**Gemini 3.6 Flash & 3.5 Flash (Low / Medium / High)**
 - **Strengths**: Speed, cost efficiency, standard UI/frontend work, CSS/Tailwind sweeps, simple SDK wiring, rename/copy/refactor tasks with clear specs.
 - **Context window**: 1M tokens — use High when full-repo context is needed.
 - **Use for**: Pure frontend layout and component scaffolding, CSS/Tailwind sweeps, simple boolean state/flag management, Firebase/Google SDK wiring, rename/copy/restyle tasks with explicit acceptance criteria, mock data cleanup, and `LoadingAnimation` wiring across async states.
@@ -99,7 +99,7 @@ You are an expert AI engineering assistant helping to build and maintain the "AI
 - **LangGraph interrupt/resume, SSE wiring, or adversarial testing?** → Claude Sonnet 4.6 (Thinking)
 - **Monolith refactor or irreversible architectural abstraction?** → Claude Opus 4.6 (Thinking)
 - **Cross-file reasoning, prompt engineering, or Google/Firebase stack?** → Gemini 3.1 Pro (High)
-- **Frontend layout, CSS/Tailwind, simple SDK wiring, or rename/copy?** → Gemini 3.5 Flash (High for context, Medium/Low for isolated files)
+- **Frontend layout, CSS/Tailwind, simple SDK wiring, or rename/copy?** → Gemini 3.6 Flash or 3.5 Flash (High for context, Medium/Low for isolated files)
 - **Standalone utility or spike with no production dependencies?** → GPT-OSS 120B (Medium)
 
 #### Escalation Rule
@@ -123,6 +123,21 @@ When asked to create a dependency chart or track remaining work across phases, y
              └─► AGY-AA: Parallel Dependent Task
 ```
 Use `[x]` to mark completed tasks and `[ ]` for pending tasks in the chart where appropriate.
+
+### 13. Multi-Agent Delegation & Bounded Execution Protocol
+
+**Purpose**: Maximize code quality and architectural rigor while preventing subagent infinite loops and token bloat.
+
+- **Primary Driver vs. Specialists**: The Primary Agent (Antigravity/User) owns the repository context, standard plumbing, and the core SpecKit loops. Do not blindly delegate standard tasks. Only invoke specialized subagents (e.g., `agency-ai-engineer`, `agency-privacy-engineer`) for high-risk or highly domain-specific tasks.
+- **Mixture of Experts (MoE) in Specify & Plan Phases**:
+  - During `/speckit-specify` and `/speckit-plan`, the Primary Agent MUST proactively evaluate the feature's domain.
+  - Before finalizing the `spec.md` or `plan.md`, the Primary Agent must spawn 1-3 highly relevant Subject Matter Experts (e.g., `agency-database-architect`, `agency-ux-researcher`, `agency-security-auditor`) in parallel.
+  - Pass the draft document to these experts and ask them to aggressively critique the design from their specific domain's perspective to uncover hidden assumptions or edge cases.
+  - *Model Alignment*: Ensure the invoked expert uses a model aligned with the LLM Model Selection Rubric (e.g., `Claude Opus` for architectural reviewers, `Claude Sonnet` for adversarial security reviewers).
+- **Bounded QA Division (Implement Phase)**:
+  - Before finalizing any major feature implementation, the Primary Agent MUST manually deploy a parallel "QA Test Division".
+  - **Strict Execution Constraints**: Subagents must NEVER be allowed to communicate with each other during QA or Planning. They must be given hyper-specific, bounded constraints to force termination (e.g., *"Return a maximum of 3 prioritized bullet points. Stop immediately after."*, or *"Provide a final 'CERTIFIED' or 'REJECTED' verdict"*).
+  - **Synthesis**: The Primary Agent waits for the parallel subagents to report back, synthesizes their findings into a markdown table, and iterates on the code/plan before asking the user for final approval.
 
 <!-- /PROTECTED -->
 
@@ -165,5 +180,5 @@ If any check fails, halt and fix the file before reporting.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/AGY-1-account-partner-onboarding/plan.md
+at specs/AGY-97-long-term-memory/plan.md
 <!-- SPECKIT END -->

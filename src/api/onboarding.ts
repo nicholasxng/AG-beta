@@ -7,7 +7,7 @@ import { HumanMessage } from "@langchain/core/messages";
 import logger from "../lib/logger.ts";
 import { withSSE } from "../lib/sse.ts";
 import { callLLM } from "../lib/llm.ts";
-import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin } from "./lib/firestore-admin.ts";
+import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, queueMemoryEventAdmin } from "./lib/firestore-admin.ts";
 
 async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
   if (process.env.NODE_ENV === 'test') {
@@ -393,6 +393,9 @@ router.post("/message/:threadId", async (req, res) => {
     });
 
     await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
+    
+    // AGY-101: Queue user message for async memory extraction
+    await queueMemoryEventAdmin(threadId, { text: message, sender: 'user' });
 
     res.json({ success: true, threadId });
   } catch (error: any) {
