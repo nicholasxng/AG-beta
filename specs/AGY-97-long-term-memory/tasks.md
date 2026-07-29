@@ -75,7 +75,7 @@
 
 ### Phase Retrospective
 - **AGY-103 (Integration test for context hydration)**: Implemented integration test in `src/agents/onboardingWorkflow.test.ts` to mock `firestore-admin` and verify that `meetAndGreetNode` correctly fetches the memory graph and hydrates the system prompt before calling the LLM.
-- **AGY-104 (Hydrate system prompt)**: Modified `src/agents/onboardingWorkflow.ts` to read the long-term memory graph from Firestore using the user's `uid`, extracted the entities and concepts ordered by priority, and appended them to the system prompt to enable memory-informed responses.
+- **AGY-104 (Hydrate system prompt)**: Modified `src/agents/onboardingWorkflow.ts` to read the long-term memory graph from Firestore using the user's `uid`, extracted the entities and concepts ordered by priority, and appended them to the system prompt to enable memory-informed responses. *(Note: Post-PR review identified a fatal bug where the Firestore path was missing the trailing `/graph` segment, causing hydration to silently fail. This slipped past the AGY-103 integration tests because the `firestore-admin` mocks did not strictly validate the exact string path passed to `.doc()`. Fixed by appending `/graph`).*
 
 ## Phase 5: Polish & Cross-Cutting Concerns
 

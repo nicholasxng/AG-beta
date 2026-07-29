@@ -329,7 +329,7 @@ Only output fields where you found NEW, explicit information in the user's lates
     let memoryContext = "";
     if (uid) {
       try {
-        const memoryDoc = await adminDb.doc(`user_profiles/${uid}/memory`).get();
+        const memoryDoc = await adminDb.doc(`user_profiles/${uid}/memory/graph`).get();
         if (memoryDoc.exists) {
           const memoryData = memoryDoc.data();
           if (memoryData) {
