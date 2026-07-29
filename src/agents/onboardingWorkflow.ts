@@ -3,6 +3,7 @@ import { BaseMessage, HumanMessage, AIMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import logger from "../lib/logger";
+import { adminDb } from "../api/lib/firestore-admin";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
@@ -257,9 +258,11 @@ ${state.resumeText}
   //     {} (no state change). The graph re-interrupts at meetAndGreet.
   // ---------------------------------------------------------------------------
   const meetAndGreetNode = async (
-    state: typeof OnboardingStateAnnotation.State
+    state: typeof OnboardingStateAnnotation.State,
+    config?: any
   ) => {
     const { profile, messages } = state;
+    const uid = config?.configurable?.thread_id;
 
     logger.info("meetAndGreetNode started", {
       messageCount: messages.length,
@@ -323,10 +326,38 @@ Only output fields where you found NEW, explicit information in the user's lates
       `Next Role: ${currentProfile.nextRole?.trim() || "(not yet gathered)"}`,
     ].join("\n");
 
+    let memoryContext = "";
+    if (uid) {
+      try {
+        const memoryDoc = await adminDb.doc(`user_profiles/${uid}/memory/graph`).get();
+        if (memoryDoc.exists) {
+          const memoryData = memoryDoc.data();
+          if (memoryData) {
+            const entities = memoryData.entities || [];
+            const concepts = memoryData.concepts || [];
+            const allEntries = [...entities, ...concepts].sort((a, b) => {
+              const priorityScore = { high: 3, medium: 2, low: 1 };
+              return (priorityScore[b.priority as keyof typeof priorityScore] || 0) - (priorityScore[a.priority as keyof typeof priorityScore] || 0);
+            });
+            
+            if (allEntries.length > 0) {
+              memoryContext = "\n\nImportant Context from Long-Term Memory (Past Sessions):\n";
+              allEntries.forEach((entry: any) => {
+                memoryContext += `- ${entry.label}: ${entry.value}\n`;
+              });
+            }
+          }
+        }
+      } catch (e: any) {
+        logger.warn("Failed to fetch memory graph for prompt hydration", { error: e.message });
+      }
+    }
+
     const systemPrompt = `You are an expert Account Partner at a recruiting firm. Your role is to conduct a warm, engaging meet-and-greet with the user to verify their resume and deepen your understanding of them beyond the resume.
 
+
 Current profile snapshot:
-${profileSummary}
+${profileSummary}${memoryContext}
 
 Guidelines:
 - If this is your first message (no prior conversation):

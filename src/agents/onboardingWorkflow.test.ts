@@ -32,13 +32,23 @@ import {
 // Mock LLM to isolate node logic from real Gemini API
 // ---------------------------------------------------------------------------
 
-// Module-level mock invoke functions must use vi.hoisted so they are available to vi.mock
-const { mockStructuredInvoke, globalMockInvoke } = vi.hoisted(() => ({
+const { mockStructuredInvoke, globalMockInvoke, mockFirestoreGet } = vi.hoisted(() => ({
   mockStructuredInvoke: vi.fn(),
   globalMockInvoke: vi.fn().mockResolvedValue({
     content: "Mocked finalize profile summary",
     _getType: () => "ai"
+  }),
+  mockFirestoreGet: vi.fn().mockResolvedValue({
+    exists: false,
+    data: () => undefined
   })
+}));
+
+vi.mock("../api/lib/firestore-admin", () => ({
+  adminDb: {
+    doc: vi.fn().mockReturnThis(),
+    get: mockFirestoreGet
+  }
 }));
 
 vi.mock("@langchain/google-genai", () => {
@@ -311,7 +321,46 @@ describe("Upload API contract expectations", () => {
 describe("meetAndGreet node [AGY-63 TDD — WILL FAIL until AGY-14]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFirestoreGet.mockResolvedValue({
+      exists: false,
+      data: () => undefined
+    });
   });
+
+  it("AGY-103: reads Memory Graph from Firestore and hydrates system prompt", async () => {
+    mockFirestoreGet.mockResolvedValueOnce({
+      exists: true,
+      data: () => ({
+        entities: [{ label: "Target Title", value: "Staff Engineer", priority: "high", category: "Goal", confidence: 1.0, source: "user" }]
+      })
+    });
+
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: "test-user-123" } };
+
+    // Initial state to bypass ingestResume
+    await workflow.invoke({
+      resumeText: "Some resume",
+      profile: {
+        name: "Test User",
+        experience: "Some exp",
+        skills: ["A"],
+        status: "VERIFYING"
+      }
+    }, config);
+
+    // Call meetAndGreet node by continuing execution
+    await workflow.invoke(null, config);
+
+    expect(globalMockInvoke).toHaveBeenCalled();
+    const callArgs = globalMockInvoke.mock.calls[globalMockInvoke.mock.calls.length - 1][0];
+    
+    // Check if any of the messages passed to LLM contain the memory context
+    const systemPromptContent = JSON.stringify(callArgs);
+    expect(systemPromptContent).toContain("Important Context from Long-Term Memory");
+    expect(systemPromptContent).toContain("Target Title: Staff Engineer");
+  });
+
 
   // -------------------------------------------------------------------------
   // FR-005: Initial greeting message

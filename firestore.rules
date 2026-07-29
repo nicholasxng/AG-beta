@@ -74,6 +74,14 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read, write: if isOwner(userId) && isValidId(userId);
       }
+
+      match /memory/{docId} {
+        allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+      }
+
+      match /memory_events/{eventId} {
+        allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(eventId);
+      }
     }
 
     match /seen_jobs/{recordId} {

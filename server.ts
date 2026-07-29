@@ -4,6 +4,7 @@ import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import apiRoutes from "./src/api/routes.ts";
 import morgan from "morgan";
+import { startCronJobs } from "./src/api/cron.ts";
 
 dotenv.config();
 
@@ -41,6 +42,7 @@ if (process.env.NODE_ENV !== "test" && process.env.VITEST !== "true") {
   createApp().then(app => {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on http://localhost:${PORT}`);
+      startCronJobs();
     });
   });
 }
