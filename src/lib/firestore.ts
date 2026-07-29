@@ -5,9 +5,29 @@ import {
   query, 
   orderBy, 
   limit as limitQuery, 
-  serverTimestamp 
+  serverTimestamp,
+  doc,
+  setDoc,
+  deleteDoc
 } from 'firebase/firestore';
 import { db } from './auth';
+import { Profile } from '../types';
+
+export async function saveUserProfile(userId: string, profile: Profile): Promise<void> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to save user profile');
+  }
+  const profileRef = doc(db, 'user_profiles', userId);
+  await setDoc(profileRef, profile, { merge: true });
+}
+
+export async function deleteUserProfile(userId: string): Promise<void> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to delete user profile');
+  }
+  const profileRef = doc(db, 'user_profiles', userId);
+  await deleteDoc(profileRef);
+}
 
 export interface ChatLogMessage {
   id?: string;

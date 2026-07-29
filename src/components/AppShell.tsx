@@ -40,10 +40,8 @@ import { PartnerView } from './views/PartnerView';
 
 import { Profile } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
-import { deleteDoc, doc, setDoc } from 'firebase/firestore';
-import { db } from '../lib/auth';
 import { syncLangGraphProfileApi, fetchChatHistoryApi } from '../lib/apiClient';
-import { getChatHistory } from '../lib/firestore';
+import { getChatHistory, saveUserProfile, deleteUserProfile } from '../lib/firestore';
 import { chatStore } from '../lib/ChatStore';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
@@ -60,8 +58,7 @@ export default function AppShell() {
   const handleSaveProfile = useCallback(async (newProfile: Profile) => {
     try {
       if (user?.uid && user.uid !== MOCK_USER_ID) {
-        const profileRef = doc(db, 'user_profiles', user.uid);
-        await setDoc(profileRef, newProfile, { merge: true });
+        await saveUserProfile(user.uid, newProfile);
       }
       if (workflowThreadId) {
         await syncLangGraphProfileApi(workflowThreadId, newProfile);
@@ -154,7 +151,7 @@ export default function AppShell() {
     if (user && user.uid !== MOCK_USER_ID) {
       try {
         await Promise.race([
-          deleteDoc(doc(db, 'user_profiles', user.uid)),
+          deleteUserProfile(user.uid),
           new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore delete timed out")), 5000))
         ]);
       } catch (err) {
