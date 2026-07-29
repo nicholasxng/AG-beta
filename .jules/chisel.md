@@ -18,3 +18,6 @@
 ## 2026-07-25 - Extract Profile Sync Side-Effect out of AppShell
 **Learning:** `AppShell.tsx` had a large `useEffect` responsible for initializing a LangGraph thread ID, syncing profile data, and fetching initial chat history. This side-effect coupled the top-level layout component directly to network logic.
 **Action:** Extracting this logic into a custom `useProfileSync` hook reduces the size of `AppShell.tsx` and isolates the business logic surrounding application bootstrapping and state restoration into a testable boundary.
+## 2026-07-28 - Extract Firestore Database operations from AppShell
+**Learning:** `AppShell.tsx` was directly manipulating Firestore for `user_profiles` (`setDoc` and `deleteDoc`). This coupled the top-level layout component directly to database logic and Firebase SDK implementation details.
+**Action:** Extracting database operations (`saveUserProfile`, `deleteUserProfile`) into `src/lib/firestore.ts` abstracts the database provider away from the UI and improves code organization and testability. Always look to remove direct database mutations from React components.
