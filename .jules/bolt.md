@@ -13,3 +13,6 @@
 ## 2026-07-25 - React Memoization for Virtualized Lists
 **Learning:** List items that are dynamically rendered in unbounded scrolling or kanban views (e.g. Inbox lists or Kanban columns) can trigger severe rendering overhead when parent container state changes, even if the list item props remain identical.
 **Action:** Always wrap list item components (like `JobListItem` or `KanbanCard`) in `React.memo()` to ensure they skip rendering during unrelated parent updates.
+## 2026-07-30 - Prevent O(n) re-renders in chat lists
+**Learning:** Passing a global, frequently toggling state like `isStreaming` to every memoized item in a long chat history list causes O(n) re-renders because the prop reference changes for all items, invalidating `React.memo()`.
+**Action:** Derive a targeted boolean prop (like `showLoading={isStreaming && isLast}`) at the parent level before mapping so only the specific item that needs the state (the last one) receives a prop change. Update the `React.memo` equality function to check this derived prop.
