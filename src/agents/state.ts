@@ -1,0 +1,33 @@
+import { Annotation } from "@langchain/langgraph";
+
+export const AgentStateAnnotation = Annotation.Root({
+  messages: Annotation<any[]>({
+    reducer: (x, y) => x.concat(y),
+    default: () => [],
+  }),
+  routing_history: Annotation<string[]>({
+    reducer: (x, y) => x.concat(y),
+    default: () => [],
+  }),
+  agent_outputs: Annotation<Record<string, any>>({
+    reducer: (x, y) => ({ ...x, ...y }),
+    default: () => ({}),
+  }),
+  user_context: Annotation<string>({
+    reducer: (x, y) => y ?? x,
+    default: () => "",
+  }),
+  human_feedback: Annotation<{ action: "approve" | "reject" | "modify", payload?: string } | null>({
+    reducer: (x, y) => y ?? x,
+    default: () => null,
+  }),
+});
+
+export type AgentState = typeof AgentStateAnnotation.State;
+
+export interface AgentConfig {
+  name: string;
+  description: string;
+  model: string;
+  systemPrompt?: string;
+}

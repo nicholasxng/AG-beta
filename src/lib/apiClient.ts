@@ -1,6 +1,6 @@
 import { auth } from './auth';
 
-async function getAuthHeaders() {
+async function getAuthHeaders(): Promise<Record<string, string>> {
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
   return token ? { 'Authorization': `Bearer ${token}` } : {};
 }

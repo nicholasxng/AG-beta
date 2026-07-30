@@ -2,8 +2,9 @@ import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import logger from '../../lib/logger.ts';
+import { mockAdminDb, mockAdminAuth } from './firestore-mock.ts';
 
-if (getApps().length === 0) {
+if (getApps().length === 0 && process.env.E2E_MOCK_FIRESTORE !== 'true') {
   initializeApp({
     credential: applicationDefault(),
     projectId: process.env.GOOGLE_CLOUD_PROJECT || 'ai-career-agency-dev-2026'
@@ -11,8 +12,13 @@ if (getApps().length === 0) {
   logger.info("[FirestoreAdmin] Initialized with applicationDefault()");
 }
 
-export const adminDb = getFirestore();
-export const adminAuth = getAuth();
+export const adminDb = process.env.E2E_MOCK_FIRESTORE === 'true'
+  ? mockAdminDb
+  : getFirestore();
+
+export const adminAuth = process.env.E2E_MOCK_FIRESTORE === 'true'
+  ? mockAdminAuth
+  : getAuth();
 
 export interface ChatLogMessage {
   id?: string;
@@ -65,7 +71,7 @@ export async function getChatHistoryAdmin(
   const messagesRef = adminDb.collection('user_profiles').doc(userId).collection('messages');
   const snapshot = await messagesRef.orderBy('timestamp', 'desc').limit(maxResults).get();
 
-  return snapshot.docs.reverse().map(doc => ({
+  return snapshot.docs.reverse().map((doc: any) => ({
     id: doc.id,
     ...(doc.data() as Omit<ChatLogMessage, 'id'>)
   }));

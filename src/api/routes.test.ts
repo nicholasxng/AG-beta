@@ -23,6 +23,12 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
 vi.mock('../lib/docs.ts');
 vi.mock('../lib/sheets.ts');
 vi.mock('./WorkflowService.ts');
+vi.mock('../agents/supervisor.ts', () => ({
+  SupervisorWorkflow: {
+    updateState: vi.fn().mockResolvedValue(undefined),
+    invoke: vi.fn().mockResolvedValue({ values: { resumed: true } })
+  }
+}));
 vi.mock('@google/genai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@google/genai')>();
   return {
@@ -265,6 +271,73 @@ describe('Express API Routes', () => {
       const res = await request(app).post('/api/chat/partner').send({ messages: [{ sender: 'user', text: 'hi' }] });
       expect(res.status).toBe(500);
       expect(res.body.error).toBe('Chat error');
+    });
+  });
+
+  describe('POST /api/chat/resume', () => {
+    let supervisorMod: any;
+    
+    beforeEach(async () => {
+      supervisorMod = await import('../agents/supervisor.ts');
+      vi.clearAllMocks();
+    });
+
+    it('should inject approve payload and resume graph as HumanReview', async () => {
+      const res = await request(app).post('/api/chat/resume').send({
+        thread_id: 't123',
+        action: 'approve',
+        payload: 'looks good'
+      });
+      
+      expect(res.status).toBe(200);
+      expect(res.body.resumed).toBe(true);
+      expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't123' } },
+        { human_feedback: { action: 'approve', payload: 'looks good' } },
+        'HumanReview'
+      );
+      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(
+        null,
+        { configurable: { thread_id: 't123' } }
+      );
+    });
+
+    it('should inject modify payload with overrides and resume', async () => {
+      const res = await request(app).post('/api/chat/resume').send({
+        thread_id: 't456',
+        action: 'modify',
+        payload: 'change something'
+      });
+      
+      expect(res.status).toBe(200);
+      expect(res.body.resumed).toBe(true);
+      expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't456' } },
+        { human_feedback: { action: 'modify', payload: 'change something' } },
+        'HumanReview'
+      );
+    });
+
+    it('should reject invalid state shapes (e.g., missing action or unsupported type)', async () => {
+      const res1 = await request(app).post('/api/chat/resume').send({ thread_id: 't123' });
+      expect(res1.status).toBe(400);
+      expect(res1.body.error).toBe('thread_id and action are required');
+
+      const res2 = await request(app).post('/api/chat/resume').send({ thread_id: 't123', action: 'invalid' });
+      expect(res2.status).toBe(400);
+      expect(res2.body.error).toBe('Invalid action');
+      
+      expect(supervisorMod.SupervisorWorkflow.updateState).not.toHaveBeenCalled();
+    });
+    
+    it('should handle errors gracefully', async () => {
+      supervisorMod.SupervisorWorkflow.updateState.mockRejectedValueOnce(new Error('State Error'));
+      const res = await request(app).post('/api/chat/resume').send({
+        thread_id: 't123',
+        action: 'approve'
+      });
+      expect(res.status).toBe(500);
+      expect(res.body.error).toBe('State Error');
     });
   });
 });

@@ -1,8 +1,8 @@
-# Specification Quality Checklist: Agent Registry and Supervisor Router
+# Specification Quality Checklist: Supervisor Router & Long-Term Memory
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-07-29
-**Feature**: [spec.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/003-agent-registry-router/spec.md)
+**Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 

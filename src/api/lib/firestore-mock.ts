@@ -1,0 +1,97 @@
+import { FieldValue } from 'firebase-admin/firestore';
+
+class MockDocumentReference {
+  id: string;
+  data: any = {};
+  constructor(id: string) {
+    this.id = id;
+  }
+  async get() {
+    return {
+      exists: !!this.data.exists,
+      data: () => this.data,
+      id: this.id
+    };
+  }
+  async set(data: any) {
+    this.data = { ...this.data, ...data, exists: true };
+  }
+  async delete() {
+    this.data = {};
+  }
+  collection(path: string) {
+    const fullPath = `${this.id}/${path}`;
+    if (!globalStore[fullPath]) {
+      globalStore[fullPath] = new MockCollectionReference(fullPath);
+    }
+    return globalStore[fullPath];
+  }
+}
+
+class MockCollectionReference {
+  path: string;
+  docs: Map<string, MockDocumentReference> = new Map();
+
+  constructor(path: string) {
+    this.path = path;
+  }
+
+  doc(id?: string) {
+    const docId = id || `auto-id-${Date.now()}`;
+    if (!this.docs.has(docId)) {
+      this.docs.set(docId, new MockDocumentReference(docId));
+    }
+    return this.docs.get(docId)!;
+  }
+
+  async add(data: any) {
+    const d = this.doc();
+    await d.set(data);
+    return d;
+  }
+
+  orderBy() { return this; }
+  limit() { return this; }
+  
+  async get() {
+    return {
+      empty: this.docs.size === 0,
+      docs: Array.from(this.docs.values()).map(d => ({
+        id: d.id,
+        data: () => d.data
+      }))
+    };
+  }
+}
+
+const globalStore: Record<string, MockCollectionReference> = {};
+
+export const mockAdminDb = {
+  collection: (path: string) => {
+    if (!globalStore[path]) {
+      globalStore[path] = new MockCollectionReference(path);
+    }
+    return globalStore[path];
+  },
+  runTransaction: async (callback: any) => {
+    return callback({
+      get: async (docRef: any) => docRef.get(),
+      set: (docRef: any, data: any) => docRef.set(data),
+      delete: (docRef: any) => docRef.delete()
+    });
+  },
+  batch: () => ({
+    set: (docRef: any, data: any) => docRef.set(data),
+    delete: (docRef: any) => docRef.delete(),
+    commit: async () => {}
+  })
+} as any;
+
+export const mockAdminAuth = {
+  verifyIdToken: async (token: string) => {
+    if (token === 'valid-mock-token') {
+      return { uid: 'mock-user' };
+    }
+    throw new Error('Invalid token');
+  }
+} as any;

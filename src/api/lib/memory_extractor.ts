@@ -53,8 +53,8 @@ export function pruneMemoryGraph(
   };
 
   allEntries.sort((a, b) => {
-    const weightA = priorityWeight[a.priority] || 1;
-    const weightB = priorityWeight[b.priority] || 1;
+    const weightA = priorityWeight[a.priority as string] || 1;
+    const weightB = priorityWeight[b.priority as string] || 1;
 
     if (weightA !== weightB) {
       return weightB - weightA; // higher weight first
@@ -123,19 +123,19 @@ export async function processMemoryEvents(uid: string) {
   // Filter out locked events
   const now = Date.now();
   const LOCK_TIMEOUT_MS = 5 * 60 * 1000;
-  const availableDocs = snapshot.docs.filter(doc => {
+  const availableDocs = snapshot.docs.filter((doc: any) => {
     const data = doc.data();
     if (!data.processing_at) return true;
-    const lockTime = new Date(data.processing_at).getTime();
+    const lockTime = new Date(data.processing_at as string).getTime();
     return (now - lockTime) > LOCK_TIMEOUT_MS; // Lock expired
   });
 
   if (availableDocs.length === 0) return;
 
-  const poisonPills = [];
-  const validDocs = [];
+  let poisonPills: any[] = [];
+  let validDocs: any[] = [];
 
-  availableDocs.forEach(doc => {
+  availableDocs.forEach((doc: any) => {
     const data = doc.data();
     if ((data.processing_attempts || 0) >= 3) {
       poisonPills.push(doc);
@@ -147,14 +147,14 @@ export async function processMemoryEvents(uid: string) {
   // Lock the valid events and delete poison pills
   const batch = adminDb.batch();
   
-  poisonPills.forEach(doc => {
+  poisonPills.forEach((doc: any) => {
     const dlqRef = adminDb.collection("user_profiles").doc(uid).collection("memory_events_dlq").doc(doc.id);
     batch.set(dlqRef, { ...doc.data(), failed_at: new Date().toISOString() });
     batch.delete(doc.ref);
   });
 
   const processingAtIso = new Date().toISOString();
-  validDocs.forEach(doc => {
+  validDocs.forEach((doc: any) => {
     const data = doc.data();
     batch.update(doc.ref, { 
       processing_at: processingAtIso,
@@ -166,7 +166,7 @@ export async function processMemoryEvents(uid: string) {
   if (validDocs.length === 0) return;
 
   // Combine events into a single transcript
-  const eventsText = validDocs.map(doc => {
+  const eventsText = validDocs.map((doc: any) => {
     const data = doc.data();
     return `[${(data.sender || "unknown").toUpperCase()}]: ${data.text}`;
   }).join("\n");
@@ -186,7 +186,7 @@ export async function processMemoryEvents(uid: string) {
   if (!intentResult.hasActionableFacts) {
     // Delete processed events (phatic chatter)
     const deleteBatch = adminDb.batch();
-    validDocs.forEach(doc => {
+    validDocs.forEach((doc: any) => {
       deleteBatch.delete(doc.ref);
     });
     await deleteBatch.commit();
@@ -227,7 +227,7 @@ export async function processMemoryEvents(uid: string) {
     }
 
     // Apply token-aware semantic pruning
-    const prunedGraph = pruneMemoryGraph(mergedGraph, 2000);
+    const prunedGraph = pruneMemoryGraph(mergedGraph as MemoryGraph, 2000);
     
     // Increment version for OCC
     prunedGraph.version = (currentGraph.version || 0) + 1;
@@ -236,7 +236,7 @@ export async function processMemoryEvents(uid: string) {
 
     // 5. Use Optimistic Concurrency Control (OCC) logic inside transaction
     try {
-      await adminDb.runTransaction(async (transaction) => {
+      await adminDb.runTransaction(async (transaction: any) => {
         const freshDoc = await transaction.get(memoryRef);
         const freshVersion = freshDoc.exists ? (freshDoc.data()?.version || 0) : 0;
         const currentVersion = currentGraph.version || 0;
@@ -249,7 +249,7 @@ export async function processMemoryEvents(uid: string) {
         transaction.set(memoryRef, prunedGraph);
         
         // 6. Delete processed events
-        validDocs.forEach(doc => {
+        validDocs.forEach((doc: any) => {
           transaction.delete(doc.ref);
         });
       });

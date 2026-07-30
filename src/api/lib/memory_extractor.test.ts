@@ -24,7 +24,7 @@ const mockBatch = {
       limit: vi.fn().mockReturnThis(),
       get: vi.fn(),
       batch: vi.fn().mockReturnValue(mockBatch),
-      runTransaction: vi.fn((callback) => callback(mockTransaction)),
+      runTransaction: vi.fn((callback: any) => callback(mockTransaction)),
     },
   };
 });
@@ -407,7 +407,7 @@ describe("Integration: processMemoryEvents", () => {
 
     const mockTransactionSet = vi.fn();
     const mockTransactionDelete = vi.fn();
-    adminDb.runTransaction.mockImplementation(async (callback) => {
+    adminDb.runTransaction.mockImplementation(async (callback: any) => {
       await callback({
         get: mockTransactionGet,
         set: mockTransactionSet,

@@ -139,6 +139,14 @@ Use `[x]` to mark completed tasks and `[ ]` for pending tasks in the chart where
   - **Strict Execution Constraints**: Subagents must NEVER be allowed to communicate with each other during QA or Planning. They must be given hyper-specific, bounded constraints to force termination (e.g., *"Return a maximum of 3 prioritized bullet points. Stop immediately after."*, or *"Provide a final 'CERTIFIED' or 'REJECTED' verdict"*).
   - **Synthesis**: The Primary Agent waits for the parallel subagents to report back, synthesizes their findings into a markdown table, and iterates on the code/plan before asking the user for final approval.
 
+### 14. Project Scale & Architectural Pragmatism
+
+**Context**: This repository (`AG-beta`) is a personal project and tool, primarily executed locally on `localhost` by a single user.
+
+**Rule**: Make engineering and architectural decisions that optimize for developer velocity, simplicity, and ease of local execution.
+*   **Do not** over-engineer for enterprise compliance, massive concurrency, multi-tenancy, or extreme scalability unless explicitly requested.
+*   **Acceptable Trade-offs**: Using managed cloud services for speed (e.g., Mem0 SaaS), skipping complex local infrastructure (like bare-metal vector DBs) in favor of managed or embedded solutions, and prioritizing straightforward implementations over complex micro-optimizations.
+
 <!-- /PROTECTED -->
 
 <!-- 

@@ -4,7 +4,8 @@ import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import apiRoutes from "./src/api/routes.ts";
 import morgan from "morgan";
-import { startCronJobs } from "./src/api/cron.ts";
+
+import { setupEventListeners } from "./src/api/events.ts";
 
 dotenv.config();
 
@@ -13,6 +14,9 @@ export async function createApp() {
   
   app.use(morgan("dev")); // Added HTTP request logging
   app.use(express.json());
+
+  // Set up event listeners for async tasks
+  setupEventListeners();
 
   // API Routes
   app.use("/api", apiRoutes);
@@ -38,11 +42,10 @@ export async function createApp() {
 }
 
 if (process.env.NODE_ENV !== "test" && process.env.VITEST !== "true") {
-  const PORT = 3000;
+  const port = parseInt(process.env.PORT || '3000', 10);
   createApp().then(app => {
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-      startCronJobs();
+    app.listen(port, "127.0.0.1", () => {
+      console.log(`[WebServer] Running on http://127.0.0.1:${port}`);
     });
   });
 }

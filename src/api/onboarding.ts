@@ -8,6 +8,7 @@ import logger from "../lib/logger.ts";
 import { withSSE } from "../lib/sse.ts";
 import { callLLM } from "../lib/llm.ts";
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, queueMemoryEventAdmin } from "./lib/firestore-admin.ts";
+import { sessionEventEmitter } from "./events.ts";
 
 async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
   if (process.env.NODE_ENV === 'test') {
@@ -180,6 +181,15 @@ router.post("/upload", express.json(), async (req, res) => {
       await saveChatMessageAdmin(threadId, { text: lastAiMsg.content.toString(), sender: 'coach' });
     }
 
+    const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
+    if (lastUserMsg?.content) {
+      sessionEventEmitter.emit('session_ended', {
+        userId: threadId,
+        messageId: lastUserMsg.id || `msg-${Date.now()}`,
+        text: lastUserMsg.content.toString()
+      });
+    }
+
     res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
     logger.error("[Upload] Upload endpoint failed", {
@@ -218,6 +228,15 @@ router.post("/init", express.json(), async (req, res) => {
     // Invoke with empty resume text to start the graph
     const result = await workflow.invoke({ resumeText: "", messages }, config);
     
+    const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
+    if (lastUserMsg?.content) {
+      sessionEventEmitter.emit('session_ended', {
+        userId: threadId,
+        messageId: lastUserMsg.id || `msg-${Date.now()}`,
+        text: lastUserMsg.content.toString()
+      });
+    }
+
     res.json({ thread_id: threadId, profile: result.profile });
   } catch (error: any) {
     logger.error("[Init] Failed to initialize thread", { error: error.message });
@@ -357,6 +376,15 @@ router.get("/stream/:threadId", async (req, res) => {
       }
     }
     
+    const lastUserMsg = messages.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
+    if (lastUserMsg?.content) {
+      sessionEventEmitter.emit('session_ended', {
+        userId: threadId,
+        messageId: lastUserMsg.id || `msg-${Date.now()}`,
+        text: lastUserMsg.content.toString()
+      });
+    }
+
     return { 
       status: finalState.values?.profile?.status || "VERIFYING",
       profile: finalState.values?.profile || null,

@@ -1,10 +1,14 @@
 import express, { Response } from "express";
+import crypto from "crypto";
 import { GoogleGenAI } from "@google/genai";
 import { readJobOpportunities } from "../lib/sheets.ts";
 import { readGoogleDoc, createGoogleDoc } from "../lib/docs.ts";
 import { WorkflowService } from "./WorkflowService.ts";
+import { SupervisorWorkflow } from "../agents/supervisor.ts";
 import { withSSE } from "../lib/sse.ts";
 import onboardingRoutes from "./onboarding.ts";
+import { runBackgroundJobs } from "./cron.ts";
+import { sessionEventEmitter } from "./events.ts";
 
 const router = express.Router();
 
@@ -15,6 +19,23 @@ router.use("/onboarding", onboardingRoutes);
 // Health check
 router.get("/health", (req, res) => {
   res.json({ status: "ok" });
+});
+
+// Trigger background jobs via Cloud Scheduler
+router.post("/cron/trigger", async (req, res) => {
+  const authHeader = req.headers.authorization;
+  // If CRON_SECRET is not set in the environment, default to denying all to be safe.
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+
+  try {
+    // We must await this so Cloud Run doesn't sleep the container mid-execution
+    await runBackgroundJobs();
+    res.json({ status: "ok" });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 // Read Google Doc
@@ -223,6 +244,91 @@ router.post("/chat/partner", async (req, res) => {
     res.json({ reply: response.text });
   } catch (error: any) {
     console.error("Chat Error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Test route to inspect mock db
+if (process.env.E2E_MOCK_FIRESTORE === 'true') {
+  router.get("/test/db/:collection/:doc/:subcollection", async (req, res) => {
+    const { collection, doc, subcollection } = req.params;
+    const adminDb = (await import("./lib/firestore-admin.ts")).adminDb;
+    const snapshot = await adminDb.collection(collection).doc(doc).collection(subcollection).get();
+    res.json({ empty: snapshot.empty, count: snapshot.docs?.length || 0 });
+  });
+}
+
+// Start Supervisor Workflow
+router.post("/chat", async (req, res) => {
+  const { thread_id, message } = req.body;
+  if (!thread_id || !message) {
+    return res.status(400).json({ error: "thread_id and message are required" });
+  }
+
+  try {
+    const config = { configurable: { thread_id } };
+    
+    // Start or resume with the user's message
+    const state = await SupervisorWorkflow.invoke({
+      messages: [{ role: "user", content: message }]
+    }, config);
+
+    // Emit session_ended for extraction
+    const lastMsg = state.messages?.length ? state.messages[state.messages.length - 1] : null;
+    if (lastMsg && lastMsg.content) {
+      const textStr = lastMsg.content.toString();
+      sessionEventEmitter.emit('session_ended', {
+        userId: thread_id,
+        messageId: lastMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
+        text: textStr
+      });
+    }
+
+    res.json({ success: true, ...state });
+  } catch (error: any) {
+    console.error("Chat Error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Resume HITL Graph for Supervisor
+router.post("/chat/resume", async (req, res) => {
+  const { thread_id, action, payload } = req.body;
+  if (!thread_id || !action) {
+    return res.status(400).json({ error: "thread_id and action are required" });
+  }
+
+  if (!["approve", "reject", "modify"].includes(action)) {
+    return res.status(400).json({ error: "Invalid action" });
+  }
+
+  try {
+    const config = { configurable: { thread_id } };
+    
+    // Inject the human's response into the graph's state using human_feedback
+    await SupervisorWorkflow.updateState(
+      config,
+      { human_feedback: { action, payload } },
+      "HumanReview"
+    );
+
+    // Resume the graph
+    const state = await SupervisorWorkflow.invoke(null, config);
+
+    // Emit session_ended for extraction
+    const lastMsg = state.messages?.length ? state.messages[state.messages.length - 1] : null;
+    if (lastMsg && lastMsg.content) {
+      const textStr = lastMsg.content.toString();
+      sessionEventEmitter.emit('session_ended', {
+        userId: thread_id,
+        messageId: lastMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
+        text: textStr
+      });
+    }
+
+    res.json({ resumed: true, ...state });
+  } catch (error: any) {
+    console.error("Resume Error:", error);
     res.status(500).json({ error: error.message });
   }
 });
