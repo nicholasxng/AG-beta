@@ -120,54 +120,57 @@ export async function processMemoryEvents(uid: string) {
     return;
   }
 
-  // Filter out locked events
   const now = Date.now();
   const LOCK_TIMEOUT_MS = 5 * 60 * 1000;
-  const availableDocs = snapshot.docs.filter((doc: any) => {
-    const data = doc.data();
-    if (!data.processing_at) return true;
-    const lockTime = new Date(data.processing_at as string).getTime();
-    return (now - lockTime) > LOCK_TIMEOUT_MS; // Lock expired
-  });
-
-  if (availableDocs.length === 0) return;
-
-  let poisonPills: any[] = [];
-  let validDocs: any[] = [];
-
-  availableDocs.forEach((doc: any) => {
-    const data = doc.data();
-    if ((data.processing_attempts || 0) >= 3) {
-      poisonPills.push(doc);
-    } else {
-      validDocs.push(doc);
-    }
-  });
-
-  // Lock the valid events and delete poison pills
-  const batch = adminDb.batch();
-  
-  poisonPills.forEach((doc: any) => {
-    const dlqRef = adminDb.collection("user_profiles").doc(uid).collection("memory_events_dlq").doc(doc.id);
-    batch.set(dlqRef, { ...doc.data(), failed_at: new Date().toISOString() });
-    batch.delete(doc.ref);
-  });
-
   const processingAtIso = new Date().toISOString();
-  validDocs.forEach((doc: any) => {
-    const data = doc.data();
-    batch.update(doc.ref, { 
-      processing_at: processingAtIso,
-      processing_attempts: (data.processing_attempts || 0) + 1
-    });
-  });
-  await batch.commit();
 
-  if (validDocs.length === 0) return;
+  // 2. Safely acquire locks within a transaction
+  const lockedDocsData = await adminDb.runTransaction(async (t: any) => {
+    const freshDocs = await Promise.all(snapshot.docs.map((doc: any) => t.get(doc.ref)));
+    
+    let poisonPills: any[] = [];
+    let validDocs: any[] = [];
+
+    for (const freshDoc of freshDocs) {
+      if (!freshDoc.exists) continue;
+      
+      const data = freshDoc.data();
+      const lockTime = data.processing_at ? new Date(data.processing_at as string).getTime() : 0;
+      
+      if (!data.processing_at || (now - lockTime) > LOCK_TIMEOUT_MS) {
+        if ((data.processing_attempts || 0) >= 3) {
+          poisonPills.push(freshDoc);
+        } else {
+          validDocs.push(freshDoc);
+        }
+      }
+    }
+
+    // Process poison pills
+    poisonPills.forEach((doc: any) => {
+      const dlqRef = adminDb.collection("user_profiles").doc(uid).collection("memory_events_dlq").doc(doc.id);
+      t.set(dlqRef, { ...doc.data(), failed_at: new Date().toISOString() });
+      t.delete(doc.ref);
+    });
+
+    // Lock valid docs
+    validDocs.forEach((doc: any) => {
+      const data = doc.data();
+      t.update(doc.ref, { 
+        processing_at: processingAtIso,
+        processing_attempts: (data.processing_attempts || 0) + 1
+      });
+    });
+
+    // Return the locked valid docs (and their references) so we can process them
+    return validDocs.map((doc: any) => ({ ref: doc.ref, data: doc.data() }));
+  });
+
+  if (lockedDocsData.length === 0) return;
 
   // Combine events into a single transcript
-  const eventsText = validDocs.map((doc: any) => {
-    const data = doc.data();
+  const eventsText = lockedDocsData.map((doc: any) => {
+    const data = doc.data;
     return `[${(data.sender || "unknown").toUpperCase()}]: ${data.text}`;
   }).join("\n");
 
@@ -186,7 +189,7 @@ export async function processMemoryEvents(uid: string) {
   if (!intentResult.hasActionableFacts) {
     // Delete processed events (phatic chatter)
     const deleteBatch = adminDb.batch();
-    validDocs.forEach((doc: any) => {
+    lockedDocsData.forEach((doc: any) => {
       deleteBatch.delete(doc.ref);
     });
     await deleteBatch.commit();
@@ -237,26 +240,37 @@ export async function processMemoryEvents(uid: string) {
     // 5. Use Optimistic Concurrency Control (OCC) logic inside transaction
     try {
       await adminDb.runTransaction(async (transaction: any) => {
+        // Re-verify that we still hold the lock on all events before merging
+        const freshEvents = await Promise.all(lockedDocsData.map((doc: any) => transaction.get(doc.ref)));
+        for (const freshEvent of freshEvents) {
+          if (!freshEvent.exists) {
+            throw new Error("OCC collision: Event already deleted by another worker");
+          }
+          if (freshEvent.data()?.processing_at !== processingAtIso) {
+            throw new Error("OCC collision: Lock was stolen by another worker");
+          }
+        }
+
         const freshDoc = await transaction.get(memoryRef);
         const freshVersion = freshDoc.exists ? (freshDoc.data()?.version || 0) : 0;
         const currentVersion = currentGraph.version || 0;
         
         if (freshVersion !== currentVersion) {
-          throw new Error("OCC collision");
+          throw new Error("OCC collision: Memory graph version mismatch");
         }
         
         // Write back
         transaction.set(memoryRef, prunedGraph);
         
         // 6. Delete processed events
-        validDocs.forEach((doc: any) => {
+        lockedDocsData.forEach((doc: any) => {
           transaction.delete(doc.ref);
         });
       });
       break; // Success, break out of retry loop
     } catch (err: any) {
       if (err.message && err.message.includes("OCC collision")) {
-        console.warn(`OCC collision on attempt ${attempt} for user ${uid}.`);
+        console.warn(`OCC collision on attempt ${attempt} for user ${uid}: ${err.message}`);
         if (attempt === MAX_RETRIES) {
           console.error("Max OCC retries reached.");
           return; // Let next cron sweep retry

@@ -1,9 +1,10 @@
-import { Annotation, StateGraph, MemorySaver } from "@langchain/langgraph";
+import { Annotation, StateGraph } from "@langchain/langgraph";
 import { BaseMessage, HumanMessage, AIMessage } from "@langchain/core/messages";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import logger from "../lib/logger";
 import { adminDb } from "../api/lib/firestore-admin";
+import { FirestoreSaver } from "../lib/firestore";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
@@ -135,7 +136,7 @@ export function detectRepetition(
 }
 
 // Use a module-level checkpointer so thread state persists across API requests
-const checkpointer = new MemorySaver();
+const checkpointer = new FirestoreSaver();
 
 export function createOnboardingWorkflow() {
   const primaryLlm = new ChatGoogleGenerativeAI({

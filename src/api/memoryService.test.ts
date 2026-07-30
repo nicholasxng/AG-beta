@@ -33,6 +33,20 @@ describe('MemoryService', () => {
       }));
     });
 
+    it('should return empty string on empty array response', async () => {
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => []
+      } as any);
+
+      const result = await MemoryService.search('thread-123', 'dark mode');
+      expect(result).toBe('');
+      
+      expect(fetch).toHaveBeenCalledWith('https://api.mem0.ai/v1/memories/search', expect.objectContaining({
+        method: 'POST'
+      }));
+    });
+
     it('should fail open (return "") on 1500ms timeout', async () => {
       vi.useFakeTimers();
       
@@ -115,6 +129,28 @@ describe('MemoryService', () => {
       vi.useFakeTimers();
       
       vi.mocked(fetch).mockResolvedValue({ ok: false, status: 429 } as any);
+
+      let rejectedError: any = null;
+      const addPromise = MemoryService.add('thread-123', 'Fail max', 'user', 2).catch(e => {
+        rejectedError = e;
+      });
+      
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(2000);
+      
+      await addPromise;
+      
+      expect(rejectedError).not.toBeNull();
+      expect(rejectedError.message).toBe('Failed to add memory after retries');
+      expect(fetch).toHaveBeenCalledTimes(2);
+      
+      vi.useRealTimers();
+    });
+
+    it('should fail open on 500 Internal Server Error', async () => {
+      vi.useFakeTimers();
+      
+      vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500 } as any);
 
       let rejectedError: any = null;
       const addPromise = MemoryService.add('thread-123', 'Fail max', 'user', 2).catch(e => {
