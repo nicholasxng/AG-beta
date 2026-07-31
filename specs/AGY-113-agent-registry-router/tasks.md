@@ -113,3 +113,13 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 - **Why the QA Division missed it**: The QA prompts were scoped to HTTP error edge cases and OCC logic rather than stateful multi-turn graph behavior. The `agency-api-tester` was asked about "500 errors, empty payloads, rate limits" — not "does a second user message on the same thread produce a response?" No test ever called `SupervisorWorkflow.invoke` twice on the same `thread_id`. The tunnel vision from fixing `human_feedback` meant we applied the pattern narrowly instead of auditing all accumulating reducers for the same issue.
 - **Process Fix**: QA Division prompts must include a "real user journey" scope — explicitly asking agents to simulate multi-turn stateful flows, not just isolated single-invocation correctness. QA Division must run as a **pre-PR gate**, not a post-implementation ceremony that gets abandoned under deadline pressure.
 - **Test Coverage Added**: 6 new tests covering: multi-turn Researcher execution, per-turn history length bounding, and a before/after negative+positive test pair documenting the stale-outputs short-circuit failure mode and the `__RESET__` fix.
+
+### Phase 9: PR Review Sixth-Pass Remediation (AGY-121)
+- **Mistake**: The loop-breaker logic accidentally checked `state.user_context.includes('loop')` instead of `lastMsg.content`. Since Mem0 injects long-term memories into `user_context`, any user whose historical memories contained the word "loop" would trigger the short-circuit and get permanently parked at HumanReview in all future conversations.
+- **Fix**: Removed the `user_context` check entirely, relying solely on the message text `lastMsg.content.includes("infinite loop")`.
+- **Mistake**: The `reject` action routed directly to `__end__`, which discarded the user's rejection feedback, contradicting the `e2e/quickstart.spec.ts` test that asserted the agent would read the rejection and self-correct.
+- **Fix**: Updated `supervisor.ts` and `routes.ts` so `reject` acts like `modify`: it prepends the rejection feedback to `user_context` and routes the graph to Researcher for self-correction.
+- **Mistake**: `MemoryService.search` was unbounded. It did not send `top_k: 5` to the Mem0 API, meaning it could pull up to 100 default results and overflow the LLM context window with irrelevant memories.
+- **Fix**: Added `top_k: 5` to the JSON request body.
+- **Mistake**: The idempotency fallback key for event extraction was `md5(content)`. If a user sent exactly "yes" in two different turns, they would generate the exact same hash, and the second message would be permanently dropped.
+- **Fix**: Appended `Date.now()` to the hash input to ensure identical texts still yield unique fallback IDs.

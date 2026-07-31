@@ -26,6 +26,7 @@ export class MemoryService {
         body: JSON.stringify({
           query,
           user_id: threadId,
+          top_k: 5,
         }),
         signal: controller.signal
       });

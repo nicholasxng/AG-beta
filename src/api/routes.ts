@@ -324,13 +324,14 @@ router.post("/chat/resume", async (req, res) => {
     const config = { configurable: { thread_id } };
     
     // Inject the human's response into the graph's state.
-    // For 'modify', prepend the refinement instruction into user_context so
+    // For 'modify' or 'reject', prepend the refinement/feedback instruction into user_context so
     // Researcher actually receives it — human_feedback is cleared before Researcher runs.
     const stateUpdate: Record<string, any> = { human_feedback: { action, payload } };
-    if (action === "modify" && payload) {
+    if ((action === "modify" || action === "reject") && payload) {
       const currentState = await SupervisorWorkflow.getState(config);
       const existing = currentState.values?.user_context ?? "";
-      stateUpdate.user_context = `[Modification request: ${payload}]\n${existing}`;
+      const label = action === "reject" ? "Rejection feedback" : "Modification request";
+      stateUpdate.user_context = `[${label}: ${payload}]\n${existing}`;
     }
 
     await SupervisorWorkflow.updateState(
@@ -348,7 +349,7 @@ router.post("/chat/resume", async (req, res) => {
       const textStr = lastMsg.content.toString();
       sessionEventEmitter.emit('session_ended', {
         userId: thread_id,
-        messageId: lastMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
+        messageId: lastMsg.id || crypto.createHash('md5').update(textStr + Date.now().toString()).digest('hex'),
         text: textStr
       });
     }

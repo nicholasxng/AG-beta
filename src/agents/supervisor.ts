@@ -30,12 +30,12 @@ const shouldRoute = (state: AgentState) => {
     return "HumanReview";
   }
 
-  if (last === "SupervisorRoutingDecision:approve" || last === "SupervisorRoutingDecision:reject") {
+  if (last === "SupervisorRoutingDecision:approve") {
     return "__end__";
   }
   
-  if (last === "SupervisorRoutingDecision:modify") {
-    // Route to Researcher to incorporate the user's modification request.
+  if (last === "SupervisorRoutingDecision:modify" || last === "SupervisorRoutingDecision:reject") {
+    // Route to Researcher to incorporate the user's modification or rejection request.
     // The payload was prepended to user_context by /chat/resume before this
     // node ran, so Researcher receives it as part of its context.
     // NOTE: After Researcher completes, the graph returns here. If the original
@@ -54,7 +54,7 @@ const shouldRoute = (state: AgentState) => {
     return "HumanReview";
   }
   
-  if (state.agent_outputs?.Researcher && !state.user_context.includes('loop') && !lastMsg?.content?.toString().includes("infinite loop")) {
+  if (state.agent_outputs?.Researcher && !lastMsg?.content?.toString().includes("infinite loop")) {
     return "__end__";
   }
 
