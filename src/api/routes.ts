@@ -279,11 +279,15 @@ router.post("/chat", async (req, res) => {
       console.warn("[Supervisor] Failed to fetch memory context", err.message);
     }
     
-    // Start or resume with the user's message
+    // Start or resume with the user's message.
+    // Explicitly reset per-turn ephemeral state so stale routing_history /
+    // agent_outputs from previous turns don't short-circuit shouldRoute.
     const state = await SupervisorWorkflow.invoke({
       messages: [{ role: "user", content: message }],
       user_context: memoryContext,
-      human_feedback: null
+      human_feedback: null,
+      routing_history: ["__RESET__"],
+      agent_outputs: { __RESET__: true },
     }, config);
 
     // Emit session_ended for extraction

@@ -15,7 +15,14 @@ export const AgentStateAnnotation = Annotation.Root({
     default: () => [],
   }),
   agent_outputs: Annotation<Record<string, any>>({
-    reducer: (x, y) => ({ ...x, ...y }),
+    reducer: (x, y) => {
+      if (y.__RESET__) {
+        // Strip the sentinel itself; downstream nodes see a clean slate
+        const { __RESET__: _, ...rest } = y;
+        return rest;
+      }
+      return { ...x, ...y };
+    },
     default: () => ({}),
   }),
   user_context: Annotation<string>({

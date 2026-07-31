@@ -51,35 +51,109 @@ describe('Supervisor Workflow', () => {
   });
 
   it('should consume human_feedback and allow subsequent turns to run', async () => {
-    // 1. Initial run: hits a loop, routes to HumanReview
     const thread_id = 'test-thread-resume';
     const config = { configurable: { thread_id } };
-    const initialState = {
+
+    // 1. Force a loop-park by seeding a long routing_history
+    await SupervisorWorkflow.invoke({
       user_context: 'Test resume',
       routing_history: ['A', 'B', 'C', 'D', 'E', 'F'],
       agent_outputs: {}
-    };
+    }, config);
 
-    // The graph runs and hits the HumanReview interrupt because routing_history > 5
-    await SupervisorWorkflow.invoke(initialState, config);
-
-    // 2. Resume with approval
+    // 2. Inject approval and resume
     await SupervisorWorkflow.updateState(config, {
       human_feedback: { action: 'approve' }
     }, 'HumanReview');
 
     const resumedResult = await SupervisorWorkflow.invoke(null, config);
-    // It should have routed to __end__ because it was approved
     expect(resumedResult.routing_history).toContain('SupervisorRoutingDecision:approve');
 
-    // 3. Next turn: send a new message. We MUST pass human_feedback: null to clear it
+    // 3. Next turn — simulate exactly what /api/chat does (reset sentinels)
     const nextTurnResult = await SupervisorWorkflow.invoke({
       messages: [{ role: 'user', content: 'new request' }],
-      human_feedback: null
+      human_feedback: null,
+      routing_history: ['__RESET__'],
+      agent_outputs: { __RESET__: true },
     }, config);
 
-    // Should clear the feedback and route back to Researcher
+    // human_feedback cleared, Researcher ran, agent_outputs populated
     expect(nextTurnResult.human_feedback).toBeNull();
     expect(nextTurnResult.routing_history).toContain('Researcher');
+    expect(nextTurnResult.agent_outputs?.Researcher).toBeDefined();
+  });
+
+  it('multi-turn regression: Researcher runs on every turn, not just the first', async () => {
+    const thread_id = 'test-thread-multiturn';
+    const config = { configurable: { thread_id } };
+
+    const turnPayload = (msg: string) => ({
+      messages: [{ role: 'user', content: msg }],
+      human_feedback: null,
+      routing_history: ['__RESET__'],
+      agent_outputs: { __RESET__: true },
+    });
+
+    // Turn 1
+    const turn1 = await SupervisorWorkflow.invoke(turnPayload('What is AI?'), config);
+    expect(turn1.routing_history).toContain('Researcher');
+    expect(turn1.agent_outputs?.Researcher).toBeDefined();
+
+    // Turn 2 — same thread; stale agent_outputs from turn 1 must NOT short-circuit
+    const turn2 = await SupervisorWorkflow.invoke(turnPayload('Tell me more'), config);
+    expect(turn2.routing_history).toContain('Researcher');
+    expect(turn2.agent_outputs?.Researcher).toBeDefined();
+
+    // GAP 1 FIX: verify __RESET__ actually wiped history — not just that Researcher appears.
+    // If the reducer ignored __RESET__ and concatenated, turn2 would have 2× the entries.
+    expect(turn2.routing_history.length).toEqual(turn1.routing_history.length);
+
+    // Turn 3 — verify loop breaker hasn't fired on a benign 3-turn conversation
+    const turn3 = await SupervisorWorkflow.invoke(turnPayload('Summarise'), config);
+    expect(turn3.routing_history).toContain('Researcher');
+    expect(turn3.routing_history).not.toContain('HumanReview');
+    // Still bounded — not accumulated across all 3 turns
+    expect(turn3.routing_history.length).toEqual(turn1.routing_history.length);
+  });
+
+  it('stale agent_outputs short-circuit: WITHOUT __RESET__ the graph skips Researcher (documents the bug)', async () => {
+    const config = { configurable: { thread_id: 'test-thread-stale-no-reset' } };
+
+    // Seed the checkpointer with a populated Researcher output (simulates end of turn 1)
+    await SupervisorWorkflow.updateState(config, {
+      agent_outputs: { Researcher: { analysis: 'old stale result' } },
+      routing_history: [],
+      messages: [],
+    });
+
+    // Invoke WITHOUT reset sentinels — this is the broken pre-fix behaviour
+    const result = await SupervisorWorkflow.invoke({
+      messages: [{ role: 'user', content: 'follow-up question' }],
+    }, config);
+
+    // shouldRoute:46 fires __end__ immediately because agent_outputs.Researcher is set
+    expect(result.routing_history).not.toContain('Researcher');
+  });
+
+  it('stale agent_outputs short-circuit: WITH __RESET__ the fix prevents the skip (validates the fix)', async () => {
+    const config = { configurable: { thread_id: 'test-thread-stale-with-reset' } };
+
+    // Seed the same stale state
+    await SupervisorWorkflow.updateState(config, {
+      agent_outputs: { Researcher: { analysis: 'old stale result' } },
+      routing_history: [],
+      messages: [],
+    });
+
+    // Invoke WITH reset sentinels — the fixed /api/chat behaviour
+    const result = await SupervisorWorkflow.invoke({
+      messages: [{ role: 'user', content: 'follow-up question' }],
+      routing_history: ['__RESET__'],
+      agent_outputs: { __RESET__: true },
+    }, config);
+
+    // Researcher runs fresh — stale output is gone
+    expect(result.routing_history).toContain('Researcher');
+    expect(result.agent_outputs?.Researcher).toBeDefined();
   });
 });
