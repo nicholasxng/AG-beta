@@ -30,6 +30,15 @@ const shouldRoute = (state: AgentState) => {
     }
   }
   
+  if (state.human_feedback) {
+    if (state.human_feedback.action === "approve" || state.human_feedback.action === "reject") {
+      return "__end__";
+    }
+    if (state.human_feedback.action === "modify") {
+      return "Researcher";
+    }
+  }
+  
   if (state.agent_outputs?.Researcher && !state.user_context.includes('loop') && !lastMsg?.content?.toString().includes("infinite loop")) {
     return "__end__";
   }
