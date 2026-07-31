@@ -8,7 +8,7 @@ export const checkpointer = new FirestoreSaver();
 const supervisorNode = (state: AgentState) => {
   if (state.routing_history.length > 5) {
     return {
-      routing_history: ["__RESET__", "HumanReview"],
+      routing_history: ["__RESET__", "LOOP_BREAKER", "HumanReview"],
     };
   }
 
@@ -35,8 +35,7 @@ const shouldRoute = (state: AgentState) => {
   }
   
   if (last === "SupervisorRoutingDecision:modify" || last === "SupervisorRoutingDecision:reject") {
-    const lastMsg = state.messages?.[state.messages.length - 1];
-    if (last === "SupervisorRoutingDecision:reject" && lastMsg?.content?.toString().includes("infinite loop")) {
+    if (last === "SupervisorRoutingDecision:reject" && state.routing_history.includes("LOOP_BREAKER")) {
       return "__end__";
     }
     
@@ -59,7 +58,7 @@ const shouldRoute = (state: AgentState) => {
     return "HumanReview";
   }
   
-  if (state.agent_outputs?.Researcher && !lastMsg?.content?.toString().includes("infinite loop")) {
+  if (state.agent_outputs?.Researcher) {
     return "__end__";
   }
 

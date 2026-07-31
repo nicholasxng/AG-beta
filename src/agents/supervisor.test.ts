@@ -205,9 +205,9 @@ describe('Supervisor Workflow', () => {
   it('reject on loop-breaker park terminates immediately', async () => {
     const config = { configurable: { thread_id: 'test-thread-loop-breaker-reject' } };
 
-    // 1. Force a loop-breaker park (requires the trigger text to hit the specific loop-breaker logic)
+    // 1. Force a loop-breaker park (requires > 5 routing steps)
     await SupervisorWorkflow.invoke({
-      messages: [{ role: 'user', content: 'infinite loop test' }],
+      messages: [{ role: 'user', content: 'a completely normal message' }],
       routing_history: ['__RESET__', 'A', 'B', 'C', 'D', 'E', 'F']
     }, config);
 
