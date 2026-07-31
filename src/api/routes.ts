@@ -283,7 +283,7 @@ router.post("/chat", async (req, res) => {
     // Explicitly reset per-turn ephemeral state so stale routing_history /
     // agent_outputs from previous turns don't short-circuit shouldRoute.
     const state = await SupervisorWorkflow.invoke({
-      messages: [{ role: "user", content: message }],
+      messages: [{ role: "user", content: message, id: crypto.randomUUID() }],
       user_context: memoryContext,
       human_feedback: null,
       routing_history: ["__RESET__"],
@@ -349,7 +349,7 @@ router.post("/chat/resume", async (req, res) => {
       const textStr = lastMsg.content.toString();
       sessionEventEmitter.emit('session_ended', {
         userId: thread_id,
-        messageId: lastMsg.id || crypto.createHash('md5').update(textStr + Date.now().toString()).digest('hex'),
+        messageId: lastMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
         text: textStr
       });
     }

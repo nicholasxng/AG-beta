@@ -201,4 +201,29 @@ describe('Supervisor Workflow', () => {
     const finalResult = await SupervisorWorkflow.invoke(null, config);
     expect(finalResult.routing_history).toContain('SupervisorRoutingDecision:approve');
   });
+
+  it('reject on loop-breaker park terminates immediately', async () => {
+    const config = { configurable: { thread_id: 'test-thread-loop-breaker-reject' } };
+
+    // 1. Force a loop-breaker park (requires the trigger text to hit the specific loop-breaker logic)
+    await SupervisorWorkflow.invoke({
+      messages: [{ role: 'user', content: 'infinite loop test' }],
+      routing_history: ['__RESET__', 'A', 'B', 'C', 'D', 'E', 'F']
+    }, config);
+
+    // 2. Resume with reject
+    await SupervisorWorkflow.updateState(config, {
+      human_feedback: { action: 'reject', payload: 'stop looping' }
+    }, 'HumanReview');
+
+    const result = await SupervisorWorkflow.invoke(null, config);
+
+    // 3. Assert it ends immediately and DOES NOT route to Researcher again
+    const history = result.routing_history ?? [];
+    expect(history).toContain('SupervisorRoutingDecision:reject');
+    
+    // The last node should be the reject decision, NOT Researcher
+    const lastAfterReject = history[history.length - 1];
+    expect(lastAfterReject).toBe('SupervisorRoutingDecision:reject');
+  });
 });

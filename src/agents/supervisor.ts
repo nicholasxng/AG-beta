@@ -35,6 +35,11 @@ const shouldRoute = (state: AgentState) => {
   }
   
   if (last === "SupervisorRoutingDecision:modify" || last === "SupervisorRoutingDecision:reject") {
+    const lastMsg = state.messages?.[state.messages.length - 1];
+    if (last === "SupervisorRoutingDecision:reject" && lastMsg?.content?.toString().includes("infinite loop")) {
+      return "__end__";
+    }
+    
     // Route to Researcher to incorporate the user's modification or rejection request.
     // The payload was prepended to user_context by /chat/resume before this
     // node ran, so Researcher receives it as part of its context.

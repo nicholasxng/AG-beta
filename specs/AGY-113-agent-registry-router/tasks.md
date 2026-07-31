@@ -123,3 +123,9 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 - **Fix**: Added `top_k: 5` to the JSON request body.
 - **Mistake**: The idempotency fallback key for event extraction was `md5(content)`. If a user sent exactly "yes" in two different turns, they would generate the exact same hash, and the second message would be permanently dropped.
 - **Fix**: Appended `Date.now()` to the hash input to ensure identical texts still yield unique fallback IDs.
+
+### Phase 10: PR Review Seventh-Pass Remediation (AGY-121)
+- **Mistake**: The Date.now() timestamp hack for idempotency in `/chat/resume` caused identical messages to be emitted with *different* IDs between `/chat` and `/chat/resume`. This broke the transaction guard, leading to the same message being extracted and injected into Mem0 twice.
+- **Fix**: Assigned a stable `crypto.randomUUID()` to the message at injection time in `/chat`. This natively populates `lastMsg.id` securely for both emit sites, allowing us to drop the timestamp hack and keep the extraction deduplication robust.
+- **Mistake**: Routing `reject` to Researcher unconditionally created an infinite loop for loop-breaker parks (because the message still contained "infinite loop").
+- **Fix**: Updated `supervisor.ts` to immediately return `__end__` if the user rejects a loop-breaker park, allowing the flow to terminate cleanly. Added a specific test in `supervisor.test.ts` to assert this.
