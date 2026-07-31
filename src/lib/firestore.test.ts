@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { saveChatMessage, getChatHistory, FirestoreSaver } from './firestore';
+import { saveChatMessage, getChatHistory } from './firestore';
 
 // Mock firebase/firestore
 vi.mock('firebase/firestore', () => ({
@@ -65,12 +65,6 @@ describe('firestore chat helpers', () => {
     it('should return empty array if userId is missing', async () => {
       const history = await getChatHistory('');
       expect(history).toEqual([]);
-    });
-  });
-  describe('FirestoreSaver', () => {
-    it('should be instantiable', () => {
-      const saver = new FirestoreSaver();
-      expect(saver).toBeDefined();
     });
   });
 });

@@ -69,3 +69,38 @@ src/
 ```
 
 **Structure Decision**: Integrated directly into the existing React/Express monolithic full-stack structure under `src/agents/` and `src/api/` to prevent over-engineering (Rule #4 and Rule #14).
+
+---
+
+## Phase Retrospective: Long-Term Memory Architecture Evolution
+
+### 1. Context & Architectural Evolution
+During the initial design phase (**AGY-97**), the long-term memory system was specified as a custom, self-hosted Event Sourcing pipeline in Firestore:
+- **Queueing**: Messages written to `user_profiles/{uid}/memory_events`.
+- **Worker**: A background cron dispatcher (`cron.ts`) with lock management (`processing_at`) and retry counters (`retry_count`).
+- **Extraction**: Custom Gemini extraction prompts (`memory_extractor.ts`) validating against Zod schemas (`memory_schema.ts`) to maintain an in-database JSON Knowledge Graph (`user_profiles/{uid}/memory`).
+
+During the implementation of **AGY-113**, we evaluated **Mem0 SaaS** as an alternative to this custom extraction pipeline.
+
+### 2. Decision Rationale (Mem0 SaaS Migration)
+We formally transitioned long-term memory management from the custom AGY-97 Firestore pipeline to **Mem0 SaaS** (`https://api.mem0.ai/v1/memories`):
+- **Managed Entity Extraction**: Mem0 automatically handles entity extraction, deduplication, contradiction resolution, and vector indexing without requiring custom LLM prompt maintenance.
+- **Semantic Vector Search**: Replaced whole-document JSON blob injection with targeted `MemoryService.search(query)` top-K retrieval, significantly reducing LLM context window bloat and token consumption.
+- **Codebase Simplification**: Deleted over 500 lines of complex event-queue, locking, and retry boilerplate (`memory_extractor.ts`, `memory_schema.ts`, `validate_quickstart.ts`, and `queueMemoryEventAdmin`).
+- **Resilience & Circuit Breaker**: Encapsulated Mem0 REST API calls inside `src/api/memoryService.ts` with strict timeout controls (1500ms timeout on search) that fail open to empty strings, guaranteeing main chat availability.
+
+### 3. Architecture Comparison Audit
+
+| Dimension | **Mem0 SaaS** (Adopted) | **LangGraph + Custom Firestore** (AGY-97 Legacy Plan) |
+| :--- | :--- | :--- |
+| **Maintenance & Footprint** | Low (~100 lines wrapper in `MemoryService.ts`). | High (500+ lines of custom queueing, cron, and lock logic). |
+| **Retrieval Quality** | Semantic vector search (top-K relevant memories per turn). | Whole-document flat JSON blob context injection. |
+| **Context Window Impact** | Highly token-efficient. | Prone to token bloat (requires manual graph pruning). |
+| **Reliability Gate** | Fails open gracefully on timeout (1.5s). | Complex retry/poison-pill handling in cron dispatcher. |
+| **Engineering Principle** | Aligns with **Rule #14 (Architectural Pragmatism)**. | Over-engineered for personal local-first deployment. |
+
+### 4. Retrospective Summary & Next Steps
+- **Short-Term Thread Memory**: Managed by LangGraph natively using `FirestoreSaver` (`checkpoints` collection).
+- **Long-Term User Memory**: Managed asynchronously via `MemoryService.add()` and `MemoryService.search()` against Mem0 SaaS.
+- **Dead Code Cleanup**: Legacy queue helpers (`queueMemoryEventAdmin`) excised from `src/api/lib/firestore-admin.ts` and `src/api/onboarding.ts`.
+

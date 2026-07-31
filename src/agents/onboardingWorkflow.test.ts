@@ -32,24 +32,22 @@ import {
 // Mock LLM to isolate node logic from real Gemini API
 // ---------------------------------------------------------------------------
 
-const { mockStructuredInvoke, globalMockInvoke, mockFirestoreGet } = vi.hoisted(() => ({
+import { mockAdminDb } from "../api/lib/firestore-mock";
+
+const { mockStructuredInvoke, globalMockInvoke } = vi.hoisted(() => ({
   mockStructuredInvoke: vi.fn(),
   globalMockInvoke: vi.fn().mockResolvedValue({
     content: "Mocked finalize profile summary",
     _getType: () => "ai"
   }),
-  mockFirestoreGet: vi.fn().mockResolvedValue({
-    exists: false,
-    data: () => undefined
-  })
 }));
 
-vi.mock("../api/lib/firestore-admin", () => ({
-  adminDb: {
-    doc: vi.fn().mockReturnThis(),
-    get: mockFirestoreGet
-  }
-}));
+vi.mock("../api/lib/firestore-admin", async () => {
+  const { mockAdminDb } = await import("../api/lib/firestore-mock");
+  return {
+    adminDb: mockAdminDb
+  };
+});
 
 vi.mock("@langchain/google-genai", () => {
   // Must use function (not arrow) so it can be called with `new`
@@ -321,18 +319,11 @@ describe("Upload API contract expectations", () => {
 describe("meetAndGreet node [AGY-63 TDD — WILL FAIL until AGY-14]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockFirestoreGet.mockResolvedValue({
-      exists: false,
-      data: () => undefined
-    });
   });
 
   it("AGY-103: reads Memory Graph from Firestore and hydrates system prompt", async () => {
-    mockFirestoreGet.mockResolvedValueOnce({
-      exists: true,
-      data: () => ({
-        entities: [{ label: "Target Title", value: "Staff Engineer", priority: "high", category: "Goal", confidence: 1.0, source: "user" }]
-      })
+    await mockAdminDb.collection("user_profiles").doc("test-user-123").collection("memory").doc("graph").set({
+      entities: [{ label: "Target Title", value: "Staff Engineer", priority: "high", category: "Goal", confidence: 1.0, source: "user" }]
     });
 
     const workflow = createOnboardingWorkflow();

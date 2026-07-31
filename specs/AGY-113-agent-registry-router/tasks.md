@@ -56,6 +56,17 @@
   - Implement exponential backoff/retry strategy for HTTP 429s on the `add()` method.
   - **Acceptance Criteria**: 100% Vitest coverage, including simulated network timeouts, 429 retries, and 500 errors.
 
+### Phase 5: Mem0 Real-Time Event Migration & Legacy Cleanup
+- [x] **AGY-129: Excise Legacy AGY-97 Queue Code & memory_events References**
+  - Delete `queueMemoryEventAdmin` from `src/api/lib/firestore-admin.ts`.
+  - Remove `queueMemoryEventAdmin` call in `src/api/onboarding.ts`.
+  - Clean up stub in `src/api/cron.ts`.
+  - **Acceptance Criteria**: 100% Vitest coverage; zero references to `memory_events` subcollection.
+- [x] **AGY-130: Wire Real-Time session_ended Event Emission for Chat Messages**
+  - Update `POST /api/onboarding/message/:threadId` in `src/api/onboarding.ts` to emit `session_ended` on `sessionEventEmitter`.
+  - Ensure payload includes `userId`, `messageId`, and `text`.
+  - **Acceptance Criteria**: Sending a chat message triggers `MemoryService.add()` in real-time. 100% Vitest test coverage.
+
 ## Phase Retrospective
 
 As mandated by Constitution Rule IX, the phase engineer MUST complete this section and push these notes to the relevant Jira tickets via Atlassian integration upon phase completion.
@@ -74,3 +85,5 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
   2. Unsafe lock acquisition in the background worker where `batch.update` was used without reading current state inside a transaction, leading to concurrent race conditions.
   3. An OCC double-processing vulnerability where locks were not re-verified inside the final memory graph merge transaction, meaning timed-out locks could be stolen resulting in duplicated LLM events.
   These were remediated by moving the checkpointer to Firestore and utilizing atomic `runTransaction` blocks for both lock acquisition and OCC checks.
+- **Mem0 SaaS Transition & Legacy Code Cleanup (AGY-129 / AGY-130)**: Replaced custom AGY-97 event-sourcing memory graph pipeline with direct Mem0 SaaS integration (`MemoryService.add` and `MemoryService.search`). Excised orphaned `queueMemoryEventAdmin` helper and wired real-time `session_ended` event dispatching directly to user chat turns.
+

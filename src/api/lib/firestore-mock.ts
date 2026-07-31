@@ -2,9 +2,11 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 class MockDocumentReference {
   id: string;
+  parentPath: string;
   data: any = {};
-  constructor(id: string) {
+  constructor(id: string, parentPath = '') {
     this.id = id;
+    this.parentPath = parentPath;
   }
   async get() {
     return {
@@ -20,7 +22,7 @@ class MockDocumentReference {
     this.data = {};
   }
   collection(path: string) {
-    const fullPath = `${this.id}/${path}`;
+    const fullPath = this.parentPath ? `${this.parentPath}/${this.id}/${path}` : `${this.id}/${path}`;
     if (!globalStore[fullPath]) {
       globalStore[fullPath] = new MockCollectionReference(fullPath);
     }
@@ -39,7 +41,7 @@ class MockCollectionReference {
   doc(id?: string) {
     const docId = id || `auto-id-${Date.now()}`;
     if (!this.docs.has(docId)) {
-      this.docs.set(docId, new MockDocumentReference(docId));
+      this.docs.set(docId, new MockDocumentReference(docId, this.path));
     }
     return this.docs.get(docId)!;
   }
@@ -72,6 +74,12 @@ export const mockAdminDb = {
       globalStore[path] = new MockCollectionReference(path);
     }
     return globalStore[path];
+  },
+  doc: (path: string) => {
+    const parts = path.split('/');
+    const docId = parts.pop()!;
+    const colPath = parts.join('/');
+    return mockAdminDb.collection(colPath).doc(docId);
   },
   runTransaction: async (callback: any) => {
     return callback({

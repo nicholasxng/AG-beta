@@ -1,6 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { SupervisorWorkflow } from './supervisor';
 
+vi.mock('../api/lib/firestore-admin', async () => {
+  const { mockAdminDb } = await import('../api/lib/firestore-mock');
+  return {
+    adminDb: mockAdminDb
+  };
+});
+
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(),
   setDoc: vi.fn(),

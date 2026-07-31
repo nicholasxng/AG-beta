@@ -1,7 +1,7 @@
 import { StateGraph, START, END } from "@langchain/langgraph";
 import { AgentStateAnnotation, AgentState } from "./state";
 import { ResearcherAgent } from "./registry/Researcher";
-import { FirestoreSaver } from "../lib/firestore";
+import { FirestoreSaver } from "./firestoreSaver";
 
 export const checkpointer = new FirestoreSaver();
 

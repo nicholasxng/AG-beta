@@ -4,7 +4,7 @@ import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import logger from "../lib/logger";
 import { adminDb } from "../api/lib/firestore-admin";
-import { FirestoreSaver } from "../lib/firestore";
+import { FirestoreSaver } from "./firestoreSaver";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
