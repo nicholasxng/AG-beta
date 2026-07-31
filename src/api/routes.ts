@@ -291,14 +291,16 @@ router.post("/chat", async (req, res) => {
     }, config);
 
     // Emit session_ended for extraction
-    const lastMsg = state.messages?.length ? state.messages[state.messages.length - 1] : null;
-    if (lastMsg && lastMsg.content) {
-      const textStr = lastMsg.content.toString();
-      sessionEventEmitter.emit('session_ended', {
-        userId: thread_id,
-        messageId: lastMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
-        text: textStr
-      });
+    const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
+    if (lastUserMsg && lastUserMsg.content) {
+      const textStr = lastUserMsg.content.toString();
+      if (!textStr.startsWith("(System Note:")) {
+        sessionEventEmitter.emit('session_ended', {
+          userId: thread_id,
+          messageId: lastUserMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
+          text: textStr
+        });
+      }
     }
 
     res.json({ success: true, ...state });
@@ -344,14 +346,16 @@ router.post("/chat/resume", async (req, res) => {
     const state = await SupervisorWorkflow.invoke(null, config);
 
     // Emit session_ended for extraction
-    const lastMsg = state.messages?.length ? state.messages[state.messages.length - 1] : null;
-    if (lastMsg && lastMsg.content) {
-      const textStr = lastMsg.content.toString();
-      sessionEventEmitter.emit('session_ended', {
-        userId: thread_id,
-        messageId: lastMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
-        text: textStr
-      });
+    const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
+    if (lastUserMsg && lastUserMsg.content) {
+      const textStr = lastUserMsg.content.toString();
+      if (!textStr.startsWith("(System Note:")) {
+        sessionEventEmitter.emit('session_ended', {
+          userId: thread_id,
+          messageId: lastUserMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
+          text: textStr
+        });
+      }
     }
 
     res.json({ resumed: true, ...state });
