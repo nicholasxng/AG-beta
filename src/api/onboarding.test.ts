@@ -55,7 +55,8 @@ vi.mock('./lib/firestore-admin.ts', () => ({
     verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-user' })
   },
   saveChatMessageAdmin: vi.fn().mockResolvedValue(undefined),
-  getChatHistoryAdmin: vi.fn().mockResolvedValue([])
+  getChatHistoryAdmin: vi.fn().mockResolvedValue([]),
+  queueMemoryEventAdmin: vi.fn().mockResolvedValue(undefined)
 }));
 
 const app = express();

@@ -21,3 +21,7 @@
 ## 2026-07-28 - Extract Firestore Database operations from AppShell
 **Learning:** `AppShell.tsx` was directly manipulating Firestore for `user_profiles` (`setDoc` and `deleteDoc`). This coupled the top-level layout component directly to database logic and Firebase SDK implementation details.
 **Action:** Extracting database operations (`saveUserProfile`, `deleteUserProfile`) into `src/lib/firestore.ts` abstracts the database provider away from the UI and improves code organization and testability. Always look to remove direct database mutations from React components.
+
+## 2026-07-31 - Extract Profile Sync Side-Effect in AppShell
+**Learning:** The implementation for extracting the profile sync side-effect into `useProfileSync` was present, but it was not actually being used inside `AppShell.tsx`, defeating the purpose of the refactor.
+**Action:** Always ensure that when extracting logic into a custom hook, the hook is actually instantiated and replaces the old logic within the component.
