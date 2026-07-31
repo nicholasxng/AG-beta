@@ -11,7 +11,7 @@ import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin } from "./lib/fire
 import { sessionEventEmitter } from "./events.ts";
 import crypto from "crypto";
 
-async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
+export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
   if (process.env.NODE_ENV === 'test') {
     return expectedThreadId || "thread-" + Date.now();
   }

@@ -23,7 +23,7 @@ export const AgentStateAnnotation = Annotation.Root({
     default: () => "",
   }),
   human_feedback: Annotation<{ action: "approve" | "reject" | "modify", payload?: string } | null>({
-    reducer: (x, y) => y ?? x,
+    reducer: (x, y) => y === null ? null : (y ?? x),
     default: () => null,
   }),
 });

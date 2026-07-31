@@ -10,6 +10,7 @@ import onboardingRoutes from "./onboarding.ts";
 import { runBackgroundJobs } from "./cron.ts";
 import { sessionEventEmitter } from "./events.ts";
 import { MemoryService } from "./memoryService.ts";
+import { verifyThreadOwnership } from "./onboarding.ts";
 
 const router = express.Router();
 
@@ -267,6 +268,7 @@ router.post("/chat", async (req, res) => {
   }
 
   try {
+    await verifyThreadOwnership(req, thread_id);
     const config = { configurable: { thread_id } };
     
     // Fetch long-term memory context
@@ -280,7 +282,8 @@ router.post("/chat", async (req, res) => {
     // Start or resume with the user's message
     const state = await SupervisorWorkflow.invoke({
       messages: [{ role: "user", content: message }],
-      user_context: memoryContext
+      user_context: memoryContext,
+      human_feedback: null
     }, config);
 
     // Emit session_ended for extraction
@@ -313,6 +316,7 @@ router.post("/chat/resume", async (req, res) => {
   }
 
   try {
+    await verifyThreadOwnership(req, thread_id);
     const config = { configurable: { thread_id } };
     
     // Inject the human's response into the graph's state using human_feedback

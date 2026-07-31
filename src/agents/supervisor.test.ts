@@ -46,8 +46,40 @@ describe('Supervisor Workflow', () => {
     const result = await SupervisorWorkflow.invoke(initialState, { configurable: { thread_id: 'test-thread-2' } });
 
     // Assuming the supervisor explicitly routes to a terminal node or errors out
-    // Depending on implementation, we might just assert it stops without calling Researcher
     // Let's assert it adds 'HumanReview' or ends
     expect(result.routing_history).not.toContain('Researcher');
+  });
+
+  it('should consume human_feedback and allow subsequent turns to run', async () => {
+    // 1. Initial run: hits a loop, routes to HumanReview
+    const thread_id = 'test-thread-resume';
+    const config = { configurable: { thread_id } };
+    const initialState = {
+      user_context: 'Test resume',
+      routing_history: ['A', 'B', 'C', 'D', 'E', 'F'],
+      agent_outputs: {}
+    };
+
+    // The graph runs and hits the HumanReview interrupt because routing_history > 5
+    await SupervisorWorkflow.invoke(initialState, config);
+
+    // 2. Resume with approval
+    await SupervisorWorkflow.updateState(config, {
+      human_feedback: { action: 'approve' }
+    }, 'HumanReview');
+
+    const resumedResult = await SupervisorWorkflow.invoke(null, config);
+    // It should have routed to __end__ because it was approved
+    expect(resumedResult.routing_history).toContain('SupervisorRoutingDecision:approve');
+
+    // 3. Next turn: send a new message. We MUST pass human_feedback: null to clear it
+    const nextTurnResult = await SupervisorWorkflow.invoke({
+      messages: [{ role: 'user', content: 'new request' }],
+      human_feedback: null
+    }, config);
+
+    // Should clear the feedback and route back to Researcher
+    expect(nextTurnResult.human_feedback).toBeNull();
+    expect(nextTurnResult.routing_history).toContain('Researcher');
   });
 });

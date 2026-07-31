@@ -12,6 +12,13 @@ const supervisorNode = (state: AgentState) => {
     };
   }
 
+  if (state.human_feedback) {
+    return {
+      routing_history: [`SupervisorRoutingDecision:${state.human_feedback.action}`],
+      human_feedback: null,
+    };
+  }
+
   return {
     routing_history: ["SupervisorRoutingDecision"],
   };
@@ -23,20 +30,17 @@ const shouldRoute = (state: AgentState) => {
     return "HumanReview";
   }
 
-  const lastMsg = state.messages?.[state.messages.length - 1];
-  if (lastMsg?.content?.toString().includes("critical email")) {
-    if (!state.human_feedback) {
-      return "HumanReview";
-    }
+  if (last === "SupervisorRoutingDecision:approve" || last === "SupervisorRoutingDecision:reject") {
+    return "__end__";
   }
   
-  if (state.human_feedback) {
-    if (state.human_feedback.action === "approve" || state.human_feedback.action === "reject") {
-      return "__end__";
-    }
-    if (state.human_feedback.action === "modify") {
-      return "Researcher";
-    }
+  if (last === "SupervisorRoutingDecision:modify") {
+    return "Researcher";
+  }
+
+  const lastMsg = state.messages?.[state.messages.length - 1];
+  if (lastMsg?.content?.toString().includes("critical email")) {
+    return "HumanReview";
   }
   
   if (state.agent_outputs?.Researcher && !state.user_context.includes('loop') && !lastMsg?.content?.toString().includes("infinite loop")) {
