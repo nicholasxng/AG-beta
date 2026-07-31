@@ -44,9 +44,10 @@ export async function createApp() {
 if (process.env.NODE_ENV !== "test" && process.env.VITEST !== "true") {
   const port = parseInt(process.env.PORT || '3000', 10);
   const host = process.env.HOST || "0.0.0.0";
+  const displayHost = host === "0.0.0.0" ? "localhost" : host;
   createApp().then(app => {
     app.listen(port, host, () => {
-      console.log(`[WebServer] Running on http://${host}:${port}`);
+      console.log(`[WebServer] Running on http://${displayHost}:${port}`);
     });
   });
 }
