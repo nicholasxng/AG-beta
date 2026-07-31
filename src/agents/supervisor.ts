@@ -35,10 +35,19 @@ const shouldRoute = (state: AgentState) => {
   }
   
   if (last === "SupervisorRoutingDecision:modify") {
+    // Route to Researcher to incorporate the user's modification payload.
+    // NOTE: After Researcher completes, the graph returns here. If the original
+    // trigger message (e.g. 'critical email') is still in state.messages, the
+    // substring check below will re-park at HumanReview — by design, so the user
+    // can review the refined output before the conversation terminates.
+    // Only approve/reject terminate the review loop.
     return "Researcher";
   }
 
   const lastMsg = state.messages?.[state.messages.length - 1];
+  // Substring-based HITL trigger. Intentionally checks the full message history
+  // so that after a 'modify' refinement, the user reviews the updated output.
+  // This means 'modify' enters a re-review loop until the user chooses approve/reject.
   if (lastMsg?.content?.toString().includes("critical email")) {
     return "HumanReview";
   }

@@ -156,4 +156,46 @@ describe('Supervisor Workflow', () => {
     expect(result.routing_history).toContain('Researcher');
     expect(result.agent_outputs?.Researcher).toBeDefined();
   });
+
+  it('modify resume: routes to Researcher first, then re-parks for re-review (documents intentional behavior)', async () => {
+    const config = { configurable: { thread_id: 'test-thread-modify-resume' } };
+
+    // 1. Send a message that triggers the HITL substring check
+    // The graph parks at HumanReview before running it (interruptBefore)
+    await SupervisorWorkflow.invoke({
+      messages: [{ role: 'user', content: 'critical email: please draft a reply' }],
+      routing_history: ['__RESET__'],
+      agent_outputs: { __RESET__: true },
+    }, config);
+
+    // 2. Resume with 'modify' — user wants a refinement
+    await SupervisorWorkflow.updateState(config, {
+      human_feedback: { action: 'modify', payload: 'make it more formal' }
+    }, 'HumanReview');
+
+    // The graph should: consume modify → route to Researcher (NOT re-park immediately)
+    // After Researcher completes, Supervisor sees 'critical email' still in messages → re-parks
+    // So the result is interrupted again (throws or returns without reaching __end__)
+    // We assert Researcher DID run (modify routed correctly before the re-park)
+    let modifyResult: any;
+    try {
+      modifyResult = await SupervisorWorkflow.invoke(null, config);
+    } catch {
+      // Graph may throw on interrupt depending on LangGraph version — acceptable
+      modifyResult = await SupervisorWorkflow.getState(config);
+    }
+
+    // Key assertion: 'modify' routed to Researcher FIRST (not an immediate re-park)
+    const history = modifyResult?.values?.routing_history ?? modifyResult?.routing_history ?? [];
+    expect(history).toContain('SupervisorRoutingDecision:modify');
+    expect(history).toContain('Researcher');
+
+    // 3. Now approve — this terminates the loop regardless of message content
+    await SupervisorWorkflow.updateState(config, {
+      human_feedback: { action: 'approve' }
+    }, 'HumanReview');
+
+    const finalResult = await SupervisorWorkflow.invoke(null, config);
+    expect(finalResult.routing_history).toContain('SupervisorRoutingDecision:approve');
+  });
 });
