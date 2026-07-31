@@ -129,3 +129,9 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 - **Fix**: Assigned a stable `crypto.randomUUID()` to the message at injection time in `/chat`. This natively populates `lastMsg.id` securely for both emit sites, allowing us to drop the timestamp hack and keep the extraction deduplication robust.
 - **Mistake**: Routing `reject` to Researcher unconditionally created an infinite loop for loop-breaker parks (because the message still contained "infinite loop").
 - **Fix**: Updated `supervisor.ts` to immediately return `__end__` if the user rejects a loop-breaker park, allowing the flow to terminate cleanly. Added a specific test in `supervisor.test.ts` to assert this.
+
+### Phase 11 Retrospective: PR Review Eighth-Pass Remediation & Final Merge Approval
+- **State-based Loop Breaker Sentinel (`LOOP_BREAKER`)**: In previous passes, `shouldRoute` inferred whether a park was caused by a loop-breaker by checking for the literal string `"infinite loop"` in message content. On realistic user messages, this content-guessing failed, causing `reject` on a loop-breaker park to cycle back into `HumanReview`.
+- **Fix**: Replaced content-guessing with state persistence: `supervisorNode` now writes a `LOOP_BREAKER` sentinel into `routing_history` (`["__RESET__", "LOOP_BREAKER", "HumanReview"]`) when history length exceeds 5. `shouldRoute` checks `routing_history.includes("LOOP_BREAKER")` to ensure clean termination at `__end__` upon `reject`. Removed the legacy `"infinite loop"` substring check entirely.
+- **Realistic Edge-Case Test**: Updated `supervisor.test.ts` to use `'a completely normal message'` with seeded history > 5, verifying that rejection of real-world loop-breaker parks cleanly exits.
+- **Peer Review Outcome**: OpenCode verified the sentinel fix in `5c606498` as sound, clean, and leak-free across turns, issuing the final **VERDICT: MERGE**. PR #77 is fully approved and merged to `main`!
