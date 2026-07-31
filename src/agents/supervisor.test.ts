@@ -161,27 +161,26 @@ describe('Supervisor Workflow', () => {
     const config = { configurable: { thread_id: 'test-thread-modify-resume' } };
 
     // 1. Send a message that triggers the HITL substring check
-    // The graph parks at HumanReview before running it (interruptBefore)
     await SupervisorWorkflow.invoke({
       messages: [{ role: 'user', content: 'critical email: please draft a reply' }],
       routing_history: ['__RESET__'],
       agent_outputs: { __RESET__: true },
     }, config);
 
-    // 2. Resume with 'modify' — user wants a refinement
+    // 2. Resume with 'modify' — mirror what /chat/resume does:
+    //    prepend payload into user_context so Researcher actually receives it
+    const payload = 'make it more formal';
+    const currentState = await SupervisorWorkflow.getState(config);
+    const existing = currentState.values?.user_context ?? '';
     await SupervisorWorkflow.updateState(config, {
-      human_feedback: { action: 'modify', payload: 'make it more formal' }
+      human_feedback: { action: 'modify', payload },
+      user_context: `[Modification request: ${payload}]\n${existing}`,
     }, 'HumanReview');
 
-    // The graph should: consume modify → route to Researcher (NOT re-park immediately)
-    // After Researcher completes, Supervisor sees 'critical email' still in messages → re-parks
-    // So the result is interrupted again (throws or returns without reaching __end__)
-    // We assert Researcher DID run (modify routed correctly before the re-park)
     let modifyResult: any;
     try {
       modifyResult = await SupervisorWorkflow.invoke(null, config);
     } catch {
-      // Graph may throw on interrupt depending on LangGraph version — acceptable
       modifyResult = await SupervisorWorkflow.getState(config);
     }
 
@@ -190,7 +189,11 @@ describe('Supervisor Workflow', () => {
     expect(history).toContain('SupervisorRoutingDecision:modify');
     expect(history).toContain('Researcher');
 
-    // 3. Now approve — this terminates the loop regardless of message content
+    // Payload reached user_context — Researcher had access to the refinement instruction
+    const ctx = modifyResult?.values?.user_context ?? modifyResult?.user_context ?? '';
+    expect(ctx).toContain('[Modification request: make it more formal]');
+
+    // 3. Approve terminates the loop
     await SupervisorWorkflow.updateState(config, {
       human_feedback: { action: 'approve' }
     }, 'HumanReview');

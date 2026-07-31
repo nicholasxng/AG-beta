@@ -5,6 +5,7 @@ import routes from './routes.ts';
 import { readGoogleDoc, createGoogleDoc } from '../lib/docs.ts';
 import { readJobOpportunities } from '../lib/sheets.ts';
 import { WorkflowService } from './WorkflowService.ts';
+import * as supervisorMod from '../agents/supervisor.ts';
 
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
@@ -25,6 +26,7 @@ vi.mock('../lib/sheets.ts');
 vi.mock('./WorkflowService.ts');
 vi.mock('../agents/supervisor.ts', () => ({
   SupervisorWorkflow: {
+    getState: vi.fn().mockResolvedValue({ values: { user_context: '' } }),
     updateState: vi.fn().mockResolvedValue(undefined),
     invoke: vi.fn().mockResolvedValue({ values: { resumed: true } })
   }
@@ -49,6 +51,10 @@ app.use('/api', routes);
 describe('Express API Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Re-initialize mocks that need default return values after clearAllMocks resets them
+    supervisorMod.SupervisorWorkflow.getState.mockResolvedValue({ values: { user_context: '' } });
+    supervisorMod.SupervisorWorkflow.invoke.mockResolvedValue({ values: { resumed: true } });
+    supervisorMod.SupervisorWorkflow.updateState.mockResolvedValue(undefined);
   });
 
   describe('GET /api/health', () => {
@@ -275,12 +281,6 @@ describe('Express API Routes', () => {
   });
 
   describe('POST /api/chat/resume', () => {
-    let supervisorMod: any;
-    
-    beforeEach(async () => {
-      supervisorMod = await import('../agents/supervisor.ts');
-      vi.clearAllMocks();
-    });
 
     it('should inject approve payload and resume graph as HumanReview', async () => {
       const res = await request(app).post('/api/chat/resume').send({
@@ -311,9 +311,13 @@ describe('Express API Routes', () => {
       
       expect(res.status).toBe(200);
       expect(res.body.resumed).toBe(true);
+      // For modify, updateState should receive user_context prepended with the payload
       expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
         { configurable: { thread_id: 't456' } },
-        { human_feedback: { action: 'modify', payload: 'change something' } },
+        expect.objectContaining({
+          human_feedback: { action: 'modify', payload: 'change something' },
+          user_context: expect.stringContaining('[Modification request: change something]'),
+        }),
         'HumanReview'
       );
     });

@@ -323,10 +323,19 @@ router.post("/chat/resume", async (req, res) => {
     await verifyThreadOwnership(req, thread_id);
     const config = { configurable: { thread_id } };
     
-    // Inject the human's response into the graph's state using human_feedback
+    // Inject the human's response into the graph's state.
+    // For 'modify', prepend the refinement instruction into user_context so
+    // Researcher actually receives it — human_feedback is cleared before Researcher runs.
+    const stateUpdate: Record<string, any> = { human_feedback: { action, payload } };
+    if (action === "modify" && payload) {
+      const currentState = await SupervisorWorkflow.getState(config);
+      const existing = currentState.values?.user_context ?? "";
+      stateUpdate.user_context = `[Modification request: ${payload}]\n${existing}`;
+    }
+
     await SupervisorWorkflow.updateState(
       config,
-      { human_feedback: { action, payload } },
+      stateUpdate,
       "HumanReview"
     );
 

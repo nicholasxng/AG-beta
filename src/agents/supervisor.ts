@@ -35,7 +35,9 @@ const shouldRoute = (state: AgentState) => {
   }
   
   if (last === "SupervisorRoutingDecision:modify") {
-    // Route to Researcher to incorporate the user's modification payload.
+    // Route to Researcher to incorporate the user's modification request.
+    // The payload was prepended to user_context by /chat/resume before this
+    // node ran, so Researcher receives it as part of its context.
     // NOTE: After Researcher completes, the graph returns here. If the original
     // trigger message (e.g. 'critical email') is still in state.messages, the
     // substring check below will re-park at HumanReview — by design, so the user
