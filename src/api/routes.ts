@@ -9,6 +9,7 @@ import { withSSE } from "../lib/sse.ts";
 import onboardingRoutes from "./onboarding.ts";
 import { runBackgroundJobs } from "./cron.ts";
 import { sessionEventEmitter } from "./events.ts";
+import { MemoryService } from "./memoryService.ts";
 
 const router = express.Router();
 
@@ -268,9 +269,18 @@ router.post("/chat", async (req, res) => {
   try {
     const config = { configurable: { thread_id } };
     
+    // Fetch long-term memory context
+    let memoryContext = "";
+    try {
+      memoryContext = await MemoryService.search(thread_id, message);
+    } catch (err: any) {
+      console.warn("[Supervisor] Failed to fetch memory context", err.message);
+    }
+    
     // Start or resume with the user's message
     const state = await SupervisorWorkflow.invoke({
-      messages: [{ role: "user", content: message }]
+      messages: [{ role: "user", content: message }],
+      user_context: memoryContext
     }, config);
 
     // Emit session_ended for extraction

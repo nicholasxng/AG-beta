@@ -67,6 +67,14 @@
   - Ensure payload includes `userId`, `messageId`, and `text`.
   - **Acceptance Criteria**: Sending a chat message triggers `MemoryService.add()` in real-time. 100% Vitest test coverage.
 
+### Phase 6: Post-Review Remediation (PR #77)
+- [x] **AGY-131: Fix Mem0 Read-Path Context Hydration** (Fix missing `MemoryService.search` in chat route/supervisor).
+- [x] **AGY-132: Fix Onboarding Orphaned Read-Path** (Replace deprecated Firestore memory read in `onboardingWorkflow.ts` with Mem0).
+- [x] **AGY-133: Fix Deployment Host Binding** (Change `127.0.0.1` to `0.0.0.0` in `server.ts`).
+- [x] **AGY-134: Fix LangGraph Loop Breaker** (Prevent permanent parking by correcting the `routing_history` reducer and termination logic).
+- [x] **AGY-135: Prevent System Note Extraction** (Filter out system-generated messages before Mem0 ingestion).
+- [x] **AGY-136: Fix Idempotency Guard Hash** (Use deterministic content hashes for `messageId` instead of `Date.now()`).
+
 ## Phase Retrospective
 
 As mandated by Constitution Rule IX, the phase engineer MUST complete this section and push these notes to the relevant Jira tickets via Atlassian integration upon phase completion.
@@ -86,4 +94,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
   3. An OCC double-processing vulnerability where locks were not re-verified inside the final memory graph merge transaction, meaning timed-out locks could be stolen resulting in duplicated LLM events.
   These were remediated by moving the checkpointer to Firestore and utilizing atomic `runTransaction` blocks for both lock acquisition and OCC checks.
 - **Mem0 SaaS Transition & Legacy Code Cleanup (AGY-129 / AGY-130)**: Replaced custom AGY-97 event-sourcing memory graph pipeline with direct Mem0 SaaS integration (`MemoryService.add` and `MemoryService.search`). Excised orphaned `queueMemoryEventAdmin` helper and wired real-time `session_ended` event dispatching directly to user chat turns.
+- **PR #77 OpenCodes Review Misses**: The PR was pushed with 6 significant issues (3 High, 3 Medium severity) caught by OpenCodes. 
+  - *Why it was missed*: I relied too heavily on the unit tests (which used mock data that masked the orphaned read paths) and tunnel-visioned on the complex write-path logic (Mem0 extraction & OCC) while completely forgetting to wire the read-path back into the Supervisor. I also prioritized fixing a local Playwright sandbox EPERM error by binding to `127.0.0.1`, which caused tunnel vision that ignored the production Docker deployment implications. 
+  - *Lesson*: Do not let 100% Vitest coverage create a false sense of security regarding system-wide integration boundaries. Verify end-to-end data flows manually before requesting peer review.
 

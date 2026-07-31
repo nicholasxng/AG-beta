@@ -5,6 +5,7 @@ import { z } from "zod";
 import logger from "../lib/logger";
 import { adminDb } from "../api/lib/firestore-admin";
 import { FirestoreSaver } from "./firestoreSaver";
+import { MemoryService } from "../api/memoryService";
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
@@ -328,29 +329,15 @@ Only output fields where you found NEW, explicit information in the user's lates
     ].join("\n");
 
     let memoryContext = "";
-    if (uid) {
+    if (uid && userMessages.length > 0) {
       try {
-        const memoryDoc = await adminDb.doc(`user_profiles/${uid}/memory/graph`).get();
-        if (memoryDoc.exists) {
-          const memoryData = memoryDoc.data();
-          if (memoryData) {
-            const entities = memoryData.entities || [];
-            const concepts = memoryData.concepts || [];
-            const allEntries = [...entities, ...concepts].sort((a, b) => {
-              const priorityScore = { high: 3, medium: 2, low: 1 };
-              return (priorityScore[b.priority as keyof typeof priorityScore] || 0) - (priorityScore[a.priority as keyof typeof priorityScore] || 0);
-            });
-            
-            if (allEntries.length > 0) {
-              memoryContext = "\n\nImportant Context from Long-Term Memory (Past Sessions):\n";
-              allEntries.forEach((entry: any) => {
-                memoryContext += `- ${entry.label}: ${entry.value}\n`;
-              });
-            }
-          }
+        const lastUserMessage = userMessages[userMessages.length - 1].content?.toString() || "career profile";
+        const mem0Context = await MemoryService.search(uid, lastUserMessage);
+        if (mem0Context) {
+           memoryContext = `\n\nImportant Context from Long-Term Memory (Past Sessions):\n${mem0Context}\n`;
         }
       } catch (e: any) {
-        logger.warn("Failed to fetch memory graph for prompt hydration", { error: e.message });
+        logger.warn("Failed to fetch memory context for prompt hydration", { error: e.message });
       }
     }
 

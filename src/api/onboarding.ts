@@ -9,6 +9,7 @@ import { withSSE } from "../lib/sse.ts";
 import { callLLM } from "../lib/llm.ts";
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin } from "./lib/firestore-admin.ts";
 import { sessionEventEmitter } from "./events.ts";
+import crypto from "crypto";
 
 async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
   if (process.env.NODE_ENV === 'test') {
@@ -183,11 +184,14 @@ router.post("/upload", express.json(), async (req, res) => {
 
     const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg?.content) {
-      sessionEventEmitter.emit('session_ended', {
-        userId: threadId,
-        messageId: lastUserMsg.id || `msg-${Date.now()}`,
-        text: lastUserMsg.content.toString()
-      });
+      const text = lastUserMsg.content.toString();
+      if (!text.startsWith("(System Note:")) {
+        sessionEventEmitter.emit('session_ended', {
+          userId: threadId,
+          messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
+          text
+        });
+      }
     }
 
     res.json({ thread_id: threadId, profile: result.profile });
@@ -230,11 +234,14 @@ router.post("/init", express.json(), async (req, res) => {
     
     const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg?.content) {
-      sessionEventEmitter.emit('session_ended', {
-        userId: threadId,
-        messageId: lastUserMsg.id || `msg-${Date.now()}`,
-        text: lastUserMsg.content.toString()
-      });
+      const text = lastUserMsg.content.toString();
+      if (!text.startsWith("(System Note:")) {
+        sessionEventEmitter.emit('session_ended', {
+          userId: threadId,
+          messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
+          text
+        });
+      }
     }
 
     res.json({ thread_id: threadId, profile: result.profile });
@@ -378,11 +385,14 @@ router.get("/stream/:threadId", async (req, res) => {
     
     const lastUserMsg = messages.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg?.content) {
-      sessionEventEmitter.emit('session_ended', {
-        userId: threadId,
-        messageId: lastUserMsg.id || `msg-${Date.now()}`,
-        text: lastUserMsg.content.toString()
-      });
+      const text = lastUserMsg.content.toString();
+      if (!text.startsWith("(System Note:")) {
+        sessionEventEmitter.emit('session_ended', {
+          userId: threadId,
+          messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
+          text
+        });
+      }
     }
 
     return { 
@@ -423,12 +433,14 @@ router.post("/message/:threadId", async (req, res) => {
     await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
     
     // AGY-130: Emit session_ended event for real-time Mem0 extraction
-    const messageId = `msg-${Date.now()}`;
-    sessionEventEmitter.emit('session_ended', {
-      userId: threadId,
-      messageId,
-      text: message
-    });
+    const messageId = crypto.createHash('md5').update(message).digest('hex');
+    if (!message.startsWith("(System Note:")) {
+      sessionEventEmitter.emit('session_ended', {
+        userId: threadId,
+        messageId,
+        text: message
+      });
+    }
 
     res.json({ success: true, threadId });
   } catch (error: any) {

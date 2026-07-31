@@ -27,12 +27,21 @@ import {
   performSmartMerge,
   type UserProfile,
 } from "./onboardingWorkflow";
+import { HumanMessage } from "@langchain/core/messages";
 
 // ---------------------------------------------------------------------------
 // Mock LLM to isolate node logic from real Gemini API
 // ---------------------------------------------------------------------------
 
 import { mockAdminDb } from "../api/lib/firestore-mock";
+import { MemoryService } from "../api/memoryService";
+
+vi.mock("../api/memoryService", () => ({
+  MemoryService: {
+    search: vi.fn(),
+    add: vi.fn(),
+  }
+}));
 
 const { mockStructuredInvoke, globalMockInvoke } = vi.hoisted(() => ({
   mockStructuredInvoke: vi.fn(),
@@ -322,9 +331,7 @@ describe("meetAndGreet node [AGY-63 TDD — WILL FAIL until AGY-14]", () => {
   });
 
   it("AGY-103: reads Memory Graph from Firestore and hydrates system prompt", async () => {
-    await mockAdminDb.collection("user_profiles").doc("test-user-123").collection("memory").doc("graph").set({
-      entities: [{ label: "Target Title", value: "Staff Engineer", priority: "high", category: "Goal", confidence: 1.0, source: "user" }]
-    });
+    vi.mocked(MemoryService.search).mockResolvedValueOnce("- Target Title: Staff Engineer\n");
 
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: "test-user-123" } };
@@ -332,6 +339,7 @@ describe("meetAndGreet node [AGY-63 TDD — WILL FAIL until AGY-14]", () => {
     // Initial state to bypass ingestResume
     await workflow.invoke({
       resumeText: "Some resume",
+      messages: [new HumanMessage("Hi")],
       profile: {
         name: "Test User",
         experience: "Some exp",

@@ -6,7 +6,12 @@ export const AgentStateAnnotation = Annotation.Root({
     default: () => [],
   }),
   routing_history: Annotation<string[]>({
-    reducer: (x, y) => x.concat(y),
+    reducer: (x, y) => {
+      if (y.includes("__RESET__")) {
+        return y.filter(item => item !== "__RESET__");
+      }
+      return x.concat(y);
+    },
     default: () => [],
   }),
   agent_outputs: Annotation<Record<string, any>>({

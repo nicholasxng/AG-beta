@@ -8,7 +8,7 @@ export const checkpointer = new FirestoreSaver();
 const supervisorNode = (state: AgentState) => {
   if (state.routing_history.length > 5) {
     return {
-      routing_history: ["HumanReview"],
+      routing_history: ["__RESET__", "HumanReview"],
     };
   }
 
