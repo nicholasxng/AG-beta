@@ -16,7 +16,7 @@ interface ChatInterfaceProps {
 }
 
 // ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
-const ChatMessageItem = React.memo(({ msg, isStreaming, isLast }: { msg: Message, isStreaming: boolean, isLast: boolean }) => (
+const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLoading: boolean }) => (
   <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
     {msg.sender === 'coach' && (
       <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
@@ -28,21 +28,20 @@ const ChatMessageItem = React.memo(({ msg, isStreaming, isLast }: { msg: Message
         <p>{msg.text}</p>
       ) : (
         <div className="whitespace-pre-wrap text-gray-800">
-          {msg.text || (isStreaming && isLast ? <LoadingAnimation size="sm" /> : "")}
+          {msg.text || (showLoading ? <LoadingAnimation size="sm" /> : "")}
         </div>
       )}
     </div>
   </div>
 ), (prevProps, nextProps) => {
   // Only re-render if the text changed (for streaming updates)
-  // or if its streaming status changed (for the last message loading state)
+  // or if its loading status changed (for the last message loading state)
   // Check sender to ensure it's not a completely different message
   return (
     prevProps.msg.id === nextProps.msg.id &&
     prevProps.msg.text === nextProps.msg.text &&
     prevProps.msg.sender === nextProps.msg.sender &&
-    prevProps.isStreaming === nextProps.isStreaming &&
-    prevProps.isLast === nextProps.isLast
+    prevProps.showLoading === nextProps.showLoading
   );
 });
 
@@ -91,8 +90,7 @@ export const ChatInterface = React.memo(function ChatInterface({
             <ChatMessageItem
               key={msg.id || index}
               msg={msg}
-              isStreaming={isStreaming}
-              isLast={index === messages.length - 1}
+              showLoading={isStreaming && index === messages.length - 1}
             />
           ))}
           
