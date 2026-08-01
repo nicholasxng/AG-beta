@@ -1,4 +1,4 @@
-import { Annotation } from "@langchain/langgraph";
+import { Annotation } from '@langchain/langgraph';
 
 export const AgentStateAnnotation = Annotation.Root({
   messages: Annotation<any[]>({
@@ -7,8 +7,8 @@ export const AgentStateAnnotation = Annotation.Root({
   }),
   routing_history: Annotation<string[]>({
     reducer: (x, y) => {
-      if (y.includes("__RESET__")) {
-        return y.filter(item => item !== "__RESET__");
+      if (y.includes('__RESET__')) {
+        return y.filter((item) => item !== '__RESET__');
       }
       return x.concat(y);
     },
@@ -27,10 +27,10 @@ export const AgentStateAnnotation = Annotation.Root({
   }),
   user_context: Annotation<string>({
     reducer: (x, y) => y ?? x,
-    default: () => "",
+    default: () => '',
   }),
-  human_feedback: Annotation<{ action: "approve" | "reject" | "modify", payload?: string } | null>({
-    reducer: (x, y) => y === null ? null : (y ?? x),
+  human_feedback: Annotation<{ action: 'approve' | 'reject' | 'modify'; payload?: string } | null>({
+    reducer: (x, y) => (y === null ? null : (y ?? x)),
     default: () => null,
   }),
 });

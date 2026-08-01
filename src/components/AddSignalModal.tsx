@@ -16,9 +16,7 @@ export function AddSignalModal({ isOpen, onClose, onAdd, category, fitLevel }: A
   if (!isOpen) return null;
 
   const displayCategory = category.charAt(0).toUpperCase() + category.slice(1);
-  const displayFitLevel = fitLevel === 'not_a_fit' 
-    ? 'Not a Fit' 
-    : fitLevel.charAt(0).toUpperCase() + fitLevel.slice(1);
+  const displayFitLevel = fitLevel === 'not_a_fit' ? 'Not a Fit' : fitLevel.charAt(0).toUpperCase() + fitLevel.slice(1);
 
   // Context-aware examples
   const getExample = () => {
@@ -56,7 +54,7 @@ export function AddSignalModal({ isOpen, onClose, onAdd, category, fitLevel }: A
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs font-['Epilogue',sans-serif]">
       <div className="bg-white border border-gray-200 rounded-xl w-full max-w-md p-6 shadow-xl relative">
-        <button 
+        <button
           aria-label="Close modal"
           onClick={onClose}
           className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
@@ -82,9 +80,7 @@ export function AddSignalModal({ isOpen, onClose, onAdd, category, fitLevel }: A
               required
               autoFocus
             />
-            <p className="text-[11px] text-gray-400 mt-1 italic">
-              {getExample()}
-            </p>
+            <p className="text-[11px] text-gray-400 mt-1 italic">{getExample()}</p>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">

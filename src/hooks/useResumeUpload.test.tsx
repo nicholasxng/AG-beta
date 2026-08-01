@@ -40,7 +40,7 @@ describe('useResumeUpload hook', () => {
     vi.mocked(uploadResumeToStorage).mockResolvedValue('gs://bucket/resume.pdf');
     vi.mocked(replaceResumeApi).mockResolvedValue({
       profile: { name: 'John Doe' },
-      messages: [{ text: 'Resume updated' }]
+      messages: [{ text: 'Resume updated' }],
     });
 
     const { result } = renderHook(() => useResumeUpload(defaultProps));
@@ -85,7 +85,9 @@ describe('useResumeUpload hook', () => {
       await result.current.handleFileChange(event);
     });
 
-    expect(mockSetError).toHaveBeenCalledWith('Failed to upload resume: File is too large. Please select a file under 5MB.');
+    expect(mockSetError).toHaveBeenCalledWith(
+      'Failed to upload resume: File is too large. Please select a file under 5MB.',
+    );
     expect(uploadResumeToStorage).not.toHaveBeenCalled();
   });
 

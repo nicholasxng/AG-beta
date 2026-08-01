@@ -35,7 +35,7 @@ describe('ProgressStore', () => {
 
   it('auto-increments progress when isProcessing is true', () => {
     progressStore.setState({ isProcessing: true, estimatedTime: '~10s' });
-    
+
     vi.advanceTimersByTime(1000);
     expect(progressStore.getState().progress).toBeGreaterThan(0);
     expect(progressStore.getState().estimatedTime).toBe('~9s');
@@ -56,9 +56,9 @@ describe('ProgressStore', () => {
 
   it('caps progress at 90% during auto-increment', () => {
     progressStore.setState({ isProcessing: true, progress: 89 });
-    
+
     vi.advanceTimersByTime(2000); // multiple intervals
-    
+
     expect(progressStore.getState().progress).toBeLessThanOrEqual(90);
   });
 });

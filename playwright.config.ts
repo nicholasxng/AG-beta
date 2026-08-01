@@ -25,7 +25,7 @@ export default defineConfig({
     timeout: 120 * 1000,
     env: {
       NODE_ENV: 'development',
-      E2E_MOCK_FIRESTORE: 'true'
+      E2E_MOCK_FIRESTORE: 'true',
     },
   },
 });

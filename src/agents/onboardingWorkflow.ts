@@ -1,21 +1,23 @@
-import { Annotation, StateGraph } from "@langchain/langgraph";
-import { BaseMessage, HumanMessage, AIMessage } from "@langchain/core/messages";
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { z } from "zod";
-import logger from "../lib/logger";
-import { adminDb } from "../api/lib/firestore-admin";
-import { FirestoreSaver } from "./firestoreSaver";
-import { MemoryService } from "../api/memoryService";
+import { Annotation, StateGraph } from '@langchain/langgraph';
+import { BaseMessage, HumanMessage, AIMessage } from '@langchain/core/messages';
+import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
+import { z } from 'zod';
+import logger from '../lib/logger';
+import { adminDb } from '../api/lib/firestore-admin';
+import { FirestoreSaver } from './firestoreSaver';
+import { MemoryService } from '../api/memoryService';
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
-  get primary() { 
-    if (!process.env.GEMINI_PRIMARY_MODEL) throw new Error("Missing required environment variable: GEMINI_PRIMARY_MODEL");
-    return process.env.GEMINI_PRIMARY_MODEL; 
+  get primary() {
+    if (!process.env.GEMINI_PRIMARY_MODEL)
+      throw new Error('Missing required environment variable: GEMINI_PRIMARY_MODEL');
+    return process.env.GEMINI_PRIMARY_MODEL;
   },
-  get fallback() { 
-    if (!process.env.GEMINI_FALLBACK_MODEL) throw new Error("Missing required environment variable: GEMINI_FALLBACK_MODEL");
-    return process.env.GEMINI_FALLBACK_MODEL; 
+  get fallback() {
+    if (!process.env.GEMINI_FALLBACK_MODEL)
+      throw new Error('Missing required environment variable: GEMINI_FALLBACK_MODEL');
+    return process.env.GEMINI_FALLBACK_MODEL;
   },
 };
 
@@ -27,18 +29,18 @@ export interface UserProfile {
   intangibles?: string;
   motivations?: string;
   nextRole?: string;
-  status: "PENDING" | "VERIFYING" | "COMPLETE";
+  status: 'PENDING' | 'VERIFYING' | 'COMPLETE';
 }
 
 // AGY-30: Explicit empty profile sentinel for fallback cases (FR-003.1)
 export const EMPTY_PROFILE: UserProfile = {
-  name: "",
-  experience: "",
+  name: '',
+  experience: '',
   skills: [],
-  intangibles: "",
-  motivations: "",
-  nextRole: "",
-  status: "PENDING",
+  intangibles: '',
+  motivations: '',
+  nextRole: '',
+  status: 'PENDING',
 };
 
 export const OnboardingStateAnnotation = Annotation.Root({
@@ -49,11 +51,11 @@ export const OnboardingStateAnnotation = Annotation.Root({
   profile: Annotation<UserProfile>({
     // AGY-30: Reducer guards against undefined y — ensures partial merges are safe
     reducer: (x, y) => ({ ...x, ...(y ?? {}) }),
-    default: () => ({ status: "PENDING" }),
+    default: () => ({ status: 'PENDING' }),
   }),
   resumeText: Annotation<string>({
     reducer: (x, y) => y ?? x,
-    default: () => "",
+    default: () => '',
   }),
   // AGY-14: Signals that the meet & greet interview is complete.
   // Set to true by meetAndGreet when all 5 profile dimensions are populated
@@ -66,34 +68,12 @@ export const OnboardingStateAnnotation = Annotation.Root({
 
 // AGY-30: Zod schema for validating Gemini structured output shape
 const profileSchema = z.object({
-  name: z
-    .string()
-    .default("")
-    .describe("Extracted candidate name from the resume."),
-  experience: z
-    .string()
-    .default("")
-    .describe(
-      "Extracted professional history. Summarize key roles and achievements."
-    ),
-  skills: z
-    .array(z.string())
-    .default([])
-    .describe("List of hard and soft skills extracted from the resume."),
-  intangibles: z
-    .string()
-    .default("")
-    .describe(
-      "Behavioral/working style characteristics inferred from the resume."
-    ),
-  motivations: z
-    .string()
-    .default("")
-    .describe("Driving factors or potential career motivations."),
-  nextRole: z
-    .string()
-    .default("")
-    .describe("Desired future position based on career trajectory."),
+  name: z.string().default('').describe('Extracted candidate name from the resume.'),
+  experience: z.string().default('').describe('Extracted professional history. Summarize key roles and achievements.'),
+  skills: z.array(z.string()).default([]).describe('List of hard and soft skills extracted from the resume.'),
+  intangibles: z.string().default('').describe('Behavioral/working style characteristics inferred from the resume.'),
+  motivations: z.string().default('').describe('Driving factors or potential career motivations.'),
+  nextRole: z.string().default('').describe('Desired future position based on career trajectory.'),
 });
 
 /**
@@ -122,18 +102,14 @@ export function isProfileComplete(profile: UserProfile): boolean {
  * Returns true if the last AI message in history is identical to newContent.
  * Both values are trimmed before comparison.
  */
-export function detectRepetition(
-  messages: BaseMessage[],
-  newContent: string
-): boolean {
+export function detectRepetition(messages: BaseMessage[], newContent: string): boolean {
   const aiMessages = messages.filter(
     // Handle both proper LangChain AIMessage objects and plain {role:"assistant"} objects
-    (m: any) => m._getType?.() === "ai" || m.role === "assistant"
+    (m: any) => m._getType?.() === 'ai' || m.role === 'assistant',
   );
   if (aiMessages.length === 0) return false;
-  const lastContent =
-    (aiMessages[aiMessages.length - 1] as any)?.content?.toString().trim() ?? "";
-  return lastContent !== "" && lastContent === newContent.trim();
+  const lastContent = (aiMessages[aiMessages.length - 1] as any)?.content?.toString().trim() ?? '';
+  return lastContent !== '' && lastContent === newContent.trim();
 }
 
 // Use a module-level checkpointer so thread state persists across API requests
@@ -144,36 +120,26 @@ export function createOnboardingWorkflow() {
     model: MODEL_CONFIG.primary,
     temperature: 0,
     maxRetries: 0,
-    apiKey:
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      "dummy-key",
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
   });
 
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
     maxRetries: 1,
-    apiKey:
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      "dummy-key",
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
   });
 
   const llm = primaryLlm.withFallbacks({ fallbacks: [fallbackLlm] });
 
-  const ingestResumeNode = async (
-    state: typeof OnboardingStateAnnotation.State
-  ) => {
+  const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State) => {
     // AGY-30: Guard: empty resumeText → return PENDING empty profile (FR-003.1)
     if (!state.resumeText || state.resumeText.trim().length === 0) {
-      logger.warn(
-        "ingestResumeNode: empty resumeText — returning PENDING profile for manual entry fallback"
-      );
+      logger.warn('ingestResumeNode: empty resumeText — returning PENDING profile for manual entry fallback');
       return { profile: EMPTY_PROFILE };
     }
 
-    logger.info("ingestResumeNode started", {
+    logger.info('ingestResumeNode started', {
       resumeLength: state.resumeText.length,
     });
 
@@ -190,54 +156,54 @@ Resume Text:
 ${state.resumeText}
 `;
 
-    logger.debug("ingestResumeNode invoking LLM", {
+    logger.debug('ingestResumeNode invoking LLM', {
       promptLength: prompt.length,
     });
 
     try {
       let safeExtracted;
-      if (state.resumeText.includes("mock resume text for E2E testing")) {
+      if (state.resumeText.includes('mock resume text for E2E testing')) {
         safeExtracted = {
-          name: "Jack Test",
-          experience: "Senior Software Engineer with 10 years of experience.",
-          skills: ["React", "TypeScript", "Node.js"],
-          intangibles: "",
-          motivations: "",
-          nextRole: ""
+          name: 'Jack Test',
+          experience: 'Senior Software Engineer with 10 years of experience.',
+          skills: ['React', 'TypeScript', 'Node.js'],
+          intangibles: '',
+          motivations: '',
+          nextRole: '',
         };
       } else {
         const rawExtracted = await structuredLlm.invoke(prompt);
 
         // AGY-30: Validate and normalize Gemini response — guard against nullish fields
         safeExtracted = profileSchema.parse({
-          name: rawExtracted?.name ?? "",
-          experience: rawExtracted?.experience ?? "",
+          name: rawExtracted?.name ?? '',
+          experience: rawExtracted?.experience ?? '',
           skills: Array.isArray(rawExtracted?.skills) ? rawExtracted.skills : [],
-          intangibles: rawExtracted?.intangibles ?? "",
-          motivations: rawExtracted?.motivations ?? "",
-          nextRole: rawExtracted?.nextRole ?? "",
+          intangibles: rawExtracted?.intangibles ?? '',
+          motivations: rawExtracted?.motivations ?? '',
+          nextRole: rawExtracted?.nextRole ?? '',
         });
       }
 
-      logger.info("ingestResumeNode completed successfully", {
+      logger.info('ingestResumeNode completed successfully', {
         extractedProfileKeys: Object.keys(safeExtracted),
         skillsCount: safeExtracted.skills.length,
       });
-      logger.debug("ingestResumeNode result details", {
+      logger.debug('ingestResumeNode result details', {
         profile: safeExtracted,
       });
 
       return {
         profile: {
           ...safeExtracted,
-          status: "VERIFYING" as const,
+          status: 'VERIFYING' as const,
         },
       };
     } catch (error: any) {
       // AGY-30: On LLM failure → return empty PENDING profile (FR-003.1)
       // Retry logic is handled at the model level via AGY-26 (withFallbacks).
       // We do NOT hard-throw here to allow the frontend to present the empty canvas.
-      logger.error("ingestResumeNode extraction failed — returning PENDING profile", {
+      logger.error('ingestResumeNode extraction failed — returning PENDING profile', {
         error: error.message,
         stack: error.stack,
       });
@@ -259,14 +225,11 @@ ${state.resumeText}
   //   - Loop guard: detectRepetition suppresses duplicate responses by returning
   //     {} (no state change). The graph re-interrupts at meetAndGreet.
   // ---------------------------------------------------------------------------
-  const meetAndGreetNode = async (
-    state: typeof OnboardingStateAnnotation.State,
-    config?: any
-  ) => {
+  const meetAndGreetNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     const { profile, messages } = state;
     const uid = config?.configurable?.thread_id;
 
-    logger.info("meetAndGreetNode started", {
+    logger.info('meetAndGreetNode started', {
       messageCount: messages.length,
       profileStatus: profile.status,
       profileComplete: isProfileComplete(profile),
@@ -275,9 +238,7 @@ ${state.resumeText}
     // AGY-XX: Incremental State Synthesis
     // Run a background LLM to extract new profile info from the chat history
     let currentProfile = { ...profile };
-    const userMessages = messages.filter(
-      (m: any) => m._getType?.() === "human" || m.role === "user"
-    );
+    const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
     if (userMessages.length > 0) {
       const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
@@ -296,48 +257,45 @@ ${JSON.stringify(currentProfile, null, 2)}
 Only output fields where you found NEW, explicit information in the user's latest messages. If a field was not discussed, leave it empty in your output.`;
 
       try {
-        const rawUpdates = await structuredLlm.invoke([
-          { role: "system", content: updatePrompt },
-          ...messages
-        ]);
-        
+        const rawUpdates = await structuredLlm.invoke([{ role: 'system', content: updatePrompt }, ...messages]);
+
         if (rawUpdates) {
-           if (rawUpdates.intangibles?.trim()) currentProfile.intangibles = rawUpdates.intangibles;
-           if (rawUpdates.motivations?.trim()) currentProfile.motivations = rawUpdates.motivations;
-           if (rawUpdates.nextRole?.trim()) currentProfile.nextRole = rawUpdates.nextRole;
-           // If they corrected their name, experience, or skills, update those too
-           if (rawUpdates.name?.trim()) currentProfile.name = rawUpdates.name;
-           if (rawUpdates.experience?.trim()) currentProfile.experience = rawUpdates.experience;
-           if (Array.isArray(rawUpdates.skills) && rawUpdates.skills.length > 0) {
-              currentProfile.skills = Array.from(new Set([...(currentProfile.skills || []), ...rawUpdates.skills]));
-           }
+          if (rawUpdates.intangibles?.trim()) currentProfile.intangibles = rawUpdates.intangibles;
+          if (rawUpdates.motivations?.trim()) currentProfile.motivations = rawUpdates.motivations;
+          if (rawUpdates.nextRole?.trim()) currentProfile.nextRole = rawUpdates.nextRole;
+          // If they corrected their name, experience, or skills, update those too
+          if (rawUpdates.name?.trim()) currentProfile.name = rawUpdates.name;
+          if (rawUpdates.experience?.trim()) currentProfile.experience = rawUpdates.experience;
+          if (Array.isArray(rawUpdates.skills) && rawUpdates.skills.length > 0) {
+            currentProfile.skills = Array.from(new Set([...(currentProfile.skills || []), ...rawUpdates.skills]));
+          }
         }
-        logger.info("meetAndGreetNode incremental synthesis completed", { currentProfile });
+        logger.info('meetAndGreetNode incremental synthesis completed', { currentProfile });
       } catch (e: any) {
-        logger.warn("Incremental synthesis failed, continuing with previous profile...", { error: e.message });
+        logger.warn('Incremental synthesis failed, continuing with previous profile...', { error: e.message });
       }
     }
 
     // Build a concise profile snapshot for the system prompt context
     const profileSummary = [
-      `Name: ${currentProfile.name?.trim() || "(not yet gathered)"}`,
-      `Experience: ${currentProfile.experience?.trim() || "(not yet gathered)"}`,
-      `Skills: ${currentProfile.skills?.join(", ") || "(not yet gathered)"}`,
-      `Intangibles: ${currentProfile.intangibles?.trim() || "(not yet gathered)"}`,
-      `Motivations: ${currentProfile.motivations?.trim() || "(not yet gathered)"}`,
-      `Next Role: ${currentProfile.nextRole?.trim() || "(not yet gathered)"}`,
-    ].join("\n");
+      `Name: ${currentProfile.name?.trim() || '(not yet gathered)'}`,
+      `Experience: ${currentProfile.experience?.trim() || '(not yet gathered)'}`,
+      `Skills: ${currentProfile.skills?.join(', ') || '(not yet gathered)'}`,
+      `Intangibles: ${currentProfile.intangibles?.trim() || '(not yet gathered)'}`,
+      `Motivations: ${currentProfile.motivations?.trim() || '(not yet gathered)'}`,
+      `Next Role: ${currentProfile.nextRole?.trim() || '(not yet gathered)'}`,
+    ].join('\n');
 
-    let memoryContext = "";
+    let memoryContext = '';
     if (uid && userMessages.length > 0) {
       try {
-        const lastUserMessage = userMessages[userMessages.length - 1].content?.toString() || "career profile";
+        const lastUserMessage = userMessages[userMessages.length - 1].content?.toString() || 'career profile';
         const mem0Context = await MemoryService.search(uid, lastUserMessage);
         if (mem0Context) {
-           memoryContext = `\n\nImportant Context from Long-Term Memory (Past Sessions):\n${mem0Context}\n`;
+          memoryContext = `\n\nImportant Context from Long-Term Memory (Past Sessions):\n${mem0Context}\n`;
         }
       } catch (e: any) {
-        logger.warn("Failed to fetch memory context for prompt hydration", { error: e.message });
+        logger.warn('Failed to fetch memory context for prompt hydration', { error: e.message });
       }
     }
 
@@ -360,39 +318,48 @@ Guidelines:
 Output ONLY your message to the user. No preamble.`;
 
     try {
-      const inputMessages = messages.length > 0 
-        ? [{ role: "system", content: systemPrompt }, ...messages]
-        : [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: "Hi, I've just uploaded my resume. Please introduce yourself and let's get started!" }
-          ];
+      const inputMessages =
+        messages.length > 0
+          ? [{ role: 'system', content: systemPrompt }, ...messages]
+          : [
+              { role: 'system', content: systemPrompt },
+              {
+                role: 'user',
+                content: "Hi, I've just uploaded my resume. Please introduce yourself and let's get started!",
+              },
+            ];
 
-      let newContent = "";
+      let newContent = '';
       let responseMessage: any = null;
-      if (state.resumeText.includes("mock resume text for E2E testing")) {
-        newContent = "Hi! This is a mock AI response for E2E testing. Everything looks great.";
+      if (state.resumeText.includes('mock resume text for E2E testing')) {
+        newContent = 'Hi! This is a mock AI response for E2E testing. Everything looks great.';
         responseMessage = new AIMessage(newContent);
       } else {
         const response = await llm.invoke(inputMessages);
-        newContent = response.content?.toString() ?? "";
+        newContent = response.content?.toString() ?? '';
         responseMessage = response;
       }
 
-      const isMockFlow = state.resumeText.includes("mock resume text for E2E testing");
+      const isMockFlow = state.resumeText.includes('mock resume text for E2E testing');
       if (!isMockFlow && detectRepetition(messages, newContent)) {
-        logger.warn("meetAndGreetNode: repetition detected — returning fallback message", {
+        logger.warn('meetAndGreetNode: repetition detected — returning fallback message', {
           preview: newContent.substring(0, 100),
         });
         return {
           profile: currentProfile,
-          messages: [{ role: "assistant", content: "I'm sorry, I'm having trouble understanding. Could you rephrase your last point?" }],
+          messages: [
+            {
+              role: 'assistant',
+              content: "I'm sorry, I'm having trouble understanding. Could you rephrase your last point?",
+            },
+          ],
           interviewComplete: false,
         };
       }
 
       const complete = isProfileComplete(currentProfile) && userMessages.length > 0;
 
-      logger.info("meetAndGreetNode completed", {
+      logger.info('meetAndGreetNode completed', {
         responseLength: newContent.length,
         userTurns: userMessages.length,
         interviewComplete: complete,
@@ -400,16 +367,17 @@ Output ONLY your message to the user. No preamble.`;
 
       return {
         profile: currentProfile,
-        messages: messages.length === 0 
-          ? [
-              new HumanMessage("Hi, I've just uploaded my resume. Please introduce yourself and let's get started!"),
-              responseMessage
-            ]
-          : [responseMessage],
+        messages:
+          messages.length === 0
+            ? [
+                new HumanMessage("Hi, I've just uploaded my resume. Please introduce yourself and let's get started!"),
+                responseMessage,
+              ]
+            : [responseMessage],
         interviewComplete: complete,
       };
     } catch (error: any) {
-      logger.error("meetAndGreetNode failed", {
+      logger.error('meetAndGreetNode failed', {
         error: error.message,
         stack: error.stack,
       });
@@ -419,17 +387,13 @@ Output ONLY your message to the user. No preamble.`;
 
   // AGY-14: Route after meetAndGreet — exit to finalizeProfile when interview
   // is complete, otherwise loop back (graph pauses at interruptBefore again).
-  const routeAfterMeetAndGreet = (
-    state: typeof OnboardingStateAnnotation.State
-  ): string => {
-    return state.interviewComplete ? "finalizeProfile" : "meetAndGreet";
+  const routeAfterMeetAndGreet = (state: typeof OnboardingStateAnnotation.State): string => {
+    return state.interviewComplete ? 'finalizeProfile' : 'meetAndGreet';
   };
 
   // AGY-35: Synthesize the final profile and read it back to the user
-  const finalizeProfileNode = async (
-    state: typeof OnboardingStateAnnotation.State
-  ) => {
-    logger.info("finalizeProfileNode started");
+  const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    logger.info('finalizeProfileNode started');
 
     const prompt = `You are an expert Account Partner. The user has just confirmed their profile is complete.
 Briefly congratulate them on finishing their profile, and summarize the key selling points (skills, intangibles, motivations) you've learned about them.
@@ -438,20 +402,20 @@ Keep it concise and warm. Do NOT output a large markdown summary, just a convers
 
     try {
       const response = await llm.invoke([
-        { role: "system", content: prompt },
+        { role: 'system', content: prompt },
         ...state.messages,
-        new HumanMessage("I confirm my profile is complete and accurate."),
+        new HumanMessage('I confirm my profile is complete and accurate.'),
       ]);
 
-      logger.info("finalizeProfileNode completed successfully");
+      logger.info('finalizeProfileNode completed successfully');
 
       return {
         // AGY-17: Set status to COMPLETE so the frontend knows to save to Firestore
-        profile: { ...state.profile, status: "COMPLETE" as const },
+        profile: { ...state.profile, status: 'COMPLETE' as const },
         messages: [response],
       };
     } catch (error: any) {
-      logger.error("finalizeProfileNode failed", {
+      logger.error('finalizeProfileNode failed', {
         error: error.message,
         stack: error.stack,
       });
@@ -460,10 +424,8 @@ Keep it concise and warm. Do NOT output a large markdown summary, just a convers
   };
 
   // AGY-14: Open chat node to allow the relationship to continue after onboarding
-  const casualChatNode = async (
-    state: typeof OnboardingStateAnnotation.State
-  ) => {
-    logger.info("casualChatNode started");
+  const casualChatNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    logger.info('casualChatNode started');
 
     const prompt = `You are an expert Account Partner at a recruiting firm. 
 The user's profile is complete and finalized.
@@ -471,24 +433,22 @@ You are now in open chat mode. Answer their questions, provide advice, or just c
 Keep it conversational, warm, and professional.`;
 
     try {
-      // Gemini requires at least one non-system message. If state.messages is empty 
+      // Gemini requires at least one non-system message. If state.messages is empty
       // (e.g. for returning users jumping straight to COMPLETE), provide a fallback.
-      const inputMessages = state.messages.length > 0
-        ? [{ role: "system", content: prompt }, ...state.messages]
-        : [
-            { role: "system", content: prompt },
-            new HumanMessage("Hi! Let's chat about my career.")
-          ];
+      const inputMessages =
+        state.messages.length > 0
+          ? [{ role: 'system', content: prompt }, ...state.messages]
+          : [{ role: 'system', content: prompt }, new HumanMessage("Hi! Let's chat about my career.")];
 
       const response = await llm.invoke(inputMessages);
 
-      logger.info("casualChatNode completed");
+      logger.info('casualChatNode completed');
 
       return {
         messages: [response],
       };
     } catch (error: any) {
-      logger.error("casualChatNode failed", {
+      logger.error('casualChatNode failed', {
         error: error.message,
         stack: error.stack,
       });
@@ -497,62 +457,53 @@ Keep it conversational, warm, and professional.`;
   };
 
   const routeFromStart = (state: typeof OnboardingStateAnnotation.State): string => {
-    if (state.profile?.status === "COMPLETE") {
-      return "casualChat";
+    if (state.profile?.status === 'COMPLETE') {
+      return 'casualChat';
     }
-    return "ingestResume";
+    return 'ingestResume';
   };
 
   const workflow = new StateGraph(OnboardingStateAnnotation)
-    .addNode("ingestResume", ingestResumeNode)
-    .addNode("meetAndGreet", meetAndGreetNode)
-    .addNode("finalizeProfile", finalizeProfileNode)
-    .addNode("casualChat", casualChatNode)
-    .addConditionalEdges("__start__", routeFromStart, {
-      ingestResume: "ingestResume",
-      casualChat: "casualChat",
+    .addNode('ingestResume', ingestResumeNode)
+    .addNode('meetAndGreet', meetAndGreetNode)
+    .addNode('finalizeProfile', finalizeProfileNode)
+    .addNode('casualChat', casualChatNode)
+    .addConditionalEdges('__start__', routeFromStart, {
+      ingestResume: 'ingestResume',
+      casualChat: 'casualChat',
     })
-    .addEdge("ingestResume", "meetAndGreet")
+    .addEdge('ingestResume', 'meetAndGreet')
     // AGY-14: Self-loop conditional edge — loops back until interviewComplete = true
-    .addConditionalEdges("meetAndGreet", routeAfterMeetAndGreet, {
-      meetAndGreet: "meetAndGreet",
-      finalizeProfile: "finalizeProfile",
+    .addConditionalEdges('meetAndGreet', routeAfterMeetAndGreet, {
+      meetAndGreet: 'meetAndGreet',
+      finalizeProfile: 'finalizeProfile',
     })
-    .addEdge("finalizeProfile", "casualChat")
-    .addEdge("casualChat", "casualChat"); // Infinite chat loop
+    .addEdge('finalizeProfile', 'casualChat')
+    .addEdge('casualChat', 'casualChat'); // Infinite chat loop
 
   return workflow.compile({
     checkpointer,
-    // interruptBefore fires before EVERY run of meetAndGreet and casualChat. 
+    // interruptBefore fires before EVERY run of meetAndGreet and casualChat.
     // This is the mechanism that pauses the graph between each user turn.
-    interruptBefore: ["meetAndGreet", "casualChat"],
+    interruptBefore: ['meetAndGreet', 'casualChat'],
   });
 }
 
 // AGY-68: Export standalone smart merge logic so it can be called by the API and injected via updateState
-export async function performSmartMerge(
-  existingProfile: UserProfile,
-  newResumeText: string
-): Promise<UserProfile> {
+export async function performSmartMerge(existingProfile: UserProfile, newResumeText: string): Promise<UserProfile> {
   const primaryLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.primary,
     temperature: 0,
     maxRetries: 0,
-    apiKey:
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      "dummy-key",
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
   });
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
     maxRetries: 1,
-    apiKey:
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      "dummy-key",
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
   });
-  
+
   const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
   const structuredFallbackLlm = fallbackLlm.withStructuredOutput(profileSchema);
   const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
@@ -573,24 +524,27 @@ INSTRUCTIONS:
 
   try {
     let safeExtracted;
-    if (newResumeText.includes("mock resume text for E2E testing")) {
+    if (newResumeText.includes('mock resume text for E2E testing')) {
       safeExtracted = {
-        name: "Jack Test Updated",
-        experience: "Senior Software Engineer with 12 years of experience.",
-        skills: ["React", "TypeScript", "Node.js", "Python"],
-        intangibles: existingProfile.intangibles || "",
-        motivations: existingProfile.motivations || "",
-        nextRole: existingProfile.nextRole || ""
+        name: 'Jack Test Updated',
+        experience: 'Senior Software Engineer with 12 years of experience.',
+        skills: ['React', 'TypeScript', 'Node.js', 'Python'],
+        intangibles: existingProfile.intangibles || '',
+        motivations: existingProfile.motivations || '',
+        nextRole: existingProfile.nextRole || '',
       };
     } else {
       const rawExtracted = await structuredLlm.invoke(prompt);
       safeExtracted = profileSchema.parse({
-        name: rawExtracted?.name || existingProfile.name || "",
-        experience: rawExtracted?.experience || existingProfile.experience || "",
-        skills: Array.isArray(rawExtracted?.skills) && rawExtracted.skills.length > 0 ? rawExtracted.skills : (existingProfile.skills || []),
-        intangibles: existingProfile.intangibles || "",
-        motivations: existingProfile.motivations || "",
-        nextRole: existingProfile.nextRole || "",
+        name: rawExtracted?.name || existingProfile.name || '',
+        experience: rawExtracted?.experience || existingProfile.experience || '',
+        skills:
+          Array.isArray(rawExtracted?.skills) && rawExtracted.skills.length > 0
+            ? rawExtracted.skills
+            : existingProfile.skills || [],
+        intangibles: existingProfile.intangibles || '',
+        motivations: existingProfile.motivations || '',
+        nextRole: existingProfile.nextRole || '',
       });
     }
 
@@ -599,8 +553,7 @@ INSTRUCTIONS:
       status: existingProfile.status, // Keep the same status
     };
   } catch (error: any) {
-    logger.error("performSmartMerge failed, returning existing profile", { error: error.message });
+    logger.error('performSmartMerge failed, returning existing profile', { error: error.message });
     return existingProfile;
   }
 }
-

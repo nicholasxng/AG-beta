@@ -9,8 +9,8 @@ vi.mock('../lib/auth', () => ({
       email: 'test@example.com',
       emailVerified: true,
       isAnonymous: false,
-    }
-  }
+    },
+  },
 }));
 
 describe('handleFirestoreError', () => {
@@ -28,9 +28,7 @@ describe('handleFirestoreError', () => {
     const error = new Error('Permission denied');
     const path = 'users/123';
 
-    expect(() => handleFirestoreError(error, OperationType.GET, path)).toThrowError(
-      /Permission denied/
-    );
+    expect(() => handleFirestoreError(error, OperationType.GET, path)).toThrowError(/Permission denied/);
 
     expect(consoleErrorSpy).toHaveBeenCalledOnce();
     const loggedString = consoleErrorSpy.mock.calls[0][1];
@@ -45,7 +43,7 @@ describe('handleFirestoreError', () => {
         email: 'test@example.com',
         emailVerified: true,
         isAnonymous: false,
-      }
+      },
     });
   });
 
@@ -53,9 +51,7 @@ describe('handleFirestoreError', () => {
     const error = 'Some string error';
     const path = null;
 
-    expect(() => handleFirestoreError(error, OperationType.LIST, path)).toThrowError(
-      /Some string error/
-    );
+    expect(() => handleFirestoreError(error, OperationType.LIST, path)).toThrowError(/Some string error/);
 
     expect(consoleErrorSpy).toHaveBeenCalledOnce();
     const loggedString = consoleErrorSpy.mock.calls[0][1];
@@ -70,7 +66,7 @@ describe('handleFirestoreError', () => {
         email: 'test@example.com',
         emailVerified: true,
         isAnonymous: false,
-      }
+      },
     });
   });
 });

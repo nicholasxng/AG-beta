@@ -10,27 +10,27 @@ describe('AgentState', () => {
         return {
           routing_history: ['dummyNode'],
           agent_outputs: { dummyNode: { status: 'success' } },
-          user_context: 'updated context'
+          user_context: 'updated context',
         };
       })
       .addEdge(START, 'dummy')
       .addEdge('dummy', END)
       .compile();
-    
+
     const initialState = {
       routing_history: ['init'],
       agent_outputs: {},
-      user_context: 'initial'
+      user_context: 'initial',
     };
 
     const finalState = await graph.invoke(initialState);
-    
+
     // routing_history reducer should concat
     expect(finalState.routing_history).toEqual(['init', 'dummyNode']);
-    
+
     // agent_outputs reducer should merge
     expect(finalState.agent_outputs).toEqual({ dummyNode: { status: 'success' } });
-    
+
     // user_context reducer should overwrite
     expect(finalState.user_context).toEqual('updated context');
   });
@@ -41,7 +41,7 @@ describe('AgentConfig', () => {
     const config: AgentConfig = {
       name: 'Test',
       description: 'A test agent',
-      model: 'test-model'
+      model: 'test-model',
     };
     expect(config.name).toBe('Test');
   });

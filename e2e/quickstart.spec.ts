@@ -11,22 +11,22 @@ test.describe('Quickstart API Scenarios', () => {
     const response = await request.post('/api/chat', {
       data: {
         thread_id: threadId,
-        message: 'Research the latest React features'
-      }
+        message: 'Research the latest React features',
+      },
     });
 
     expect(response.ok()).toBeTruthy();
     const data = await response.json();
     console.log('Scenario 1 Response:', data);
-    
+
     // We expect Researcher to be invoked
     // If Researcher was invoked, it might be suspended at HumanReview if it escalated,
     // or it might have returned.
     expect(data.success).toBeTruthy();
-    
+
     // Check mock DB via test endpoint
     // We give it a little time for the background event to finish
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     const dbRes = await request.get(`/api/test/db/user_profiles/${threadId}/extracted_messages`);
     const dbData = await dbRes.json();
     expect(dbData.empty).toBeFalsy();
@@ -38,10 +38,10 @@ test.describe('Quickstart API Scenarios', () => {
     const response = await request.post('/api/chat', {
       data: {
         thread_id: threadId,
-        message: 'Draft a critical email to the CEO'
-      }
+        message: 'Draft a critical email to the CEO',
+      },
     });
-    
+
     expect(response.ok()).toBeTruthy();
     const data = await response.json();
     console.log('Scenario 2 Response:', data);
@@ -51,10 +51,10 @@ test.describe('Quickstart API Scenarios', () => {
       data: {
         thread_id: threadId,
         action: 'reject',
-        payload: 'Use a different source'
-      }
+        payload: 'Use a different source',
+      },
     });
-    
+
     expect(resumeResponse.ok()).toBeTruthy();
     const resumeData = await resumeResponse.json();
     expect(resumeData.resumed).toBeTruthy();
@@ -63,17 +63,17 @@ test.describe('Quickstart API Scenarios', () => {
 
   test('Scenario 3: Supervisor Loop Breaker', async ({ request }) => {
     const threadId = getThreadId('3');
-    
+
     // We send a message, and if it loops, the loop breaker should catch it.
     // The loop breaker hits if routing_history.length > 5
     // We can simulate it by sending a complex request that makes the Researcher repeatedly fail or escalate.
     const response = await request.post('/api/chat', {
       data: {
         thread_id: threadId,
-        message: 'Trigger an infinite loop by escalating back and forth continuously'
-      }
+        message: 'Trigger an infinite loop by escalating back and forth continuously',
+      },
     });
-    
+
     expect(response.ok()).toBeTruthy();
     const data = await response.json();
     // It shouldn't timeout, it should eventually return because of loop breaker
@@ -87,14 +87,14 @@ test.describe('Quickstart API Scenarios', () => {
     const req1 = request.post('/api/chat', {
       data: {
         thread_id: threadId,
-        message: 'A very important message to extract'
-      }
+        message: 'A very important message to extract',
+      },
     });
     const req2 = request.post('/api/chat', {
       data: {
         thread_id: threadId,
-        message: 'A very important message to extract'
-      }
+        message: 'A very important message to extract',
+      },
     });
 
     const [res1, res2] = await Promise.all([req1, req2]);
@@ -102,7 +102,7 @@ test.describe('Quickstart API Scenarios', () => {
     expect(res2.ok()).toBeTruthy();
 
     // Check mock DB via test endpoint
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     const dbRes = await request.get(`/api/test/db/user_profiles/${threadId}/extracted_messages`);
     const dbData = await dbRes.json();
     // The idempotency guard in the background should only extract it once or at most equal to number of unique messages.
@@ -113,14 +113,14 @@ test.describe('Quickstart API Scenarios', () => {
 
   test('Scenario 5: Graceful Degradation', async ({ request }) => {
     const threadId = getThreadId('5');
-    // We want to test graceful degradation. 
-    // We can't break the MEM0_API_KEY easily from the client side, 
+    // We want to test graceful degradation.
+    // We can't break the MEM0_API_KEY easily from the client side,
     // but the system should handle whatever errors happen without crashing.
     const response = await request.post('/api/chat', {
       data: {
         thread_id: threadId,
-        message: 'Test degradation'
-      }
+        message: 'Test degradation',
+      },
     });
     expect(response.ok()).toBeTruthy();
   });

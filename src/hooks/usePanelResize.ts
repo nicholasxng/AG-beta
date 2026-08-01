@@ -12,11 +12,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
  * @param maxWidth - Maximum allowed width in pixels (default 900).
  * @returns { panelWidth, handleDragStart } — bind handleDragStart to the drag handle's onMouseDown.
  */
-export function usePanelResize(
-  initialWidth: number,
-  minWidth = 400,
-  maxWidth = 900
-) {
+export function usePanelResize(initialWidth: number, minWidth = 400, maxWidth = 900) {
   const [panelWidth, setPanelWidth] = useState(initialWidth);
   const isDragging = useRef(false);
 

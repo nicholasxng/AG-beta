@@ -1,20 +1,20 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { 
-  Gauge, 
-  Briefcase, 
-  FileText, 
-  Download, 
-  TrendingUp, 
-  CheckCircle, 
-  AlertTriangle, 
-  ChevronRight, 
-  UserCheck, 
-  MapPin, 
-  Clock, 
+import {
+  Gauge,
+  Briefcase,
+  FileText,
+  Download,
+  TrendingUp,
+  CheckCircle,
+  AlertTriangle,
+  ChevronRight,
+  UserCheck,
+  MapPin,
+  Clock,
   MapPinIcon,
   CircleCheck,
-  Circle
+  Circle,
 } from 'lucide-react';
 import { Profile, JobMatch } from '../types';
 
@@ -30,7 +30,7 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
   const activeMatches = React.useMemo(() => [...matches].sort((a, b) => b.matchScore - a.matchScore), [matches]);
 
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
@@ -56,12 +56,11 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
 
       {/* Bento Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        
         {/* 1. Profile Readiness Gauge (Coach Status) - Spans 2 cols on wide screens */}
         <div className="md:col-span-2 bg-brand-surface rounded-xl border border-brand-outline-variant p-6 flex flex-col justify-between relative overflow-hidden group shadow-sm">
           {/* Ambient background decoration */}
           <div className="absolute -right-20 -top-20 w-64 h-64 bg-brand-primary-container/20 rounded-full blur-3xl group-hover:bg-brand-primary-container/30 transition-all duration-700" />
-          
+
           <div className="relative z-10 flex justify-between items-start mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
@@ -82,10 +81,10 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
                 3 action items pending
               </span>
             </div>
-            
+
             {/* Elegant Progress Bar */}
             <div className="w-full h-2.5 bg-brand-surface-lowest rounded-full overflow-hidden border border-brand-outline-variant">
-              <motion.div 
+              <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${profile.readinessScore}%` }}
                 className="h-full bg-brand-primary rounded-full relative"
@@ -116,24 +115,32 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
               <Briefcase size={16} className="text-brand-primary" />
               <h3 className="text-xs font-bold tracking-wider uppercase text-brand-on-surface">Recruiters Found</h3>
             </div>
-            <span className="bg-brand-primary-container/40 text-brand-on-primary-container px-2 py-0.5 rounded text-xxs font-bold uppercase tracking-wider">New</span>
+            <span className="bg-brand-primary-container/40 text-brand-on-primary-container px-2 py-0.5 rounded text-xxs font-bold uppercase tracking-wider">
+              New
+            </span>
           </div>
-          
+
           <div className="p-4 flex-1 flex flex-col gap-4 overflow-y-auto max-h-[180px] custom-scrollbar">
             {activeMatches.slice(0, 2).map((match, i) => (
-              <div 
-                key={match.id} 
+              <div
+                key={match.id}
                 onClick={() => onNavigate('Recruiters')}
                 className="group cursor-pointer hover:border-brand-primary transition-all pb-3 last:pb-0 border-b last:border-0 border-brand-outline-variant/50"
               >
                 <div className="flex justify-between items-start gap-1 mb-1">
-                  <h4 className="text-sm font-bold text-brand-on-surface group-hover:text-brand-primary transition-colors line-clamp-1">{match.title}</h4>
+                  <h4 className="text-sm font-bold text-brand-on-surface group-hover:text-brand-primary transition-colors line-clamp-1">
+                    {match.title}
+                  </h4>
                   <span className="text-xxs font-bold text-brand-secondary shrink-0">{match.matchScore}% Match</span>
                 </div>
                 <p className="text-xs text-brand-on-surface-variant mb-1.5">{match.company}</p>
                 <div className="flex gap-1">
-                  <span className="text-[10px] font-bold bg-brand-surface-lowest border border-brand-outline-variant px-1.5 py-0.5 rounded-sm text-brand-on-surface-variant">{match.location}</span>
-                  <span className="text-[10px] font-bold bg-brand-surface-lowest border border-brand-outline-variant px-1.5 py-0.5 rounded-sm text-brand-on-surface-variant font-mono">{match.salary.split(' ')[0]}</span>
+                  <span className="text-[10px] font-bold bg-brand-surface-lowest border border-brand-outline-variant px-1.5 py-0.5 rounded-sm text-brand-on-surface-variant">
+                    {match.location}
+                  </span>
+                  <span className="text-[10px] font-bold bg-brand-surface-lowest border border-brand-outline-variant px-1.5 py-0.5 rounded-sm text-brand-on-surface-variant font-mono">
+                    {match.salary.split(' ')[0]}
+                  </span>
                 </div>
               </div>
             ))}
@@ -141,7 +148,7 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
         </div>
 
         {/* 3. Resume Lab Drafts Pending (Span 1 col) */}
-        <div 
+        <div
           onClick={() => onNavigate('Resume Lab')}
           className="bg-brand-surface rounded-xl border border-brand-outline-variant flex flex-col overflow-hidden relative group shadow-sm cursor-pointer hover:border-brand-primary transition-all"
         >
@@ -153,10 +160,15 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
           </div>
           <div className="p-6 flex-1 flex flex-col justify-center items-center text-center relative z-10">
             <div className="w-14 h-14 rounded-full bg-brand-surface-lowest border border-brand-outline-variant flex items-center justify-center mb-3 group-hover:border-brand-primary group-hover:bg-brand-primary-container/10 transition-all">
-              <FileText size={24} className="text-brand-on-surface-variant group-hover:text-brand-primary transition-colors" />
+              <FileText
+                size={24}
+                className="text-brand-on-surface-variant group-hover:text-brand-primary transition-colors"
+              />
             </div>
             <h4 className="text-lg font-bold text-brand-on-surface mb-0.5">2 Drafts Pending</h4>
-            <p className="text-xxs font-bold uppercase tracking-wider text-brand-on-surface-variant mb-4">\"FinTech Target v2\" needs review</p>
+            <p className="text-xxs font-bold uppercase tracking-wider text-brand-on-surface-variant mb-4">
+              \"FinTech Target v2\" needs review
+            </p>
             <button className="w-full bg-brand-surface-lowest border border-brand-outline-variant text-[11px] font-bold uppercase tracking-wider py-2.5 rounded-lg text-brand-on-surface group-hover:border-brand-primary group-hover:text-brand-primary transition-colors">
               Review Drafts
             </button>
@@ -169,13 +181,12 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
             <TrendingUp size={18} className="text-brand-on-surface-variant" />
             <h3 className="text-lg font-bold text-brand-on-surface">Journey Timeline</h3>
           </div>
-          
+
           <div className="relative">
             {/* Horizontal connection line for desktop */}
             <div className="absolute top-[14px] left-0 w-full h-[1px] bg-brand-outline-variant z-0 hidden md:block" />
-            
+
             <div className="flex flex-col md:flex-row justify-between gap-6 relative z-10">
-              
               {/* Timeline Node 1 (Completed) */}
               <div className="flex md:flex-col items-center md:items-start gap-4 md:gap-2 flex-1">
                 <div className="w-7 h-7 rounded-full bg-brand-tertiary-container border border-brand-tertiary flex items-center justify-center shrink-0 z-10 shadow-sm">
@@ -205,7 +216,9 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
                   <div className="absolute inset-0 rounded-full border border-brand-primary animate-ping opacity-25" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-brand-primary uppercase tracking-wider">Profile Optimization</h4>
+                  <h4 className="text-xs font-bold text-brand-primary uppercase tracking-wider">
+                    Profile Optimization
+                  </h4>
                   <p className="text-[10px] font-bold text-brand-on-surface-variant">Current Stage</p>
                 </div>
               </div>
@@ -216,7 +229,9 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
                   <div className="w-1.5 h-1.5 rounded-full bg-brand-outline-variant" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-brand-on-surface-variant uppercase tracking-wider">Active Sourcing</h4>
+                  <h4 className="text-xs font-bold text-brand-on-surface-variant uppercase tracking-wider">
+                    Active Sourcing
+                  </h4>
                   <p className="text-[10px] font-bold text-brand-on-surface-variant">Est. Nov 1</p>
                 </div>
               </div>
@@ -227,15 +242,15 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
                   <div className="w-1.5 h-1.5 rounded-full bg-brand-outline-variant" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-brand-on-surface-variant uppercase tracking-wider">Interviews</h4>
+                  <h4 className="text-xs font-bold text-brand-on-surface-variant uppercase tracking-wider">
+                    Interviews
+                  </h4>
                   <p className="text-[10px] font-bold text-brand-on-surface-variant">Pending</p>
                 </div>
               </div>
-
             </div>
           </div>
         </div>
-
       </div>
     </motion.div>
   );

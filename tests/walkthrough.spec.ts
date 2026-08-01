@@ -15,7 +15,7 @@ test('record walkthrough of job search flow', async ({ page }) => {
       title: `Software Engineer ${i + 1}`,
       company: `Tech Corp ${i + 1}`,
       link: `https://example.com/job/${i + 1}`,
-      status: 'x'
+      status: 'x',
     }));
     await route.fulfill({
       status: 200,
@@ -30,10 +30,8 @@ test('record walkthrough of job search flow', async ({ page }) => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        models: [
-          { name: "gemini-3.5-flash", displayName: "Gemini 3.5 Flash" }
-        ]
-      })
+        models: [{ name: 'gemini-3.5-flash', displayName: 'Gemini 3.5 Flash' }],
+      }),
     });
   });
 
@@ -62,7 +60,7 @@ test('record walkthrough of job search flow', async ({ page }) => {
   // We should see 5 jobs initially
   await expect(page.getByText('Software Engineer 1')).toBeVisible();
   await expect(page.getByText('Software Engineer 5')).toBeVisible();
-  
+
   // Software Engineer 6 should NOT be visible yet
   await expect(page.getByText('Software Engineer 6')).not.toBeVisible();
 

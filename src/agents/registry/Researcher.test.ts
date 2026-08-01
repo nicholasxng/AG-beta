@@ -13,10 +13,10 @@ describe('Researcher Agent', () => {
     };
 
     const result = await ResearcherAgent(initialState);
-    
+
     // It should append its name to routing_history
     expect(result.routing_history).toEqual(['Researcher']);
-    
+
     // It should add structured output based on user context
     expect(result.agent_outputs?.Researcher).toBeDefined();
     expect(result.agent_outputs?.Researcher?.analysis).toContain('React');
@@ -32,7 +32,7 @@ describe('Researcher Agent', () => {
     };
 
     const result = await ResearcherAgent(initialState);
-    
+
     expect(result.routing_history).toEqual(['Researcher']);
     expect(result.agent_outputs?.Researcher?.analysis).toBe('No context provided for research.');
   });

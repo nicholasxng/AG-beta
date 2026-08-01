@@ -27,42 +27,43 @@ vi.mock('../lib/auth', () => ({
 const mockUser = { uid: 'test-user-123' };
 
 function TestComponent() {
-  const { 
-    sheetId, docId, isSettingsLoading, 
-    saveSettings, setSheetId 
-  } = useSettings();
-  
+  const { sheetId, docId, isSettingsLoading, saveSettings, setSheetId } = useSettings();
+
   return (
     <div>
       <div data-testid="loading">{isSettingsLoading ? 'loading' : 'ready'}</div>
       <div data-testid="sheet">{sheetId}</div>
       <div data-testid="doc">{docId}</div>
-      <button onClick={() => setSheetId('new-sheet')} data-testid="btn-change">Change Sheet</button>
-      <button onClick={() => saveSettings('s1', 'd1')} data-testid="btn-save">Save</button>
+      <button onClick={() => setSheetId('new-sheet')} data-testid="btn-change">
+        Change Sheet
+      </button>
+      <button onClick={() => saveSettings('s1', 'd1')} data-testid="btn-save">
+        Save
+      </button>
     </div>
   );
 }
 
 function renderWithProvider(ui: React.ReactElement, user: any = mockUser) {
   return render(
-    <AuthContext.Provider value={{
-      user,
-      handleLogout: vi.fn(),
-      token: null,
-      setToken: vi.fn(),
-      loading: false,
-      setLoading: vi.fn(),
-      isAuthLoading: false,
-      setIsAuthLoading: vi.fn(),
-      authError: null,
-      setAuthError: vi.fn(),
-      handleLogin: vi.fn(),
-      setUser: vi.fn(),
-    }}>
-      <SettingsProvider>
-        {ui}
-      </SettingsProvider>
-    </AuthContext.Provider>
+    <AuthContext.Provider
+      value={{
+        user,
+        handleLogout: vi.fn(),
+        token: null,
+        setToken: vi.fn(),
+        loading: false,
+        setLoading: vi.fn(),
+        isAuthLoading: false,
+        setIsAuthLoading: vi.fn(),
+        authError: null,
+        setAuthError: vi.fn(),
+        handleLogin: vi.fn(),
+        setUser: vi.fn(),
+      }}
+    >
+      <SettingsProvider>{ui}</SettingsProvider>
+    </AuthContext.Provider>,
   );
 }
 
@@ -72,7 +73,7 @@ describe('useSettings hook', () => {
     vi.resetAllMocks();
     vi.useFakeTimers();
   });
-  
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -83,7 +84,7 @@ describe('useSettings hook', () => {
     (firestore.getDoc as any).mockImplementation(() => Promise.resolve({ exists: () => false }));
 
     renderWithProvider(<TestComponent />);
-    
+
     // initially loading
     expect(screen.getByTestId('loading').textContent).toBe('loading');
 
@@ -105,7 +106,7 @@ describe('useSettings hook', () => {
     (firestore.getDoc as any).mockImplementation(() => Promise.resolve({ exists: () => false }));
 
     renderWithProvider(<TestComponent />);
-    
+
     await act(async () => {
       await vi.runAllTimersAsync();
     });
@@ -117,20 +118,20 @@ describe('useSettings hook', () => {
   it('debounces auto-save on change', async () => {
     (firestore.getDocFromServer as any).mockImplementation(() => Promise.resolve({ exists: () => true }));
     (firestore.getDoc as any).mockImplementation(() => Promise.resolve({ exists: () => false }));
-    
+
     renderWithProvider(<TestComponent />);
-    
+
     await act(async () => {
       await vi.runAllTimersAsync();
     });
-    
+
     // Trigger change
     act(() => {
       screen.getByTestId('btn-change').click();
     });
-    
+
     expect(screen.getByTestId('sheet').textContent).toBe('new-sheet');
-    
+
     // Fast forward 1 second, should not have called setDoc yet
     await act(async () => {
       vi.advanceTimersByTime(1000);
@@ -141,7 +142,7 @@ describe('useSettings hook', () => {
     await act(async () => {
       vi.advanceTimersByTime(1500);
     });
-    
+
     expect(firestore.setDoc).toHaveBeenCalledTimes(1);
   });
 });

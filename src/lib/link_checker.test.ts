@@ -1,4 +1,3 @@
-
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { checkLinkStatus, isLinkTrulyActive } from './link_checker';
 
@@ -54,7 +53,8 @@ describe('Link Checker', () => {
   });
 
   it('should handle 405 status on HEAD request and fallback to GET', async () => {
-    global.fetch = vi.fn()
+    global.fetch = vi
+      .fn()
       .mockResolvedValueOnce({ status: 405, ok: false })
       .mockResolvedValueOnce({ status: 200, ok: true });
 
@@ -65,7 +65,8 @@ describe('Link Checker', () => {
   });
 
   it('should handle 403 status on HEAD request and fallback to GET', async () => {
-    global.fetch = vi.fn()
+    global.fetch = vi
+      .fn()
       .mockResolvedValueOnce({ status: 403, ok: false })
       .mockResolvedValueOnce({ status: 404, ok: false });
 
@@ -89,7 +90,8 @@ describe('Link Checker', () => {
   it('should handle fetch errors gracefully in isLinkTrulyActive', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     // Mock checkLinkStatus to succeed, but the subsequent fetch in isLinkTrulyActive fails
-    global.fetch = vi.fn()
+    global.fetch = vi
+      .fn()
       .mockResolvedValueOnce({ status: 200, ok: true }) // First call in checkLinkStatus
       .mockRejectedValueOnce(new Error('Network error')); // Second call in isLinkTrulyActive
 

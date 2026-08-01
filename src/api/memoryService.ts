@@ -20,15 +20,15 @@ export class MemoryService {
       const response = await fetch(`${MEM0_API_URL}/search`, {
         method: 'POST',
         headers: {
-          'Authorization': `Token ${token}`,
-          'Content-Type': 'application/json'
+          Authorization: `Token ${token}`,
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           query,
           user_id: threadId,
           top_k: 5,
         }),
-        signal: controller.signal
+        signal: controller.signal,
       });
 
       clearTimeout(timeout);
@@ -39,10 +39,10 @@ export class MemoryService {
       }
 
       const results = await response.json();
-      
+
       // Map results. Mem0 returns an array of memory objects with `memory` text
       if (Array.isArray(results) && results.length > 0) {
-        return results.map(r => r.memory).join('\n');
+        return results.map((r) => r.memory).join('\n');
       }
       return '';
     } catch (error: any) {
@@ -67,19 +67,19 @@ export class MemoryService {
     }
 
     let attempt = 0;
-    
+
     while (attempt < maxRetries) {
       try {
         const response = await fetch(MEM0_API_URL + '/', {
           method: 'POST',
           headers: {
-            'Authorization': `Token ${token}`,
-            'Content-Type': 'application/json'
+            Authorization: `Token ${token}`,
+            'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             messages: [{ role: sender, content }],
-            user_id: threadId
-          })
+            user_id: threadId,
+          }),
         });
 
         if (response.ok) {
@@ -94,10 +94,10 @@ export class MemoryService {
           }
           const delay = Math.pow(2, attempt - 1) * 1000; // 1s, 2s, 4s...
           logger.warn(`[MemoryService] Rate limited (429), retrying in ${delay}ms`, { threadId, attempt });
-          await new Promise(resolve => setTimeout(resolve, delay));
+          await new Promise((resolve) => setTimeout(resolve, delay));
           continue;
         }
-        
+
         throw new Error(`Memory add failed with status ${response.status}`);
       } catch (error: any) {
         if (attempt >= maxRetries - 1) {
@@ -106,7 +106,7 @@ export class MemoryService {
         }
         attempt++;
         const delay = Math.pow(2, attempt - 1) * 1000;
-        await new Promise(resolve => setTimeout(resolve, delay));
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
   }

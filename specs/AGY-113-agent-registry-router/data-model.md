@@ -6,19 +6,19 @@
 export interface AgentState {
   // Short-term thread memory
   messages: BaseMessage[];
-  
+
   // Long-term hydrated semantic memory
   user_context: string;
-  
+
   // Supervisor routing target
   next_agent: string;
-  
+
   // Current user ID for Mem0 / Firestore isolation
   user_id: string;
-  
+
   // Loop Breaker: Tracks routing history
   routing_history: string[];
-  
+
   // Structured Output Ledger: For inter-agent communication
   agent_outputs: Record<string, any>;
 }

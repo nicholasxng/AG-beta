@@ -4,7 +4,7 @@ import { SupervisorWorkflow } from './supervisor';
 vi.mock('../api/lib/firestore-admin', async () => {
   const { mockAdminDb } = await import('../api/lib/firestore-mock');
   return {
-    adminDb: mockAdminDb
+    adminDb: mockAdminDb,
   };
 });
 
@@ -26,7 +26,7 @@ describe('Supervisor Workflow', () => {
     const initialState = {
       user_context: 'Research AI memory systems',
       routing_history: [],
-      agent_outputs: {}
+      agent_outputs: {},
     };
 
     // Invoke workflow
@@ -40,7 +40,7 @@ describe('Supervisor Workflow', () => {
     const initialState = {
       user_context: 'Infinite loop test',
       routing_history: ['A', 'B', 'C', 'D', 'E', 'F'],
-      agent_outputs: {}
+      agent_outputs: {},
     };
 
     const result = await SupervisorWorkflow.invoke(initialState, { configurable: { thread_id: 'test-thread-2' } });
@@ -55,27 +55,37 @@ describe('Supervisor Workflow', () => {
     const config = { configurable: { thread_id } };
 
     // 1. Force a loop-park by seeding a long routing_history
-    await SupervisorWorkflow.invoke({
-      user_context: 'Test resume',
-      routing_history: ['A', 'B', 'C', 'D', 'E', 'F'],
-      agent_outputs: {}
-    }, config);
+    await SupervisorWorkflow.invoke(
+      {
+        user_context: 'Test resume',
+        routing_history: ['A', 'B', 'C', 'D', 'E', 'F'],
+        agent_outputs: {},
+      },
+      config,
+    );
 
     // 2. Inject approval and resume
-    await SupervisorWorkflow.updateState(config, {
-      human_feedback: { action: 'approve' }
-    }, 'HumanReview');
+    await SupervisorWorkflow.updateState(
+      config,
+      {
+        human_feedback: { action: 'approve' },
+      },
+      'HumanReview',
+    );
 
     const resumedResult = await SupervisorWorkflow.invoke(null, config);
     expect(resumedResult.routing_history).toContain('SupervisorRoutingDecision:approve');
 
     // 3. Next turn — simulate exactly what /api/chat does (reset sentinels)
-    const nextTurnResult = await SupervisorWorkflow.invoke({
-      messages: [{ role: 'user', content: 'new request' }],
-      human_feedback: null,
-      routing_history: ['__RESET__'],
-      agent_outputs: { __RESET__: true },
-    }, config);
+    const nextTurnResult = await SupervisorWorkflow.invoke(
+      {
+        messages: [{ role: 'user', content: 'new request' }],
+        human_feedback: null,
+        routing_history: ['__RESET__'],
+        agent_outputs: { __RESET__: true },
+      },
+      config,
+    );
 
     // human_feedback cleared, Researcher ran, agent_outputs populated
     expect(nextTurnResult.human_feedback).toBeNull();
@@ -127,9 +137,12 @@ describe('Supervisor Workflow', () => {
     });
 
     // Invoke WITHOUT reset sentinels — this is the broken pre-fix behaviour
-    const result = await SupervisorWorkflow.invoke({
-      messages: [{ role: 'user', content: 'follow-up question' }],
-    }, config);
+    const result = await SupervisorWorkflow.invoke(
+      {
+        messages: [{ role: 'user', content: 'follow-up question' }],
+      },
+      config,
+    );
 
     // shouldRoute:46 fires __end__ immediately because agent_outputs.Researcher is set
     expect(result.routing_history).not.toContain('Researcher');
@@ -146,11 +159,14 @@ describe('Supervisor Workflow', () => {
     });
 
     // Invoke WITH reset sentinels — the fixed /api/chat behaviour
-    const result = await SupervisorWorkflow.invoke({
-      messages: [{ role: 'user', content: 'follow-up question' }],
-      routing_history: ['__RESET__'],
-      agent_outputs: { __RESET__: true },
-    }, config);
+    const result = await SupervisorWorkflow.invoke(
+      {
+        messages: [{ role: 'user', content: 'follow-up question' }],
+        routing_history: ['__RESET__'],
+        agent_outputs: { __RESET__: true },
+      },
+      config,
+    );
 
     // Researcher runs fresh — stale output is gone
     expect(result.routing_history).toContain('Researcher');
@@ -161,21 +177,28 @@ describe('Supervisor Workflow', () => {
     const config = { configurable: { thread_id: 'test-thread-modify-resume' } };
 
     // 1. Send a message that triggers the HITL substring check
-    await SupervisorWorkflow.invoke({
-      messages: [{ role: 'user', content: 'critical email: please draft a reply' }],
-      routing_history: ['__RESET__'],
-      agent_outputs: { __RESET__: true },
-    }, config);
+    await SupervisorWorkflow.invoke(
+      {
+        messages: [{ role: 'user', content: 'critical email: please draft a reply' }],
+        routing_history: ['__RESET__'],
+        agent_outputs: { __RESET__: true },
+      },
+      config,
+    );
 
     // 2. Resume with 'modify' — mirror what /chat/resume does:
     //    prepend payload into user_context so Researcher actually receives it
     const payload = 'make it more formal';
     const currentState = await SupervisorWorkflow.getState(config);
     const existing = currentState.values?.user_context ?? '';
-    await SupervisorWorkflow.updateState(config, {
-      human_feedback: { action: 'modify', payload },
-      user_context: `[Modification request: ${payload}]\n${existing}`,
-    }, 'HumanReview');
+    await SupervisorWorkflow.updateState(
+      config,
+      {
+        human_feedback: { action: 'modify', payload },
+        user_context: `[Modification request: ${payload}]\n${existing}`,
+      },
+      'HumanReview',
+    );
 
     let modifyResult: any;
     try {
@@ -194,9 +217,13 @@ describe('Supervisor Workflow', () => {
     expect(ctx).toContain('[Modification request: make it more formal]');
 
     // 3. Approve terminates the loop
-    await SupervisorWorkflow.updateState(config, {
-      human_feedback: { action: 'approve' }
-    }, 'HumanReview');
+    await SupervisorWorkflow.updateState(
+      config,
+      {
+        human_feedback: { action: 'approve' },
+      },
+      'HumanReview',
+    );
 
     const finalResult = await SupervisorWorkflow.invoke(null, config);
     expect(finalResult.routing_history).toContain('SupervisorRoutingDecision:approve');
@@ -206,22 +233,29 @@ describe('Supervisor Workflow', () => {
     const config = { configurable: { thread_id: 'test-thread-loop-breaker-reject' } };
 
     // 1. Force a loop-breaker park (requires > 5 routing steps)
-    await SupervisorWorkflow.invoke({
-      messages: [{ role: 'user', content: 'a completely normal message' }],
-      routing_history: ['__RESET__', 'A', 'B', 'C', 'D', 'E', 'F']
-    }, config);
+    await SupervisorWorkflow.invoke(
+      {
+        messages: [{ role: 'user', content: 'a completely normal message' }],
+        routing_history: ['__RESET__', 'A', 'B', 'C', 'D', 'E', 'F'],
+      },
+      config,
+    );
 
     // 2. Resume with reject
-    await SupervisorWorkflow.updateState(config, {
-      human_feedback: { action: 'reject', payload: 'stop looping' }
-    }, 'HumanReview');
+    await SupervisorWorkflow.updateState(
+      config,
+      {
+        human_feedback: { action: 'reject', payload: 'stop looping' },
+      },
+      'HumanReview',
+    );
 
     const result = await SupervisorWorkflow.invoke(null, config);
 
     // 3. Assert it ends immediately and DOES NOT route to Researcher again
     const history = result.routing_history ?? [];
     expect(history).toContain('SupervisorRoutingDecision:reject');
-    
+
     // The last node should be the reject decision, NOT Researcher
     const lastAfterReject = history[history.length - 1];
     expect(lastAfterReject).toBe('SupervisorRoutingDecision:reject');

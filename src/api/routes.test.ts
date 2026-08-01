@@ -15,8 +15,14 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
       { name: 'models/other-model', displayName: 'Other' },
     ]),
     mockGenerateContent: vi.fn().mockResolvedValue({
-      text: JSON.stringify({ role: "Mock Role", company: "Mock Company", period: "Mock Period", bullets: ["Mock bullet"], edits: [] })
-    })
+      text: JSON.stringify({
+        role: 'Mock Role',
+        company: 'Mock Company',
+        period: 'Mock Period',
+        bullets: ['Mock bullet'],
+        edits: [],
+      }),
+    }),
   };
 });
 
@@ -28,8 +34,8 @@ vi.mock('../agents/supervisor.ts', () => ({
   SupervisorWorkflow: {
     getState: vi.fn().mockResolvedValue({ values: { user_context: '' } }),
     updateState: vi.fn().mockResolvedValue(undefined),
-    invoke: vi.fn().mockResolvedValue({ values: { resumed: true } })
-  }
+    invoke: vi.fn().mockResolvedValue({ values: { resumed: true } }),
+  },
 }));
 vi.mock('@google/genai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@google/genai')>();
@@ -40,7 +46,7 @@ vi.mock('@google/genai', async (importOriginal) => {
         list: mockList,
         generateContent: mockGenerateContent,
       };
-    }
+    },
   };
 });
 
@@ -52,9 +58,9 @@ describe('Express API Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Re-initialize mocks that need default return values after clearAllMocks resets them
-    supervisorMod.SupervisorWorkflow.getState.mockResolvedValue({ values: { user_context: '' } });
-    supervisorMod.SupervisorWorkflow.invoke.mockResolvedValue({ values: { resumed: true } });
-    supervisorMod.SupervisorWorkflow.updateState.mockResolvedValue(undefined);
+    vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({ values: { user_context: '' } } as any);
+    vi.mocked(supervisorMod.SupervisorWorkflow.invoke).mockResolvedValue({ values: { resumed: true } } as any);
+    vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockResolvedValue(undefined as any);
   });
 
   describe('GET /api/health', () => {
@@ -120,16 +126,15 @@ describe('Express API Routes', () => {
     it('should return primary and fallback models from environment', async () => {
       process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash';
       process.env.GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
-      
+
       const res = await request(app).get('/api/models');
       expect(res.status).toBe(200);
       expect(res.body.primaryModel).toBe('gemini-3.5-flash');
       expect(res.body.fallbackModel).toBe('gemini-2.5-flash');
-      
+
       delete process.env.GEMINI_PRIMARY_MODEL;
       delete process.env.GEMINI_FALLBACK_MODEL;
     });
-
 
     it('should handle errors', async () => {
       mockList.mockRejectedValueOnce(new Error('Model error'));
@@ -245,14 +250,18 @@ describe('Express API Routes', () => {
     });
 
     it('should return tailored resume', async () => {
-      const res = await request(app).post('/api/tailor/resume').send({ originalResume: { role: 'R', company: 'C', period: 'P', bullets: [] }, jobTitle: 'J' });
+      const res = await request(app)
+        .post('/api/tailor/resume')
+        .send({ originalResume: { role: 'R', company: 'C', period: 'P', bullets: [] }, jobTitle: 'J' });
       expect(res.status).toBe(200);
       expect(res.body.role).toBe('Mock Role');
     });
 
     it('should handle errors', async () => {
       mockGenerateContent.mockRejectedValueOnce(new Error('Tailor error'));
-      const res = await request(app).post('/api/tailor/resume').send({ originalResume: { role: 'R', company: 'C', period: 'P', bullets: [] }, jobTitle: 'J' });
+      const res = await request(app)
+        .post('/api/tailor/resume')
+        .send({ originalResume: { role: 'R', company: 'C', period: 'P', bullets: [] }, jobTitle: 'J' });
       expect(res.status).toBe(500);
       expect(res.body.error).toBe('Tailor error');
     });
@@ -267,48 +276,50 @@ describe('Express API Routes', () => {
 
     it('should return chat response', async () => {
       mockGenerateContent.mockResolvedValueOnce({ text: 'mock reply' });
-      const res = await request(app).post('/api/chat/partner').send({ messages: [{ sender: 'user', text: 'hi' }] });
+      const res = await request(app)
+        .post('/api/chat/partner')
+        .send({ messages: [{ sender: 'user', text: 'hi' }] });
       expect(res.status).toBe(200);
       expect(res.body.reply).toBe('mock reply');
     });
 
     it('should handle errors', async () => {
       mockGenerateContent.mockRejectedValueOnce(new Error('Chat error'));
-      const res = await request(app).post('/api/chat/partner').send({ messages: [{ sender: 'user', text: 'hi' }] });
+      const res = await request(app)
+        .post('/api/chat/partner')
+        .send({ messages: [{ sender: 'user', text: 'hi' }] });
       expect(res.status).toBe(500);
       expect(res.body.error).toBe('Chat error');
     });
   });
 
   describe('POST /api/chat/resume', () => {
-
     it('should inject approve payload and resume graph as HumanReview', async () => {
       const res = await request(app).post('/api/chat/resume').send({
         thread_id: 't123',
         action: 'approve',
-        payload: 'looks good'
+        payload: 'looks good',
       });
-      
+
       expect(res.status).toBe(200);
       expect(res.body.resumed).toBe(true);
       expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
         { configurable: { thread_id: 't123' } },
         { human_feedback: { action: 'approve', payload: 'looks good' } },
-        'HumanReview'
+        'HumanReview',
       );
-      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(
-        null,
-        { configurable: { thread_id: 't123' } }
-      );
+      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(null, {
+        configurable: { thread_id: 't123' },
+      });
     });
 
     it('should inject modify payload with overrides and resume', async () => {
       const res = await request(app).post('/api/chat/resume').send({
         thread_id: 't456',
         action: 'modify',
-        payload: 'change something'
+        payload: 'change something',
       });
-      
+
       expect(res.status).toBe(200);
       expect(res.body.resumed).toBe(true);
       // For modify, updateState should receive user_context prepended with the payload
@@ -318,7 +329,7 @@ describe('Express API Routes', () => {
           human_feedback: { action: 'modify', payload: 'change something' },
           user_context: expect.stringContaining('[Modification request: change something]'),
         }),
-        'HumanReview'
+        'HumanReview',
       );
     });
 
@@ -330,20 +341,18 @@ describe('Express API Routes', () => {
       const res2 = await request(app).post('/api/chat/resume').send({ thread_id: 't123', action: 'invalid' });
       expect(res2.status).toBe(400);
       expect(res2.body.error).toBe('Invalid action');
-      
+
       expect(supervisorMod.SupervisorWorkflow.updateState).not.toHaveBeenCalled();
     });
-    
+
     it('should handle errors gracefully', async () => {
-      supervisorMod.SupervisorWorkflow.updateState.mockRejectedValueOnce(new Error('State Error'));
+      vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockRejectedValueOnce(new Error('State Error'));
       const res = await request(app).post('/api/chat/resume').send({
         thread_id: 't123',
-        action: 'approve'
+        action: 'approve',
       });
       expect(res.status).toBe(500);
       expect(res.body.error).toBe('State Error');
     });
   });
 });
-
-

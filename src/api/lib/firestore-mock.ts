@@ -12,7 +12,7 @@ class MockDocumentReference {
     return {
       exists: !!this.data.exists,
       data: () => this.data,
-      id: this.id
+      id: this.id,
     };
   }
   async set(data: any) {
@@ -52,16 +52,20 @@ class MockCollectionReference {
     return d;
   }
 
-  orderBy() { return this; }
-  limit() { return this; }
-  
+  orderBy() {
+    return this;
+  }
+  limit() {
+    return this;
+  }
+
   async get() {
     return {
       empty: this.docs.size === 0,
-      docs: Array.from(this.docs.values()).map(d => ({
+      docs: Array.from(this.docs.values()).map((d) => ({
         id: d.id,
-        data: () => d.data
-      }))
+        data: () => d.data,
+      })),
     };
   }
 }
@@ -85,14 +89,14 @@ export const mockAdminDb = {
     return callback({
       get: async (docRef: any) => docRef.get(),
       set: (docRef: any, data: any) => docRef.set(data),
-      delete: (docRef: any) => docRef.delete()
+      delete: (docRef: any) => docRef.delete(),
     });
   },
   batch: () => ({
     set: (docRef: any, data: any) => docRef.set(data),
     delete: (docRef: any) => docRef.delete(),
-    commit: async () => {}
-  })
+    commit: async () => {},
+  }),
 } as any;
 
 export const mockAdminAuth = {
@@ -101,5 +105,5 @@ export const mockAdminAuth = {
       return { uid: 'mock-user' };
     }
     throw new Error('Invalid token');
-  }
+  },
 } as any;

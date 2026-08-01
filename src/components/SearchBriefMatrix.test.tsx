@@ -10,26 +10,26 @@ const mockSearchBrief: SearchBrief = {
     excellent: ['Remote'],
     good: ['Hybrid (SF)'],
     borderline: ['South Bay'],
-    not_a_fit: ['East Coast']
+    not_a_fit: ['East Coast'],
   },
   compensation: {
     excellent: ['$200k+'],
     good: ['$170k+'],
     borderline: ['$150k+'],
-    not_a_fit: ['Under $130k']
+    not_a_fit: ['Under $130k'],
   },
   culture: {
     excellent: ['High Autonomy'],
     good: ['Collaborative'],
     borderline: ['Fast paced'],
-    not_a_fit: ['Micromanagement']
+    not_a_fit: ['Micromanagement'],
   },
   role: {
     excellent: ['Staff Frontend'],
     good: ['Senior Frontend'],
     borderline: ['Fullstack'],
-    not_a_fit: ['Pure backend']
-  }
+    not_a_fit: ['Pure backend'],
+  },
 };
 
 describe('SearchBriefMatrix', () => {
@@ -84,7 +84,7 @@ describe('SearchBriefMatrix', () => {
     const remotePill = screen.getByText('Remote');
     const deleteButton = remotePill.querySelector('button');
     expect(deleteButton).toBeInTheDocument();
-    
+
     if (deleteButton) {
       fireEvent.click(deleteButton);
     }

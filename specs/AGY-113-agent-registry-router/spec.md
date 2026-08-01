@@ -8,7 +8,7 @@
 
 **Input**: User description: "Rewrite the specification for Phase 2: The Supervisor Router & Long-Term Memory..."
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Ephemeral Agent Execution (Priority: P1)
 
@@ -66,7 +66,7 @@ As an ephemeral agent, I want my state to automatically include relevant long-te
 1. **Given** the Supervisor routing a task, **When** it queries `MemoryService`, **Then** the retrieved Mem0 facts are injected into the agent's `user_context` state field.
 2. **Given** the Mem0 API is rate-limiting or down, **When** the Supervisor queries `MemoryService`, **Then** the service catches the error, logs it, and returns `""`, allowing the agent to proceed without crashing.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -85,7 +85,7 @@ As an ephemeral agent, I want my state to automatically include relevant long-te
 - **Semantic Memory (Long-Term)**: Extracted facts stored in Mem0 SaaS, tagged by `user_id`.
 - **MemoryService**: The isolated abstraction layer handling all communication with the Mem0 API.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
