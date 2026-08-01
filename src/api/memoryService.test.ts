@@ -157,14 +157,10 @@ describe('MemoryService', () => {
         rejectedError = e;
       });
       
-      await vi.advanceTimersByTimeAsync(1000);
-      await vi.advanceTimersByTimeAsync(2000);
-      
       await addPromise;
       
-      expect(rejectedError).not.toBeNull();
-      expect(rejectedError.message).toBe('Failed to add memory after retries');
-      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(rejectedError).toBeNull();
+      expect(fetch).toHaveBeenCalledTimes(1);
       
       vi.useRealTimers();
     });

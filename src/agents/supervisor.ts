@@ -54,6 +54,8 @@ const shouldRoute = (state: AgentState) => {
   // Substring-based HITL trigger. Intentionally checks the full message history
   // so that after a 'modify' refinement, the user reviews the updated output.
   // This means 'modify' enters a re-review loop until the user chooses approve/reject.
+  // TODO: Hardcoded "critical email" HITL trigger is PoC debt. 
+  // Replace with an LLM-based routing decision before the registry scales beyond Researcher.
   if (lastMsg?.content?.toString().includes("critical email")) {
     return "HumanReview";
   }
@@ -68,7 +70,9 @@ const shouldRoute = (state: AgentState) => {
 export const SupervisorWorkflow = new StateGraph(AgentStateAnnotation)
   .addNode("Supervisor", supervisorNode)
   .addNode("Researcher", ResearcherAgent)
-  .addNode("HumanReview", (state) => ({})) // Dummy node for interrupt
+  .addNode("HumanReview", (state) => {
+    throw new Error("HumanReview node should never execute — check interruptBefore config");
+  }) // Dummy node for interrupt
   .addEdge(START, "Supervisor")
   .addConditionalEdges("Supervisor", shouldRoute, {
     Researcher: "Researcher",

@@ -252,6 +252,10 @@ router.post("/chat/partner", async (req, res) => {
 
 // Test route to inspect mock db
 if (process.env.E2E_MOCK_FIRESTORE === 'true') {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error("CRITICAL SECURITY RISK: E2E_MOCK_FIRESTORE is enabled in production! This exposes internal database state and must be disabled.");
+  }
+
   router.get("/test/db/:collection/:doc/:subcollection", async (req, res) => {
     const { collection, doc, subcollection } = req.params;
     const adminDb = (await import("./lib/firestore-admin.ts")).adminDb;

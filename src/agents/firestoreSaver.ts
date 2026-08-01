@@ -98,10 +98,11 @@ export class FirestoreSaver extends BaseCheckpointSaver {
   }
 
   async putWrites(config: RunnableConfig, writes: any[], taskId: string): Promise<void> {
-    // Basic implementation to satisfy abstract interface
+    // TODO: Basic implementation to satisfy abstract interface.
+    // If parallel fan-out nodes are added later, writes will silently drop. Needs full implementation.
   }
 
   async deleteThread(threadId: string): Promise<void> {
-    // Basic implementation to satisfy abstract interface
+    // TODO: Basic implementation to satisfy abstract interface.
   }
 }
