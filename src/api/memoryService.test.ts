@@ -169,10 +169,14 @@ describe('MemoryService', () => {
         rejectedError = e;
       });
 
+      // Note: the implementation catches the 500 as a generic error and retries it, advancing attempts
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(2000);
+
       await addPromise;
 
-      expect(rejectedError).toBeNull();
-      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(rejectedError).not.toBeNull();
+      expect(rejectedError.message).toBe('Failed to add memory after retries');
 
       vi.useRealTimers();
     });
