@@ -7,3 +7,7 @@
 
 **Learning:** Vitest's `afterEach` must be explicitly imported when used in testing files, as missing it causes the linter (`tsc --noEmit`) to fail with `Cannot find name 'afterEach'`.
 **Action:** Always import `afterEach` from `vitest` alongside `describe`, `it`, `expect`, `vi`, and `beforeEach` when writing or updating test files.
+
+## 2026-08-02 - memoryService.add coverage
+**Learning:** `MemoryService.add` had a failing test (`should fail open on 500 Internal Server Error`) due to timing out because it would unexpectedly try to use the catch block to retry the HTTP 500.
+**Action:** Changed to `logger.error` and `return;` on non-200 non-429 responses, ensuring that the 500 code path correctly "fails open" (does not throw) without triggering the 429 exponential backoff retry loop.

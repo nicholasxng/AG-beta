@@ -90,7 +90,7 @@ export class MemoryService {
         if (response.status === 429) {
           attempt++;
           if (attempt >= maxRetries) {
-            throw new Error(`Failed to add memory after retries: 429`);
+            throw new Error(`Failed to add memory after retries`);
           }
           const delay = Math.pow(2, attempt - 1) * 1000; // 1s, 2s, 4s...
           logger.warn(`[MemoryService] Rate limited (429), retrying in ${delay}ms`, { threadId, attempt });
@@ -98,8 +98,12 @@ export class MemoryService {
           continue;
         }
 
-        throw new Error(`Memory add failed with status ${response.status}`);
+        logger.error(`[MemoryService] Memory add failed with status ${response.status}`, { threadId });
+        return; // Fail open on 500 etc.
       } catch (error: any) {
+        if (error.message === 'Failed to add memory after retries') {
+          throw error;
+        }
         if (attempt >= maxRetries - 1) {
           logger.error('[MemoryService] Exhausted retries adding memory', { threadId, error: error.message });
           throw new Error('Failed to add memory after retries');
