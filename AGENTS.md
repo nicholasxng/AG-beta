@@ -35,7 +35,7 @@ Epilogue font, high-contrast white surfaces, `#2563eb` primary, Framer Motion fo
 Activate the relevant skill **before starting each phase**. This replaces the need to ask which skill applies.
 
 > **Note:** All `agency-*` and `*-driven-development` skills are Antigravity-deployed from `~/.gemini/config/skills` and `~/.gemini/config/plugins/agent-skills/skills`. They are not available to other tools (e.g., opencode, Jules) — do not attempt to resolve them outside of Antigravity.
-> **Fallback:** When a required skill is unavailable to your environment, do not treat the requirement as waived. Read the corresponding guide under [Engineering Guides](#engineering-guides) and execute the equivalent procedure manually.
+> **Fallback:** When a required skill is unavailable to your environment, do not treat the requirement as waived. Read the corresponding guide under [Required Guide Loading](#required-guide-loading) and execute the equivalent procedure manually.
 
 | Phase / Activity | Activate Skill(s) |
 |---|---|
@@ -55,8 +55,6 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Post-phase code review | `agency-code-reviewer` |
 | Convergence check against spec | `/speckit-converge` |
 | Committing after a SpecKit phase | `/speckit-git-commit` |
-
-## Engineering Guides
 
 ## Required Guide Loading
 
