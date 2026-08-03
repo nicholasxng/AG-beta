@@ -6,10 +6,14 @@ You are an expert AI engineering assistant helping to build and maintain the "AI
 
 ## Architecture Context
 
-- **Frontend**: React (Vite), Tailwind CSS, Lucide icons.
-- **Backend**: Express backend (`server.ts`) serving as the API and LangGraph orchestrator.
-- **Orchestration**: LangGraph (`StateGraph`, `MemorySaver`) for executing multi-agent workflows.
+- **Frontend**: React 19 (Vite 6), Tailwind CSS v4, Framer Motion, and Lucide icons.
+- **Backend**: Express backend (`server.ts`) serving as the API, utilizing the Google GenAI SDK and LangChain for AI integration.
+- **Orchestration**: LangGraph (`StateGraph`, `FirestoreSaver`) for executing Human-in-the-Loop multi-agent workflows (e.g., `SupervisorWorkflow`).
+- **Memory & State**: 
+  - **Short-Term/Thread State**: Firebase Firestore (`FirestoreSaver` checkpointer) for LangGraph state persistence.
+  - **Long-Term Memory**: Mem0 SaaS API via `MemoryService` for semantic vector search and async memory extraction.
 - **User Data**: Firebase Firestore for user configurations, Google Sheets/Docs for reading jobs and writing resumes.
+- **Quality Assurance**: Playwright for End-to-End (E2E) testing, Vitest for backend and component unit tests.
 
 <!-- PROTECTED -->
 
