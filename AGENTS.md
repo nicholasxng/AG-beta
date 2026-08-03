@@ -35,6 +35,7 @@ Epilogue font, high-contrast white surfaces, `#2563eb` primary, Framer Motion fo
 Activate the relevant skill **before starting each phase**. This replaces the need to ask which skill applies.
 
 > **Note:** All `agency-*` and `*-driven-development` skills are Antigravity-deployed from `~/.gemini/config/skills` and `~/.gemini/config/plugins/agent-skills/skills`. They are not available to other tools (e.g., opencode, Jules) — do not attempt to resolve them outside of Antigravity.
+> **Fallback:** When a required skill is unavailable to your environment, do not treat the requirement as waived. Read the corresponding guide under [Engineering Guides](#engineering-guides) and execute the equivalent procedure manually.
 
 | Phase / Activity | Activate Skill(s) |
 |---|---|
@@ -57,19 +58,22 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 
 ## Engineering Guides
 
-- [Engineering Principles](./docs/agent-guidelines/engineering-principles.md) — workflow purity, LLM data exchange, resilience, decomposition, state management, pragmatism
-- [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) — CI/CD quality gates, test ownership, QA Division brief design
-- [Model Selection Rubric](./docs/agent-guidelines/model-selection.md) — model profiles, decision flowchart, escalation rules
-- [Multi-Agent Delegation Protocol](./docs/agent-guidelines/multi-agent-protocol.md) — MoE in plan phases, bounded QA Division, subagent guardrails
-- [Git Workflow & Phase Documentation](./docs/agent-guidelines/git-workflow.md) — branching, retrospectives, JIRA sync, ASCII charts
-- [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — automated write rules, guarded regions, SPECKIT block management
+## Required Guide Loading
+
+Before starting work, any agent MUST read the relevant guide(s):
+- [Engineering Principles](./docs/agent-guidelines/engineering-principles.md) & [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) — mandatory for writing or modifying any code.
+- [Multi-Agent Delegation Protocol](./docs/agent-guidelines/multi-agent-protocol.md) — mandatory before planning or delegating work.
+- [Git Workflow & Phase Documentation](./docs/agent-guidelines/git-workflow.md) — mandatory before branching, committing, or opening a PR.
+- [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — mandatory before any `/speckit-*` command.
+- [Model Selection Rubric](./docs/agent-guidelines/model-selection.md) — mandatory when selecting a model or subagent.
 
 ## Project Scale
 
 Personal tool. Single user. Localhost-first. **Optimize for developer velocity and simplicity.**
 Do not over-engineer for enterprise compliance, multi-tenancy, or horizontal scalability.
 
-<!-- PROTECTED: human-edits-only zone. No rules currently live here; reserve for future constitution-level constraints. -->
+<!-- PROTECTED -->
+<!-- /PROTECTED -->
 
 <!-- SPECKIT START -->
 <!-- SPECKIT END -->

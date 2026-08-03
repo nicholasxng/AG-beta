@@ -1,7 +1,7 @@
 # SpecKit Self-Maintenance Protocol
 
-This file is modified by automated scripts during any `/speckit-*` command.
-After any automated write, the agent MUST follow these rules:
+This protocol governs how automated scripts modify the root `AGENTS.md` file during any `/speckit-*` command.
+After any automated write to root `AGENTS.md`, the agent MUST follow these rules:
 
 ## On Every Write Pass
 
@@ -14,7 +14,7 @@ After any automated write, the agent MUST follow these rules:
 
 ## Guarded Regions
 
-Sections marked with the `PROTECTED` HTML comment must NEVER be modified by automated scripts.
+Sections enclosed within `<!-- PROTECTED -->` and `<!-- /PROTECTED -->` HTML comments in root `AGENTS.md` must NEVER be modified by automated scripts.
 Only the human engineer (Nicholas / Antigravity) may edit protected sections.
 
 ## SPECKIT Block
