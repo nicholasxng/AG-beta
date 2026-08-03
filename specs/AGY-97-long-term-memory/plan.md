@@ -40,7 +40,7 @@ This phase introduces a persistent Long-Term Memory Graph stored in Firestore (`
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
 - [x] Does this rely on native LangGraph schemas? (Yes, modifying the existing monolithic state schema)
 - [x] Are JSON schemas used for agent data exchange? (Yes, defined in `contracts/memory-graph-schema.json`)
@@ -88,5 +88,5 @@ backend/
 > **Fill ONLY if Constitution Check has violations that must be justified**
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| N/A       | N/A        | N/A                                 |
+| --------- | ---------- | ------------------------------------ |
+| N/A       | N/A        | N/A                                  |

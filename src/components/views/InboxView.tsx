@@ -33,31 +33,31 @@ export function InboxView() {
         <h2 className="text-xl font-semibold text-gray-900">Inbox</h2>
         <Info size={16} className="text-gray-400" />
       </div>
-      
+
       <div className="mb-4 text-[13px] font-medium text-gray-900">
         Yesterday <span className="text-gray-400 font-normal ml-2">3 items</span>
       </div>
-      
+
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        <JobListItem 
-          title="Senior Technical Program Manager" 
-          company="Fundamental" 
-          location="San Francisco, United States" 
-          iconBg="bg-black" 
+        <JobListItem
+          title="Senior Technical Program Manager"
+          company="Fundamental"
+          location="San Francisco, United States"
+          iconBg="bg-black"
         />
-        <JobListItem 
-          title="Technical Program Manager, Engineering" 
-          company="Scale AI" 
-          location="San Francisco, CA" 
-          iconBg="bg-black" 
-          isNew 
+        <JobListItem
+          title="Technical Program Manager, Engineering"
+          company="Scale AI"
+          location="San Francisco, CA"
+          iconBg="bg-black"
+          isNew
         />
-        <JobListItem 
-          title="Technical Program Manager, Infrastructure" 
-          company="Figma" 
-          location="San Francisco, CA • New York, NY • United States" 
-          iconBg="bg-[#F24E1E]" 
-          isNew 
+        <JobListItem
+          title="Technical Program Manager, Infrastructure"
+          company="Figma"
+          location="San Francisco, CA • New York, NY • United States"
+          iconBg="bg-[#F24E1E]"
+          isNew
           isLast
         />
       </div>

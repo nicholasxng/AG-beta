@@ -22,11 +22,14 @@ export function KanbanColumn({ title, count, icon, isEmpty }: KanbanColumnProps)
           <span className="font-semibold text-[14px] text-gray-900">{title}</span>
           <span className="bg-gray-200 text-gray-700 text-[11px] font-bold px-2 py-0.5 rounded-full">{count}</span>
         </div>
-        <button aria-label="Column options" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded">
+        <button
+          aria-label="Column options"
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
+        >
           <MoreHorizontal size={16} className="text-gray-400 hover:text-gray-600" />
         </button>
       </div>
-      
+
       <div className="flex-1 overflow-y-auto space-y-3 pb-2">
         {isEmpty ? (
           <div className="h-full flex items-center justify-center text-[13px] text-gray-400 font-medium pb-20">

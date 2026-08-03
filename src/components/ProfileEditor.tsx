@@ -16,7 +16,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
   const [jsonText, setJsonText] = useState(JSON.stringify(profile, null, 2));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  
+
   // ⚡ Bolt: Maintain latest jsonText in a ref to avoid stale closures in handleSearchBriefUpdate without causing re-renders
   const jsonTextRef = useRef(jsonText);
   React.useEffect(() => {
@@ -40,12 +40,12 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
               id: Date.now().toString() + Math.random(),
               text: msg.content,
               sender: msg.role === 'assistant' ? 'coach' : 'user',
-              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            }
-          ]
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ],
         }));
       });
-    }
+    },
   });
 
   const handleJsonChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -71,20 +71,23 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
   };
 
   // ⚡ Bolt: Memoize callback to prevent SearchBriefMatrix re-renders on every json text keystroke
-  const handleSearchBriefUpdate = React.useCallback(async (updatedSearchBrief: SearchBrief) => {
-    try {
-      setIsSaving(true);
-      setError(null);
-      const currentProfile = JSON.parse(jsonTextRef.current);
-      const newProfile = { ...currentProfile, searchBrief: updatedSearchBrief };
-      setJsonText(JSON.stringify(newProfile, null, 2));
-      await onSave(newProfile);
-    } catch (err: any) {
-      setError(`Cannot update search brief: ${err.message}`);
-    } finally {
-      setIsSaving(false);
-    }
-  }, [onSave]); // `jsonText` is intentionally excluded and read via ref to avoid stale closures and keep the callback stable
+  const handleSearchBriefUpdate = React.useCallback(
+    async (updatedSearchBrief: SearchBrief) => {
+      try {
+        setIsSaving(true);
+        setError(null);
+        const currentProfile = JSON.parse(jsonTextRef.current);
+        const newProfile = { ...currentProfile, searchBrief: updatedSearchBrief };
+        setJsonText(JSON.stringify(newProfile, null, 2));
+        await onSave(newProfile);
+      } catch (err: any) {
+        setError(`Cannot update search brief: ${err.message}`);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [onSave],
+  ); // `jsonText` is intentionally excluded and read via ref to avoid stale closures and keep the callback stable
 
   return (
     <div className="w-full max-w-6xl mx-auto font-['Epilogue',sans-serif] text-[#1d1b1a]">
@@ -94,8 +97,8 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
         <div>
           <h4 className="text-sm font-semibold text-blue-900 mb-1">Safe Editing Practices</h4>
           <p className="text-sm text-blue-800">
-            You can manually edit your raw profile data here. Be sure to maintain valid JSON syntax.
-            Changes saved here will immediately update your profile and be used by the Account Partner in future sessions.
+            You can manually edit your raw profile data here. Be sure to maintain valid JSON syntax. Changes saved here
+            will immediately update your profile and be used by the Account Partner in future sessions.
           </p>
         </div>
       </div>
@@ -106,7 +109,8 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
           <div>
             <h4 className="text-sm font-semibold text-amber-900 mb-1">Editor Locked</h4>
             <p className="text-sm text-amber-800">
-              The editor is currently locked because an active chat session is running. Please wait for the chat to conclude or pause before making manual edits.
+              The editor is currently locked because an active chat session is running. Please wait for the chat to
+              conclude or pause before making manual edits.
             </p>
           </div>
         </div>
@@ -114,8 +118,8 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
 
       {/* Search Brief Section */}
       <div className="mb-8">
-        <SearchBriefMatrix 
-          searchBrief={profile.searchBrief} 
+        <SearchBriefMatrix
+          searchBrief={profile.searchBrief}
           onUpdateSearchBrief={handleSearchBriefUpdate}
           isReadOnly={isReadOnly}
         />
@@ -126,22 +130,22 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
         <div className="bg-gray-50 border-b border-gray-200 p-4 flex items-center justify-between">
           <h3 className="text-[15px] font-semibold text-gray-900">Raw JSON Profile Data</h3>
           <div className="flex items-center gap-3">
-            <input 
-              type="file" 
-              accept=".pdf,.doc,.docx" 
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx"
               ref={fileInputRef}
               onChange={handleFileChange}
-              className="hidden" 
+              className="hidden"
             />
-            <button 
+            <button
               onClick={() => fileInputRef.current?.click()}
               disabled={isReadOnly || isUploading}
               className="flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isUploading ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />} 
+              {isUploading ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />}
               {isUploading ? 'Uploading...' : 'Upload New Resume'}
             </button>
-            <button 
+            <button
               onClick={handleSave}
               disabled={isReadOnly || !!error || isSaving}
               className="flex items-center gap-2 bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -150,12 +154,8 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
             </button>
           </div>
         </div>
-        
-        {error && (
-          <div className="bg-red-50 text-red-600 p-3 text-sm font-medium border-b border-red-100">
-            {error}
-          </div>
-        )}
+
+        {error && <div className="bg-red-50 text-red-600 p-3 text-sm font-medium border-b border-red-100">{error}</div>}
 
         <textarea
           value={jsonText}

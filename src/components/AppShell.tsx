@@ -13,10 +13,23 @@
  */
 import React, { useState, useEffect, useRef, useContext, useCallback } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
-import { 
-  Inbox, User, Users, Briefcase, FileText, 
-  ChevronDown, Search, Plus, Mic, Phone, Info, MoreHorizontal, 
-  Layout, ChevronRight, CheckCircle2, ChevronLeft
+import {
+  Inbox,
+  User,
+  Users,
+  Briefcase,
+  FileText,
+  ChevronDown,
+  Search,
+  Plus,
+  Mic,
+  Phone,
+  Info,
+  MoreHorizontal,
+  Layout,
+  ChevronRight,
+  CheckCircle2,
+  ChevronLeft,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
@@ -51,26 +64,32 @@ export default function AppShell() {
   const { user, isAuthLoading, handleLogin, handleLogout } = useAuth();
   const workflowState = useContext(WorkflowStateContext);
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
-  
+
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
   const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
 
-  const handleSaveProfile = useCallback(async (newProfile: Profile) => {
-    try {
-      if (user?.uid && user.uid !== MOCK_USER_ID) {
-        await saveUserProfile(user.uid, newProfile);
+  const handleSaveProfile = useCallback(
+    async (newProfile: Profile) => {
+      try {
+        if (user?.uid && user.uid !== MOCK_USER_ID) {
+          await saveUserProfile(user.uid, newProfile);
+        }
+        if (workflowThreadId) {
+          await syncLangGraphProfileApi(workflowThreadId, newProfile);
+        }
+        setProfile(newProfile);
+      } catch (err: any) {
+        console.error('Error saving profile:', err);
+        throw err;
       }
-      if (workflowThreadId) {
-        await syncLangGraphProfileApi(workflowThreadId, newProfile);
-      }
-      setProfile(newProfile);
-    } catch (err: any) {
-      console.error("Error saving profile:", err);
-      throw err;
-    }
-  }, [user?.uid, workflowThreadId]);
-  
-  const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(user, workflowThreadId || null);
+    },
+    [user?.uid, workflowThreadId],
+  );
+
+  const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(
+    user,
+    workflowThreadId || null,
+  );
 
   // When a user successfully authenticates, check if they exist in LangGraph memory
   useEffect(() => {
@@ -90,7 +109,7 @@ export default function AppShell() {
                   id: m.id || `hist-${Date.now()}-${idx}`,
                   sender: m.sender,
                   text: m.text,
-                  timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString()
+                  timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString(),
                 }));
                 chatStore.setState({ messages: formatted });
               } else {
@@ -100,14 +119,14 @@ export default function AppShell() {
                 }
               }
             } catch (e) {
-              console.error("Failed to fetch history:", e);
+              console.error('Failed to fetch history:', e);
             } finally {
               setIsHistoryLoading(false);
             }
             setWorkflowThreadId(newThreadId);
           })
-          .catch(err => {
-            console.error("Failed to sync returning user profile:", err);
+          .catch((err) => {
+            console.error('Failed to sync returning user profile:', err);
             setIsHistoryLoading(false);
             setWorkflowThreadId(newThreadId);
           });
@@ -135,12 +154,12 @@ export default function AppShell() {
             period: 'Past - Present',
             aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
             active: true,
-            completed: true
-          }
+            completed: true,
+          },
         ],
-        readinessScore: 85
+        readinessScore: 85,
       }));
-      
+
       // Clear the chat store so ChatInterface's useEffect triggers the true AI greeting
       chatStore.setState({ messages: [] });
     }
@@ -152,10 +171,10 @@ export default function AppShell() {
       try {
         await Promise.race([
           deleteUserProfile(user.uid),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore delete timed out")), 5000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore delete timed out')), 5000)),
         ]);
       } catch (err) {
-        console.error("Failed to reset profile:", err);
+        console.error('Failed to reset profile:', err);
       }
     }
     if (handleLogout) {
@@ -169,9 +188,9 @@ export default function AppShell() {
   };
 
   const handleProfileUpdate = useCallback((updatedProfile: any) => {
-    setProfile(prev => ({
+    setProfile((prev) => ({
       ...prev,
-      ...updatedProfile
+      ...updatedProfile,
     }));
   }, []);
 
@@ -197,20 +216,15 @@ export default function AppShell() {
 
   return (
     <div className="flex h-screen w-full bg-white text-[#111111] font-sans antialiased relative">
-
       {/* Onboarding Overlay */}
       <AnimatePresence>
         {showOnboarding && (
-          <OnboardingModal 
-            onClose={() => setShowOnboarding(false)} 
-            onComplete={handleOnboardingComplete} 
-          />
+          <OnboardingModal onClose={() => setShowOnboarding(false)} onComplete={handleOnboardingComplete} />
         )}
       </AnimatePresence>
 
       {/* 1. LEFT COLUMN: Sidebar (Width ~260px) */}
       <div className="w-[260px] flex flex-col justify-between py-4 border-r border-gray-200 bg-[#F9F9F9] shrink-0 h-full overflow-y-auto">
-        
         <div className="px-4 mb-6 flex justify-between items-center">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-black flex items-center justify-center">
@@ -222,41 +236,35 @@ export default function AppShell() {
         </div>
 
         <nav className="space-y-[2px] px-2 flex-1">
-          <NavItem 
+          <NavItem
             id="inbox"
             icon={Inbox}
-            label="Inbox" 
+            label="Inbox"
             badge="3"
-            active={activeView === 'inbox'} 
+            active={activeView === 'inbox'}
             onClick={handleNavClick}
           />
-          <NavItem 
+          <NavItem
             id="profile"
             icon={User}
-            label="Profile" 
-            active={activeView === 'profile'} 
+            label="Profile"
+            active={activeView === 'profile'}
             onClick={handleNavClick}
           />
-          <NavItem 
-            id="jobs"
-            icon={Briefcase}
-            label="Jobs" 
-            active={activeView === 'jobs'} 
-            onClick={handleNavClick}
-          />
-          <NavItem 
+          <NavItem id="jobs" icon={Briefcase} label="Jobs" active={activeView === 'jobs'} onClick={handleNavClick} />
+          <NavItem
             id="documents"
             icon={FileText}
-            label="Documents" 
-            active={activeView === 'documents'} 
+            label="Documents"
+            active={activeView === 'documents'}
             onClick={handleNavClick}
           />
           {/* AGY-60: Renamed "Coaching" → "Partner", icon GraduationCap → Users */}
-          <NavItem 
+          <NavItem
             id="partner"
             icon={Users}
-            label="Partner" 
-            active={activeView === 'partner'} 
+            label="Partner"
+            active={activeView === 'partner'}
             onClick={handleNavClick}
           />
 
@@ -282,14 +290,24 @@ export default function AppShell() {
             </div>
           </div>
           <div className="flex gap-2 mt-3 mb-1">
-            <button onClick={handleLogout} className="text-[11px] font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded transition-colors flex-1">Sign Out</button>
-            <button onClick={handleResetProfile} className="text-[11px] font-medium text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-2 py-1 rounded transition-colors flex-1">Reset Profile</button>
+            <button
+              onClick={handleLogout}
+              className="text-[11px] font-medium text-gray-500 hover:text-gray-900 bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded transition-colors flex-1"
+            >
+              Sign Out
+            </button>
+            <button
+              onClick={handleResetProfile}
+              className="text-[11px] font-medium text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-2 py-1 rounded transition-colors flex-1"
+            >
+              Reset Profile
+            </button>
           </div>
         </div>
       </div>
 
       {/* 2. CENTER COLUMN: Chat Interface */}
-      <ChatInterface 
+      <ChatInterface
         workflowThreadId={workflowThreadId || null}
         onProfileUpdate={handleProfileUpdate}
         onViewJobs={handleViewJobs}
@@ -297,25 +315,29 @@ export default function AppShell() {
       />
 
       {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
-      <div 
+      <div
         className="w-1.5 cursor-col-resize hover:bg-blue-400 active:bg-blue-500 transition-colors z-10 shrink-0"
         onMouseDown={handleDragStart}
       />
 
       {/* 3. RIGHT COLUMN: Context Panel — AGY-60: uses extracted view components */}
-      <div 
-        className="bg-[#F9F9F9] h-full overflow-y-auto shrink-0"
-        style={{ width: rightPanelWidth }}
-      >
+      <div className="bg-[#F9F9F9] h-full overflow-y-auto shrink-0" style={{ width: rightPanelWidth }}>
         <div className="h-full">
           {activeView === 'inbox' && <InboxView />}
-          {activeView === 'profile' && <ProfileView profile={profile} user={user} onSaveProfile={handleSaveProfile} isChatActive={false} threadId={workflowThreadId} />}
+          {activeView === 'profile' && (
+            <ProfileView
+              profile={profile}
+              user={user}
+              onSaveProfile={handleSaveProfile}
+              isChatActive={false}
+              threadId={workflowThreadId}
+            />
+          )}
           {activeView === 'jobs' && <JobsView />}
           {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}
         </div>
       </div>
-
     </div>
   );
 }

@@ -1,11 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { 
-  getAuth, 
-  signInWithPopup, 
-  GoogleAuthProvider, 
-  onAuthStateChanged, 
-  User 
-} from 'firebase/auth';
+import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, User } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 // We'll read this from the root provided by AI Studio
@@ -17,7 +11,7 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({
-  prompt: 'select_account'
+  prompt: 'select_account',
 });
 provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
 provider.addScope('https://www.googleapis.com/auth/documents'); // Full access to create/write
@@ -26,10 +20,7 @@ provider.addScope('https://www.googleapis.com/auth/documents.readonly');
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
 
-export const initAuth = (
-  onAuthSuccess?: (user: User, token: string | null) => void,
-  onAuthFailure?: () => void
-) => {
+export const initAuth = (onAuthSuccess?: (user: User, token: string | null) => void, onAuthFailure?: () => void) => {
   return onAuthStateChanged(auth, async (user: User | null) => {
     if (user) {
       if (cachedAccessToken) {
@@ -71,7 +62,7 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
       console.log(`Firebase popup sign in aborted: ${error.code}`);
       return null;
     }
-    
+
     console.error('Sign in error:', error);
     throw error;
   } finally {

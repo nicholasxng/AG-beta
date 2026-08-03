@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
-import { doc, getDocFromServer, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "../lib/auth";
-import { useAuth } from "./useAuth";
-import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
+import React, { useState, useEffect } from 'react';
+import { doc, getDocFromServer, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/auth';
+import { useAuth } from './useAuth';
+import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 
 export interface SettingsContextType {
   docId: string;
@@ -21,7 +21,7 @@ export const SettingsContext = React.createContext<SettingsContextType | null>(n
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  
+
   const [docId, setDocId] = useState('');
   const [sheetId, setSheetId] = useState('');
   const [isSettingsLoading, setIsSettingsLoading] = useState(true);
@@ -47,7 +47,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       // 1. Immediately hydrate from local storage cache for instant UI rendering
       const localSheet = localStorage.getItem(`recruiter_sheetId_${user.uid}`);
       const localDoc = localStorage.getItem(`recruiter_docId_${user.uid}`);
-      
+
       if (localSheet) setSheetId(localSheet);
       if (localDoc) setDocId(localDoc);
 
@@ -57,14 +57,14 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         await Promise.race([
           getDocFromServer(doc(db, '_health_check', 'connection')),
           new Promise((_, reject) => {
-            connTimeoutId = setTimeout(() => reject(new Error("Firebase connection test timed out")), 2000);
-          })
+            connTimeoutId = setTimeout(() => reject(new Error('Firebase connection test timed out')), 2000);
+          }),
         ]);
       } catch (e: any) {
         if (e.message.includes('permission-denied') || e.message.includes('NOT_FOUND')) {
           // Expected 404 or 403 on healthy connection to non-existent path
         } else {
-          console.warn("Firestore might be struggling:", e.message);
+          console.warn('Firestore might be struggling:', e.message);
         }
       } finally {
         clearTimeout(connTimeoutId);
@@ -78,8 +78,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           settingsSnap = await Promise.race([
             getDoc(settingsRef),
             new Promise<any>((_, reject) => {
-              fetchTimeoutId = setTimeout(() => reject(new Error("Firestore settings fetch timed out")), 10000);
-            })
+              fetchTimeoutId = setTimeout(() => reject(new Error('Firestore settings fetch timed out')), 10000);
+            }),
           ]);
         } catch (innerErr) {
           handleFirestoreError(innerErr, OperationType.GET, `user_settings/${user.uid}`);
@@ -101,7 +101,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (err: any) {
-        console.warn("Settings fetch soft-failed, falling back to local storage defaults:", err.message);
+        console.warn('Settings fetch soft-failed, falling back to local storage defaults:', err.message);
       } finally {
         setIsSettingsLoading(false);
       }
@@ -114,7 +114,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   // Debounced auto-save for settings
   useEffect(() => {
     if (!user || isSettingsLoading) return;
-    
+
     if (isInitialMount.current) {
       isInitialMount.current = false;
       return;
@@ -135,19 +135,23 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
       try {
         await Promise.race([
-          setDoc(doc(db, 'user_settings', user.uid), {
-            sheetId: sId,
-            docId: dId,
-            updatedAt: serverTimestamp()
-          }, { merge: true }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Firestore settings save timed out")), 10000))
+          setDoc(
+            doc(db, 'user_settings', user.uid),
+            {
+              sheetId: sId,
+              docId: dId,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          ),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore settings save timed out')), 10000)),
         ]);
       } catch (innerErr) {
         handleFirestoreError(innerErr, OperationType.WRITE, `user_settings/${user.uid}`);
       }
     } catch (err: any) {
       // Use debug instead of error for transient background sync failures
-      console.debug("Silent settings sync failed:", err.message);
+      console.debug('Silent settings sync failed:', err.message);
     }
   };
 
@@ -166,7 +170,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     useFallback,
     setUseFallback,
     saveSettings,
-    clearSettings
+    clearSettings,
   };
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
@@ -175,9 +179,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 export function useSettings() {
   const context = React.useContext(SettingsContext);
   if (!context) {
-    throw new Error("useSettings must be used within a SettingsProvider");
+    throw new Error('useSettings must be used within a SettingsProvider');
   }
   return context;
 }
-
-

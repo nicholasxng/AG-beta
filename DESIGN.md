@@ -46,11 +46,13 @@ typography:
 A clean, modern, and trustworthy design system optimized for frictionless onboarding and professional interactions. It replaces the previous iteration to focus on clarity and approachability.
 
 ## Visual Principles
+
 - **Crisp & Approachable**: Uses stark white surfaces with soft gray and beige secondary containers (`#f4f2ec`) to create visual separation without harsh borders.
 - **Trustworthy Accents**: Employs a vibrant blue primary (`#2563eb`) to guide user actions, instilling confidence and clarity during complex onboarding flows.
 - **Narrative-Driven**: Typography is scaled for readability and impact using the Epilogue typeface, supporting deep-dive professional stories.
 
 ## Key Components
+
 - **Split-Screen Layouts**: Utilizes a 50/50 split for focused tasks. The left pane remains interactive and stark white, while the right pane uses a soft, contrasting background (`#f4f2ec`) to display large, stylized contextual iconography.
 - **Subtle Interactions**: Active states and selections are highlighted with soft blue tinted backgrounds (`#eff6ff`) and blue borders (`#2563eb`) rather than heavy dropshadows or fills.
 - **Seamless Loading**: Transitions and loading states are handled with fluid framer-motion animations, keeping the user grounded in the experience.

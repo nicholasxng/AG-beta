@@ -3,6 +3,7 @@
 ## Validating Phase 3 (Meet & Greet SSE)
 
 1. **Start the backend and frontend**:
+
    ```bash
    npm run dev
    ```

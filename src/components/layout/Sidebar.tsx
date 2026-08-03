@@ -1,20 +1,12 @@
 import React from 'react';
-import { 
-  Gauge, 
-  MessageSquare, 
-  Briefcase, 
-  FileText, 
-  HelpCircle, 
-  LogOut, 
-  ArrowUpRight 
-} from 'lucide-react';
+import { Gauge, MessageSquare, Briefcase, FileText, HelpCircle, LogOut, ArrowUpRight } from 'lucide-react';
 import logo from '../../assets/atlas-logo.jpg';
 
 export const NAV_ITEMS = [
   { name: 'Strategic Overview', icon: Gauge },
   { name: 'Account Partner', icon: MessageSquare },
   { name: 'Recruiters', icon: Briefcase },
-  { name: 'Resume Lab', icon: FileText }
+  { name: 'Resume Lab', icon: FileText },
 ];
 
 interface SidebarProps {
@@ -25,9 +17,8 @@ interface SidebarProps {
 export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
   return (
     <aside className="hidden md:flex flex-col h-full w-64 bg-brand-surface border-r border-brand-outline-variant py-6 px-4 gap-4 fixed left-0 top-0 z-40 shrink-0">
-      
       {/* Brand logo header */}
-      <button 
+      <button
         onClick={() => onNavigate('Strategic Overview')}
         className="mb-6 px-3 flex flex-col gap-1 text-left w-full focus:outline-none hover:opacity-85 active:scale-[0.98] transition-all cursor-pointer"
       >
@@ -35,9 +26,7 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
           <img src={logo} alt="Atlas Collective Logo" className="w-8 h-8 object-contain rounded-md" />
           <span className="text-2xl font-black text-brand-primary tracking-tight">Atlas Collective</span>
         </div>
-        <span className="text-[10px] font-bold text-brand-outline tracking-wider uppercase">
-          Personal Career Suite
-        </span>
+        <span className="text-[10px] font-bold text-brand-outline tracking-wider uppercase">Personal Career Suite</span>
       </button>
 
       {/* Tab logs links */}
@@ -55,16 +44,18 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
               key={item.name}
               onClick={() => onNavigate(item.name)}
               className={`flex items-center gap-3 px-3 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-left transition-all group ${
-                isActive 
-                  ? 'bg-brand-primary-container text-brand-on-primary-container translate-x-1 shadow-[0_0_15px_rgba(223,161,41,0.15)] font-bold' 
+                isActive
+                  ? 'bg-brand-primary-container text-brand-on-primary-container translate-x-1 shadow-[0_0_15px_rgba(223,161,41,0.15)] font-bold'
                   : 'text-brand-on-surface-variant hover:bg-brand-surface-container/60 hover:text-brand-on-surface'
               }`}
             >
-              <Icon 
-                size={16} 
+              <Icon
+                size={16}
                 className={`transition-colors shrink-0 ${
-                  isActive ? 'text-brand-on-primary-container stroke-[2.5]' : 'text-brand-outline group-hover:text-brand-primary'
-                }`} 
+                  isActive
+                    ? 'text-brand-on-primary-container stroke-[2.5]'
+                    : 'text-brand-outline group-hover:text-brand-primary'
+                }`}
               />
               {item.name}
             </button>
@@ -78,20 +69,20 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
           <span>Contact Advisor</span>
           <ArrowUpRight size={12} className="stroke-[2.5]" />
         </button>
-        
+
         <hr className="border-brand-outline-variant/60" />
 
         {/* Footer guides */}
         <div className="flex flex-col gap-0.5">
-          <a 
-            href="#" 
+          <a
+            href="#"
             className="flex items-center gap-3 px-3 py-2 rounded-md text-[10px] uppercase tracking-wider font-bold text-brand-on-surface-variant hover:text-brand-primary hover:bg-brand-surface-low transition-colors"
           >
             <HelpCircle size={14} className="text-brand-outline shrink-0" />
             Help Center
           </a>
-          <a 
-            href="#" 
+          <a
+            href="#"
             className="flex items-center gap-3 px-3 py-2 rounded-md text-[10px] uppercase tracking-wider font-bold text-brand-on-surface-variant hover:text-brand-primary hover:bg-brand-surface-low transition-colors"
           >
             <LogOut size={14} className="text-brand-outline shrink-0" />
@@ -99,7 +90,6 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
           </a>
         </div>
       </div>
-
     </aside>
   );
 }

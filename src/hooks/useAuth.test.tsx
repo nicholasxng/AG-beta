@@ -33,7 +33,7 @@ describe('useAuth hook', () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expect(() => renderHook(() => useAuth())).toThrow("useAuth must be used within an AuthProvider");
+      expect(() => renderHook(() => useAuth())).toThrow('useAuth must be used within an AuthProvider');
     } finally {
       consoleSpy.mockRestore();
     }
@@ -41,7 +41,7 @@ describe('useAuth hook', () => {
 
   it('initializes with mock user if E2E_MOCK_USER is set', () => {
     // Tests bypass logic for E2E testing environments
-    vi.mocked(localStorage.getItem).mockImplementation((key) => key === 'E2E_MOCK_USER' ? 'true' : null);
+    vi.mocked(localStorage.getItem).mockImplementation((key) => (key === 'E2E_MOCK_USER' ? 'true' : null));
 
     const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
 
@@ -170,7 +170,7 @@ describe('useAuth hook', () => {
       rejectLogin({});
     });
 
-    expect(result.current.authError).toBe("Failed to sign in. Please try again.");
+    expect(result.current.authError).toBe('Failed to sign in. Please try again.');
     expect(result.current.isAuthLoading).toBe(false);
     expect(result.current.user).toBeNull();
   });
@@ -193,10 +193,10 @@ describe('useAuth hook', () => {
     });
 
     await act(async () => {
-      rejectLogin(new Error("Popup blocked"));
+      rejectLogin(new Error('Popup blocked'));
     });
 
-    expect(result.current.authError).toBe("Failed to sign in. Popup blocked");
+    expect(result.current.authError).toBe('Failed to sign in. Popup blocked');
     expect(result.current.isAuthLoading).toBe(false);
     expect(result.current.user).toBeNull();
   });
@@ -246,7 +246,6 @@ describe('useAuth hook', () => {
     expect(result.current.token).toBeNull();
   });
 
-
   it('calls unsubscribe on unmount', () => {
     // Tests cleanup of authentication listener
     const unsubscribeMock = vi.fn();
@@ -258,5 +257,4 @@ describe('useAuth hook', () => {
 
     expect(unsubscribeMock).toHaveBeenCalled();
   });
-
 });

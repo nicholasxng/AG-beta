@@ -25,14 +25,12 @@ describe('Workflow Express API Integration', () => {
 
   it.skip('POST /api/workflow/start should execute effectively and stream results without mocking', async () => {
     const payload = {
-      background: "I am a skilled software engineer.",
-      jobs: [
-        { title: "Frontend Developer", company: "TestCorp", link: "" }
-      ],
+      background: 'I am a skilled software engineer.',
+      jobs: [{ title: 'Frontend Developer', company: 'TestCorp', link: '' }],
       llmConfig: {
         fallbackModel: 'gemini-2.0-flash',
       },
-      thread_id: 'test-thread-id-123'
+      thread_id: 'test-thread-id-123',
     };
 
     const res = await request(app)
@@ -42,10 +40,9 @@ describe('Workflow Express API Integration', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/event-stream');
-    
+
     // Assessment uses structured JSON output (non-streaming) so we only
     // expect the final 'done' event, not intermediate 'chunk' events.
     expect(res.text).toContain('data: {"type":"done"');
   }, 15000); // give it up to 15s since it might call the actual LLM
-
 });

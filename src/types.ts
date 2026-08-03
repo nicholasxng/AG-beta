@@ -68,7 +68,7 @@ export const ProfileZodSchema = z.object({
   intangibles: z.string().optional(),
   motivations: z.string().optional(),
   nextRole: z.string().optional(),
-  status: z.enum(["PENDING", "VERIFYING", "COMPLETE"]).optional(),
+  status: z.enum(['PENDING', 'VERIFYING', 'COMPLETE']).optional(),
 });
 
 export interface Profile {
@@ -81,7 +81,7 @@ export interface Profile {
   intangibles?: string;
   motivations?: string;
   nextRole?: string;
-  status?: "PENDING" | "VERIFYING" | "COMPLETE";
+  status?: 'PENDING' | 'VERIFYING' | 'COMPLETE';
 }
 
 export interface JobMatch {

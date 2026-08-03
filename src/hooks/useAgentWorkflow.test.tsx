@@ -25,43 +25,61 @@ import { User } from 'firebase/auth';
 const mockUser = { uid: 'test-user' } as unknown as User;
 
 function TestComponent() {
-  const { 
-    currentStep, 
-    jobs, 
-    refreshJobs, 
-    assessSpecificJob,
-    assessedJobs
-  } = useWorkflowState();
-  
+  const { currentStep, jobs, refreshJobs, assessSpecificJob, assessedJobs } = useWorkflowState();
+
   return (
     <div>
       <div data-testid="step">{currentStep}</div>
       <div data-testid="jobs-count">{jobs.length}</div>
       <div data-testid="assessed-count">{assessedJobs.length}</div>
-      <button onClick={() => refreshJobs()} data-testid="btn-refresh">Refresh</button>
-      <button onClick={() => assessSpecificJob(jobs[0])} data-testid="btn-assess">Assess</button>
+      <button onClick={() => refreshJobs()} data-testid="btn-refresh">
+        Refresh
+      </button>
+      <button onClick={() => assessSpecificJob(jobs[0])} data-testid="btn-assess">
+        Assess
+      </button>
     </div>
   );
 }
 
 function renderWithProviders(ui: React.ReactElement, background: string = 'test background') {
   return render(
-    <AuthContext.Provider value={{
-      user: mockUser, token: 'token', handleLogout: vi.fn(), setToken: vi.fn(),
-      loading: false, setLoading: vi.fn(), isAuthLoading: false, setIsAuthLoading: vi.fn(),
-      authError: null, setAuthError: vi.fn(), handleLogin: vi.fn(), setUser: vi.fn()
-    }}>
-      <SettingsContext.Provider value={{
-        sheetId: 'sheet-1', docId: 'doc-1',
-        isSettingsLoading: false, setIsSettingsLoading: vi.fn(), setDocId: vi.fn(), setSheetId: vi.fn(),
-        useFallback: false, setUseFallback: vi.fn(), saveSettings: vi.fn(), clearSettings: vi.fn()
-      }}>
+    <AuthContext.Provider
+      value={{
+        user: mockUser,
+        token: 'token',
+        handleLogout: vi.fn(),
+        setToken: vi.fn(),
+        loading: false,
+        setLoading: vi.fn(),
+        isAuthLoading: false,
+        setIsAuthLoading: vi.fn(),
+        authError: null,
+        setAuthError: vi.fn(),
+        handleLogin: vi.fn(),
+        setUser: vi.fn(),
+      }}
+    >
+      <SettingsContext.Provider
+        value={{
+          sheetId: 'sheet-1',
+          docId: 'doc-1',
+          isSettingsLoading: false,
+          setIsSettingsLoading: vi.fn(),
+          setDocId: vi.fn(),
+          setSheetId: vi.fn(),
+          useFallback: false,
+          setUseFallback: vi.fn(),
+          saveSettings: vi.fn(),
+          clearSettings: vi.fn(),
+        }}
+      >
         <WorkflowStateProvider>
           {/* We need a way to set the background so assessSpecificJob won't fail early */}
           {ui}
         </WorkflowStateProvider>
       </SettingsContext.Provider>
-    </AuthContext.Provider>
+    </AuthContext.Provider>,
   );
 }
 
@@ -72,7 +90,7 @@ describe('useAgentWorkflow', () => {
 
   it('fetches jobs successfully', async () => {
     vi.mocked(apiClient.fetchJobsApi).mockResolvedValueOnce({
-      jobs: [{ company: 'A', title: 'B' }]
+      jobs: [{ company: 'A', title: 'B' }],
     });
 
     renderWithProviders(<TestComponent />);
@@ -89,9 +107,9 @@ describe('useAgentWorkflow', () => {
 
   it('handles assessment flow correctly', async () => {
     vi.mocked(apiClient.fetchJobsApi).mockResolvedValueOnce({
-      jobs: [{ company: 'A', title: 'B' }]
+      jobs: [{ company: 'A', title: 'B' }],
     });
-    
+
     // Create a mock implementation that immediately calls onChunk with a done status
     vi.mocked(apiClient.startWorkflowStreamingApi).mockImplementationOnce(async (payload, signal, onChunk) => {
       onChunk('test');
@@ -101,14 +119,14 @@ describe('useAgentWorkflow', () => {
     renderWithProviders(
       <WorkflowStateProviderHookModifier>
         <TestComponent />
-      </WorkflowStateProviderHookModifier>
+      </WorkflowStateProviderHookModifier>,
     );
 
     // Fetch jobs first
     await act(async () => {
       screen.getByTestId('btn-refresh').click();
     });
-    
+
     // Now trigger assess (assuming background is injected by the modifier component)
     await act(async () => {
       screen.getByTestId('btn-assess').click();

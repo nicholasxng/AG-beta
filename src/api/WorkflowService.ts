@@ -1,8 +1,8 @@
-import { createWorkflow } from "../agents/workflow";
-import { isLinkTrulyActive } from "../lib/link_checker";
-import type { Job } from "../types";
-import type { LLMConfig } from "../lib/llm";
-import logger from "../lib/logger.ts";
+import { createWorkflow } from '../agents/workflow';
+import { isLinkTrulyActive } from '../lib/link_checker';
+import type { Job } from '../types';
+import type { LLMConfig } from '../lib/llm';
+import logger from '../lib/logger.ts';
 
 type ChunkHandler = (chunk: string) => void;
 
@@ -54,14 +54,17 @@ export class WorkflowService {
     const validatedJobs = await this.validateJobLinks(params.jobs);
     const workflow = createWorkflow();
     const config = { configurable: { thread_id: params.threadId } };
-    
-    await workflow.invoke({
-      background: params.background,
-      jobs: validatedJobs,
-      llmConfig: this.buildLLMConfig(params.llmConfig, params.onChunk),
-      logs: ["Starting assessment..."],
-    }, config);
-    
+
+    await workflow.invoke(
+      {
+        background: params.background,
+        jobs: validatedJobs,
+        llmConfig: this.buildLLMConfig(params.llmConfig, params.onChunk),
+        logs: ['Starting assessment...'],
+      },
+      config,
+    );
+
     return workflow.getState(config);
   }
 
@@ -73,19 +76,19 @@ export class WorkflowService {
   }) {
     const workflow = createWorkflow();
     const config = { configurable: { thread_id: params.threadId } };
-    
+
     if (params.stateUpdates) {
       await workflow.updateState(config, params.stateUpdates);
     }
-    
+
     const currentState = await workflow.getState(config);
     await workflow.updateState(config, {
       llmConfig: {
         ...currentState.values?.llmConfig,
         ...this.buildLLMConfig(params.llmConfig, params.onChunk),
-      }
+      },
     });
-    
+
     await workflow.invoke(null, config);
     return workflow.getState(config);
   }
