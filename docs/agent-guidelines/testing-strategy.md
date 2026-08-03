@@ -25,11 +25,11 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
 
 ## Mandatory Test Gates Before PR
 
-Every PR must pass:
-
-1. `npm test` — full Vitest suite, zero failures
-2. `npm run lint` — zero TypeScript errors (`tsc --noEmit`)
-3. `npm run test:e2e` — Playwright E2E suite, all journeys green
+- **Continuous Validation**: Directly after modifying logic or creating a new test, execute the test locally (`npx vitest run ...`) to verify the behavior immediately. All code changes must pass tests before completing a task.
+- **Pre-PR Suite**: Every PR must pass:
+  1. `npm test` — full Vitest suite, zero failures
+  2. `npm run lint` — zero TypeScript errors (`tsc --noEmit`)
+  3. `npm run test:e2e` — Playwright E2E suite, all journeys green
 
 No PR ships with a failing gate. No exceptions.
 

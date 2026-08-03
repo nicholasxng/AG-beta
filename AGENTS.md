@@ -61,7 +61,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 ## Required Guide Loading
 
 Before starting work, any agent MUST read the relevant guide(s):
-- [Engineering Principles](./docs/agent-guidelines/engineering-principles.md) & [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) — mandatory for writing or modifying any code.
+- [Engineering Principles](./docs/agent-guidelines/engineering-principles.md) & [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) — mandatory for writing or modifying any code. *(Jules Coverage agent: read `testing-strategy.md` before writing tests — you sweep unit/component tests only and must NOT mock core AI workflows).*
 - [Multi-Agent Delegation Protocol](./docs/agent-guidelines/multi-agent-protocol.md) — mandatory before planning or delegating work.
 - [Git Workflow & Phase Documentation](./docs/agent-guidelines/git-workflow.md) — mandatory before branching, committing, or opening a PR.
 - [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — mandatory before any `/speckit-*` command.
