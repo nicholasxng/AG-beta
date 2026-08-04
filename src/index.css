@@ -91,3 +91,175 @@ body {
   background-color: var(--color-brand-background);
   color: var(--color-brand-on-background);
 }
+
+/* ── Welcome-back glow ring (experimental) ──────────────────────────────────
+   Pure-CSS rotating conic-gradient border glow. A registered @property --angle
+   is animated by @keyframes rotate-angle, and the gradient is clipped to a
+   ~2px ring using mask-composite: exclude. No JS rotation logic involved. */
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rotate-angle {
+  to {
+    --angle: 360deg;
+  }
+}
+
+.glow-ring {
+  position: relative;
+  padding: 2px;
+  border-radius: 24px; /* outer radius — card uses ~22px inside */
+}
+
+/* Crisp rotating ring — the core trick: conic-gradient + mask ring */
+.glow-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 55deg,
+    #2563eb 95deg,
+    transparent 135deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: rotate-angle 4s linear infinite;
+}
+
+/* Soft blurred halo — a duplicate ring behind the card for a subtle glow.
+   Unmasked so the blur can breathe outward beyond the card edges. */
+.glow-ring::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 32px;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 55deg,
+    #2563eb 95deg,
+    transparent 135deg
+  );
+  filter: blur(10px);
+  opacity: 0.45;
+  pointer-events: none;
+  animation: rotate-angle 4s linear infinite;
+}
+
+/* ── Glow-ring modifiers (throwaway pilots — each class is independently
+   removable; the base .glow-ring defaults above stay untouched) ─────────── */
+
+/* Circle variant — circular radius, thinner ~1.5px ring, NO halo.
+   Used by PILOT 1 (chat send button) and PILOT 3 (ScoreGauge geometry). */
+.glow-ring--circle {
+  border-radius: 9999px;
+  padding: 1.5px; /* match ring thickness so content sits just inside */
+}
+.glow-ring--circle::after {
+  padding: 1.5px; /* thinner ring than the default 2px */
+}
+.glow-ring--circle::before {
+  display: none; /* no halo on small (<300px) elements */
+}
+
+/* PILOT 1 — send button while streaming: narrow 45° arc, slower 5s rotation */
+.glow-ring--send::after {
+  background: conic-gradient(
+    from var(--angle),
+    transparent 155deg,
+    #2563eb 200deg,
+    transparent 245deg
+  );
+  animation-duration: 5s;
+}
+
+/* PILOT 1 — chat composer (input + send button) while idle: pill radius
+   matches rounded-full, 60° arc, 5s rotation, NO halo (chatbox can drop below
+   300px at the panel's min-width). padding is restored to 8px (matches
+   px-2 py-2) so the base .glow-ring 2px padding never shifts the layout. */
+.glow-ring--chatbox {
+  border-radius: 9999px; /* matches rounded-full */
+  padding: 8px; /* matches px-2 py-2 — keep original inner spacing */
+}
+.glow-ring--chatbox::after {
+  padding: 3px; /* ring thickness: slightly thicker than the base 2px so the
+                   orbiting comet reads bolder — scoped to --chatbox only,
+                   base .glow-ring and other pilots stay at their own widths */
+  background: conic-gradient(
+    from var(--angle),
+    transparent 130deg,
+    #2563eb 190deg,
+    transparent 250deg
+  );
+  animation-duration: 5s;
+}
+.glow-ring--chatbox::before {
+  display: none; /* no halo — chatbox can be <300px at min panel width */
+}
+
+/* PILOT 2 — primary "Curated Match" hero card: radius matches rounded-xl,
+   40° arc, calm 7s rotation, tamed halo */
+.glow-ring--hero {
+  border-radius: 12px; /* matches rounded-xl */
+}
+.glow-ring--hero::after {
+  background: conic-gradient(
+    from var(--angle),
+    transparent 155deg,
+    #2563eb 195deg,
+    transparent 235deg
+  );
+  animation-duration: 7s;
+}
+.glow-ring--hero::before {
+  inset: -6px;
+  border-radius: 18px;
+  filter: blur(8px);
+  opacity: 0.25;
+  animation-duration: 7s;
+}
+
+/* PILOT 3 — ScoreGauge: circular geometry, thin ring, 50° arc, NO halo.
+   Base color is primary blue; add glow-ring--tertiary for the interested state. */
+.glow-ring--gauge {
+  border-radius: 9999px;
+}
+.glow-ring--gauge::after {
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 150deg,
+    #2563eb 200deg,
+    transparent 250deg
+  );
+}
+.glow-ring--gauge::before {
+  display: none; /* no halo on small (<300px) elements; to enable: inset:-4px; filter:blur(6px); opacity:.3 */
+}
+
+/* Tertiary color variant (interested state for the gauge) */
+.glow-ring--tertiary::after,
+.glow-ring--tertiary::before {
+  background: conic-gradient(
+    from var(--angle),
+    transparent 150deg,
+    #0d9488 200deg,
+    transparent 250deg
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-ring,
+  .glow-ring::before,
+  .glow-ring::after {
+    animation: none;
+  }
+}
