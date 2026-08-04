@@ -72,8 +72,7 @@ export default function AppShell() {
   
   const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(user, workflowThreadId || null);
 
-  // Use the extracted profile sync logic hook.
-  // We re-render here via a small hack where we let useProfileSync handle it.
+  // Delegate LangGraph profile-sync + history fetch to the dedicated hook.
   const { isHistoryLoading } = useProfileSync({
     user,
     fetchedProfile,
