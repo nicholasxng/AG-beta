@@ -2,6 +2,8 @@ import logger from '../lib/logger.ts';
 
 const MEM0_API_URL = 'https://api.mem0.ai/v1/memories';
 
+class RetryExhaustedError extends Error {}
+
 export class MemoryService {
   /**
    * Search for relevant memories. Fails open on timeout (returns empty string).
@@ -90,7 +92,7 @@ export class MemoryService {
         if (response.status === 429) {
           attempt++;
           if (attempt >= maxRetries) {
-            throw new Error(`Failed to add memory after retries`);
+            throw new RetryExhaustedError(`Failed to add memory after retries`);
           }
           const delay = Math.pow(2, attempt - 1) * 1000; // 1s, 2s, 4s...
           logger.warn(`[MemoryService] Rate limited (429), retrying in ${delay}ms`, { threadId, attempt });
@@ -101,7 +103,7 @@ export class MemoryService {
         logger.error(`[MemoryService] Memory add failed with status ${response.status}`, { threadId });
         return; // Fail open on 500 etc.
       } catch (error: any) {
-        if (error.message === 'Failed to add memory after retries') {
+        if (error instanceof RetryExhaustedError) {
           throw error;
         }
         if (attempt >= maxRetries - 1) {
