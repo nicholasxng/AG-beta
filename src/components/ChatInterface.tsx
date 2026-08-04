@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { Plus, Mic, Phone, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
 import { LoadingAnimation } from './LoadingAnimation';
@@ -25,10 +26,18 @@ const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLo
     )}
     <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
       {msg.sender === 'user' ? (
-        <p>{msg.text}</p>
+        <div className="markdown-body">
+          <ReactMarkdown>{msg.text}</ReactMarkdown>
+        </div>
       ) : (
-        <div className="whitespace-pre-wrap text-gray-800">
-          {msg.text || (showLoading ? <LoadingAnimation size="sm" /> : "")}
+        <div className="text-gray-800">
+          {msg.text ? (
+            <div className="markdown-body">
+              <ReactMarkdown>{msg.text}</ReactMarkdown>
+            </div>
+          ) : showLoading ? (
+            <LoadingAnimation size="sm" />
+          ) : ""}
         </div>
       )}
     </div>
