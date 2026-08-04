@@ -1,4 +1,3 @@
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   fetchModelsApi,
@@ -11,7 +10,7 @@ import {
   startWorkflowStreamingApi,
   resumeWorkflowStreamingApi,
   initOnboardingThreadApi,
-  replaceResumeApi
+  replaceResumeApi,
 } from './apiClient';
 
 describe('apiClient', () => {
@@ -30,7 +29,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Init failed' })
+        json: () => Promise.resolve({ error: 'Init failed' }),
       });
       await expect(initOnboardingThreadApi('intent-1')).rejects.toThrow('Init failed');
     });
@@ -38,7 +37,7 @@ describe('apiClient', () => {
     it('returns data if successful', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ thread_id: 'thread-1' })
+        json: () => Promise.resolve({ thread_id: 'thread-1' }),
       });
       const result = await initOnboardingThreadApi('intent-1');
       expect(result).toEqual({ thread_id: 'thread-1' });
@@ -51,7 +50,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Replace failed' })
+        json: () => Promise.resolve({ error: 'Replace failed' }),
       });
       await expect(replaceResumeApi('thread-1', 'url-1', 'mime-1')).rejects.toThrow('Replace failed');
     });
@@ -59,7 +58,7 @@ describe('apiClient', () => {
     it('returns data if successful', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ profile: {} })
+        json: () => Promise.resolve({ profile: {} }),
       });
       const result = await replaceResumeApi('thread-1', 'url-1', 'mime-1');
       expect(result).toEqual({ profile: {} });
@@ -71,7 +70,7 @@ describe('apiClient', () => {
     it('throws error if response is not ok (has error)', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Sync failed' })
+        json: () => Promise.resolve({ error: 'Sync failed' }),
       });
       await expect(syncLangGraphProfileApi('thread-1', {})).rejects.toThrow('Sync failed');
     });
@@ -79,7 +78,7 @@ describe('apiClient', () => {
     it('returns data if successful', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ success: true })
+        json: () => Promise.resolve({ success: true }),
       });
       const result = await syncLangGraphProfileApi('thread-1', {});
       expect(result).toEqual({ success: true });
@@ -91,7 +90,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Upload failed' })
+        json: () => Promise.resolve({ error: 'Upload failed' }),
       });
       await expect(uploadResumeApi('http://mock', 'application/pdf')).rejects.toThrow('Upload failed');
     });
@@ -99,7 +98,7 @@ describe('apiClient', () => {
     it('returns data on success', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ thread_id: 'thread-1', profile: {} })
+        json: () => Promise.resolve({ thread_id: 'thread-1', profile: {} }),
       });
       const result = await uploadResumeApi('http://mock', 'application/pdf');
       expect(result).toEqual({ thread_id: 'thread-1', profile: {} });
@@ -110,7 +109,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Resume failed' })
+        json: () => Promise.resolve({ error: 'Resume failed' }),
       });
       await expect(resumeWorkflowJsonApi({})).rejects.toThrow('Resume failed');
     });
@@ -118,7 +117,7 @@ describe('apiClient', () => {
     it('returns data on success', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ result: 'ok' })
+        json: () => Promise.resolve({ result: 'ok' }),
       });
       const result = await resumeWorkflowJsonApi({});
       expect(result).toEqual({ result: 'ok' });
@@ -129,7 +128,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Read failed' })
+        json: () => Promise.resolve({ error: 'Read failed' }),
       });
       await expect(readGoogleDocApi('doc-1', 'token')).rejects.toThrow('Read failed');
     });
@@ -137,7 +136,7 @@ describe('apiClient', () => {
     it('returns data on success', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ text: 'doc content' })
+        json: () => Promise.resolve({ text: 'doc content' }),
       });
       const result = await readGoogleDocApi('doc-1', 'token');
       expect(result).toEqual({ text: 'doc content' });
@@ -148,7 +147,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Create failed' })
+        json: () => Promise.resolve({ error: 'Create failed' }),
       });
       await expect(createGoogleDocApi('title', 'content', 'token')).rejects.toThrow('Create failed');
     });
@@ -156,7 +155,7 @@ describe('apiClient', () => {
     it('returns data on success', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ documentId: 'doc-1' })
+        json: () => Promise.resolve({ documentId: 'doc-1' }),
       });
       const result = await createGoogleDocApi('title', 'content', 'token');
       expect(result).toEqual({ documentId: 'doc-1' });
@@ -167,7 +166,7 @@ describe('apiClient', () => {
     it('throws error if response has error', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ error: 'Fetch failed' })
+        json: () => Promise.resolve({ error: 'Fetch failed' }),
       });
       await expect(fetchJobsApi('sheet-1', 'token')).rejects.toThrow('Fetch failed');
     });
@@ -175,7 +174,7 @@ describe('apiClient', () => {
     it('returns data on success', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ jobs: [] })
+        json: () => Promise.resolve({ jobs: [] }),
       });
       const result = await fetchJobsApi('sheet-1', 'token');
       expect(result).toEqual({ jobs: [] });
@@ -193,7 +192,7 @@ describe('apiClient', () => {
     it('returns data on success', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({ models: [] })
+        json: () => Promise.resolve({ models: [] }),
       });
       const result = await fetchModelsApi();
       expect(result).toEqual({ models: [] });
@@ -209,11 +208,11 @@ describe('apiClient', () => {
           controller.enqueue(new TextEncoder().encode('lo"}\n\n'));
           controller.enqueue(new TextEncoder().encode('data: {"type":"done","result":"ok"}\n\n'));
           controller.close();
-        }
+        },
       });
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        body: mockStream
+        body: mockStream,
       });
 
       const onChunk = vi.fn();
@@ -230,17 +229,17 @@ describe('apiClient', () => {
           controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","text":"Hello"}\n\n'));
           controller.enqueue(new TextEncoder().encode('data: {"type":"done","result":"ok"}\n\n'));
           controller.close();
-        }
+        },
       });
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        body: mockStream
+        body: mockStream,
       });
 
       const onChunk = vi.fn();
       const controller = new AbortController();
       const result = await startWorkflowStreamingApi({}, controller.signal, onChunk);
-      
+
       expect(result).toBe('ok');
       expect(onChunk).toHaveBeenCalledWith('Hello');
     });
@@ -251,11 +250,11 @@ describe('apiClient', () => {
           controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","text":"Resume"}\n\n'));
           controller.enqueue(new TextEncoder().encode('data: {"type":"error","error":"Stream Failed"}\n\n'));
           controller.close();
-        }
+        },
       });
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        body: mockStream
+        body: mockStream,
       });
 
       const onChunk = vi.fn();
@@ -263,5 +262,4 @@ describe('apiClient', () => {
       expect(onChunk).toHaveBeenCalledWith('Resume');
     });
   });
-
 });

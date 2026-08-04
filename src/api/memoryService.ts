@@ -1,0 +1,113 @@
+import logger from '../lib/logger.ts';
+
+const MEM0_API_URL = 'https://api.mem0.ai/v1/memories';
+
+export class MemoryService {
+  /**
+   * Search for relevant memories. Fails open on timeout (returns empty string).
+   */
+  static async search(threadId: string, query: string): Promise<string> {
+    const token = process.env.MEM0_API_KEY;
+    if (!token) {
+      logger.warn('[MemoryService] Missing MEM0_API_KEY, skipping search');
+      return '';
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1500);
+
+    try {
+      const response = await fetch(`${MEM0_API_URL}/search`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Token ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          query,
+          user_id: threadId,
+          top_k: 5,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        logger.error(`[MemoryService] Search failed with status ${response.status}`, { threadId });
+        return '';
+      }
+
+      const results = await response.json();
+
+      // Map results. Mem0 returns an array of memory objects with `memory` text
+      if (Array.isArray(results) && results.length > 0) {
+        return results.map((r) => r.memory).join('\n');
+      }
+      return '';
+    } catch (error: any) {
+      clearTimeout(timeout);
+      if (error.name === 'AbortError') {
+        logger.warn('[MemoryService] Search timed out after 1500ms, failing open', { threadId });
+      } else {
+        logger.error('[MemoryService] Search encountered an error, failing open', { threadId, error: error.message });
+      }
+      return '';
+    }
+  }
+
+  /**
+   * Add a memory to the user's thread with exponential backoff on HTTP 429
+   */
+  static async add(threadId: string, content: string, sender: 'user' | 'coach', maxRetries = 3): Promise<void> {
+    const token = process.env.MEM0_API_KEY;
+    if (!token) {
+      logger.warn('[MemoryService] Missing MEM0_API_KEY, skipping add');
+      return;
+    }
+
+    let attempt = 0;
+
+    while (attempt < maxRetries) {
+      try {
+        const response = await fetch(MEM0_API_URL + '/', {
+          method: 'POST',
+          headers: {
+            Authorization: `Token ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: [{ role: sender, content }],
+            user_id: threadId,
+          }),
+        });
+
+        if (response.ok) {
+          logger.debug('[MemoryService] Successfully added memory', { threadId });
+          return;
+        }
+
+        if (response.status === 429) {
+          attempt++;
+          if (attempt >= maxRetries) {
+            throw new Error(`Failed to add memory after retries: 429`);
+          }
+          const delay = Math.pow(2, attempt - 1) * 1000; // 1s, 2s, 4s...
+          logger.warn(`[MemoryService] Rate limited (429), retrying in ${delay}ms`, { threadId, attempt });
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+
+        throw new Error(`Memory add failed with status ${response.status}`);
+      } catch (error: any) {
+        if (attempt >= maxRetries - 1) {
+          logger.error('[MemoryService] Exhausted retries adding memory', { threadId, error: error.message });
+          throw new Error('Failed to add memory after retries');
+        }
+        attempt++;
+        const delay = Math.pow(2, attempt - 1) * 1000;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+}

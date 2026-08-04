@@ -10,9 +10,15 @@ beforeAll(() => {
   const store: Record<string, string> = {};
   const localStorageMock = {
     getItem: vi.fn((key: string) => store[key] || null),
-    setItem: vi.fn((key: string, value: string) => { store[key] = value; }),
-    removeItem: vi.fn((key: string) => { delete store[key]; }),
-    clear: vi.fn(() => { for (const k in store) delete store[k]; }),
+    setItem: vi.fn((key: string, value: string) => {
+      store[key] = value;
+    }),
+    removeItem: vi.fn((key: string) => {
+      delete store[key];
+    }),
+    clear: vi.fn(() => {
+      for (const k in store) delete store[k];
+    }),
   };
   global.localStorage = localStorageMock as any;
 
@@ -29,7 +35,7 @@ beforeAll(() => {
         return;
       }
       print.error();
-    }
+    },
   });
 });
 afterEach(() => server.resetHandlers());

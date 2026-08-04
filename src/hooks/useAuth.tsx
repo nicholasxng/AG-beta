@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { initAuth, googleSignIn, logout } from "../lib/auth";
-import type { User } from "firebase/auth";
+import React, { useState, useEffect } from 'react';
+import { initAuth, googleSignIn, logout } from '../lib/auth';
+import type { User } from 'firebase/auth';
 import { MOCK_USER_ID } from '../mockData';
 
 export interface AuthContextType {
@@ -45,31 +45,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setToken(null);
         setLoading(false);
         setIsAuthLoading(false);
-      }
+      },
     );
     return () => unsubscribe();
   }, []);
 
   const handleLogin = () => {
     if (isAuthLoading) return;
-    
+
     // Start login synchronously to maintain browser trusted event (popup) gesture
     const signInPromise = googleSignIn();
-    
+
     setAuthError(null);
     setIsAuthLoading(true);
 
-    signInPromise.then(result => {
-      if (result) {
-        setUser(result.user);
-        setToken(result.accessToken);
-      }
-      setIsAuthLoading(false);
-    }).catch((err: any) => {
-      console.error(err);
-      setAuthError("Failed to sign in. " + (err.message || "Please try again."));
-      setIsAuthLoading(false);
-    });
+    signInPromise
+      .then((result) => {
+        if (result) {
+          setUser(result.user);
+          setToken(result.accessToken);
+        }
+        setIsAuthLoading(false);
+      })
+      .catch((err: any) => {
+        console.error(err);
+        setAuthError('Failed to sign in. ' + (err.message || 'Please try again.'));
+        setIsAuthLoading(false);
+      });
   };
 
   const handleLogout = async () => {
@@ -90,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authError,
     setAuthError,
     handleLogin,
-    handleLogout
+    handleLogout,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -99,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth() {
   const context = React.useContext(AuthContext);
   if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
 }

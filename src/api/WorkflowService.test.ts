@@ -15,7 +15,7 @@ describe('WorkflowService', () => {
     mockWorkflow = {
       invoke: vi.fn(),
       getState: vi.fn().mockResolvedValue({ values: { llmConfig: { model: 'old-model' } } }),
-      updateState: vi.fn()
+      updateState: vi.fn(),
     };
     vi.mocked(createWorkflow).mockReturnValue(mockWorkflow);
   });
@@ -27,9 +27,9 @@ describe('WorkflowService', () => {
     });
 
     it('preserves existing fallback model', () => {
-      const config = WorkflowService.buildLLMConfig({ 
+      const config = WorkflowService.buildLLMConfig({
         model: 'gemini-1.5-pro',
-        fallbackModel: 'custom-fallback' 
+        fallbackModel: 'custom-fallback',
       });
       expect(config.fallbackModel).toBe('custom-fallback');
     });
@@ -51,11 +51,11 @@ describe('WorkflowService', () => {
       const jobs = [
         { title: 'A', link: 'good' },
         { title: 'B', link: 'bad' },
-        { title: 'C' } // no link
+        { title: 'C' }, // no link
       ] as any[];
 
       const validated = await WorkflowService.validateJobLinks(jobs);
-      
+
       expect(validated[0].inactive).toBeUndefined();
       expect(validated[1].inactive).toBe(true);
       expect(validated[1].inactiveReason).toBe('404');
@@ -73,7 +73,7 @@ describe('WorkflowService', () => {
         jobs: [{ title: 'Job 1', link: 'http://test.com' }] as any[],
         llmConfig: { model: 'test-model' },
         threadId: 'thread-1',
-        onChunk
+        onChunk,
       });
 
       expect(isLinkTrulyActive).toHaveBeenCalledWith('http://test.com');
@@ -84,10 +84,10 @@ describe('WorkflowService', () => {
           llmConfig: expect.objectContaining({
             model: 'test-model',
             fallbackModel: 'test-fallback',
-            onChunk
+            onChunk,
           }),
         }),
-        { configurable: { thread_id: 'thread-1' } }
+        { configurable: { thread_id: 'thread-1' } },
       );
       expect(mockWorkflow.getState).toHaveBeenCalled();
     });
@@ -97,17 +97,14 @@ describe('WorkflowService', () => {
     it('updates state and invokes workflow', async () => {
       await WorkflowService.resumeWorkflow({
         threadId: 'thread-2',
-        stateUpdates: { some: 'update' }
+        stateUpdates: { some: 'update' },
       });
 
       expect(mockWorkflow.updateState).toHaveBeenCalledWith(
         { configurable: { thread_id: 'thread-2' } },
-        { some: 'update' }
+        { some: 'update' },
       );
-      expect(mockWorkflow.invoke).toHaveBeenCalledWith(
-        null,
-        { configurable: { thread_id: 'thread-2' } }
-      );
+      expect(mockWorkflow.invoke).toHaveBeenCalledWith(null, { configurable: { thread_id: 'thread-2' } });
     });
 
     it('updates llmConfig correctly', async () => {
@@ -115,7 +112,7 @@ describe('WorkflowService', () => {
       await WorkflowService.resumeWorkflow({
         threadId: 'thread-3',
         llmConfig: { model: 'new-model' },
-        onChunk
+        onChunk,
       });
 
       expect(mockWorkflow.updateState).toHaveBeenCalledWith(
@@ -124,9 +121,9 @@ describe('WorkflowService', () => {
           llmConfig: expect.objectContaining({
             model: 'new-model',
             fallbackModel: 'test-fallback',
-            onChunk
-          })
-        }
+            onChunk,
+          }),
+        },
       );
     });
   });

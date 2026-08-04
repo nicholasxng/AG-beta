@@ -27,12 +27,14 @@ class ProgressStore {
   private listeners: Set<Listener> = new Set();
   private interval: any = null;
 
-  getState() { return this.state; }
+  getState() {
+    return this.state;
+  }
 
   setState(partial: Partial<ProgressState> | ((state: ProgressState) => Partial<ProgressState>)) {
     const nextState = typeof partial === 'function' ? partial(this.state) : partial;
     this.state = { ...this.state, ...nextState };
-    
+
     // Handle auto-progress interval logic
     this.checkInterval();
 
@@ -43,21 +45,21 @@ class ProgressStore {
     if ((this.state.isProcessing || this.state.isExporting) && this.state.progress < 90) {
       if (!this.interval) {
         this.interval = setInterval(() => {
-          this.setState(prev => {
+          this.setState((prev) => {
             if (prev.progress >= 90) return {};
             const increment = Math.max(0.1, (90 - prev.progress) / 30);
-            
+
             let ext = prev.estimatedTime;
             if (ext) {
               const match = ext.match(/\d+/);
               if (match) {
                 const secs = parseInt(match[0]);
-                ext = secs <= 1 ? "A few seconds..." : `~${secs - 1}s`;
+                ext = secs <= 1 ? 'A few seconds...' : `~${secs - 1}s`;
               }
             }
             return {
               progress: prev.progress + increment,
-              estimatedTime: ext || prev.estimatedTime
+              estimatedTime: ext || prev.estimatedTime,
             };
           });
         }, 1000);
@@ -77,7 +79,9 @@ class ProgressStore {
 
   subscribe(listener: Listener) {
     this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   private notify() {

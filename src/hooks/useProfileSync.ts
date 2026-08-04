@@ -48,7 +48,7 @@ export function useProfileSync({
                   id: m.id || `hist-${Date.now()}-${idx}`,
                   sender: m.sender,
                   text: m.text,
-                  timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString()
+                  timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString(),
                 }));
                 chatStore.setState({ messages: formatted });
               } else {
@@ -58,14 +58,14 @@ export function useProfileSync({
                 }
               }
             } catch (e) {
-              console.error("Failed to fetch history:", e);
+              console.error('Failed to fetch history:', e);
             } finally {
               setWorkflowThreadId(newThreadId);
               setIsHistoryLoading(false);
             }
           })
-          .catch(err => {
-            console.error("Failed to sync returning user profile:", err);
+          .catch((err) => {
+            console.error('Failed to sync returning user profile:', err);
             setWorkflowThreadId(newThreadId);
             setIsHistoryLoading(false);
           });

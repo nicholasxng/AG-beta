@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { progressStore } from "../lib/ProgressStore";
-import { resumeWorkflowStreamingApi, createGoogleDocApi } from "../lib/apiClient";
-import type { Job, Step } from "../types";
+import { useState } from 'react';
+import { progressStore } from '../lib/ProgressStore';
+import { resumeWorkflowStreamingApi, createGoogleDocApi } from '../lib/apiClient';
+import type { Job, Step } from '../types';
 
 export interface UseResumeGenParams {
   token: string | null;
@@ -31,17 +31,17 @@ export function useResumeGen({
   setCurrentStep,
   setError,
 }: UseResumeGenParams): UseResumeGenResult {
-  const [generatedResume, setGeneratedResume] = useState("");
+  const [generatedResume, setGeneratedResume] = useState('');
   const [selectedJobIndex, setSelectedJobIndex] = useState<number | null>(null);
 
   const generateResume = async (index: number) => {
     setSelectedJobIndex(index);
     progressStore.setState({
       isProcessing: true,
-      logs: ["Tailoring resume for specific job..."],
+      logs: ['Tailoring resume for specific job...'],
       progress: 10,
-      status: "Tailoring resume bullets...",
-      estimatedTime: "~20s",
+      status: 'Tailoring resume bullets...',
+      estimatedTime: '~20s',
     });
     setError(null);
 
@@ -53,33 +53,33 @@ export function useResumeGen({
         },
         (chunk: string) => {
           progressStore.setState((prev) => {
-            let lastText = prev.logs[prev.logs.length - 1] || "";
-            if (lastText.startsWith("STREAM:")) {
+            let lastText = prev.logs[prev.logs.length - 1] || '';
+            if (lastText.startsWith('STREAM:')) {
               lastText += chunk;
             } else {
               return {
                 progress: Math.min(prev.progress + 0.3, 90),
-                status: "Drafting tailored resume...",
-                logs: [...prev.logs, "STREAM:" + chunk],
+                status: 'Drafting tailored resume...',
+                logs: [...prev.logs, 'STREAM:' + chunk],
               };
             }
             return {
               progress: Math.min(prev.progress + 0.3, 90),
-              status: "Drafting tailored resume...",
+              status: 'Drafting tailored resume...',
               logs: [...prev.logs.slice(0, prev.logs.length - 1), lastText],
             };
           });
-        }
+        },
       );
 
-      if (!result) throw new Error("Connection closed abruptly.");
+      if (!result) throw new Error('Connection closed abruptly.');
       if (result.error) throw new Error(result.error);
 
       setGeneratedResume(result.generatedResume);
       progressStore.setState((prev) => ({
-        logs: [...prev.logs, "Resume generated successfully."],
+        logs: [...prev.logs, 'Resume generated successfully.'],
       }));
-      setCurrentStep("resume");
+      setCurrentStep('resume');
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -91,21 +91,21 @@ export function useResumeGen({
     if (selectedJobIndex === null || !generatedResume) return;
     progressStore.setState({
       isExporting: true,
-      logs: ["Creating Google Doc..."],
+      logs: ['Creating Google Doc...'],
       progress: 20,
-      status: "Syncing with Google Drive...",
-      estimatedTime: "~10s",
+      status: 'Syncing with Google Drive...',
+      estimatedTime: '~10s',
     });
 
     const job = assessedJobs[selectedJobIndex];
-    const title = `Resume - ${job?.company || "Tailored"}`;
+    const title = `Resume - ${job?.company || 'Tailored'}`;
 
     try {
-      const data = await createGoogleDocApi(title, generatedResume || "", token!);
+      const data = await createGoogleDocApi(title, generatedResume || '', token!);
       progressStore.setState((prev) => ({
-        logs: [...prev.logs, "Google Doc created successfully!"],
+        logs: [...prev.logs, 'Google Doc created successfully!'],
       }));
-      window.open(`https://docs.google.com/document/d/${data.documentId}/edit`, "_blank");
+      window.open(`https://docs.google.com/document/d/${data.documentId}/edit`, '_blank');
     } catch (err: any) {
       setError(`Failed to export: ${err.message}`);
     } finally {
@@ -114,7 +114,7 @@ export function useResumeGen({
   };
 
   const resetResumeGen = () => {
-    setGeneratedResume("");
+    setGeneratedResume('');
     setSelectedJobIndex(null);
   };
 

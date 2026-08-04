@@ -43,11 +43,11 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
       const resumeStorageUrl = await uploadResumeToStorage(userId, file);
 
       // 2. Pass the URL to the backend
-      const intentLabel = intentOptions.find(o => o.id === intent)?.label;
+      const intentLabel = intentOptions.find((o) => o.id === intent)?.label;
       const threadId = auth.currentUser?.uid || 'anonymous';
       const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel, threadId);
       // Wait an extra second for smooth UX
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, 1000));
 
       setUploadResult(data);
       setStep('voicemail');
@@ -64,12 +64,12 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
       // Fallback: user skipped upload. Initialize an empty LangGraph thread.
       try {
         setStep('loading');
-        const intentLabel = intentOptions.find(o => o.id === intent)?.label;
+        const intentLabel = intentOptions.find((o) => o.id === intent)?.label;
         const threadId = auth.currentUser?.uid || 'anonymous';
         const data = await initOnboardingThreadApi(intentLabel, threadId);
         onComplete(data.thread_id, data.profile);
       } catch (err) {
-        console.error("Failed to init thread", err);
+        console.error('Failed to init thread', err);
         setError(err instanceof Error ? err.message : 'Failed to initialize thread');
         setStep('upload'); // Go back to upload step to show error
       }
@@ -81,6 +81,6 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
     setStep,
     error,
     handleFileChange,
-    handleFinish
+    handleFinish,
   };
 }

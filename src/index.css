@@ -1,9 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Epilogue:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Epilogue', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Azure Minimalist Theme Colors */
   --color-brand-background: #ffffff;
@@ -20,22 +20,22 @@
   --color-brand-on-surface-variant: #4b5563;
   --color-brand-outline: #9ca3af;
   --color-brand-outline-variant: #e5e7eb;
-  
+
   --color-brand-primary: #2563eb;
   --color-brand-on-primary: #ffffff;
   --color-brand-primary-container: #eff6ff;
   --color-brand-on-primary-container: #1e3a8a;
-  
+
   --color-brand-secondary: #4f46e5;
   --color-brand-on-secondary: #ffffff;
   --color-brand-secondary-container: #e0e7ff;
   --color-brand-on-secondary-container: #312e81;
-  
+
   --color-brand-tertiary: #0d9488;
   --color-brand-on-tertiary: #ffffff;
   --color-brand-tertiary-container: #ccfbf1;
   --color-brand-on-tertiary-container: #115e59;
-  
+
   --color-brand-error: #dc2626;
   --color-brand-on-error: #ffffff;
   --color-brand-error-container: #fee2e2;
@@ -69,14 +69,25 @@
   border-radius: 50%;
   animation: bounce 1.4s infinite ease-in-out both;
 }
-.typing-dot:nth-child(1) { animation-delay: -0.32s; }
-.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+.typing-dot:nth-child(1) {
+  animation-delay: -0.32s;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: -0.16s;
+}
 @keyframes bounce {
-  0%, 80%, 100% { transform: scale(0); }
-  40% { transform: scale(1); }
+  0%,
+  80%,
+  100% {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1);
+  }
 }
 
-html, body {
+html,
+body {
   background-color: var(--color-brand-background);
   color: var(--color-brand-on-background);
 }

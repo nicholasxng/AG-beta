@@ -15,30 +15,32 @@ interface SourcingEngineProps {
 
 export default function SourcingEngine({ onUpdateMatches }: SourcingEngineProps) {
   // Crawl States
-  const [scanInterval, setScanInterval] = useState("Daily");
+  const [scanInterval, setScanInterval] = useState('Daily');
   const [isWebScanning, setIsWebScanning] = useState(false);
   const [webScanStep, setWebScanStep] = useState(0);
-  const [lastScanTime, setLastScanTime] = useState("12 minutes ago");
+  const [lastScanTime, setLastScanTime] = useState('12 minutes ago');
 
   const triggerWebCrawl = async () => {
     setIsWebScanning(true);
     setWebScanStep(1);
-    await new Promise(r => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, 700));
     setWebScanStep(2);
-    await new Promise(r => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, 700));
     setWebScanStep(3);
-    await new Promise(r => setTimeout(r, 750));
+    await new Promise((r) => setTimeout(r, 750));
     setWebScanStep(4);
-    await new Promise(r => setTimeout(r, 650));
+    await new Promise((r) => setTimeout(r, 650));
     setIsWebScanning(false);
 
-    setLastScanTime("Just now");
+    setLastScanTime('Just now');
 
     // Smoothly increment scores or refresh listings
-    onUpdateMatches(prev => prev.map((m, idx) => ({
-      ...m,
-      matchScore: Math.min(100, m.matchScore + (idx === 0 ? 3 : 1))
-    })));
+    onUpdateMatches((prev) =>
+      prev.map((m, idx) => ({
+        ...m,
+        matchScore: Math.min(100, m.matchScore + (idx === 0 ? 3 : 1)),
+      })),
+    );
   };
 
   return (
@@ -54,7 +56,9 @@ export default function SourcingEngine({ onUpdateMatches }: SourcingEngineProps)
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-widest text-brand-on-surface">Auto-Sourcing Agent</span>
+              <span className="text-xs font-extrabold uppercase tracking-widest text-brand-on-surface">
+                Auto-Sourcing Agent
+              </span>
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded px-1.5 text-[9px] font-bold uppercase tracking-wider text-brand-secondary bg-brand-secondary-container/10 border border-brand-secondary/35">
                 <span className="w-1.5 h-1.5 rounded-full bg-brand-secondary animate-ping inline-block" />
                 Active Monitoring
@@ -69,7 +73,9 @@ export default function SourcingEngine({ onUpdateMatches }: SourcingEngineProps)
         {/* Action options */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5 bg-brand-surface-lowest px-2 py-1.5 border border-brand-outline-variant rounded-lg">
-            <span className="text-[10px] font-extrabold uppercase text-brand-on-surface-variant tracking-wider pl-1 font-sans">Freq:</span>
+            <span className="text-[10px] font-extrabold uppercase text-brand-on-surface-variant tracking-wider pl-1 font-sans">
+              Freq:
+            </span>
             <select
               value={scanInterval}
               onChange={(e) => setScanInterval(e.target.value)}
@@ -104,32 +110,46 @@ export default function SourcingEngine({ onUpdateMatches }: SourcingEngineProps)
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="animate-spin text-brand-primary shrink-0"><Globe size={15} /></div>
-                <span className="text-xs font-bold uppercase tracking-wider text-brand-on-surface">Web Recruiter Crawl Initialized</span>
+                <div className="animate-spin text-brand-primary shrink-0">
+                  <Globe size={15} />
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-brand-on-surface">
+                  Web Recruiter Crawl Initialized
+                </span>
               </div>
-              <span className="text-[10px] font-mono text-brand-on-surface-variant bg-brand-surface-high border border-brand-outline-variant px-2 py-0.5 rounded">Searching LinkedIn, Indeed, TechCrunch</span>
+              <span className="text-[10px] font-mono text-brand-on-surface-variant bg-brand-surface-high border border-brand-outline-variant px-2 py-0.5 rounded">
+                Searching LinkedIn, Indeed, TechCrunch
+              </span>
             </div>
 
             <div className="space-y-2 mt-1">
-              <div className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 1 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}>
+              <div
+                className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 1 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}
+              >
                 <div className="w-4.5 h-4.5 bg-brand-surface border border-brand-outline-variant flex items-center justify-center rounded-full text-[10px] font-mono">
                   {webScanStep > 1 ? '✓' : '1'}
                 </div>
                 Polling tech job boards for roles matching Staff Systems Architect...
               </div>
-              <div className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 2 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}>
+              <div
+                className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 2 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}
+              >
                 <div className="w-4.5 h-4.5 bg-brand-surface border border-brand-outline-variant flex items-center justify-center rounded-full text-[10px] font-mono">
                   {webScanStep > 2 ? '✓' : '2'}
                 </div>
                 Filtering postings by technical stack match (Kafka, Go, Python)...
               </div>
-              <div className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 3 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}>
+              <div
+                className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 3 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}
+              >
                 <div className="w-4.5 h-4.5 bg-brand-surface border border-brand-outline-variant flex items-center justify-center rounded-full text-[10px] font-mono">
                   {webScanStep > 3 ? '✓' : '3'}
                 </div>
                 Calculating profile compatibility score and culture fit indexing...
               </div>
-              <div className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 4 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}>
+              <div
+                className={`flex items-center gap-2 text-xs font-semibold ${webScanStep >= 4 ? 'text-brand-on-surface font-bold' : 'text-brand-on-surface-variant/40'}`}
+              >
                 <div className="w-4.5 h-4.5 bg-brand-surface border border-brand-outline-variant flex items-center justify-center rounded-full text-[10px] font-mono">
                   {webScanStep > 4 ? '✓' : '4'}
                 </div>

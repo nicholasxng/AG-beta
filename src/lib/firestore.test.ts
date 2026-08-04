@@ -30,14 +30,11 @@ describe('firestore chat helpers', () => {
       await saveChatMessage('user-456', { text: 'Hello Atlas', sender: 'user' });
 
       expect(addDoc).toHaveBeenCalledTimes(1);
-      expect(addDoc).toHaveBeenCalledWith(
-        expect.objectContaining({ path: 'user_profiles/user-456/messages' }),
-        {
-          text: 'Hello Atlas',
-          sender: 'user',
-          timestamp: 'MOCK_TIMESTAMP',
-        }
-      );
+      expect(addDoc).toHaveBeenCalledWith(expect.objectContaining({ path: 'user_profiles/user-456/messages' }), {
+        text: 'Hello Atlas',
+        sender: 'user',
+        timestamp: 'MOCK_TIMESTAMP',
+      });
     });
 
     it('should throw error if threadId is empty', async () => {

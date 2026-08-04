@@ -32,15 +32,12 @@ describe('Google Docs API', () => {
           content: [
             {
               paragraph: {
-                elements: [
-                  { textRun: { content: "Resume content " } },
-                  { textRun: { content: "here." } }
-                ]
-              }
-            }
-          ]
-        }
-      }
+                elements: [{ textRun: { content: 'Resume content ' } }, { textRun: { content: 'here.' } }],
+              },
+            },
+          ],
+        },
+      },
     });
 
     const text = await readGoogleDoc('doc1', 'token1');
@@ -49,12 +46,12 @@ describe('Google Docs API', () => {
 
   it('should create and populate a new document', async () => {
     mockDocsCreate.mockResolvedValueOnce({
-      data: { documentId: 'new-doc-123' }
+      data: { documentId: 'new-doc-123' },
     });
     mockDocsBatchUpdate.mockResolvedValueOnce({});
 
     const docId = await createGoogleDoc('My Title', 'My Markdown', 'token1');
-    
+
     expect(mockDocsCreate).toHaveBeenCalled();
     expect(mockDocsBatchUpdate).toHaveBeenCalled();
     expect(docId).toBe('new-doc-123');
@@ -63,8 +60,8 @@ describe('Google Docs API', () => {
   it('should return empty string if body content is missing', async () => {
     mockDocsGet.mockResolvedValueOnce({
       data: {
-        body: {}
-      }
+        body: {},
+      },
     });
 
     const text = await readGoogleDoc('doc1', 'token1');
@@ -87,7 +84,7 @@ describe('Google Docs API', () => {
 
   it('should throw error when document id is not returned upon creation', async () => {
     mockDocsCreate.mockResolvedValueOnce({
-      data: {}
+      data: {},
     });
 
     await expect(createGoogleDoc('My Title', 'My Markdown', 'token1')).rejects.toThrow('Failed to create Google Doc');
@@ -107,34 +104,30 @@ describe('Google Docs API', () => {
                         content: [
                           {
                             paragraph: {
-                              elements: [
-                                { textRun: { content: "Table cell content" } }
-                              ]
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
+                              elements: [{ textRun: { content: 'Table cell content' } }],
+                            },
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
             },
             {
               tableOfContents: {
                 content: [
                   {
                     paragraph: {
-                      elements: [
-                        { textRun: { content: "TOC content" } }
-                      ]
-                    }
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      }
+                      elements: [{ textRun: { content: 'TOC content' } }],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
     });
 
     const text = await readGoogleDoc('doc1', 'token1');

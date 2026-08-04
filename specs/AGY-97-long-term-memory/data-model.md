@@ -7,7 +7,7 @@ This document outlines the data model for the Long-Term Memory Graph stored in F
 The memory graph is a single document per user that tracks open-ended facts over time.
 
 **Collection Path**: `user_profiles/{uid}/memory`
-*(Note: Placed as a sub-collection or sibling document to the main profile to ensure atomic scoping)*
+_(Note: Placed as a sub-collection or sibling document to the main profile to ensure atomic scoping)_
 
 ### Fields
 

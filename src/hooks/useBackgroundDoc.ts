@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { progressStore } from "../lib/ProgressStore";
-import { readGoogleDocApi } from "../lib/apiClient";
+import { useState } from 'react';
+import { progressStore } from '../lib/ProgressStore';
+import { readGoogleDocApi } from '../lib/apiClient';
 
 export interface UseBackgroundDocParams {
   token: string | null;
@@ -28,23 +28,23 @@ export function useBackgroundDoc({
   saveSettings,
   setError,
 }: UseBackgroundDocParams): UseBackgroundDocResult {
-  const [background, setBackground] = useState("");
+  const [background, setBackground] = useState('');
 
   const fetchBackgroundFromDoc = async () => {
     if (!docId) {
-      setError("Please provide a Google Doc ID.");
+      setError('Please provide a Google Doc ID.');
       return;
     }
     progressStore.setState({
       isImporting: true,
-      logs: ["Fetching background from Google Doc..."],
+      logs: ['Fetching background from Google Doc...'],
     });
     setError(null);
     try {
       const data = await readGoogleDocApi(docId, token!);
       setBackground(data.text);
       progressStore.setState((prev) => ({
-        logs: [...prev.logs, "Background imported successfully."],
+        logs: [...prev.logs, 'Background imported successfully.'],
       }));
       saveSettings(sheetId, docId);
     } catch (err: any) {
@@ -55,7 +55,7 @@ export function useBackgroundDoc({
   };
 
   const resetBackground = () => {
-    setBackground("");
+    setBackground('');
   };
 
   return { background, setBackground, fetchBackgroundFromDoc, resetBackground };

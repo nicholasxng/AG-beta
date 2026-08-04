@@ -6,12 +6,12 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 vi.mock('firebase/storage', () => ({
   ref: vi.fn(),
   uploadBytes: vi.fn(),
-  getDownloadURL: vi.fn()
+  getDownloadURL: vi.fn(),
 }));
 
 // Mock local firebase instance
 vi.mock('./firebase', () => ({
-  storage: {} // dummy object
+  storage: {}, // dummy object
 }));
 
 describe('storage utility functions', () => {

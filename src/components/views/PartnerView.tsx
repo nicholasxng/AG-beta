@@ -30,26 +30,14 @@ export function PartnerView() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        <PartnerCard 
-          title="Recover from a tough interview or rejection" 
+        <PartnerCard
+          title="Recover from a tough interview or rejection"
           desc="Bad result? Turn it into one specific..."
         />
-        <PartnerCard 
-          title="Reflect on your job search progress" 
-          desc="Mid-search check-in. What's working, what..."
-        />
-        <PartnerCard 
-          title="Plan your next career move" 
-          desc="Stuck deciding what's next? Map it out..."
-        />
-        <PartnerCard 
-          title="Work through career anxiety" 
-          desc="Feeling stuck, behind, or restless? Talk it..."
-        />
-        <PartnerCard 
-          title="Get clarity on your career goals" 
-          desc="What's your work personality? Find out..."
-        />
+        <PartnerCard title="Reflect on your job search progress" desc="Mid-search check-in. What's working, what..." />
+        <PartnerCard title="Plan your next career move" desc="Stuck deciding what's next? Map it out..." />
+        <PartnerCard title="Work through career anxiety" desc="Feeling stuck, behind, or restless? Talk it..." />
+        <PartnerCard title="Get clarity on your career goals" desc="What's your work personality? Find out..." />
       </div>
     </div>
   );

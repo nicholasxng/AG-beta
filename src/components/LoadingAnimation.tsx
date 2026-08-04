@@ -7,21 +7,17 @@ interface LoadingAnimationProps {
   label?: string;
 }
 
-export const LoadingAnimation: React.FC<LoadingAnimationProps> = ({ 
-  size = 'md', 
-  color = 'bg-blue-600',
-  label
-}) => {
+export const LoadingAnimation: React.FC<LoadingAnimationProps> = ({ size = 'md', color = 'bg-blue-600', label }) => {
   const dimensions = {
     sm: 'h-4 w-1',
     md: 'h-6 w-1.5',
-    lg: 'h-8 w-2'
+    lg: 'h-8 w-2',
   };
 
   const containerGaps = {
     sm: 'gap-1',
     md: 'gap-1.5',
-    lg: 'gap-2'
+    lg: 'gap-2',
   };
 
   return (
@@ -39,7 +35,7 @@ export const LoadingAnimation: React.FC<LoadingAnimationProps> = ({
               duration: 0.8,
               repeat: Infinity,
               delay: index * 0.15,
-              ease: "easeInOut",
+              ease: 'easeInOut',
             }}
           />
         ))}

@@ -1,8 +1,19 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowRight, ArrowLeft, Phone, 
-  FileText, Compass, Search, Briefcase, GraduationCap, 
-  BarChart, HelpCircle, Play, Square, Upload
+import {
+  ArrowRight,
+  ArrowLeft,
+  Phone,
+  FileText,
+  Compass,
+  Search,
+  Briefcase,
+  GraduationCap,
+  BarChart,
+  HelpCircle,
+  Play,
+  Square,
+  Upload,
 } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
 import { useOnboardingUpload, Step } from '../hooks/useOnboardingUpload';
@@ -17,28 +28,26 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Intent Options
-  const intentOptions = useMemo(() => [
-    { id: 'find_role', label: 'Find a new role', icon: <Search size={16} /> },
-    { id: 'discuss_job', label: 'Discuss a job I saw', icon: <Briefcase size={16} /> },
-    { id: 'improve_cv', label: 'Improve my CV', icon: <FileText size={16} /> },
-    { id: 'coaching', label: 'Career coaching', icon: <GraduationCap size={16} /> },
-    { id: 'market_value', label: 'Know my market value', icon: <BarChart size={16} /> },
-    { id: 'not_sure', label: 'Not sure yet', icon: <HelpCircle size={16} /> },
-  ], []);
+  const intentOptions = useMemo(
+    () => [
+      { id: 'find_role', label: 'Find a new role', icon: <Search size={16} /> },
+      { id: 'discuss_job', label: 'Discuss a job I saw', icon: <Briefcase size={16} /> },
+      { id: 'improve_cv', label: 'Improve my CV', icon: <FileText size={16} /> },
+      { id: 'coaching', label: 'Career coaching', icon: <GraduationCap size={16} /> },
+      { id: 'market_value', label: 'Know my market value', icon: <BarChart size={16} /> },
+      { id: 'not_sure', label: 'Not sure yet', icon: <HelpCircle size={16} /> },
+    ],
+    [],
+  );
 
-  const {
-    step,
-    setStep,
-    error,
-    handleFileChange,
-    handleFinish
-  } = useOnboardingUpload({ intent, intentOptions, onComplete });
+  const { step, setStep, error, handleFileChange, handleFinish } = useOnboardingUpload({
+    intent,
+    intentOptions,
+    onComplete,
+  });
 
   // Stable waveform heights — generated once, not on every render
-  const waveformHeights = useMemo(
-    () => Array.from({ length: 20 }, () => Math.random() * 24 + 4),
-    []
-  );
+  const waveformHeights = useMemo(() => Array.from({ length: 20 }, () => Math.random() * 24 + 4), []);
 
   const renderLeftContent = () => {
     switch (step) {
@@ -46,12 +55,13 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
         return (
           <div className="flex flex-col items-center text-center max-w-md mx-auto mt-20">
             <div className="w-32 h-32 bg-gray-100 flex items-center justify-center mb-8 relative">
-               <span className="text-4xl font-bold font-mono">A</span>
+              <span className="text-4xl font-bold font-mono">A</span>
             </div>
             <p className="text-[17px] text-gray-800 leading-relaxed mb-8">
-              Hey I'm Atlas. Here to help you find and land a job you'll love. Let's get the admin out of the way first, it'll only take a minute.
+              Hey I'm Atlas. Here to help you find and land a job you'll love. Let's get the admin out of the way first,
+              it'll only take a minute.
             </p>
-            <button 
+            <button
               onClick={() => setStep('intent')}
               className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-6 py-3 rounded-md font-medium flex items-center gap-2 transition-colors"
             >
@@ -65,12 +75,14 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
           <div className="max-w-md mx-auto w-full">
             <h2 className="text-2xl font-semibold mb-8 text-gray-900">What would you like help with?</h2>
             <div className="grid grid-cols-2 gap-3 mb-8">
-              {intentOptions.map(opt => (
+              {intentOptions.map((opt) => (
                 <button
                   key={opt.id}
                   onClick={() => setIntent(opt.id)}
                   className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${
-                    intent === opt.id ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-sm' : 'border-gray-200 hover:border-gray-300 text-gray-700'
+                    intent === opt.id
+                      ? 'border-blue-600 bg-blue-50 text-blue-900 shadow-sm'
+                      : 'border-gray-200 hover:border-gray-300 text-gray-700'
                   }`}
                 >
                   <span className={intent === opt.id ? 'text-blue-600' : 'text-gray-400'}>{opt.icon}</span>
@@ -79,7 +91,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
               ))}
             </div>
             <div className="flex justify-center">
-              <button 
+              <button
                 onClick={() => setStep('upload')}
                 disabled={!intent}
                 className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-10 py-3 rounded-md font-medium disabled:opacity-50 transition-colors w-full sm:w-auto"
@@ -90,16 +102,16 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
           </div>
         );
 
-
       case 'upload':
         return (
           <div className="max-w-md mx-auto w-full">
             <h2 className="text-2xl font-semibold mb-4 text-gray-900">Got a resume to hand?</h2>
             <p className="text-[14px] text-gray-500 mb-6">
-              This step is optional, you can always upload one later. So that you know, your resume helps me match you with better opportunities.
+              This step is optional, you can always upload one later. So that you know, your resume helps me match you
+              with better opportunities.
             </p>
 
-            <div 
+            <div
               onClick={() => fileInputRef.current?.click()}
               className="border-2 border-dashed border-gray-300 hover:border-blue-500 hover:bg-blue-50 rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors mb-6"
             >
@@ -116,13 +128,13 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
             <div className="flex flex-col gap-3">
               {error === 'EXTRACTION_FAILED' ? (
                 <>
-                  <button 
+                  <button
                     onClick={() => fileInputRef.current?.click()}
                     className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
                   >
                     Try Again
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleFinish()}
                     className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-md font-medium transition-colors w-full"
                   >
@@ -131,13 +143,13 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
                 </>
               ) : (
                 <>
-                  <button 
+                  <button
                     onClick={() => fileInputRef.current?.click()}
                     className="bg-gray-100 hover:bg-gray-200 text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
                   >
                     Upload CV
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleFinish()}
                     className="bg-transparent text-gray-500 hover:text-gray-900 px-6 py-3 rounded-md font-medium transition-colors w-full"
                   >
@@ -161,34 +173,34 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
           <div className="max-w-md mx-auto w-full mt-20 text-center">
             <div className="inline-flex items-center gap-2 bg-gray-100 px-4 py-2 rounded-full mb-8">
               <div className="w-6 h-6 rounded bg-black flex items-center justify-center shrink-0">
-                 <span className="text-white text-[10px] font-bold">A</span>
+                <span className="text-white text-[10px] font-bold">A</span>
               </div>
               <span className="text-[13px] font-medium">You have a new voicemail from Atlas!</span>
             </div>
 
             <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm mb-8 relative">
-               {/* Mock Audio Player */}
-               <div className="flex items-center gap-4 mb-4">
-                  <button className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-blue-700 transition-colors">
-                    <Play fill="white" size={18} className="ml-1" />
-                  </button>
-                  <div className="flex-1 flex items-center gap-1 opacity-50">
-                    {/* Fake waveform */}
-                    {waveformHeights.map((h, i) => (
-                      <div key={i} className="w-1.5 bg-gray-400 rounded-full" style={{ height: `${h}px` }} />
-                    ))}
-                  </div>
-               </div>
-               <div className="text-[14px] text-gray-600 font-medium text-left">
-                 Hi There, I'm Atlas, your career agent from Atlas...
-               </div>
+              {/* Mock Audio Player */}
+              <div className="flex items-center gap-4 mb-4">
+                <button className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-blue-700 transition-colors">
+                  <Play fill="white" size={18} className="ml-1" />
+                </button>
+                <div className="flex-1 flex items-center gap-1 opacity-50">
+                  {/* Fake waveform */}
+                  {waveformHeights.map((h, i) => (
+                    <div key={i} className="w-1.5 bg-gray-400 rounded-full" style={{ height: `${h}px` }} />
+                  ))}
+                </div>
+              </div>
+              <div className="text-[14px] text-gray-600 font-medium text-left">
+                Hi There, I'm Atlas, your career agent from Atlas...
+              </div>
             </div>
 
             <div className="flex flex-col gap-3 items-center">
               <button className="flex items-center justify-center gap-2 w-full max-w-[250px] bg-white border border-gray-300 hover:bg-gray-50 text-gray-900 px-6 py-3 rounded-full font-medium transition-colors shadow-sm">
                 <Phone size={16} /> Jump on a call with Atlas
               </button>
-              <button 
+              <button
                 onClick={() => handleFinish()}
                 className="text-[13px] text-gray-500 hover:text-gray-900 transition-colors underline decoration-transparent hover:decoration-gray-400 underline-offset-4 mt-2"
               >
@@ -203,14 +215,22 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
   const renderRightIcon = () => {
     switch (step) {
       case 'welcome':
-        return <div className="text-[#c1b5a5]"><Square size={120} strokeWidth={1} /></div>; // Placeholder
+        return (
+          <div className="text-[#c1b5a5]">
+            <Square size={120} strokeWidth={1} />
+          </div>
+        ); // Placeholder
       case 'intent':
         return <Compass size={160} strokeWidth={0.5} className="text-[#a59f98]" />;
       case 'upload':
       case 'loading':
         return <FileText size={160} strokeWidth={0.5} className="text-[#a59f98]" />;
       case 'voicemail':
-        return <div className="text-[#c1b5a5]"><Play size={120} strokeWidth={1} /></div>;
+        return (
+          <div className="text-[#c1b5a5]">
+            <Play size={120} strokeWidth={1} />
+          </div>
+        );
       default:
         return null;
     }
@@ -219,12 +239,12 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex bg-white font-['Epilogue',sans-serif]">
       {/* Hidden File Input */}
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        onChange={handleFileChange} 
-        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" 
-        className="hidden" 
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
       />
 
       {/* LEFT PANEL */}
@@ -232,7 +252,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
         {/* Back Button / Top bar */}
         <div className="p-8 absolute top-0 left-0">
           {step !== 'welcome' && step !== 'loading' && step !== 'voicemail' && (
-            <button 
+            <button
               onClick={() => {
                 const steps: Step[] = ['welcome', 'intent', 'upload'];
                 const idx = steps.indexOf(step);
@@ -269,17 +289,17 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
 
       {/* RIGHT PANEL */}
       <div className="hidden lg:flex flex-1 bg-[#f4f2ec] items-center justify-center border-l border-gray-200 transition-colors duration-500">
-         <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ duration: 0.3 }}
-            >
-              {renderRightIcon()}
-            </motion.div>
-         </AnimatePresence>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.3 }}
+          >
+            {renderRightIcon()}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

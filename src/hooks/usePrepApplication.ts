@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { progressStore } from "../lib/ProgressStore";
-import { resumeWorkflowJsonApi } from "../lib/apiClient";
-import type { ApplicationMapping, Step } from "../types";
+import { useState } from 'react';
+import { progressStore } from '../lib/ProgressStore';
+import { resumeWorkflowJsonApi } from '../lib/apiClient';
+import type { ApplicationMapping, Step } from '../types';
 
 export interface UsePrepApplicationParams {
   workflowThreadId: string | null;
@@ -30,10 +30,10 @@ export function usePrepApplication({
   const prepApplication = async () => {
     progressStore.setState({
       isProcessing: true,
-      logs: ["Preparing specialized application data..."],
+      logs: ['Preparing specialized application data...'],
       progress: 15,
-      status: "Generating application field mapping...",
-      estimatedTime: "~12s",
+      status: 'Generating application field mapping...',
+      estimatedTime: '~12s',
     });
     setError(null);
 
@@ -43,9 +43,9 @@ export function usePrepApplication({
       });
       setApplicationMapping(result.applicationMapping);
       progressStore.setState((prev) => ({
-        logs: [...prev.logs, "Application data ready."],
+        logs: [...prev.logs, 'Application data ready.'],
       }));
-      setCurrentStep("application");
+      setCurrentStep('application');
     } catch (err: any) {
       setError(err.message);
     } finally {

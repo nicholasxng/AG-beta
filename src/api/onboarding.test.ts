@@ -9,28 +9,28 @@ vi.mock('../agents/onboardingWorkflow', () => ({
     invoke: vi.fn().mockResolvedValue({
       profile: {
         experience: 'Mocked experience extracted from test.',
-        skills: ['JavaScript', 'TypeScript']
-      }
+        skills: ['JavaScript', 'TypeScript'],
+      },
     }),
     getState: vi.fn().mockResolvedValue({
       values: {
         profile: {
           experience: 'Old experience',
-          skills: ['Old skill']
-        }
-      }
+          skills: ['Old skill'],
+        },
+      },
     }),
-    updateState: vi.fn().mockResolvedValue(undefined)
+    updateState: vi.fn().mockResolvedValue(undefined),
   }),
   performSmartMerge: vi.fn().mockResolvedValue({
     experience: 'New merged experience',
-    skills: ['New merged skill']
-  })
+    skills: ['New merged skill'],
+  }),
 }));
 
 const { mockGenerateContent } = vi.hoisted(() => {
   return {
-    mockGenerateContent: vi.fn().mockResolvedValue({ text: 'Extracted raw resume text mock' })
+    mockGenerateContent: vi.fn().mockResolvedValue({ text: 'Extracted raw resume text mock' }),
   };
 });
 
@@ -41,22 +41,21 @@ vi.mock('@google/genai', async (importOriginal) => {
     ...actual,
     GoogleGenAI: class {
       models = {
-        generateContent: mockGenerateContent
+        generateContent: mockGenerateContent,
       };
-    }
+    },
   };
 });
 // Provide a dummy API key for the test environment so the validation logic passes
-process.env.GEMINI_API_KEY = "test-api-key";
+process.env.GEMINI_API_KEY = 'test-api-key';
 
 // Mock the Firebase Admin SDK functions
 vi.mock('./lib/firestore-admin.ts', () => ({
   adminAuth: {
-    verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-user' })
+    verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-user' }),
   },
   saveChatMessageAdmin: vi.fn().mockResolvedValue(undefined),
   getChatHistoryAdmin: vi.fn().mockResolvedValue([]),
-  queueMemoryEventAdmin: vi.fn().mockResolvedValue(undefined)
 }));
 
 const app = express();
@@ -70,10 +69,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('POST /api/onboarding/upload', () => {
     it('should return 400 if no resumeStorageUrl is provided', async () => {
-      const response = await request(app)
-        .post('/api/onboarding/upload')
-        .send({ mimeType: 'application/pdf' });
-      
+      const response = await request(app).post('/api/onboarding/upload').send({ mimeType: 'application/pdf' });
+
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'No resumeStorageUrl provided' });
     });
@@ -81,52 +78,55 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should process a text file and return thread_id and profile strictly adhering to the JSON contract', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
 
       const response = await request(app)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
-      
+
       expect(response.status).toBe(200);
-      
+
       // Verify strict JSON schema response contract
       expect(response.body).toHaveProperty('thread_id');
       expect(typeof response.body.thread_id).toBe('string');
       expect(response.body.thread_id).toMatch(/^thread-\d+$/);
-      
+
       expect(response.body).toHaveProperty('profile');
       expect(typeof response.body.profile).toBe('object');
       expect(response.body.profile).toEqual({
         experience: 'Mocked experience extracted from test.',
-        skills: ['JavaScript', 'TypeScript']
+        skills: ['JavaScript', 'TypeScript'],
       });
     });
     it('should return 400 for unsupported mime type', async () => {
       const response = await request(app)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'image/png' });
-      
+
       expect(response.status).toBe(400);
     });
 
     it('should handle fetch errors', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: false,
-        statusText: 'Not Found'
+        statusText: 'Not Found',
       });
       const response = await request(app)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
-      
+
       expect(response.status).toBe(500);
     });
 
     it('should handle E2E mock token gracefully', async () => {
       const response = await request(app)
         .post('/api/onboarding/upload')
-        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123', mimeType: 'application/pdf' });
-      
+        .send({
+          resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123',
+          mimeType: 'application/pdf',
+        });
+
       expect(response.status).toBe(200);
       expect(response.body.thread_id).toBeDefined();
     });
@@ -134,14 +134,14 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle empty extraction', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
       mockGenerateContent.mockResolvedValueOnce({ text: '' });
 
       const response = await request(app)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/empty.pdf', mimeType: 'application/pdf' });
-      
+
       expect(response.status).toBe(200);
       expect(response.body.thread_id).toBeNull();
       expect(response.body.profile.status).toBe('PENDING');
@@ -150,10 +150,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('POST /api/onboarding/init', () => {
     it('should return thread_id and profile without resume', async () => {
-      const response = await request(app)
-        .post('/api/onboarding/init')
-        .send({ intent: 'I want a job' });
-      
+      const response = await request(app).post('/api/onboarding/init').send({ intent: 'I want a job' });
+
       expect(response.status).toBe(200);
       expect(response.body).toHaveProperty('thread_id');
       expect(response.body).toHaveProperty('profile');
@@ -172,7 +170,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const response = await request(app)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
-      
+
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'threadId and resumeStorageUrl are required' });
     });
@@ -181,7 +179,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const response = await request(app)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
-      
+
       expect(response.status).toBe(400);
     });
 
@@ -189,7 +187,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const response = await request(app)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
-      
+
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
     });
@@ -197,38 +195,36 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should successfully replace resume and return merged profile', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
 
-      const response = await request(app)
-        .post('/api/onboarding/replace-resume')
-        .send({ 
-          threadId: 'thread-123', 
-          resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf', 
-          mimeType: 'application/pdf' 
-        });
-      
+      const response = await request(app).post('/api/onboarding/replace-resume').send({
+        threadId: 'thread-123',
+        resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
+        mimeType: 'application/pdf',
+      });
+
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.profile).toEqual({
         experience: 'New merged experience',
-        skills: ['New merged skill']
+        skills: ['New merged skill'],
       });
     });
 
     it('should handle extraction errors', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8))
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
       mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: '' }] } }]
+        candidates: [{ content: { parts: [{ text: '' }] } }],
       });
 
       const response = await request(app)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
-      
+
       expect(response.status).toBe(502);
       expect(response.body.error).toBe('EXTRACTION_FAILED');
     });
@@ -241,14 +237,14 @@ describe('Onboarding API Routes (AGY-22)', () => {
         async *[Symbol.asyncIterator]() {
           yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } } };
           yield { event: 'other_event', data: {} };
-        }
+        },
       };
-      
+
       // We need to properly mock workflow methods just for this test
       const workflowMock = createOnboardingWorkflow();
       workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
       workflowMock.getState = vi.fn().mockResolvedValue({
-        values: { profile: { status: 'COMPLETE' }, messages: [{ role: 'assistant', content: 'final' }] }
+        values: { profile: { status: 'COMPLETE' }, messages: [{ role: 'assistant', content: 'final' }] },
       });
 
       const response = await request(app).get('/api/onboarding/stream/t1');
@@ -287,20 +283,24 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should update state with formatted profile', async () => {
-      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({
-        profile: {
-          experience: [{ role: 'R', company: 'C', period: 'P' }],
-          skills: ['S']
-        }
-      });
+      const response = await request(app)
+        .post('/api/onboarding/profile-sync/t1')
+        .send({
+          profile: {
+            experience: [{ role: 'R', company: 'C', period: 'P' }],
+            skills: ['S'],
+          },
+        });
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
     });
 
     it('should update state with non-array experience', async () => {
-      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({
-        profile: { experience: 'string exp' }
-      });
+      const response = await request(app)
+        .post('/api/onboarding/profile-sync/t1')
+        .send({
+          profile: { experience: 'string exp' },
+        });
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
     });
@@ -321,9 +321,9 @@ describe('Onboarding API Routes (AGY-22)', () => {
         values: {
           messages: [
             { _getType: () => 'human', role: 'user', content: 'hello' },
-            { _getType: () => 'ai', role: 'assistant', content: 'hi there' }
-          ]
-        }
+            { _getType: () => 'ai', role: 'assistant', content: 'hi there' },
+          ],
+        },
       });
 
       const response = await request(app).get('/api/onboarding/history/t1');
@@ -332,13 +332,13 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       expect(response.body.messages[0]).toMatchObject({
         sender: 'user',
-        text: 'hello'
+        text: 'hello',
       });
       expect(response.body.messages[0].id).toMatch(/^history-\d+-0$/);
 
       expect(response.body.messages[1]).toMatchObject({
         sender: 'coach',
-        text: 'hi there'
+        text: 'hi there',
       });
       expect(response.body.messages[1].id).toMatch(/^history-\d+-1$/);
     });

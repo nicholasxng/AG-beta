@@ -1,16 +1,12 @@
-import { useState } from "react";
-import { progressStore } from "../lib/ProgressStore";
-import { startWorkflowStreamingApi } from "../lib/apiClient";
-import {
-  setDoc,
-  doc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "../lib/auth";
-import type { User } from "firebase/auth";
-import { handleFirestoreError, OperationType } from "../lib/firestoreErrors";
-import type { Job, Assessment, Step } from "../types";
-import { getJobId } from "../lib/jobUtils";
+import { useState } from 'react';
+import { progressStore } from '../lib/ProgressStore';
+import { startWorkflowStreamingApi } from '../lib/apiClient';
+import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/auth';
+import type { User } from 'firebase/auth';
+import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
+import type { Job, Assessment, Step } from '../types';
+import { getJobId } from '../lib/jobUtils';
 
 export interface UseAssessmentParams {
   user: User | null;
@@ -52,15 +48,15 @@ export function useAssessment({
 
   const assessSpecificJob = async (job: Job) => {
     if (!background) {
-      setError("Please provide your background first.");
+      setError('Please provide your background first.');
       return;
     }
     progressStore.setState({
       isProcessing: true,
       logs: [`Assessing match for ${job.title}...`],
       progress: 5,
-      status: "Reading job details...",
-      estimatedTime: "~20s",
+      status: 'Reading job details...',
+      estimatedTime: '~20s',
     });
     setError(null);
 
@@ -80,28 +76,28 @@ export function useAssessment({
         controller.signal,
         (chunk: string) => {
           progressStore.setState((prev) => {
-            let lastText = prev.logs[prev.logs.length - 1] || "";
-            if (lastText.startsWith("STREAM:")) {
+            let lastText = prev.logs[prev.logs.length - 1] || '';
+            if (lastText.startsWith('STREAM:')) {
               lastText += chunk;
             } else {
               return {
                 progress: Math.min(prev.progress + 0.3, 90),
-                status: "AI is analyzing alignment...",
-                logs: [...prev.logs, "STREAM:" + chunk],
+                status: 'AI is analyzing alignment...',
+                logs: [...prev.logs, 'STREAM:' + chunk],
               };
             }
             return {
               progress: Math.min(prev.progress + 0.3, 90),
-              status: "AI is analyzing alignment...",
+              status: 'AI is analyzing alignment...',
               logs: [...prev.logs.slice(0, prev.logs.length - 1), lastText],
             };
           });
-        }
+        },
       );
 
       clearTimeout(timeoutId);
 
-      if (!result) throw new Error("Connection closed abruptly.");
+      if (!result) throw new Error('Connection closed abruptly.');
       if (result.error) throw new Error(result.error);
 
       // Mark job as seen — Firestore with localStorage fallback
@@ -110,45 +106,33 @@ export function useAssessment({
       try {
         try {
           await Promise.race([
-            setDoc(doc(db, "seen_jobs", `${user?.uid}_${jobId}`), {
+            setDoc(doc(db, 'seen_jobs', `${user?.uid}_${jobId}`), {
               jobId,
               userId: user?.uid,
-              status: "assessed",
+              status: 'assessed',
               processedAt: serverTimestamp(),
             }),
             new Promise((_, reject) =>
-              setTimeout(
-                () => reject(new Error("Firestore seen_jobs setDoc timed out")),
-                3000
-              )
+              setTimeout(() => reject(new Error('Firestore seen_jobs setDoc timed out')), 3000),
             ),
           ]);
         } catch (innerErr) {
-          handleFirestoreError(
-            innerErr,
-            OperationType.WRITE,
-            `seen_jobs/${user?.uid}_${jobId}`
-          );
+          handleFirestoreError(innerErr, OperationType.WRITE, `seen_jobs/${user?.uid}_${jobId}`);
         }
       } catch (e: any) {
         try {
-          const localSeen = JSON.parse(
-            localStorage.getItem(`recruiter_seen_jobs_${user?.uid}`) || "[]"
-          );
+          const localSeen = JSON.parse(localStorage.getItem(`recruiter_seen_jobs_${user?.uid}`) || '[]');
           if (!localSeen.includes(jobId)) {
             localSeen.push(jobId);
-            localStorage.setItem(
-              `recruiter_seen_jobs_${user?.uid}`,
-              JSON.stringify(localSeen)
-            );
+            localStorage.setItem(`recruiter_seen_jobs_${user?.uid}`, JSON.stringify(localSeen));
           }
         } catch (err) {}
       }
 
       setAssessedJobs(result.jobs || [job]);
       setAssessments(result.assessments);
-      setCurrentStep("assessment");
-      progressStore.setState(() => ({ logs: ["Assessment complete!"] }));
+      setCurrentStep('assessment');
+      progressStore.setState(() => ({ logs: ['Assessment complete!'] }));
       onAfterAssessment?.();
     } catch (err: any) {
       setError(err.message);

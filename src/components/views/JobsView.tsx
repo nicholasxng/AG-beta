@@ -36,9 +36,9 @@ export function JobsView() {
         </div>
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input 
-            type="text" 
-            placeholder="Search jobs" 
+          <input
+            type="text"
+            placeholder="Search jobs"
             className="pl-9 pr-4 py-2 text-[13px] border border-gray-200 rounded-md focus:outline-none focus:border-gray-300 w-64 bg-gray-50"
           />
         </div>
