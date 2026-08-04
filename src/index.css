@@ -172,7 +172,7 @@ body {
 
 .glow-ring {
   position: relative;
-  padding: 2px;
+  padding: 3px;
   border-radius: 24px; /* outer radius — card uses ~22px inside */
 }
 
@@ -182,7 +182,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 2px;
+  padding: 3px;
   background: conic-gradient(
     from var(--angle),
     transparent 55deg,
@@ -194,7 +194,7 @@ body {
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
   pointer-events: none;
-  animation: rotate-angle 4s linear infinite;
+  animation: rotate-angle 2s linear infinite;
 }
 
 /* Soft blurred halo — a duplicate ring behind the card for a subtle glow.
@@ -213,7 +213,7 @@ body {
   filter: blur(10px);
   opacity: 0.45;
   pointer-events: none;
-  animation: rotate-angle 4s linear infinite;
+  animation: rotate-angle 2s linear infinite;
 }
 
 /* ── Glow-ring modifiers (throwaway pilots — each class is independently
@@ -223,10 +223,10 @@ body {
    Used by PILOT 1 (chat send button) and PILOT 3 (ScoreGauge geometry). */
 .glow-ring--circle {
   border-radius: 9999px;
-  padding: 1.5px; /* match ring thickness so content sits just inside */
+  padding: 2px; /* match ring thickness so content sits just inside */
 }
 .glow-ring--circle::after {
-  padding: 1.5px; /* thinner ring than the default 2px */
+  padding: 2px; /* slightly thicker than the old 1.5px */
 }
 .glow-ring--circle::before {
   display: none; /* no halo on small (<300px) elements */
@@ -240,7 +240,7 @@ body {
     #2563eb 200deg,
     transparent 245deg
   );
-  animation-duration: 5s;
+  animation-duration: 2s;
 }
 
 /* PILOT 1 — chat composer (input + send button) while idle: pill radius
@@ -252,16 +252,16 @@ body {
   padding: 8px; /* matches px-2 py-2 — keep original inner spacing */
 }
 .glow-ring--chatbox::after {
-  padding: 3px; /* ring thickness: slightly thicker than the base 2px so the
-                   orbiting comet reads bolder — scoped to --chatbox only,
-                   base .glow-ring and other pilots stay at their own widths */
+  padding: 4px; /* ring thickness: thicker than the base 3px so the orbiting
+                   comet stands out — scoped to --chatbox only, base .glow-ring
+                   and other pilots stay at their own widths */
   background: conic-gradient(
     from var(--angle),
     transparent 130deg,
     #2563eb 190deg,
     transparent 250deg
   );
-  animation-duration: 5s;
+  animation-duration: 2s;
 }
 .glow-ring--chatbox::before {
   display: none; /* no halo — chatbox can be <300px at min panel width */
@@ -279,14 +279,14 @@ body {
     #2563eb 195deg,
     transparent 235deg
   );
-  animation-duration: 7s;
+  animation-duration: 2s;
 }
 .glow-ring--hero::before {
   inset: -6px;
   border-radius: 18px;
   filter: blur(8px);
   opacity: 0.25;
-  animation-duration: 7s;
+  animation-duration: 2s;
 }
 
 /* PILOT 3 — ScoreGauge: circular geometry, thin ring, 50° arc, NO halo.
@@ -295,7 +295,7 @@ body {
   border-radius: 9999px;
 }
 .glow-ring--gauge::after {
-  padding: 1.5px;
+  padding: 2px;
   background: conic-gradient(
     from var(--angle),
     transparent 150deg,
