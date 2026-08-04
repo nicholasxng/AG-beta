@@ -7,6 +7,7 @@ import { Message } from '../types';
 import { useChatStore, chatStore } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 
+
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
   onProfileUpdate: (profile: any) => void;
@@ -15,73 +16,59 @@ interface ChatInterfaceProps {
 }
 
 // ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
-const ChatMessageItem = React.memo(
-  ({ msg, isStreaming, isLast }: { msg: Message; isStreaming: boolean; isLast: boolean }) => (
-    <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-      {msg.sender === 'coach' && (
-        <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
-          <span className="text-white text-[11px] font-bold">A</span>
+const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLoading: boolean }) => (
+  <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+    {msg.sender === 'coach' && (
+      <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
+        <span className="text-white text-[11px] font-bold">A</span>
+      </div>
+    )}
+    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
+      {msg.sender === 'user' ? (
+        <p>{msg.text}</p>
+      ) : (
+        <div className="whitespace-pre-wrap text-gray-800">
+          {msg.text || (showLoading ? <LoadingAnimation size="sm" /> : "")}
         </div>
       )}
-      <div
-        className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}
-      >
-        {msg.sender === 'user' ? (
-          <p>{msg.text}</p>
-        ) : (
-          <div className="whitespace-pre-wrap text-gray-800">
-            {msg.text || (isStreaming && isLast ? <LoadingAnimation size="sm" /> : '')}
-          </div>
-        )}
-      </div>
     </div>
-  ),
-  (prevProps, nextProps) => {
-    // Only re-render if the text changed (for streaming updates)
-    // or if its streaming status changed (for the last message loading state)
-    // Check sender to ensure it's not a completely different message
-    return (
-      prevProps.msg.id === nextProps.msg.id &&
-      prevProps.msg.text === nextProps.msg.text &&
-      prevProps.msg.sender === nextProps.msg.sender &&
-      prevProps.isStreaming === nextProps.isStreaming &&
-      prevProps.isLast === nextProps.isLast
-    );
-  },
-);
+  </div>
+), (prevProps, nextProps) => {
+  // Only re-render if the text changed (for streaming updates)
+  // or if its loading status changed (for the last message loading state)
+  // Check sender to ensure it's not a completely different message
+  return (
+    prevProps.msg.id === nextProps.msg.id &&
+    prevProps.msg.text === nextProps.msg.text &&
+    prevProps.msg.sender === nextProps.msg.sender &&
+    prevProps.showLoading === nextProps.showLoading
+  );
+});
 
 export const ChatInterface = React.memo(function ChatInterface({
-  workflowThreadId,
+  workflowThreadId, 
   onProfileUpdate,
   onViewJobs,
-  isHistoryLoading = false,
+  isHistoryLoading = false
 }: ChatInterfaceProps) {
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const { messages, isStreaming, streamError } = useChatStore();
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
-  const { startStream, handleSend: handleSendManager } = useChatManager(
-    workflowThreadId,
-    onProfileUpdate,
-    setIsComplete,
-  );
+  const { startStream, handleSend: handleSendManager } = useChatManager(workflowThreadId, onProfileUpdate, setIsComplete);
+
+
 
   // Auto-scroll to bottom when messages update
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
 
   // Trigger the AI's first greeting if the conversation is empty and history is not loading
   useEffect(() => {
-    if (
-      workflowThreadId &&
-      messages.length === 0 &&
-      !isStreaming &&
-      !isHistoryLoading &&
-      !chatStore.getState().hasAutoGreeted
-    ) {
+    if (workflowThreadId && messages.length === 0 && !isStreaming && !isHistoryLoading && !chatStore.getState().hasAutoGreeted) {
       chatStore.setState({ hasAutoGreeted: true });
       startStream();
     }
@@ -90,11 +77,12 @@ export const ChatInterface = React.memo(function ChatInterface({
   const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputText;
     if (!text.trim() || !workflowThreadId || isStreaming) return;
-    if (!textToSend) setInputText('');
+    if (!textToSend) setInputText("");
     await handleSendManager(text);
   };
   return (
     <div className="flex-1 flex flex-col bg-white border-r border-gray-200 min-w-[300px] h-full relative">
+      
       {/* Chat Feed */}
       <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
         <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800">
@@ -102,22 +90,23 @@ export const ChatInterface = React.memo(function ChatInterface({
             <ChatMessageItem
               key={msg.id || index}
               msg={msg}
-              isStreaming={isStreaming}
-              isLast={index === messages.length - 1}
+              showLoading={isStreaming && index === messages.length - 1 && msg.sender === 'coach'}
             />
           ))}
-
+          
           {streamError && (
-            <div className="flex flex-col items-start gap-2 py-4">
-              <div className="text-sm text-red-500 bg-red-50 px-4 py-3 rounded-xl">{streamError}</div>
-              {/* AGY-38: Chat Stream Recovery UI */}
-              <button
-                onClick={() => startStream()}
-                className="flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded transition-colors"
-              >
-                <RotateCcw size={14} /> Retry connection
-              </button>
-            </div>
+             <div className="flex flex-col items-start gap-2 py-4">
+                <div className="text-sm text-red-500 bg-red-50 px-4 py-3 rounded-xl">
+                  {streamError}
+                </div>
+                {/* AGY-38: Chat Stream Recovery UI */}
+                <button 
+                  onClick={() => startStream()} 
+                  className="flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded transition-colors"
+                >
+                  <RotateCcw size={14} /> Retry connection
+                </button>
+             </div>
           )}
           <div ref={chatEndRef} />
         </div>
@@ -144,9 +133,9 @@ export const ChatInterface = React.memo(function ChatInterface({
             >
               <Plus size={20} />
             </button>
-            <input
-              type="text"
-              placeholder={isStreaming ? 'Atlas is thinking...' : 'Ask Atlas anything...'}
+            <input 
+              type="text" 
+              placeholder={isStreaming ? "Atlas is thinking..." : "Ask Atlas anything..."} 
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {
@@ -161,7 +150,7 @@ export const ChatInterface = React.memo(function ChatInterface({
             >
               <Mic size={18} />
             </button>
-            <button
+            <button 
               aria-label="Send message"
               onClick={() => handleSend()}
               disabled={isStreaming}
