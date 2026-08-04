@@ -31,9 +31,9 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
         const profileRef = doc(db, 'user_profiles', user.uid);
         const profileDoc = await Promise.race([
           getDoc(profileRef),
-          new Promise<any>((_, reject) => setTimeout(() => reject(new Error("Firestore fetch timed out")), 10000))
+          new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Firestore fetch timed out')), 10000)),
         ]);
-        
+
         if (!profileDoc.exists()) {
           setShowOnboarding(true);
         } else {
@@ -46,13 +46,13 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
           }
         }
       } catch (err) {
-        console.error("Failed to check user profile:", err);
+        console.error('Failed to check user profile:', err);
         setShowOnboarding(true);
       } finally {
         setIsChecking(false);
       }
     }
-    
+
     checkResume();
   }, [user, workflowThreadId]);
 
@@ -60,6 +60,6 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
     showOnboarding,
     setShowOnboarding,
     isChecking,
-    fetchedProfile
+    fetchedProfile,
   };
 }

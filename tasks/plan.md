@@ -54,6 +54,7 @@ T6 (coordinator refactor) depends on all of T1–T5.
 - [ ] Task 3: Extract `useDragDrop`
 
 ### Checkpoint: Phase 1
+
 - [ ] `npx vitest run src/hooks/useAgentWorkflow.test.tsx` passes
 - [ ] `npx tsc --noEmit` clean
 - [ ] `npm run build` succeeds
@@ -64,6 +65,7 @@ T6 (coordinator refactor) depends on all of T1–T5.
 - [ ] Task 5: Extract `useResumeGen` + `usePrepApplication`
 
 ### Checkpoint: Phase 2
+
 - [ ] All new test files pass (`npx vitest run src/hooks/use*.test.tsx`)
 - [ ] Existing integration test still passes
 - [ ] `npx tsc --noEmit` clean
@@ -73,6 +75,7 @@ T6 (coordinator refactor) depends on all of T1–T5.
 - [ ] Task 6: Slim down `WorkflowStateProvider` to thin coordinator
 
 ### Checkpoint: Complete
+
 - [ ] All tests pass (`npx vitest run`)
 - [ ] `npm run build` succeeds
 - [ ] `npx tsc --noEmit` clean
@@ -82,13 +85,13 @@ T6 (coordinator refactor) depends on all of T1–T5.
 
 ## Risks and Mitigations
 
-| Risk | Impact | Mitigation |
-|------|--------|------------|
-| Stale closure on `workflowThreadId` in sub-hooks | High | Pass `workflowThreadId` as a parameter; do NOT capture it via closure at hook definition time |
-| `clearWorkflowState` must reset all sub-hook state | Med | Call each sub-hook's individual reset function from coordinator's `clearWorkflowState` |
-| `background` state ownership ambiguity | Med | `background` lives in `useBackgroundDoc` and is passed down; coordinator exposes it on context |
-| Test isolation — sub-hook tests need to mock `useAuth`/`useSettings` | Low | Wrap with same `AuthContext.Provider` + `SettingsContext.Provider` pattern used in existing test |
-| TypeScript spread may fail if sub-hook return shape overlaps | Low | Define explicit return types on each sub-hook; tsc will catch collisions at compile time |
+| Risk                                                                 | Impact | Mitigation                                                                                       |
+| -------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| Stale closure on `workflowThreadId` in sub-hooks                     | High   | Pass `workflowThreadId` as a parameter; do NOT capture it via closure at hook definition time    |
+| `clearWorkflowState` must reset all sub-hook state                   | Med    | Call each sub-hook's individual reset function from coordinator's `clearWorkflowState`           |
+| `background` state ownership ambiguity                               | Med    | `background` lives in `useBackgroundDoc` and is passed down; coordinator exposes it on context   |
+| Test isolation — sub-hook tests need to mock `useAuth`/`useSettings` | Low    | Wrap with same `AuthContext.Provider` + `SettingsContext.Provider` pattern used in existing test |
+| TypeScript spread may fail if sub-hook return shape overlaps         | Low    | Define explicit return types on each sub-hook; tsc will catch collisions at compile time         |
 
 ---
 
@@ -101,6 +104,7 @@ None — the existing tests and context API provide a complete acceptance baseli
 ## Verification Plan
 
 ### Automated Tests
+
 ```bash
 # Gate between every task:
 npx vitest run src/hooks/useAgentWorkflow.test.tsx
@@ -112,12 +116,15 @@ npm run build
 ```
 
 ### Coverage Target
+
 Each new hook file must have a corresponding `.test.tsx` file covering:
+
 - Happy path
 - Error / failure path
 - Any Firestore timeout / fallback path
 
 ### Manual Verification
+
 - App loads without console errors
 - Job refresh flow works end-to-end
 - Drag-a-job → assess flow works

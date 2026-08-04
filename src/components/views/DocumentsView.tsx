@@ -37,9 +37,9 @@ export function DocumentsView() {
         </div>
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input 
-            type="text" 
-            placeholder="Search files" 
+          <input
+            type="text"
+            placeholder="Search files"
             className="pl-9 pr-4 py-2 text-[13px] border border-gray-200 rounded-md focus:outline-none focus:border-gray-300 w-64 bg-gray-50"
           />
         </div>
@@ -53,13 +53,23 @@ export function DocumentsView() {
           <TabButton label="Atlas internal" />
         </div>
         <div className="flex gap-3 items-center">
-           <div className="flex bg-gray-100 rounded-md p-0.5">
-             <button aria-label="Grid view" className="p-1.5 bg-white shadow-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><Layout size={14} /></button>
-             <button aria-label="List view" className="p-1.5 text-gray-500 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><Layout size={14} className="rotate-90" /></button>
-           </div>
-           <button className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-[13px] font-medium px-4 py-2 rounded-md transition-colors">
-             <Plus size={16} /> Add file
-           </button>
+          <div className="flex bg-gray-100 rounded-md p-0.5">
+            <button
+              aria-label="Grid view"
+              className="p-1.5 bg-white shadow-sm rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              <Layout size={14} />
+            </button>
+            <button
+              aria-label="List view"
+              className="p-1.5 text-gray-500 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+            >
+              <Layout size={14} className="rotate-90" />
+            </button>
+          </div>
+          <button className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-800 text-[13px] font-medium px-4 py-2 rounded-md transition-colors">
+            <Plus size={16} /> Add file
+          </button>
         </div>
       </div>
 

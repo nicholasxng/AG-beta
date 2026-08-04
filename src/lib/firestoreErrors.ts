@@ -1,11 +1,11 @@
-import { auth } from "../lib/auth";
+import { auth } from '../lib/auth';
 
-export enum OperationType { 
-  CREATE = 'create', 
-  UPDATE = 'update', 
-  DELETE = 'delete', 
-  LIST = 'list', 
-  GET = 'get', 
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
   WRITE = 'write',
 }
 
@@ -18,7 +18,7 @@ export interface FirestoreErrorInfo {
     email?: string | null;
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
-  }
+  };
 }
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
@@ -31,7 +31,7 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
       isAnonymous: auth?.currentUser?.isAnonymous,
     },
     operationType,
-    path
+    path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));

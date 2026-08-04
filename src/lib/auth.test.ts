@@ -4,14 +4,14 @@ import { signInWithPopup, getAuth, onAuthStateChanged, GoogleAuthProvider } from
 
 vi.mock('../../firebase-applet-config.json', () => ({
   default: {
-    apiKey: "mock_api_key",
-    authDomain: "mock.firebaseapp.com",
-    projectId: "mock_project_id",
-    storageBucket: "mock.appspot.com",
-    messagingSenderId: "mock_sender",
-    appId: "mock_add_id",
-    firestoreDatabaseId: "mock_db"
-  }
+    apiKey: 'mock_api_key',
+    authDomain: 'mock.firebaseapp.com',
+    projectId: 'mock_project_id',
+    storageBucket: 'mock.appspot.com',
+    messagingSenderId: 'mock_sender',
+    appId: 'mock_add_id',
+    firestoreDatabaseId: 'mock_db',
+  },
 }));
 
 vi.mock('firebase/app', () => ({
@@ -56,10 +56,19 @@ describe('Auth Service', () => {
   // Tests: Authentication edge cases
   describe('googleSignIn', () => {
     it('should prevent duplicate sign-in requests', async () => {
-      vi.mocked(signInWithPopup).mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve({
-        user: { uid: '123' },
-        token: 'mock-access-token'
-      } as any), 100)));
+      vi.mocked(signInWithPopup).mockImplementationOnce(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(
+              () =>
+                resolve({
+                  user: { uid: '123' },
+                  token: 'mock-access-token',
+                } as any),
+              100,
+            ),
+          ),
+      );
 
       // Fire off two requests concurrently
       const promise1 = googleSignIn();
@@ -74,7 +83,7 @@ describe('Auth Service', () => {
 
     it('should throw an error if no access token is available in credential', async () => {
       vi.mocked(signInWithPopup).mockResolvedValueOnce({
-        user: { uid: '123' }
+        user: { uid: '123' },
       } as any);
 
       // Override the credential getter to return no token
@@ -127,7 +136,7 @@ describe('Auth Service', () => {
       // First sign in to set the cached token
       vi.mocked(signInWithPopup).mockResolvedValueOnce({
         user: { uid: '123' },
-        token: 'cached-token-123'
+        token: 'cached-token-123',
       } as any);
       await googleSignIn();
 
@@ -144,7 +153,7 @@ describe('Auth Service', () => {
       // First sign in to set the cached token
       vi.mocked(signInWithPopup).mockResolvedValueOnce({
         user: { uid: '123' },
-        token: 'cached-token-123'
+        token: 'cached-token-123',
       } as any);
       await googleSignIn();
 
@@ -166,7 +175,9 @@ describe('Auth Service', () => {
 
       // Delay sign in to keep isSigningIn = true
       let resolveSignIn: any;
-      const signInPromise = new Promise((resolve) => { resolveSignIn = resolve; });
+      const signInPromise = new Promise((resolve) => {
+        resolveSignIn = resolve;
+      });
       vi.mocked(signInWithPopup).mockImplementationOnce(() => signInPromise as any);
 
       const signin = googleSignIn(); // Sets isSigningIn to true
@@ -189,7 +200,7 @@ describe('Auth Service', () => {
   it('should authenticate user and return token', async () => {
     vi.mocked(signInWithPopup).mockResolvedValueOnce({
       user: { uid: '123' },
-      token: 'mock-access-token'
+      token: 'mock-access-token',
     } as any);
 
     const result = await googleSignIn();

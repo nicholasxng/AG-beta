@@ -7,7 +7,7 @@ import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
 import React from 'react';
 
 vi.mock('../lib/auth', () => ({
-  auth: { currentUser: { uid: 'user-123' } }
+  auth: { currentUser: { uid: 'user-123' } },
 }));
 
 vi.mock('../lib/storage', () => ({
@@ -16,19 +16,19 @@ vi.mock('../lib/storage', () => ({
 
 vi.mock('../lib/apiClient', () => ({
   uploadResumeApi: vi.fn(),
-  initOnboardingThreadApi: vi.fn()
+  initOnboardingThreadApi: vi.fn(),
 }));
 
 describe('useOnboardingUpload hook', () => {
   const intentOptions = [
     { id: 'job_search', label: 'Job Search', icon: <div /> },
-    { id: 'resume_review', label: 'Resume Review', icon: <div /> }
+    { id: 'resume_review', label: 'Resume Review', icon: <div /> },
   ];
 
   const defaultProps = {
     intent: 'job_search',
     intentOptions,
-    onComplete: vi.fn()
+    onComplete: vi.fn(),
   };
 
   beforeEach(() => {
@@ -82,7 +82,7 @@ describe('useOnboardingUpload hook', () => {
       vi.mocked(uploadResumeToStorage).mockResolvedValue('gs://bucket/resume.pdf');
       vi.mocked(uploadResumeApi).mockResolvedValue({
         thread_id: 'thread-456',
-        profile: { name: 'Alice' }
+        profile: { name: 'Alice' },
       });
 
       const { result } = renderHook(() => useOnboardingUpload(defaultProps));
@@ -96,13 +96,18 @@ describe('useOnboardingUpload hook', () => {
       });
 
       await act(async () => {
-         await vi.runAllTimersAsync();
+        await vi.runAllTimersAsync();
       });
 
       await promise;
 
       expect(uploadResumeToStorage).toHaveBeenCalledWith('user-123', file);
-      expect(uploadResumeApi).toHaveBeenCalledWith('gs://bucket/resume.pdf', 'application/pdf', 'Job Search', 'user-123');
+      expect(uploadResumeApi).toHaveBeenCalledWith(
+        'gs://bucket/resume.pdf',
+        'application/pdf',
+        'Job Search',
+        'user-123',
+      );
       expect(result.current.step).toBe('voicemail');
       expect(result.current.error).toBeNull();
     });
@@ -135,7 +140,7 @@ describe('useOnboardingUpload hook', () => {
       vi.mocked(uploadResumeToStorage).mockResolvedValue('gs://bucket/resume.pdf');
       vi.mocked(uploadResumeApi).mockResolvedValue({
         thread_id: 'thread-789',
-        profile: { name: 'Bob' }
+        profile: { name: 'Bob' },
       });
 
       const { result } = renderHook(() => useOnboardingUpload(defaultProps));
@@ -164,7 +169,7 @@ describe('useOnboardingUpload hook', () => {
     it('should init thread and call onComplete if no uploadResult is present', async () => {
       vi.mocked(initOnboardingThreadApi).mockResolvedValue({
         thread_id: 'thread-new',
-        profile: {}
+        profile: {},
       });
 
       const { result } = renderHook(() => useOnboardingUpload(defaultProps));

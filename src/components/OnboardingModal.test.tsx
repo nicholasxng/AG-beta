@@ -18,7 +18,7 @@ vi.mock('motion/react', () => ({
 }));
 
 vi.mock('../lib/storage', () => ({
-  uploadResumeToStorage: vi.fn()
+  uploadResumeToStorage: vi.fn(),
 }));
 
 describe('OnboardingModal', () => {
@@ -36,7 +36,7 @@ describe('OnboardingModal', () => {
     render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
     const getStartedButton = screen.getByRole('button', { name: /Get started/i });
     fireEvent.click(getStartedButton);
-    
+
     expect(screen.getByText(/What would you like help with/i)).toBeDefined();
     // 'Next' button should be disabled initially
     const nextButton = screen.getByRole('button', { name: /Next/i }) as HTMLButtonElement;
@@ -47,11 +47,11 @@ describe('OnboardingModal', () => {
     render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
     // Go to intent step
     fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
-    
+
     // Select an intent
     const intentOption = screen.getByText(/Find a new role/i);
     fireEvent.click(intentOption);
-    
+
     const nextButton = screen.getByRole('button', { name: /Next/i }) as HTMLButtonElement;
     expect(nextButton.disabled).toBe(false);
   });
@@ -61,23 +61,23 @@ describe('OnboardingModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
     fireEvent.click(screen.getByText(/Find a new role/i));
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    
+
     expect(screen.getByText(/Got a resume to hand/i)).toBeDefined();
   });
-  
+
   it('calls onComplete with resolved thread id when skipping upload', async () => {
     const onCompleteMock = vi.fn();
     render(<OnboardingModal onClose={() => {}} onComplete={onCompleteMock} />);
-    
+
     // Go to upload step
     fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
     fireEvent.click(screen.getByText(/Find a new role/i));
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
-    
+
     // Click Skip
     const skipButton = screen.getByRole('button', { name: /Skip for now/i });
     fireEvent.click(skipButton);
-    
+
     await waitFor(() => {
       expect(onCompleteMock).toHaveBeenCalledWith('test-thread', {});
     });

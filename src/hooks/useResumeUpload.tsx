@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react';
 import { useState, useRef } from 'react';
 import { replaceResumeApi } from '../lib/apiClient';
 import { uploadResumeToStorage } from '../lib/storage';
@@ -12,7 +12,14 @@ interface UseResumeUploadOptions {
   onMessagesReceived?: (messages: any[]) => void;
 }
 
-export function useResumeUpload({ threadId, userId, onSave, setJsonText, setError, onMessagesReceived }: UseResumeUploadOptions) {
+export function useResumeUpload({
+  threadId,
+  userId,
+  onSave,
+  setJsonText,
+  setError,
+  onMessagesReceived,
+}: UseResumeUploadOptions) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -21,7 +28,7 @@ export function useResumeUpload({ threadId, userId, onSave, setJsonText, setErro
     if (!file) return;
 
     if (!threadId || !userId) {
-      setError("Cannot upload resume: Missing thread ID or user context.");
+      setError('Cannot upload resume: Missing thread ID or user context.');
       return;
     }
 
@@ -31,7 +38,7 @@ export function useResumeUpload({ threadId, userId, onSave, setJsonText, setErro
 
       const MAX_FILE_SIZE = 5 * 1024 * 1024;
       if (file.size > MAX_FILE_SIZE) {
-        throw new Error("File is too large. Please select a file under 5MB.");
+        throw new Error('File is too large. Please select a file under 5MB.');
       }
 
       // 1. Upload to Firebase Storage
@@ -53,7 +60,7 @@ export function useResumeUpload({ threadId, userId, onSave, setJsonText, setErro
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
-        fileInputRef.current.value = "";
+        fileInputRef.current.value = '';
       }
     }
   };

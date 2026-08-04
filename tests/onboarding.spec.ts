@@ -16,7 +16,7 @@ test.describe('Onboarding Modal E2E', () => {
     // Step 1
     await expect(page.getByText('Ingest your job lead')).toBeVisible();
     await expect(page.getByText('Getting Started (1/5)')).toBeVisible();
-    
+
     // We add a tiny delay between clicks for the video to look more human
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Next' }).click();
@@ -49,7 +49,7 @@ test.describe('Onboarding Modal E2E', () => {
 
     // Verify modal is closed
     await expect(page.getByRole('dialog')).toBeHidden();
-    
+
     // Hold for a moment to let the final frame render in the video
     await page.waitForTimeout(1000);
   });

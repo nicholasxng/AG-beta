@@ -1,0 +1,17 @@
+node_modules
+dist
+.env
+.git
+.gitignore
+.npmrc
+.opencode
+.qwen
+.specify
+.agents
+.jules
+.gemini
+coverage
+test-results
+playwright-report
+venv
+*.log

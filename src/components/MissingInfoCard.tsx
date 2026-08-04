@@ -9,8 +9,13 @@ interface MissingInfoCardProps {
   onUpdateProfile: React.Dispatch<React.SetStateAction<Profile>>;
 }
 
-export default function MissingInfoCard({ selectedMatch, selectedMatchIndex, onUpdateMatches, onUpdateProfile }: MissingInfoCardProps) {
-  const [inputText, setInputText] = useState("");
+export default function MissingInfoCard({
+  selectedMatch,
+  selectedMatchIndex,
+  onUpdateMatches,
+  onUpdateProfile,
+}: MissingInfoCardProps) {
+  const [inputText, setInputText] = useState('');
   const [submittingResponse, setSubmittingResponse] = useState(false);
 
   const handleSubmitResponse = async (e: React.FormEvent) => {
@@ -18,47 +23,49 @@ export default function MissingInfoCard({ selectedMatch, selectedMatchIndex, onU
     if (!inputText.trim() || !selectedMatch) return;
 
     setSubmittingResponse(true);
-    await new Promise(resolve => setTimeout(resolve, 600)); // Cinematic delay for AI indexing
+    await new Promise((resolve) => setTimeout(resolve, 600)); // Cinematic delay for AI indexing
 
     // Add skill dynamically based on text keywords
     const textLower = inputText.toLowerCase();
     let newSkillsFound: string[] = [];
-    if (textLower.includes("webgl") || textLower.includes("three.js") || textLower.includes("3d")) {
-      newSkillsFound.push("WebGL", "Three.js");
+    if (textLower.includes('webgl') || textLower.includes('three.js') || textLower.includes('3d')) {
+      newSkillsFound.push('WebGL', 'Three.js');
     }
-    if (textLower.includes("kubernetes") || textLower.includes("k8s") || textLower.includes("cluster")) {
-      newSkillsFound.push("Kubernetes", "Container Orch.");
+    if (textLower.includes('kubernetes') || textLower.includes('k8s') || textLower.includes('cluster')) {
+      newSkillsFound.push('Kubernetes', 'Container Orch.');
     }
-    if (textLower.includes("aws") || textLower.includes("security") || textLower.includes("cloud")) {
-      newSkillsFound.push("Cloud Security", "AWS IAM");
+    if (textLower.includes('aws') || textLower.includes('security') || textLower.includes('cloud')) {
+      newSkillsFound.push('Cloud Security', 'AWS IAM');
     }
 
-    onUpdateMatches(prev => prev.map((m, idx) => {
-      if (idx === selectedMatchIndex) {
-        return {
-          ...m,
-          matchScore: Math.min(100, m.matchScore + 8),
-          userResponse: inputText
-        };
-      }
-      return m;
-    }));
+    onUpdateMatches((prev) =>
+      prev.map((m, idx) => {
+        if (idx === selectedMatchIndex) {
+          return {
+            ...m,
+            matchScore: Math.min(100, m.matchScore + 8),
+            userResponse: inputText,
+          };
+        }
+        return m;
+      }),
+    );
 
     if (newSkillsFound.length > 0) {
-      onUpdateProfile(prev => {
+      onUpdateProfile((prev) => {
         const mergedSkills = [...prev.skills];
-        newSkillsFound.forEach(s => {
+        newSkillsFound.forEach((s) => {
           if (!mergedSkills.includes(s)) mergedSkills.push(s);
         });
         return {
           ...prev,
           skills: mergedSkills,
-          readinessScore: Math.min(100, prev.readinessScore + 3)
+          readinessScore: Math.min(100, prev.readinessScore + 3),
         };
       });
     }
 
-    setInputText("");
+    setInputText('');
     setSubmittingResponse(false);
   };
 
@@ -77,7 +84,9 @@ export default function MissingInfoCard({ selectedMatch, selectedMatchIndex, onU
           <p className="text-[10px] font-semibold text-brand-on-surface-variant font-medium mt-1 leading-normal italic bg-brand-surface-low border border-brand-outline-variant/55 px-2 py-1 rounded max-w-full truncate">
             "{selectedMatch.userResponse}"
           </p>
-          <span className="text-[10px] font-bold text-brand-secondary uppercase mt-3 bg-brand-secondary-container/30 border border-brand-secondary/35 px-2.5 py-0.5 rounded-full shadow-sm">+8% Match Score applied</span>
+          <span className="text-[10px] font-bold text-brand-secondary uppercase mt-3 bg-brand-secondary-container/30 border border-brand-secondary/35 px-2.5 py-0.5 rounded-full shadow-sm">
+            +8% Match Score applied
+          </span>
         </div>
       ) : (
         <form onSubmit={handleSubmitResponse} className="flex-1 flex flex-col justify-between gap-4">

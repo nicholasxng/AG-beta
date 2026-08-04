@@ -90,7 +90,7 @@ export const ChatInterface = React.memo(function ChatInterface({
             <ChatMessageItem
               key={msg.id || index}
               msg={msg}
-              showLoading={isStreaming && index === messages.length - 1}
+              showLoading={isStreaming && index === messages.length - 1 && msg.sender === 'coach'}
             />
           ))}
           

@@ -22,7 +22,7 @@ describe('ProfileCanvas', () => {
       nextRole: 'Senior Frontend Engineer',
     };
     render(<ProfileCanvas profile={profile} />);
-    
+
     expect(screen.getByText('Your Profile Canvas')).toBeInTheDocument();
     expect(screen.getByText('Senior Frontend Engineer')).toBeInTheDocument();
     expect(screen.getByText('Software Engineer at TechCorp')).toBeInTheDocument();
@@ -37,7 +37,7 @@ describe('ProfileCanvas', () => {
       status: 'VERIFYING',
     };
     render(<ProfileCanvas profile={profile} />);
-    
+
     const analyzingElements = screen.getAllByText('Analyzing...');
     expect(analyzingElements.length).toBeGreaterThan(0);
   });

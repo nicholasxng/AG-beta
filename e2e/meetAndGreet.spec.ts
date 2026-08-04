@@ -17,11 +17,12 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
         contentType: 'text/event-stream',
         headers: {
           'Cache-Control': 'no-cache',
-          'Connection': 'keep-alive',
+          Connection: 'keep-alive',
         },
-        body: `data: ${JSON.stringify({ type: 'chunk', text: "Hello! I am your Account Partner. " })}\n\n` +
-              `data: ${JSON.stringify({ type: 'chunk', text: "Let's verify your profile." })}\n\n` +
-              `data: ${JSON.stringify({ type: 'done', result: { status: 'VERIFYING' } })}\n\n`
+        body:
+          `data: ${JSON.stringify({ type: 'chunk', text: 'Hello! I am your Account Partner. ' })}\n\n` +
+          `data: ${JSON.stringify({ type: 'chunk', text: "Let's verify your profile." })}\n\n` +
+          `data: ${JSON.stringify({ type: 'done', result: { status: 'VERIFYING' } })}\n\n`,
       });
     });
 
@@ -30,7 +31,7 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ success: true, threadId: 'mock-thread-123' })
+        body: JSON.stringify({ success: true, threadId: 'mock-thread-123' }),
       });
     });
 
@@ -63,10 +64,10 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
     await expect(chatInput).toBeVisible();
 
     // 8. Type and send a message to the Account Partner
-    await chatInput.fill('The experience looks correct, let\'s proceed.');
+    await chatInput.fill("The experience looks correct, let's proceed.");
     await chatInput.press('Enter');
 
     // 9. Verify the user's message appears in the chat
-    await expect(page.getByText('The experience looks correct, let\'s proceed.')).toBeVisible();
+    await expect(page.getByText("The experience looks correct, let's proceed.")).toBeVisible();
   });
 });

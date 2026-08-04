@@ -38,10 +38,11 @@
 - [x] AGY-49 Update `src/index.css` and `DESIGN.md` to implement the Azure Minimalist design system globally [Model: Gemini 3.5 Flash (High)]
 
 ### Phase 1 Retrospective
+
 - **Design System Drift Prevention**: We migrated from a generic layout to the Azure Minimalist design system. Updating `index.css` and `DESIGN.md` globally early on prevented CSS drift as we scaled our components.
 - **Component Porting**: Porting over `OnboardingModal` and `LoadingAnimation` from the temp folder saved time, though it required careful refactoring to match the new global styles.
 - **Auth Routing Foundation**: Implementing the login resume detection (AGY-42) successfully established the foundational Auth-to-App routing boundary, ensuring that users without a resume are seamlessly forced into the onboarding flow before accessing the app.
-- **Mistake (Monolith Component)**: We initially retained `JackAndJillLayout.tsx` as a massive monolithic layout from the template. This caused early tech debt and render bottlenecks, which we later had to pay down in Phase 2 (AGY-59, AGY-60) by decomposing it into isolated components and `AppShell.tsx`. *Lesson*: Always decompose large layout shells into isolated view components immediately during the initial infrastructure phase.
+- **Mistake (Monolith Component)**: We initially retained `JackAndJillLayout.tsx` as a massive monolithic layout from the template. This caused early tech debt and render bottlenecks, which we later had to pay down in Phase 2 (AGY-59, AGY-60) by decomposing it into isolated components and `AppShell.tsx`. _Lesson_: Always decompose large layout shells into isolated view components immediately during the initial infrastructure phase.
 
 ---
 
@@ -63,11 +64,12 @@
 - [x] AGY-59 [P] [US1] Extract generic UI subcomponents (NavItem, JobListItem, KanbanCard, DocCard) from `src/components/JackAndJillLayout.tsx` into isolated component files [Model: Claude Opus 4.6 (Thinking)]
 - [x] AGY-60 [P] [US1] Decompose main content views out of `src/components/JackAndJillLayout.tsx` into independent files, rendering "Coming Soon" states for non-functional views (Inbox, Jobs, Documents). Extract and rename `CoachingView` to `PartnerView`, and rename the layout shell to `AppShell.tsx` [Model: Claude Opus 4.6 (Thinking)]
 - [x] AGY-61 [US1] Isolate view and panel dragging state in `src/components/JackAndJillLayout.tsx` into a custom hook or isolated store to prevent monolith render bottlenecks [Model: Claude Sonnet 4.6 (Thinking)]
-- [x] AGY-62 [US1] Refactor `POST /api/onboarding/upload` and `ingestResume` node to completely remove `pdf-parse` and pass the raw PDF/DOCX binary directly to the Gemini multimodal API for native spatial extraction (FR-003). *Must also fix broken integration tests from AGY-19 and AGY-22.* [Model: Claude Sonnet 4.6 (Thinking)]
+- [x] AGY-62 [US1] Refactor `POST /api/onboarding/upload` and `ingestResume` node to completely remove `pdf-parse` and pass the raw PDF/DOCX binary directly to the Gemini multimodal API for native spatial extraction (FR-003). _Must also fix broken integration tests from AGY-19 and AGY-22._ [Model: Claude Sonnet 4.6 (Thinking)]
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 
 **Phase 2 Retrospective / Lessons Learned**:
+
 - **Mistake 1**: `pdf-parse` library breaking changes. Attempted to use the legacy `import pdf from "pdf-parse"`, but the installed version required the new class-based TS API `new PDFParse({ data: ... })`. **Fix**: Updated `onboarding.ts` to instantiate `PDFParse` properly.
 - **Mistake 2**: Frontend/Backend data contract mismatch. The frontend was expecting `data.threadId`, but the backend was altered to return `thread_id` without properly attaching the `profile`. This caused the onboarding modal to silently fail and stay open. **Fix**: Updated the API to return `{ thread_id: threadId, profile: result.profile }` and synchronized the frontend to expect `thread_id` and map the incoming profile state.
 - **Mistake 3**: Hardcoded mock data leak. The `INITIAL_PROFILE` was bleeding into the UI when users skipped onboarding. **Fix**: Wiped `mockData.ts` to represent an empty "Awaiting resume ingestion" state.
@@ -85,6 +87,7 @@
 - [x] AGY-56 Update `playwright.config.ts` to explicitly turn on video recording for E2E traces [Model: Claude Sonnet 4.6 (Thinking)]
 
 ### Phase 2.5 Retrospective
+
 - **Gap 1**: Implementation speed outpaced unit test coverage. While Playwright E2E tests and Supertest API boundary validations were completed successfully, line coverage for all utility functions and secondary endpoints was initially neglected. **Fix**: Formally updated `AGENTS.md` to delegate unit test coverage sweeping to the "Jules Coverage" agent, establishing a robust hybrid testing strategy that keeps us moving fast while maintaining 100% test coverage.
 - **Mistake 1**: Encountered friction with the Jira MCP tool integration due to incorrect schema argument names (`comment` vs `commentBody`). **Fix**: Adjusted the payload format and successfully labeled/commented on all phase issues.
 
@@ -123,6 +126,7 @@
 - [x] AGY-38 [US2] Implement Chat Stream Recovery UI for timeouts and retries [Model: Gemini 3.1 Pro (High)]
 
 ### Phase 3 Retrospective
+
 - **AGY-14 (Meet & Greet Node)**: We implemented the multi-turn self-loop via a conditional edge. The tests were failing initially because `detectRepetition` expects LangChain's `_getType()` or `role` fields to exist. `MemorySaver` strips custom functions during JSON serialization. To fix this, we ensured our test mocks include explicit `role: "assistant"` fields, which survive serialization and allow our loop guard to function correctly.
 - **AGY-26 & AGY-27 (LLM Fallbacks & Loop Guards)**: Implemented native LangChain `withFallbacks` routing to handle primary model timeouts or structural errors, gracefully falling back to a secondary model. Coupled with the `detectRepetition` guard, we ensured that the agent breaks out of infinite loops and explicitly informs the user rather than hanging silently.
 - **AGY-12 & AGY-38 (ChatInterface Refactor)**: Decomposed the monolith `AppShell.tsx` and moved all SSE state into a dedicated `ChatInterface.tsx` component. Implemented robust auto-recovery and retry logic for the SSE stream, surfacing network errors cleanly via toasts and retry buttons, making the Meet & Greet flow highly resilient to connection drops.
@@ -142,6 +146,7 @@
 - [x] AGY-36 [US3] Add Vitest coverage for finalizeProfile node [Model: Claude Sonnet 4.6 (Thinking)]
 
 #### Phase 4 Retrospective
+
 - **AGY-17 Gap**: We correctly implemented the backend state (`status: "COMPLETE"`), but since there is no `firebase-admin`, the actual `setDoc` will be handled on the frontend client (matching the AGY-34 pattern). We've marked AGY-17 as complete but noted that the React integration will occur seamlessly when the frontend observes the COMPLETE state during AGY-12 implementation.
 - **Test Wiring**: To run the tests safely, we had to ensure the graph `compile` step uses `interruptBefore: ["meetAndGreet"]`. Without this, the tests invoked the full linear workflow which corrupted the `ingestResume` isolated test checks. We also had to use `vi.hoisted` for module-level global mock functions to satisfy Vitest's strict hoisting rules.
 
@@ -168,9 +173,11 @@
   - **Model Prompt**: "Update the Zod schema and workflow to extract candidate name and render it in ProfileView."
 
 ### Phase 5 Retrospective
-* **AGY-58**: Vitest unit testing UI components was straightforward but uncovered an issue where the `SearchBriefMatrix` nested within `ProfileEditor` caused a duplicate text match (`Editor Locked`). Solved by utilizing more precise queries (`getByRole('heading')`). We also had to mock `EventSource` for testing `ChatInterface`.
-* **AGY-65**: The workflow test required `name` to be populated in order to return `COMPLETE`. This was an expected outcome of tightening the completeness requirements. Updated `onboardingWorkflow.test.ts` to provide a mock name in order to successfully test `finalizeProfile` transitions.
-- **AGY-34 (Profile Editor Save Logic & State Sync)**: Data mismatch discovered during implementation. The UI `Profile` model (rich display) and AI `UserProfile` (LangGraph flat strings) were out of sync. Rather than mutating both models to match, we adopted "Separated Models with Mapping" (Option B). The frontend validates against `zod`, saves `Profile` to Firestore via `setDoc`, and triggers a new Express endpoint `POST /api/onboarding/profile-sync/:threadId` which flattens the profile into `UserProfile` and pushes it strictly into LangGraph's checkpointer using `workflow.updateState`. All unit tests remain green.
+
+- **AGY-58**: Vitest unit testing UI components was straightforward but uncovered an issue where the `SearchBriefMatrix` nested within `ProfileEditor` caused a duplicate text match (`Editor Locked`). Solved by utilizing more precise queries (`getByRole('heading')`). We also had to mock `EventSource` for testing `ChatInterface`.
+- **AGY-65**: The workflow test required `name` to be populated in order to return `COMPLETE`. This was an expected outcome of tightening the completeness requirements. Updated `onboardingWorkflow.test.ts` to provide a mock name in order to successfully test `finalizeProfile` transitions.
+
+* **AGY-34 (Profile Editor Save Logic & State Sync)**: Data mismatch discovered during implementation. The UI `Profile` model (rich display) and AI `UserProfile` (LangGraph flat strings) were out of sync. Rather than mutating both models to match, we adopted "Separated Models with Mapping" (Option B). The frontend validates against `zod`, saves `Profile` to Firestore via `setDoc`, and triggers a new Express endpoint `POST /api/onboarding/profile-sync/:threadId` which flattens the profile into `UserProfile` and pushes it strictly into LangGraph's checkpointer using `workflow.updateState`. All unit tests remain green.
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -186,6 +193,7 @@
 - [x] AGY-64 [P] Enable strict mode in tsconfig.json and fix resulting type errors [Model: Gemini 3.1 Pro (High)]
 
 ### Phase 6 Retrospective
+
 - **State Refactor (AGY-20)**: Extracted SSE high-frequency state into `ChatStore.ts` using vanilla singleton store and `useSyncExternalStore` to optimize render cycles and eliminate `AppShell` bottleneck.
 - **Design Alignment (AGY-29)**: Standardized UI containers and updated hover/active states across Sidebar and Partner tab components to align with Azure Minimalist specs using Tailwind CSS. Playwright E2E journey tests successfully verified the complete functionality of the newly polished UI.
 - **Integration & Smoke Test Fixes**: During final smoke testing, several boundary and lifecycle bugs were caught and resolved:
@@ -209,6 +217,7 @@
 - [x] AGY-72 [US5] Write Playwright E2E tests for the Resume Replacement UI flow. MUST use "Option A" (True Journey): Perform initial upload with test-resume.pdf first, then test replacement flow using test_resume_update_version.pdf to verify specific changes merge successfully. [Model: Gemini 3.1 Pro (High)]
 
 ### Phase 7 Retrospective
+
 - **AGY-66–AGY-67**: We implemented "Option A" where the frontend directly uploads the resume to Firebase Storage and passes the secure Download URL to the backend. This saves Express API bandwidth and correctly routes the file.
 - **AGY-68–AGY-71**: The `replace-resume` API calls the newly built `performSmartMerge` logic. Crucially, when we injected the confirmation message ("I've received your updated resume!") back into the chat via `ChatStore`, we initially hit a runtime error because we called a non-existent method `chatStore.getState().addMessage()`. This was fixed by using the robust `chatStore.setState(prev => ...)` pattern. We also standardized the `sender` as `'coach'` so the Avatar correctly renders as "J" (Jack).
 - **AGY-72**: The E2E tests for the replacement flow uncovered an issue where hitting the backend with E2E mocked data caused LangChain to fall back indefinitely (timeout at 60s) because it was attempting real network requests using a `dummy-key`. We intercepted the `mock-token` in `onboardingWorkflow.ts` and instantly returned mock LLM data when running E2E tests, which instantly eliminated test flakiness and drastically reduced test execution time.
@@ -223,6 +232,7 @@
 - [x] AGY-77 Add integration tests for LangGraph workflows in `src/agents/onboardingWorkflow.ts` [Model: Claude Sonnet 4.6 (Thinking)]
 
 ### Core Engineer Testing Retrospective
+
 - **AGY-76**: Wrote 16 integration tests covering full pipeline execution, interrupt/resume cycles, thread isolation, edge cases (empty/inactive jobs, missing selection), Zod schema error recovery in all 3 nodes, and Zod schema unit tests. Fixed mock setup issues — `mockResolvedValue` (permanent) was leaking across tests because `vi.clearAllMocks()` does not clear permanent implementations; switched to `mockResolvedValueOnce` + `vi.resetAllMocks()` for proper isolation.
 - **AGY-77**: Wrote 16 integration tests covering full E2E pipeline (ingestResume → meetAndGreet → finalizeProfile), conditional edge routing, thread isolation, multi-turn conversation with 4+ user correction turns, state transition integrity (PENDING → VERIFYING → COMPLETE), utility exports (`isProfileComplete`, `detectRepetition`), and `performSmartMerge` integration with error fallback. Same mock isolation fix applied.
 
@@ -236,8 +246,9 @@
 - [x] AGY-79 Handle SSE error events in ChatInterface.tsx [Model: Claude Sonnet 4.6 (Thinking)]
 
 ### Phase 8 Retrospective
+
 - **E2E Smoke Test Hang (AGY-78 / AGY-79)**: A bug was reported where the UI would hang immediately after the user's first text reply. Root cause analysis revealed a boundary failure between the frontend SSE consumer and the Gemini API constraints. Gemini strictly enforces that a multi-turn chat history must begin with a `User` message. During the first `/stream` run, `meetAndGreetNode` generated the initial AI greeting but failed to save the synthetic kickoff `User` message to the LangGraph state. Thus, the state history became `[AIMessage, HumanMessage]`. When sent to Gemini on the next turn, Gemini threw a `400 Bad Request`.
-- To compound the issue, the frontend `ChatInterface.tsx` was written to silently ignore SSE payloads of `type: "error"`, leaving the `isStreaming` flag locked to `true` forever. 
+- To compound the issue, the frontend `ChatInterface.tsx` was written to silently ignore SSE payloads of `type: "error"`, leaving the `isStreaming` flag locked to `true` forever.
 - We patched this by explicitly saving `new HumanMessage("...")` alongside the `responseMessage` in `meetAndGreetNode` when the history is empty, and added an `else if (data.type === "error")` block to `ChatInterface.tsx` to handle streaming failures gracefully. Tests continue to pass.
 
 ## Phase 9: PR 15 CodeRabbit Review Fixes (Priority: P1)
@@ -254,11 +265,12 @@
 - [x] AGY-87 [P] Remove hardcoded LLM model strings globally to enforce environment variable defaults
 
 ### Phase 9 Retrospective
-* **Mistakes/Gaps**: 
+
+- **Mistakes/Gaps**:
   - `EventSource` connections in `ChatInterface.tsx` were accumulating because they weren't cleaned up on unmount or before creating a new one.
   - Profile `experience` field was wrongly converted from an array to a string when syncing with LangGraph, breaking structured frontend rendering.
   - LLM models were hardcoded in the frontend (`DEFAULT_MODELS`) and API routes (`gemini-3.5-flash`), causing errors on free tier accounts without access to `gemini-2.5-pro` or similar models.
-* **Fixes**:
+- **Fixes**:
   - Implemented `eventSourceRef` in `ChatInterface.tsx` to explicitly call `.close()` before opening new streams and on component unmount.
   - Refactored `profile/sync` endpoint in `onboarding.ts` to preserve the `experience` array.
   - Removed `DEFAULT_FALLBACK_MODEL` from `WorkflowService.ts`, defaulting models to `process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL` in all AI calls.
@@ -279,10 +291,11 @@
 - [x] AGY-89 Fix missing logo in layout by explicitly importing it via Vite from src/assets into Sidebar, MobileNav, and LoginScreen components.
 
 ### Phase 10 Retrospective
-* **Bug**: When users refreshed or logged back in, the system generated a random `crypto.randomUUID()` for their `threadId` and skipped the onboarding modal, which caused LangGraph to initialize a completely blank state and presented either mock data or a broken chat.
-* **Fix**: By standardizing on `user.uid` as the permanent `threadId`, LangGraph's checkpointer inherently maintains the user's state. Adding the `/history/:threadId` API allowed the frontend to explicitly re-hydrate the React store with the user's prior conversation, providing a seamless LLM continuation experience.
-* **Returning User API Bug (AGY-88)**: Returning users were bypassing the onboarding flow correctly, but this caused their checkpointer to start with an empty `messages` array if no chat existed. The `ChatInterface` initialized and triggered `startStream()` which routed them to `casualChatNode`. Because `state.messages` was empty, the `contents` array sent to Gemini was also empty, causing a `400 Bad Request: contents is not specified` error. **Fix**: We patched this by injecting a fallback `HumanMessage` ("Hi! Let's chat about my career.") when `state.messages` is empty in `casualChatNode`.
-* **Layout Bug (AGY-89)**: The logo was not visible in the layout because it was being referenced via a hardcoded absolute path to the public directory (`/atlas-logo.jpg`) which caused issues in some environments, and the `LoginScreen` was still using the abstract placeholder graphic "A". **Fix**: Moved the logo to `src/assets` and used explicit ESM imports in `Sidebar`, `MobileNav`, and `LoginScreen` so Vite automatically bundles and serves it correctly.
+
+- **Bug**: When users refreshed or logged back in, the system generated a random `crypto.randomUUID()` for their `threadId` and skipped the onboarding modal, which caused LangGraph to initialize a completely blank state and presented either mock data or a broken chat.
+- **Fix**: By standardizing on `user.uid` as the permanent `threadId`, LangGraph's checkpointer inherently maintains the user's state. Adding the `/history/:threadId` API allowed the frontend to explicitly re-hydrate the React store with the user's prior conversation, providing a seamless LLM continuation experience.
+- **Returning User API Bug (AGY-88)**: Returning users were bypassing the onboarding flow correctly, but this caused their checkpointer to start with an empty `messages` array if no chat existed. The `ChatInterface` initialized and triggered `startStream()` which routed them to `casualChatNode`. Because `state.messages` was empty, the `contents` array sent to Gemini was also empty, causing a `400 Bad Request: contents is not specified` error. **Fix**: We patched this by injecting a fallback `HumanMessage` ("Hi! Let's chat about my career.") when `state.messages` is empty in `casualChatNode`.
+- **Layout Bug (AGY-89)**: The logo was not visible in the layout because it was being referenced via a hardcoded absolute path to the public directory (`/atlas-logo.jpg`) which caused issues in some environments, and the `LoginScreen` was still using the abstract placeholder graphic "A". **Fix**: Moved the logo to `src/assets` and used explicit ESM imports in `Sidebar`, `MobileNav`, and `LoginScreen` so Vite automatically bundles and serves it correctly.
 
 ## Phase 11: Durable History & Hydration (Firestore Message Log)
 
@@ -301,8 +314,7 @@
 - [x] AGY-96 [P] Remove Firestore LLM configs (`assessmentConfig`, `writerConfig`, `applicationConfig`) from `useSettings.tsx` and refactor `WorkflowService.ts` / `workflow.ts` to strictly read environment variables `process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL` [Model: Gemini 3.5 Flash (High)]
 
 ### Phase 12 Retrospective
-* **Scope**: Cleaned up legacy `assessmentConfig`, `writerConfig`, and `applicationConfig` fields from `user_settings` Firestore schema, `useSettings` React context, `useAgentWorkflow`, `useAssessment`, `useResumeGen`, and `usePrepApplication` hooks.
-* **Architecture Alignment**: Standardized `buildLLMConfig` in `WorkflowService.ts` to strictly derive primary and fallback models from process environment variables (`process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL`), maintaining 100% compliance with FR-010 and FR-014.
-* **Validation**: Updated security rules (`firestore.rules`) and refactored unit/integration tests (`useSettings.test.tsx`, `useAgentWorkflow.test.tsx`, `useAssessment.test.tsx`, `useResumeGen.test.tsx`, `usePrepApplication.test.tsx`). Verified 100% test pass rate across 34 test files (257 tests) and 0 TypeScript compilation errors (`tsc --noEmit`).
 
-
+- **Scope**: Cleaned up legacy `assessmentConfig`, `writerConfig`, and `applicationConfig` fields from `user_settings` Firestore schema, `useSettings` React context, `useAgentWorkflow`, `useAssessment`, `useResumeGen`, and `usePrepApplication` hooks.
+- **Architecture Alignment**: Standardized `buildLLMConfig` in `WorkflowService.ts` to strictly derive primary and fallback models from process environment variables (`process.env.GEMINI_PRIMARY_MODEL` and `process.env.GEMINI_FALLBACK_MODEL`), maintaining 100% compliance with FR-010 and FR-014.
+- **Validation**: Updated security rules (`firestore.rules`) and refactored unit/integration tests (`useSettings.test.tsx`, `useAgentWorkflow.test.tsx`, `useAssessment.test.tsx`, `useResumeGen.test.tsx`, `usePrepApplication.test.tsx`). Verified 100% test pass rate across 34 test files (257 tests) and 0 TypeScript compilation errors (`tsc --noEmit`).

@@ -10,15 +10,15 @@
 
 ## Overview
 
-Evolve the current Atlas workflow by introducing a persistent Long-Term Memory Graph. Currently, the system relies on an "Incremental State Synthesis" hack that only updates a flat profile (`intangibles`, `motivations`, `nextRole`). 
+Evolve the current Atlas workflow by introducing a persistent Long-Term Memory Graph. Currently, the system relies on an "Incremental State Synthesis" hack that only updates a flat profile (`intangibles`, `motivations`, `nextRole`).
 
-Phase 2a replaces this with a true knowledge graph (Entities, Concepts, Workstreams) stored in Firestore, enabling Atlas to extract open-ended facts asynchronously and use them to personalize future conversations across sessions. 
+Phase 2a replaces this with a true knowledge graph (Entities, Concepts, Workstreams) stored in Firestore, enabling Atlas to extract open-ended facts asynchronously and use them to personalize future conversations across sessions.
 
-*(Note: Conversational and Thread persistence are already handled by the existing architecture. The LangGraph multi-agent refactor, including explicit tool-calling, is deferred to Phase 2b).*
+_(Note: Conversational and Thread persistence are already handled by the existing architecture. The LangGraph multi-agent refactor, including explicit tool-calling, is deferred to Phase 2b)._
 
 ---
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 — Automatic Memory Extraction (Priority: P1)
 
@@ -51,11 +51,11 @@ As a user, I want Atlas's responses to reflect what it knows about me from the M
 - What happens if the Memory Graph document exceeds the Firestore 1MB limit? System must truncate older, low-priority facts.
 - What happens if the async memory extraction LLM call fails? The conversation continues normally; the memory update is silently queued for retry.
 
-*(Note: Explicit synchronous memory deletion by the user requires tool-calling capabilities, which are deferred to Phase 2b. Phase 2a memory operations are additive/overwrite only).*
+_(Note: Explicit synchronous memory deletion by the user requires tool-calling capabilities, which are deferred to Phase 2b. Phase 2a memory operations are additive/overwrite only)._
 
 ---
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -72,7 +72,7 @@ As a user, I want Atlas's responses to reflect what it knows about me from the M
 
 ---
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

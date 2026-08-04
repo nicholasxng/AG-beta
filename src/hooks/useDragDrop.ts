@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { Job } from "../types";
+import { useState } from 'react';
+import type { Job } from '../types';
 
 export interface UseDragDropResult {
   droppedJob: Job | null;
@@ -18,12 +18,12 @@ export function useDragDrop(): UseDragDropResult {
   const [droppedJob, setDroppedJob] = useState<Job | null>(null);
 
   const handleDragStart = (e: React.DragEvent, job: any) => {
-    e.dataTransfer.setData("application/json", JSON.stringify(job));
+    e.dataTransfer.setData('application/json', JSON.stringify(job));
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const data = e.dataTransfer.getData("application/json");
+    const data = e.dataTransfer.getData('application/json');
     if (data) {
       const job = JSON.parse(data);
       setDroppedJob(job);

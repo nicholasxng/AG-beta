@@ -10,7 +10,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     });
 
     // Mock Firebase Storage upload
-    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async route => {
+    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async (route) => {
       const request = route.request();
       if (request.method() === 'POST' || request.method() === 'PUT') {
         await route.fulfill({
@@ -18,7 +18,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
           contentType: 'application/json',
           headers: {
             'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS'
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
           },
           body: JSON.stringify({
             name: 'mock-resume.pdf',
@@ -32,22 +32,22 @@ test.describe('Onboarding Flow (User Story 1)', () => {
             size: '12345',
             md5Hash: 'mock-md5',
             contentEncoding: 'identity',
-            contentDisposition: 'inline; filename*=utf-8\'\'mock-resume.pdf',
+            contentDisposition: "inline; filename*=utf-8''mock-resume.pdf",
             crc32c: 'mock-crc',
             etag: 'mock-etag',
-            downloadTokens: 'mock-token'
-          })
+            downloadTokens: 'mock-token',
+          }),
         });
       } else if (request.method() === 'GET') {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
           headers: {
-            'Access-Control-Allow-Origin': '*'
+            'Access-Control-Allow-Origin': '*',
           },
           body: JSON.stringify({
-            downloadTokens: 'mock-token'
-          })
+            downloadTokens: 'mock-token',
+          }),
         });
       } else if (request.method() === 'OPTIONS') {
         await route.fulfill({
@@ -55,8 +55,8 @@ test.describe('Onboarding Flow (User Story 1)', () => {
           headers: {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-            'Access-Control-Allow-Headers': '*'
-          }
+            'Access-Control-Allow-Headers': '*',
+          },
         });
       } else {
         await route.continue();
@@ -74,15 +74,15 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     await expect(page.getByText('What would you like help with?')).toBeVisible();
     await page.getByRole('button', { name: 'Find a new role' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
-    
+
     // 5. Upload Step
     await expect(page.getByText('Got a resume to hand?')).toBeVisible();
-    
+
     // Upload the real PDF file
     const fileChooserPromise = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Upload CV' }).click();
     const fileChooser = await fileChooserPromise;
-    
+
     // Use the fixture PDF
     await fileChooser.setFiles(path.resolve('e2e/fixtures/test-resume.pdf'));
 
@@ -99,7 +99,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     await expect(page.locator('.whitespace-pre-wrap')).toBeVisible();
 
     // --- AGY-72: Replace Resume Flow ---
-    
+
     // 9. Go to Profile Tab
     await page.getByText('Profile', { exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
@@ -121,7 +121,9 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // 12. Go back to Partner tab to verify system message
     await page.getByText('Partner', { exact: true }).click();
     // Verify system message or just any message indicating success
-    await expect(page.locator('.whitespace-pre-wrap').last()).toContainText(/I've received your updated resume/i, { timeout: 10000 });
+    await expect(page.locator('.whitespace-pre-wrap').last()).toContainText(/I've received your updated resume/i, {
+      timeout: 10000,
+    });
   });
 
   test('User can skip resume upload and proceed to onboarding manually', async ({ page }) => {
@@ -130,7 +132,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     });
 
     // Mock Firebase Storage upload
-    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async route => {
+    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async (route) => {
       const request = route.request();
       if (request.method() === 'POST') {
         await route.fulfill({
@@ -148,11 +150,11 @@ test.describe('Onboarding Flow (User Story 1)', () => {
             size: '12345',
             md5Hash: 'mock-md5',
             contentEncoding: 'identity',
-            contentDisposition: 'inline; filename*=utf-8\'\'mock-resume.pdf',
+            contentDisposition: "inline; filename*=utf-8''mock-resume.pdf",
             crc32c: 'mock-crc',
             etag: 'mock-etag',
-            downloadTokens: 'mock-token'
-          })
+            downloadTokens: 'mock-token',
+          }),
         });
       } else if (request.method() === 'GET') {
         // Handle getDownloadURL mock
@@ -160,8 +162,8 @@ test.describe('Onboarding Flow (User Story 1)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            downloadTokens: 'mock-token'
-          })
+            downloadTokens: 'mock-token',
+          }),
         });
       } else {
         await route.continue();
@@ -176,9 +178,9 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     await expect(page.getByText('What would you like help with?')).toBeVisible();
     await page.getByRole('button', { name: 'Not sure yet' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
-    
+
     await expect(page.getByText('Got a resume to hand?')).toBeVisible();
-    
+
     // Click 'Skip for now'
     await page.getByRole('button', { name: 'Skip for now' }).click();
 
