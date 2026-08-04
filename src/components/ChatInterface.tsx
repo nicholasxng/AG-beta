@@ -135,7 +135,9 @@ export const ChatInterface = React.memo(function ChatInterface({
           </div>
 
           {/* Input Box */}
-          <div className="flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all">
+          <div className={`flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all ${
+            !isStreaming ? 'glow-ring glow-ring--chatbox' : ''
+          }`}>
             <button
               aria-label="Add attachment"
               className="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-brand-surface-container flex items-center justify-center text-gray-400 dark:text-brand-outline transition-colors shrink-0"
