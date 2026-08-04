@@ -20,17 +20,17 @@ interface ChatInterfaceProps {
 const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLoading: boolean }) => (
   <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
     {msg.sender === 'coach' && (
-      <div className="w-8 h-8 rounded bg-black flex items-center justify-center shrink-0 mr-3 mt-1">
+      <div className="w-8 h-8 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0 mr-3 mt-1">
         <span className="text-white text-[11px] font-bold">A</span>
       </div>
     )}
-    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-gray-100 px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
+    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-brand-surface-container px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
       {msg.sender === 'user' ? (
         <div className="markdown-body">
           <ReactMarkdown>{msg.text}</ReactMarkdown>
         </div>
       ) : (
-        <div className="text-gray-800">
+        <div className="text-gray-800 dark:text-brand-on-surface">
           {msg.text ? (
             <div className="markdown-body">
               <ReactMarkdown>{msg.text}</ReactMarkdown>
@@ -90,11 +90,11 @@ export const ChatInterface = React.memo(function ChatInterface({
     await handleSendManager(text);
   };
   return (
-    <div className="flex-1 flex flex-col bg-white border-r border-gray-200 min-w-[300px] h-full relative">
+    <div className="flex-1 flex flex-col bg-white dark:bg-brand-surface border-r border-gray-200 dark:border-brand-outline-variant min-w-[300px] h-full relative">
       
       {/* Chat Feed */}
       <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
-        <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800">
+        <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800 dark:text-brand-on-surface">
           {messages.map((msg, index) => (
             <ChatMessageItem
               key={msg.id || index}
@@ -105,13 +105,13 @@ export const ChatInterface = React.memo(function ChatInterface({
           
           {streamError && (
              <div className="flex flex-col items-start gap-2 py-4">
-                <div className="text-sm text-red-500 bg-red-50 px-4 py-3 rounded-xl">
+                <div className="text-sm text-red-500 dark:text-brand-error bg-red-50 dark:bg-brand-error-container px-4 py-3 rounded-xl">
                   {streamError}
                 </div>
                 {/* AGY-38: Chat Stream Recovery UI */}
                 <button 
                   onClick={() => startStream()} 
-                  className="flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded transition-colors"
+                  className="flex items-center gap-1.5 text-sm font-medium text-brand-primary hover:text-blue-700 dark:hover:text-brand-primary hover:bg-brand-primary-container px-3 py-1.5 rounded transition-colors"
                 >
                   <RotateCcw size={14} /> Retry connection
                 </button>
@@ -122,7 +122,7 @@ export const ChatInterface = React.memo(function ChatInterface({
       </div>
 
       {/* Input Area (Pinned to bottom) */}
-      <div className="p-6 bg-gradient-to-t from-white via-white to-transparent sticky bottom-0">
+      <div className="p-6 bg-gradient-to-t from-white dark:from-brand-surface via-white dark:via-brand-surface to-transparent sticky bottom-0">
         <div className="max-w-[600px] mx-auto">
           {/* Suggestion Chips */}
           <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
@@ -135,10 +135,10 @@ export const ChatInterface = React.memo(function ChatInterface({
           </div>
 
           {/* Input Box */}
-          <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 focus-within:shadow-md transition-all">
+          <div className="flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all">
             <button
               aria-label="Add attachment"
-              className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-400 transition-colors shrink-0"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-brand-surface-container flex items-center justify-center text-gray-400 dark:text-brand-outline transition-colors shrink-0"
             >
               <Plus size={20} />
             </button>
@@ -151,11 +151,11 @@ export const ChatInterface = React.memo(function ChatInterface({
                 if (e.key === 'Enter') handleSend();
               }}
               disabled={isStreaming}
-              className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-500 min-w-0 disabled:opacity-60"
+              className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-500 dark:placeholder:text-brand-on-surface-variant min-w-0 disabled:opacity-60"
             />
             <button
               aria-label="Use voice input"
-              className="w-10 h-10 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-500 transition-colors shrink-0"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-brand-surface-container flex items-center justify-center text-gray-500 dark:text-brand-on-surface-variant transition-colors shrink-0"
             >
               <Mic size={18} />
             </button>
@@ -163,7 +163,7 @@ export const ChatInterface = React.memo(function ChatInterface({
               aria-label="Send message"
               onClick={() => handleSend()}
               disabled={isStreaming}
-              className="w-10 h-10 rounded-full bg-black hover:bg-gray-800 flex items-center justify-center text-white transition-colors shrink-0 shadow-sm disabled:opacity-50"
+              className="w-10 h-10 rounded-full bg-black hover:bg-gray-800 dark:bg-brand-primary dark:hover:bg-brand-primary/90 flex items-center justify-center text-white transition-colors shrink-0 shadow-sm disabled:opacity-50"
             >
               <Phone size={16} fill="white" />
             </button>

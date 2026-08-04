@@ -15,12 +15,12 @@ export function PartnerView() {
     <div className="p-8">
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-semibold text-gray-900">Partner</h2>
-          <Info size={16} className="text-gray-400" />
+          <h2 className="text-xl font-semibold text-brand-on-surface">Partner</h2>
+          <Info size={16} className="text-brand-outline" />
         </div>
       </div>
 
-      <div className="flex gap-6 border-b border-gray-200 mb-8 overflow-x-auto">
+      <div className="flex gap-6 border-b border-gray-200 dark:border-brand-outline-variant mb-8 overflow-x-auto">
         <PartnerTab label="General" icon={<Briefcase size={14} />} active />
         <PartnerTab label="Product" icon={<User size={14} />} />
         <PartnerTab label="Salary" icon={<Briefcase size={14} />} />

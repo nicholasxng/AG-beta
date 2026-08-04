@@ -90,13 +90,13 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
   ); // `jsonText` is intentionally excluded and read via ref to avoid stale closures and keep the callback stable
 
   return (
-    <div className="w-full max-w-6xl mx-auto font-['Epilogue',sans-serif] text-[#1d1b1a]">
+    <div className="w-full max-w-6xl mx-auto font-['Epilogue',sans-serif] text-[#1d1b1a] dark:text-brand-on-surface">
       {/* Job Aid Banner */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-start gap-3 mb-6">
-        <Info className="text-blue-600 shrink-0 mt-0.5" size={20} />
+      <div className="bg-brand-primary-container border border-blue-200 dark:border-brand-outline-variant rounded-lg p-4 flex items-start gap-3 mb-6">
+        <Info className="text-brand-primary shrink-0 mt-0.5" size={20} />
         <div>
-          <h4 className="text-sm font-semibold text-blue-900 mb-1">Safe Editing Practices</h4>
-          <p className="text-sm text-blue-800">
+          <h4 className="text-sm font-semibold text-brand-on-primary-container mb-1">Safe Editing Practices</h4>
+          <p className="text-sm text-blue-800 dark:text-brand-on-primary-container">
             You can manually edit your raw profile data here. Be sure to maintain valid JSON syntax. Changes saved here
             will immediately update your profile and be used by the Account Partner in future sessions.
           </p>
@@ -104,11 +104,11 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       </div>
 
       {isReadOnly && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start gap-3 mb-6">
-          <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={20} />
+        <div className="bg-amber-50 dark:bg-brand-surface-container border border-amber-200 dark:border-brand-outline-variant rounded-lg p-4 flex items-start gap-3 mb-6">
+          <AlertCircle className="text-amber-600 dark:text-amber-300 shrink-0 mt-0.5" size={20} />
           <div>
-            <h4 className="text-sm font-semibold text-amber-900 mb-1">Editor Locked</h4>
-            <p className="text-sm text-amber-800">
+            <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200 mb-1">Editor Locked</h4>
+            <p className="text-sm text-amber-800 dark:text-amber-200">
               The editor is currently locked because an active chat session is running. Please wait for the chat to
               conclude or pause before making manual edits.
             </p>
@@ -126,9 +126,9 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       </div>
 
       {/* JSON Raw Editor Section */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-        <div className="bg-gray-50 border-b border-gray-200 p-4 flex items-center justify-between">
-          <h3 className="text-[15px] font-semibold text-gray-900">Raw JSON Profile Data</h3>
+      <div className="bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant rounded-xl overflow-hidden shadow-sm">
+        <div className="bg-gray-50 dark:bg-brand-surface-low border-b border-gray-200 dark:border-brand-outline-variant p-4 flex items-center justify-between">
+          <h3 className="text-[15px] font-semibold text-brand-on-surface">Raw JSON Profile Data</h3>
           <div className="flex items-center gap-3">
             <input
               type="file"
@@ -140,7 +140,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={isReadOnly || isUploading}
-              className="flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-white dark:bg-brand-surface-lowest border border-gray-300 dark:border-brand-outline hover:bg-gray-50 dark:hover:bg-brand-surface-low text-gray-700 dark:text-brand-on-surface px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isUploading ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />}
               {isUploading ? 'Uploading...' : 'Upload New Resume'}
@@ -148,20 +148,20 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
             <button
               onClick={handleSave}
               disabled={isReadOnly || !!error || isSaving}
-              className="flex items-center gap-2 bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 bg-black hover:bg-gray-800 dark:bg-brand-primary dark:hover:bg-brand-primary/90 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </div>
 
-        {error && <div className="bg-red-50 text-red-600 p-3 text-sm font-medium border-b border-red-100">{error}</div>}
+        {error && <div className="bg-red-50 dark:bg-brand-error-container text-brand-error p-3 text-sm font-medium border-b border-red-100 dark:border-brand-error-container">{error}</div>}
 
         <textarea
           value={jsonText}
           onChange={handleJsonChange}
           disabled={isReadOnly}
-          className="w-full h-[500px] p-4 font-mono text-[13px] text-gray-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 bg-gray-50 disabled:bg-gray-100"
+          className="w-full h-[500px] p-4 font-mono text-[13px] text-gray-800 dark:text-brand-on-surface focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 dark:focus:ring-brand-primary bg-gray-50 dark:bg-brand-surface-low disabled:bg-gray-100 dark:disabled:bg-brand-surface-container"
           spellCheck={false}
         />
       </div>

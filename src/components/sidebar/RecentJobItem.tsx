@@ -13,10 +13,10 @@ export interface RecentJobItemProps {
 // ⚡ Bolt: Memoize RecentJobItem to prevent re-renders when parent state changes
 export const RecentJobItem = React.memo(function RecentJobItem({ company, title }: RecentJobItemProps) {
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-gray-100 rounded-md group text-[13px]">
-      <Star size={12} className="text-gray-400 group-hover:text-gray-600 shrink-0" />
-      <span className="text-gray-700 font-medium truncate">{company}</span>
-      <span className="text-gray-400 truncate">· {title}</span>
+    <div className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-gray-100 dark:hover:bg-brand-surface-container rounded-md group text-[13px]">
+      <Star size={12} className="text-brand-outline group-hover:text-brand-on-surface-variant shrink-0" />
+      <span className="text-gray-700 dark:text-brand-on-surface font-medium truncate">{company}</span>
+      <span className="text-brand-outline truncate">· {title}</span>
     </div>
   );
 });

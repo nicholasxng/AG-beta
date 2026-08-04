@@ -12,7 +12,7 @@ export interface TabButtonProps {
 export function TabButton({ label, active }: TabButtonProps) {
   return (
     <button
-      className={`px-4 py-1.5 text-[13px] font-medium rounded-full ${active ? 'bg-white border border-gray-200 shadow-sm text-gray-900' : 'text-gray-500 hover:bg-gray-100'}`}
+      className={`px-4 py-1.5 text-[13px] font-medium rounded-full ${active ? 'bg-white dark:bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant shadow-sm text-brand-on-surface' : 'text-gray-500 dark:text-brand-on-surface-variant hover:bg-gray-100 dark:hover:bg-brand-surface-container'}`}
     >
       {label}
     </button>

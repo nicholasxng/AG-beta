@@ -91,3 +91,65 @@ body {
   background-color: var(--color-brand-background);
   color: var(--color-brand-on-background);
 }
+
+/* ── Dark mode (system preference) ─────────────────────────────────────────
+   TRUE dark mode: follows prefers-color-scheme, no toggle, no JS.
+   Tailwind v4 compiles utilities to `var(--color-*)`, so overriding the
+   theme variables under `prefers-color-scheme: dark` flips every token-backed
+   class automatically (~60% of the UI). Raw gray/blue utilities that bypass
+   the tokens are handled with `dark:` variants in the components (v4's `dark:`
+   variant defaults to the same media query).
+   Light-mode appearance is byte-identical: the base @theme block is untouched
+   and these overrides only apply inside the media query. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Surfaces — deep gray-900 base, subtle elevation steps */
+    --color-brand-background: #0b1120;
+    --color-brand-on-background: #f9fafb;
+    --color-brand-surface: #111827;
+    --color-brand-surface-dim: #0b1120;
+    --color-brand-surface-bright: #374151;
+    --color-brand-surface-lowest: #1f2937;
+    --color-brand-surface-low: #1a2332;
+    --color-brand-surface-container: #1f2937;
+    --color-brand-surface-high: #374151;
+    --color-brand-surface-highest: #4b5563;
+    --color-brand-surface-variant: #1f2937;
+
+    /* Text & lines */
+    --color-brand-on-surface: #f9fafb;
+    --color-brand-on-surface-variant: #9ca3af;
+    --color-brand-outline: #9ca3af;
+    --color-brand-outline-variant: #1f2937;
+
+    /* Primary — brightened one step for AA text contrast on dark surfaces */
+    --color-brand-primary: #3b82f6;
+    --color-brand-on-primary: #ffffff;
+    --color-brand-primary-container: #172554;
+    --color-brand-on-primary-container: #dbeafe;
+
+    /* Secondary / tertiary / error — containers go dark, on-* go light */
+    --color-brand-secondary: #818cf8;
+    --color-brand-on-secondary: #0b1120;
+    --color-brand-secondary-container: #312e81;
+    --color-brand-on-secondary-container: #e0e7ff;
+
+    --color-brand-tertiary: #14b8a6;
+    --color-brand-on-tertiary: #0b1120;
+    --color-brand-tertiary-container: #115e59;
+    --color-brand-on-tertiary-container: #ccfbf1;
+
+    --color-brand-error: #f87171;
+    --color-brand-on-error: #ffffff;
+    --color-brand-error-container: #7f1d1d;
+    --color-brand-on-error-container: #fecaca;
+  }
+
+  /* Scrollbar thumb slightly brighter than the hairline so it reads on dark */
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--color-brand-surface-high);
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-brand-surface-highest);
+  }
+}
