@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Plus, X, Lock } from 'lucide-react';
+import { Plus, Lock } from 'lucide-react';
 import { SearchBrief, FitLevel } from '../types';
 import { AddSignalModal } from './AddSignalModal';
+import { SignalPill } from './SignalPill';
 
 interface SearchBriefMatrixProps {
   searchBrief?: SearchBrief;
@@ -50,44 +51,6 @@ const DEFAULT_BRIEF: SearchBrief = {
   culture: { ...DEFAULT_CATEGORY },
   role: { ...DEFAULT_CATEGORY },
 };
-
-// ⚡ Bolt: Memoize signals in the search matrix to prevent re-rendering all signals on every keystroke
-const SignalPill = React.memo(
-  ({
-    signal,
-    catId,
-    levelId,
-    idx,
-    pillColor,
-    isReadOnly,
-    onRemove,
-  }: {
-    signal: string;
-    catId: 'location' | 'compensation' | 'culture' | 'role';
-    levelId: FitLevel;
-    idx: number;
-    pillColor: string;
-    isReadOnly: boolean;
-    onRemove: (cat: 'location' | 'compensation' | 'culture' | 'role', fitLevel: FitLevel, signalIndex: number) => void;
-  }) => {
-    return (
-      <span
-        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium border border-gray-100 shadow-xxs ${pillColor}`}
-      >
-        {signal}
-        {!isReadOnly && (
-          <button
-            aria-label={`Remove signal: ${signal}`}
-            onClick={() => onRemove(catId, levelId, idx)}
-            className="text-gray-400 hover:text-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-full p-0.5"
-          >
-            <X size={12} />
-          </button>
-        )}
-      </span>
-    );
-  },
-);
 
 // ⚡ Bolt: Memoize SearchBriefMatrix to avoid re-rendering entire matrix on parent keystrokes (json editor)
 export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
