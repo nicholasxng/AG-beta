@@ -1,7 +1,7 @@
 # Glow-Ring Pilots — Design Contract
 
 **Design system:** Azure Minimalist (see `DESIGN.md`)
-**Base mechanism:** Pure-CSS rotating conic-gradient ring (`.glow-ring` in `src/index.css`) — a registered `@property --angle` animated by `@keyframes rotate-angle`, clipped to a masked ring via `mask-composite: exclude`. Reference usage: `src/components/WelcomeBackModal.tsx`.
+**Base mechanism:** Pure-CSS rotating conic-gradient ring (`.glow-ring` in `src/index.css`) — a registered `@property --angle` animated by `@keyframes rotate-angle`, clipped to a masked ring via `mask-composite: exclude`. The base class is a shared primitive; the pilots use scoped modifiers (`.glow-ring--chatbox`, `--hero`, `--gauge`). The original reference usage (WelcomeBackModal) was removed post-review.
 
 ## What the effect is
 
@@ -14,23 +14,23 @@ A thin, slowly rotating arc of brand color traced around the edge of a single el
 3. **Content never tinted.** The ring lives on the element's edge (pseudo-elements), outside the content box. No inner shadows, no color casts on text or icons, no opacity dips on children.
 4. **Azure Minimalist restraint.** Follows DESIGN.md's "subtle interactions" principle — accent via border, not fill. If it reads as "neon", it's wrong.
 
-## Pilot 1 — Chat send button (streaming state)
+## Pilot 1 — Chat composer (idle state)
 
-**Target:** `src/components/ChatInterface.tsx`, send button (~line 162), `w-10 h-10 rounded-full` circle, `disabled` while `isStreaming`.
+**Target:** `src/components/ChatInterface.tsx`, the chat input container (`flex items-center gap-3 ... rounded-full px-2 py-2`, wrapping Plus/Mic/Send), `glow-ring glow-ring--chatbox` toggled via `!isStreaming`.
 
-**Meaning:** "Atlas is on it" — a heartbeat that replaces the current dead disabled-grey (button currently degrades to `disabled:opacity-50` black). The button must stay visible and clearly active-feeling during streaming, and snap back to solid black the moment streaming ends.
+**Meaning:** "Atlas is listening / waiting for you" — a heartbeat around the user's own input while the composer sits idle. The ring yields while the LLM streams (deliberate inversion of the earlier "thinking" signal; per owner decision).
 
 | Parameter | Spec |
 |---|---|
-| Ring thickness | **1.5px** |
-| Radius | **9999px** (perfect circle, matches button's `rounded-full`) |
-| Arc | **~45°** of primary blue (`conic-gradient` transparent stop gap, equivalent to widening the transparent window from the base 55°+55°) |
-| Color | **#2563eb** (`--color-brand-primary`) |
-| Rotation | **5s** linear infinite (slower than base 4s — small element, patient rhythm) |
-| Halo | **NO halo.** Button is 40px — halo would bloom into the input row. Ring only. |
-| Interaction state | Ring on `disabled` (streaming) only. Hover/active states unchanged when enabled. Focus ring (`focus-visible`) unaffected and takes precedence visually. |
+| Ring thickness | **4px** (owner requested bolder than base) |
+| Radius | **9999px** (matches the composer's `rounded-full` pill) |
+| Arc | **~60°** of primary (`conic-gradient` 130deg→250deg) |
+| Color | `var(--color-brand-primary)` (#2563eb light / #3b82f6 dark) |
+| Rotation | **2s** linear infinite |
+| Halo | **NO halo.** Composer can be < 300px wide at min panel width. Ring only. |
+| Interaction state | Ring on idle (`!isStreaming`) only. Composer's own `padding: 8px` is preserved (`.glow-ring--chatbox` overrides base 3px) so layout never shifts. |
 
-**Notes:** Radius modifier must match the target element's corner radius — 9999px for the fully-rounded button. The ring sits on the 40px button; at 1.5px it must not visibly thicken the hit area or clip the Phone icon (icon is `size={16}` fill white — unchanged).
+**Notes:** Send button stays solid black — the ring belongs to the composer, not the button. The `glow-ring--send`/`glow-ring--circle` variants were removed post-review as dead code; do not reintroduce.
 
 ## Pilot 2 — Curated Match hero card
 
@@ -40,11 +40,11 @@ A thin, slowly rotating arc of brand color traced around the edge of a single el
 
 | Parameter | Spec |
 |---|---|
-| Ring thickness | **2px** (base class default) |
+| Ring thickness | **3px** (base class default) |
 | Radius | **12px** — must exactly match the card's `rounded-xl`; do not use the base class's default 24px |
 | Arc | **~40°** of primary blue |
-| Color | **#2563eb** (`--color-brand-primary`) |
-| Rotation | **6–8s** linear infinite (slowest of the three — a large surface moves slowly) |
+| Color | `var(--color-brand-primary)` (#2563eb light / #3b82f6 dark) |
+| Rotation | **2s** linear infinite |
 | Halo | **Tamed halo, allowed.** `inset: -6px`, `blur(8px)`, `opacity ≤ 0.25`. The base class halo (`-10px / 10px / 0.45`) is too hot for this surface — must be tamed. |
 | Interaction state | Ring is static on the card (always on while the card is displayed). It does not react to hover; the existing button hover states carry interaction feedback. |
 
@@ -58,12 +58,12 @@ A thin, slowly rotating arc of brand color traced around the edge of a single el
 
 | Parameter | Spec |
 |---|---|
-| Ring thickness | **1.5px** |
+| Ring thickness | **2px** |
 | Radius | **9999px** at 64px diameter (matches the gauge's `rounded-full`) |
 | Arc | **~50°** (most generous of the three — celebration reads open) |
-| Rotation | **4s** linear infinite (base speed; small circle, livelier beat) |
+| Rotation | **2s** linear infinite |
 | Halo | **Tiny optional halo:** `inset: -4px`, `blur(6px)`, `opacity 0.3`. Max footprint — must not reach past the gauge's own 64px+8px and never overlap the adjacent title text column. |
-| **COLOR RULE** | **`#0d9488` (tertiary) when the match is `isInterested`; `#2563eb` (primary) when `matchScore ≥ 90`.** Priority: interested wins over ≥90 when both are true (tertiary is the stronger signal — commitment). No glow otherwise. |
+| **COLOR RULE** | **`#0d9488` (tertiary) when the match is `isInterested`; `#2563eb`/`var(--color-brand-primary)` when `matchScore ≥ 90`.** Priority: interested wins over ≥90 when both are true (tertiary is the stronger signal — commitment). No glow otherwise. |
 | Interaction state | Glow appears/reacts when `isInterested` toggles; secondary SVG stroke stays `--color-brand-secondary` unchanged. |
 
 **Notes:** The gauge already has a static SVG progress ring and a `border-brand-outline-variant` circle — the glow is **added around the existing circle**, not replacing either. The center FIT number (`text-brand-on-surface`) must remain crisp; no backdrop blur behind the number. `ScoreGauge` is memoized — the glow class/condition must be a stable prop-driven expression so memoization isn't defeated (recompute only when `score`/`isInterested` change).
@@ -89,7 +89,7 @@ For **each** pilot, the reviewer verifies:
 - [ ] Reduced-motion: with `prefers-reduced-motion: reduce` emulated, rotation stops and nothing else animates in its place.
 - [ ] Existing behavior preserved: send button still disables/enables with `isStreaming`; ScoreGauge still animates its SVG progress on mount; hover/focus states unchanged.
 - [ ] No layout shift, no hit-area change, no double animation (pulse/ping gone or untouched where not replaced).
-- [ ] Pilot 1: streaming ring is clearly visible against the white input row but does not light the attachment/voice buttons.
+- [ ] Pilot 1: idle ring is clearly visible around the composer but does not light the attachment/voice buttons; ring absent while streaming.
 - [ ] Pilot 2: halo is tamed (≤0.25 opacity) and doesn't merge with the corner blob or clip at the card's `overflow-hidden`.
 - [ ] Pilot 3: color switches correctly — tertiary when `isInterested`, primary when `score ≥ 90`, both → tertiary; neither → no glow.
 

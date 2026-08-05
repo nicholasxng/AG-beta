@@ -35,7 +35,6 @@ import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
 import { OnboardingModal } from './OnboardingModal';
-import { WelcomeBackModal } from './WelcomeBackModal';
 import { LoginScreen } from './LoginScreen';
 import { LoadingAnimation } from './LoadingAnimation';
 import { AnimatePresence } from 'framer-motion';
@@ -105,10 +104,6 @@ export default function AppShell() {
   const [activeView, setActiveView] = useState<ViewState>('inbox');
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
-
-  // Experimental: Welcome-back glow modal (demo of the pure-CSS conic ring).
-  // Defaults to open on mount; dismissal is purely local state.
-  const [showWelcomeBack, setShowWelcomeBack] = useState(true);
 
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
@@ -194,9 +189,6 @@ export default function AppShell() {
           <OnboardingModal onClose={() => setShowOnboarding(false)} onComplete={handleOnboardingComplete} />
         )}
       </AnimatePresence>
-
-      {/* Experimental: Welcome-back glow modal (demonstrates .glow-ring CSS trick) */}
-      <WelcomeBackModal open={showWelcomeBack} onClose={() => setShowWelcomeBack(false)} />
 
       {/* 1. LEFT COLUMN: Sidebar (Width ~260px) */}
       <div className="w-[260px] flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto">

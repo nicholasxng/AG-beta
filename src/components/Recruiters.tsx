@@ -33,13 +33,13 @@ const ScoreGauge = React.memo(({ score, isInterested = false }: { score: number;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (score / 100) * circumference;
 
-  // PILOT 3: elite-fit glow — primary blue at score >= 90, tertiary teal when interested.
-  const glowClass =
-    score >= 90
+  // PILOT 3: elite-fit glow — tertiary teal when interested (user acted = stronger
+  // signal, per design contract), otherwise primary blue at score >= 90.
+  const glowClass = isInterested
+    ? 'glow-ring glow-ring--gauge glow-ring--tertiary'
+    : score >= 90
       ? 'glow-ring glow-ring--gauge'
-      : isInterested
-        ? 'glow-ring glow-ring--gauge glow-ring--tertiary'
-        : '';
+      : '';
 
   return (
     <div className={`relative w-16 h-16 flex items-center justify-center shrink-0 bg-brand-surface-lowest rounded-full border border-brand-outline-variant shadow-sm z-10 ${glowClass}`}>

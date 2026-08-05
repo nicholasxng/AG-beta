@@ -186,7 +186,7 @@ body {
   background: conic-gradient(
     from var(--angle),
     transparent 55deg,
-    #2563eb 95deg,
+    var(--color-brand-primary) 95deg,
     transparent 135deg
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -207,7 +207,7 @@ body {
   background: conic-gradient(
     from var(--angle),
     transparent 55deg,
-    #2563eb 95deg,
+    var(--color-brand-primary) 95deg,
     transparent 135deg
   );
   filter: blur(10px);
@@ -219,34 +219,10 @@ body {
 /* ── Glow-ring modifiers (throwaway pilots — each class is independently
    removable; the base .glow-ring defaults above stay untouched) ─────────── */
 
-/* Circle variant — circular radius, thinner ~1.5px ring, NO halo.
-   Used by PILOT 1 (chat send button) and PILOT 3 (ScoreGauge geometry). */
-.glow-ring--circle {
-  border-radius: 9999px;
-  padding: 2px; /* match ring thickness so content sits just inside */
-}
-.glow-ring--circle::after {
-  padding: 2px; /* slightly thicker than the old 1.5px */
-}
-.glow-ring--circle::before {
-  display: none; /* no halo on small (<300px) elements */
-}
-
-/* PILOT 1 — send button while streaming: narrow 45° arc, slower 5s rotation */
-.glow-ring--send::after {
-  background: conic-gradient(
-    from var(--angle),
-    transparent 155deg,
-    #2563eb 200deg,
-    transparent 245deg
-  );
-  animation-duration: 2s;
-}
-
 /* PILOT 1 — chat composer (input + send button) while idle: pill radius
-   matches rounded-full, 60° arc, 5s rotation, NO halo (chatbox can drop below
+   matches rounded-full, 60° arc, 2s rotation, NO halo (chatbox can drop below
    300px at the panel's min-width). padding is restored to 8px (matches
-   px-2 py-2) so the base .glow-ring 2px padding never shifts the layout. */
+   px-2 py-2) so the base .glow-ring 3px padding never shifts the layout. */
 .glow-ring--chatbox {
   border-radius: 9999px; /* matches rounded-full */
   padding: 8px; /* matches px-2 py-2 — keep original inner spacing */
@@ -258,7 +234,7 @@ body {
   background: conic-gradient(
     from var(--angle),
     transparent 130deg,
-    #2563eb 190deg,
+    var(--color-brand-primary) 190deg,
     transparent 250deg
   );
   animation-duration: 2s;
@@ -268,15 +244,17 @@ body {
 }
 
 /* PILOT 2 — primary "Curated Match" hero card: radius matches rounded-xl,
-   40° arc, calm 7s rotation, tamed halo */
+   40° arc, 2s rotation, tamed halo. padding: 0 so the base 3px doesn't nudge
+   the section's children — the ring renders via the absolute ::after. */
 .glow-ring--hero {
   border-radius: 12px; /* matches rounded-xl */
+  padding: 0; /* restore pre-glow layout; inner wrapper owns spacing */
 }
 .glow-ring--hero::after {
   background: conic-gradient(
     from var(--angle),
     transparent 155deg,
-    #2563eb 195deg,
+    var(--color-brand-primary) 195deg,
     transparent 235deg
   );
   animation-duration: 2s;
@@ -299,7 +277,7 @@ body {
   background: conic-gradient(
     from var(--angle),
     transparent 150deg,
-    #2563eb 200deg,
+    var(--color-brand-primary) 200deg,
     transparent 250deg
   );
 }
