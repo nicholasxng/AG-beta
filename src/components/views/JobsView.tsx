@@ -15,11 +15,11 @@ export function JobsView() {
   if (!SHOW_MOCK_CONTENT) {
     return (
       <div className="p-8 h-full flex flex-col items-center justify-center text-center">
-        <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mb-6">
-          <Briefcase size={28} className="text-gray-400" />
+        <div className="w-16 h-16 rounded-2xl bg-brand-surface-container flex items-center justify-center mb-6">
+          <Briefcase size={28} className="text-brand-outline" />
         </div>
-        <h2 className="text-xl font-semibold text-gray-900 mb-2">Jobs</h2>
-        <p className="text-[14px] text-gray-500 max-w-[300px] leading-relaxed">
+        <h2 className="text-xl font-semibold text-brand-on-surface mb-2">Jobs</h2>
+        <p className="text-[14px] text-gray-500 dark:text-brand-on-surface-variant max-w-[300px] leading-relaxed">
           Coming Soon — Your job pipeline and Kanban board will appear here once the matching engine is connected.
         </p>
       </div>
@@ -28,18 +28,18 @@ export function JobsView() {
 
   // --- Original mock content (preserved for future use) ---
   return (
-    <div className="h-full flex flex-col p-8 bg-white">
+    <div className="h-full flex flex-col p-8 bg-white dark:bg-brand-surface">
       <div className="flex items-center justify-between mb-8 shrink-0">
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-semibold text-gray-900">Jobs</h2>
-          <Info size={16} className="text-gray-400" />
+          <h2 className="text-xl font-semibold text-brand-on-surface">Jobs</h2>
+          <Info size={16} className="text-brand-outline" />
         </div>
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-brand-outline" />
           <input
             type="text"
             placeholder="Search jobs"
-            className="pl-9 pr-4 py-2 text-[13px] border border-gray-200 rounded-md focus:outline-none focus:border-gray-300 w-64 bg-gray-50"
+            className="pl-9 pr-4 py-2 text-[13px] border border-gray-200 dark:border-brand-outline-variant rounded-md focus:outline-none focus:border-gray-300 dark:focus:border-brand-outline w-64 bg-gray-50 dark:bg-brand-surface-low"
           />
         </div>
       </div>
