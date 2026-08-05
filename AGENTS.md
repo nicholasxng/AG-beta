@@ -34,7 +34,11 @@ Epilogue font, high-contrast white surfaces, `#2563eb` primary, Framer Motion fo
 
 Activate the relevant skill **before starting each phase**. This replaces the need to ask which skill applies.
 
-> **Note:** All `agency-*` and `*-driven-development` skills are Antigravity-deployed from `~/.gemini/config/skills` and `~/.gemini/config/plugins/agent-skills/skills`. They are not available to other tools (e.g., opencode, Jules) — do not attempt to resolve them outside of Antigravity.
+> **Note:** The `agency-*` and `*-driven-development` skills live in **two places**:
+> 1. **Antigravity**: deployed from `~/.gemini/config/skills` and `~/.gemini/config/plugins/agent-skills/skills` — available only to Gemini CLI / Antigravity.
+> 2. **OpenCode (this repo)**: installed project-scoped in [`.opencode/agents/`](./.opencode/agents/) via `agency-agents/scripts/install.sh --tool opencode` (see [agency-agents opencode integration](https://github.com/msitarzewski/agency-agents/tree/main/integrations/opencode)) — invoke on-demand as subagents with `@agent-name` (e.g., `@backend-architect`, `@reality-checker`).
+>
+> Keep both installs in sync when upstream regenerates.
 > **Fallback:** When a required skill is unavailable to your environment, do not treat the requirement as waived. Read the corresponding guide under [Required Guide Loading](#required-guide-loading) and execute the equivalent procedure manually.
 
 | Phase / Activity | Activate Skill(s) |
