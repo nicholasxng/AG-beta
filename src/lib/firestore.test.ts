@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { saveChatMessage, getChatHistory } from './firestore';
+import { saveChatMessage, getChatHistory, saveUserProfile, deleteUserProfile } from './firestore';
+import { Profile } from '../types';
 
 // Mock firebase/firestore
 vi.mock('firebase/firestore', () => ({
@@ -10,13 +11,16 @@ vi.mock('firebase/firestore', () => ({
   orderBy: vi.fn(),
   limit: vi.fn(),
   serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP'),
+  doc: vi.fn((db, ...pathSegments) => ({ path: pathSegments.join('/') })),
+  setDoc: vi.fn(),
+  deleteDoc: vi.fn(),
 }));
 
 vi.mock('./auth', () => ({
   db: {},
 }));
 
-import { addDoc, getDocs } from 'firebase/firestore';
+import { addDoc, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
 
 describe('firestore chat helpers', () => {
   beforeEach(() => {
@@ -62,6 +66,46 @@ describe('firestore chat helpers', () => {
     it('should return empty array if userId is missing', async () => {
       const history = await getChatHistory('');
       expect(history).toEqual([]);
+    });
+  });
+
+  // Tests: Firebase user profile persistence
+  describe('saveUserProfile', () => {
+    it('should call setDoc with the correct path and merge option', async () => {
+      const mockProfile: Profile = {
+        name: 'Test User',
+        target_role: 'Engineer',
+      };
+
+      await saveUserProfile('user-123', mockProfile);
+
+      expect(setDoc).toHaveBeenCalledTimes(1);
+      expect(setDoc).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'user_profiles/user-123' }),
+        mockProfile,
+        { merge: true }
+      );
+    });
+
+    it('should throw an error if userId is missing', async () => {
+      await expect(saveUserProfile('', {} as Profile)).rejects.toThrow('userId is required to save user profile');
+      await expect(saveUserProfile('   ', {} as Profile)).rejects.toThrow('userId is required to save user profile');
+    });
+  });
+
+  describe('deleteUserProfile', () => {
+    it('should call deleteDoc with the correct path', async () => {
+      await deleteUserProfile('user-123');
+
+      expect(deleteDoc).toHaveBeenCalledTimes(1);
+      expect(deleteDoc).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'user_profiles/user-123' })
+      );
+    });
+
+    it('should throw an error if userId is missing', async () => {
+      await expect(deleteUserProfile('')).rejects.toThrow('userId is required to delete user profile');
+      await expect(deleteUserProfile('   ')).rejects.toThrow('userId is required to delete user profile');
     });
   });
 });
