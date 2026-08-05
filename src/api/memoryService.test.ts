@@ -9,7 +9,7 @@ const originalEnv = process.env;
 describe('MemoryService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    process.env = { ...originalEnv, MEM0_API_KEY: 'test-token' };
+    process.env = { ...originalEnv, MEM0_ATLAS_API_KEY: 'test-token' };
 
     // Mock global fetch
     global.fetch = vi.fn();

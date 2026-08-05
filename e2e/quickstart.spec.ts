@@ -114,7 +114,7 @@ test.describe('Quickstart API Scenarios', () => {
   test('Scenario 5: Graceful Degradation', async ({ request }) => {
     const threadId = getThreadId('5');
     // We want to test graceful degradation.
-    // We can't break the MEM0_API_KEY easily from the client side,
+    // We can't break the MEM0_ATLAS_API_KEY easily from the client side,
     // but the system should handle whatever errors happen without crashing.
     const response = await request.post('/api/chat', {
       data: {

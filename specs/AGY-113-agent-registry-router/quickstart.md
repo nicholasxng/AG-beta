@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Node.js installed
-- `MEM0_API_KEY` exported in `.env`
+- `MEM0_ATLAS_API_KEY` exported in `.env`
 - Firebase Emulator running or production Firestore configured
 
 ## Validation Scenario 1: Ephemeral Routing & Short-Term Memory
@@ -32,6 +32,6 @@
 
 ## Validation Scenario 5: Graceful Degradation
 
-1. Break the `MEM0_API_KEY` in `.env` or simulate a 2-second network hang.
+1. Break the `MEM0_ATLAS_API_KEY` in `.env` or simulate a 2-second network hang.
 2. Start a new conversation thread.
 3. **Expected Outcome**: `MemoryService` hits the 1500ms timeout budget or auth error, logs a warning, and returns `""`. The LangGraph workflow routes the agent immediately without crashing.
