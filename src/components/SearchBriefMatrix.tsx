@@ -105,25 +105,28 @@ export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
     fitLevel: FitLevel;
   } | null>(null);
 
-  const handleAddSignal = (signal: string) => {
-    if (!modalState) return;
-    const { category, fitLevel } = modalState;
+  const handleAddSignal = React.useCallback(
+    (signal: string) => {
+      if (!modalState) return;
+      const { category, fitLevel } = modalState;
 
-    const currentCategory = searchBrief[category] || { excellent: [], good: [], borderline: [], not_a_fit: [] };
-    const currentSignals = currentCategory[fitLevel] || [];
+      const currentCategory = searchBrief[category] || { excellent: [], good: [], borderline: [], not_a_fit: [] };
+      const currentSignals = currentCategory[fitLevel] || [];
 
-    if (currentSignals.includes(signal)) return; // Avoid duplicates
+      if (currentSignals.includes(signal)) return; // Avoid duplicates
 
-    const updatedBrief = {
-      ...searchBrief,
-      [category]: {
-        ...currentCategory,
-        [fitLevel]: [...currentSignals, signal],
-      },
-    };
+      const updatedBrief = {
+        ...searchBrief,
+        [category]: {
+          ...currentCategory,
+          [fitLevel]: [...currentSignals, signal],
+        },
+      };
 
-    onUpdateSearchBrief(updatedBrief);
-  };
+      onUpdateSearchBrief(updatedBrief);
+    },
+    [modalState, searchBrief, onUpdateSearchBrief]
+  );
 
   const handleRemoveSignal = React.useCallback(
     (category: 'location' | 'compensation' | 'culture' | 'role', fitLevel: FitLevel, signalIndex: number) => {
