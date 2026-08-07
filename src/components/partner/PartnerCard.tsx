@@ -10,7 +10,8 @@ export interface PartnerCardProps {
   desc: string;
 }
 
-export function PartnerCard({ title, desc }: PartnerCardProps) {
+// ⚡ Bolt: Memoize PartnerCard to prevent unnecessary re-renders in PartnerView lists
+export const PartnerCard = React.memo(function PartnerCard({ title, desc }: PartnerCardProps) {
   return (
     <div className="bg-white dark:bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant rounded-xl p-5 hover:border-blue-200 dark:hover:border-brand-primary hover:shadow-md transition-all cursor-pointer flex flex-col h-full group">
       <div className="w-10 h-10 rounded-lg bg-gray-50 dark:bg-brand-surface-low border border-gray-100 dark:border-brand-outline-variant flex items-center justify-center text-gray-400 dark:text-brand-outline group-hover:bg-blue-50 dark:group-hover:bg-brand-primary-container group-hover:text-blue-600 dark:group-hover:text-brand-primary transition-colors mb-4 shrink-0">
@@ -26,4 +27,4 @@ export function PartnerCard({ title, desc }: PartnerCardProps) {
       </div>
     </div>
   );
-}
+});
