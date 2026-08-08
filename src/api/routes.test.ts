@@ -6,6 +6,7 @@ import { readGoogleDoc, createGoogleDoc } from '../lib/docs.ts';
 import { readJobOpportunities } from '../lib/sheets.ts';
 import { WorkflowService } from './WorkflowService.ts';
 import * as supervisorMod from '../agents/supervisor.ts';
+import { runBackgroundJobs } from './cron.ts';
 
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
@@ -30,6 +31,7 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
 vi.mock('../lib/docs.ts');
 vi.mock('../lib/sheets.ts');
 vi.mock('./WorkflowService.ts');
+vi.mock('./cron.ts');
 vi.mock('../agents/supervisor.ts', () => ({
   SupervisorWorkflow: {
     getState: vi.fn().mockResolvedValue({ values: { user_context: '' } }),
@@ -68,6 +70,69 @@ describe('Express API Routes', () => {
       const res = await request(app).get('/api/health');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ status: 'ok' });
+    });
+  });
+
+  // Tests: Verifies the Cloud Scheduler background jobs trigger logic.
+  describe('POST /api/cron/trigger', () => {
+    const ORIGINAL_CRON_SECRET = process.env.CRON_SECRET;
+
+    beforeEach(() => {
+      process.env.CRON_SECRET = 'test-secret';
+    });
+
+    afterEach(() => {
+      if (ORIGINAL_CRON_SECRET === undefined) {
+        delete process.env.CRON_SECRET;
+      } else {
+        process.env.CRON_SECRET = ORIGINAL_CRON_SECRET;
+      }
+      vi.clearAllMocks();
+    });
+
+    it('should return 401 if CRON_SECRET is not set in environment', async () => {
+      delete process.env.CRON_SECRET;
+      const res = await request(app)
+        .post('/api/cron/trigger')
+        .set('Authorization', 'Bearer test-secret');
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+      expect(runBackgroundJobs).not.toHaveBeenCalled();
+    });
+
+    it('should return 401 if Authorization header is missing', async () => {
+      const res = await request(app).post('/api/cron/trigger');
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+      expect(runBackgroundJobs).not.toHaveBeenCalled();
+    });
+
+    it('should return 401 if Authorization header does not match CRON_SECRET', async () => {
+      const res = await request(app)
+        .post('/api/cron/trigger')
+        .set('Authorization', 'Bearer wrong-secret');
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+      expect(runBackgroundJobs).not.toHaveBeenCalled();
+    });
+
+    it('should return 200 and call runBackgroundJobs if Authorization header matches', async () => {
+      vi.mocked(runBackgroundJobs).mockResolvedValueOnce(undefined);
+      const res = await request(app)
+        .post('/api/cron/trigger')
+        .set('Authorization', 'Bearer test-secret');
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe('ok');
+      expect(runBackgroundJobs).toHaveBeenCalled();
+    });
+
+    it('should return 500 if runBackgroundJobs throws an error', async () => {
+      vi.mocked(runBackgroundJobs).mockRejectedValueOnce(new Error('Cron task failed'));
+      const res = await request(app)
+        .post('/api/cron/trigger')
+        .set('Authorization', 'Bearer test-secret');
+      expect(res.status).toBe(500);
+      expect(res.body.error).toBe('Cron task failed');
     });
   });
 
