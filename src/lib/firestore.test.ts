@@ -20,7 +20,8 @@ vi.mock('./auth', () => ({
   db: {},
 }));
 
-import { addDoc, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
+import { addDoc, getDocs, setDoc, deleteDoc, doc } from 'firebase/firestore';
+import { db } from './auth';
 
 describe('firestore chat helpers', () => {
   beforeEach(() => {
@@ -79,6 +80,7 @@ describe('firestore chat helpers', () => {
 
       await saveUserProfile('user-123', mockProfile);
 
+      expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
       expect(setDoc).toHaveBeenCalledTimes(1);
       expect(setDoc).toHaveBeenCalledWith(
         expect.objectContaining({ path: 'user_profiles/user-123' }),
@@ -97,6 +99,7 @@ describe('firestore chat helpers', () => {
     it('should call deleteDoc with the correct path', async () => {
       await deleteUserProfile('user-123');
 
+      expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
       expect(deleteDoc).toHaveBeenCalledTimes(1);
       expect(deleteDoc).toHaveBeenCalledWith(
         expect.objectContaining({ path: 'user_profiles/user-123' })
