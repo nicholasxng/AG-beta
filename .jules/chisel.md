@@ -37,7 +37,7 @@
 **Learning:** The implementation for extracting the profile sync side-effect into `useProfileSync` was present, but it was not actually being used inside `AppShell.tsx`, defeating the purpose of the refactor.
 **Action:** Always ensure that when extracting logic into a custom hook, the hook is actually instantiated and replaces the old logic within the component.
 
-## 2023-10-24 - Extract JourneyTimeline from Dashboard
+## 2026-08-05 - Extract JourneyTimeline from Dashboard
 
 **Learning:** `Dashboard.tsx` was a large component containing a completely static timeline UI section (Journey Timeline). Since it used no local state or props from the parent, extracting it to a standalone component `JourneyTimeline.tsx` was extremely safe and completely behavior-preserving, reducing the size of the parent by ~80 lines.
 **Action:** Extracting large chunks of static or presentation-only JSX from overgrown components (like dashboards) is a highly effective, low-risk way to enforce structural decomposition. Always look for visually distinct sections that don't depend on parent context to extract first.
