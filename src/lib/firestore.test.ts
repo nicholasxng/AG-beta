@@ -19,7 +19,8 @@ vi.mock('./auth', () => ({
   db: {},
 }));
 
-import { addDoc, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
+import { addDoc, getDocs, setDoc, deleteDoc, doc } from 'firebase/firestore';
+import { db } from './auth';
 
 describe('firestore chat helpers', () => {
   beforeEach(() => {
@@ -37,6 +38,7 @@ describe('firestore chat helpers', () => {
         { role: 'developer' },
         { merge: true }
       );
+      expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
     });
 
     it('should throw error if userId is missing', async () => {
@@ -54,6 +56,7 @@ describe('firestore chat helpers', () => {
       expect(deleteDoc).toHaveBeenCalledWith(
         expect.objectContaining({ path: 'user_profiles/user-123' })
       );
+      expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
     });
 
     it('should throw error if userId is missing', async () => {
