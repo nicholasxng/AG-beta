@@ -31,14 +31,14 @@ export const SignalPill = React.memo(
   }) => {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium border border-gray-100 shadow-xxs ${pillColor}`}
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium border border-gray-100 dark:border-brand-outline-variant shadow-xxs ${pillColor}`}
       >
         {signal}
         {!isReadOnly && (
           <button
             aria-label={`Remove signal: ${signal}`}
             onClick={() => onRemove(catId, levelId, idx)}
-            className="text-gray-400 hover:text-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-full p-0.5"
+            className="text-brand-outline hover:text-brand-on-surface-variant transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded-full p-0.5"
           >
             <X size={12} />
           </button>
