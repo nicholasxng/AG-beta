@@ -21,12 +21,12 @@ export function PartnerView() {
       </div>
 
       <div className="flex gap-6 border-b border-gray-200 dark:border-brand-outline-variant mb-8 overflow-x-auto">
-        <PartnerTab label="General" icon={<Briefcase size={14} />} active />
-        <PartnerTab label="Product" icon={<User size={14} />} />
-        <PartnerTab label="Salary" icon={<Briefcase size={14} />} />
-        <PartnerTab label="Consulting" icon={<Briefcase size={14} />} />
-        <PartnerTab label="Mock interview" icon={<Briefcase size={14} />} />
-        <PartnerTab label="Custom" icon={<User size={14} />} />
+        <PartnerTab label="General" icon={Briefcase} active />
+        <PartnerTab label="Product" icon={User} />
+        <PartnerTab label="Salary" icon={Briefcase} />
+        <PartnerTab label="Consulting" icon={Briefcase} />
+        <PartnerTab label="Mock interview" icon={Briefcase} />
+        <PartnerTab label="Custom" icon={User} />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

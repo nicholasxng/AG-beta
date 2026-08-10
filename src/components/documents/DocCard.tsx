@@ -13,7 +13,8 @@ export interface DocCardProps {
   isSearch?: boolean;
 }
 
-export function DocCard({ title, tag, subTag, time, isSearch }: DocCardProps) {
+// ⚡ Bolt: Memoize DocCard to prevent unnecessary re-renders in DocumentsView lists
+export const DocCard = React.memo(function DocCard({ title, tag, subTag, time, isSearch }: DocCardProps) {
   return (
     <div className="bg-white dark:bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant p-5 rounded-xl w-[220px] flex flex-col hover:border-gray-300 dark:hover:border-brand-outline cursor-pointer shadow-sm">
       <div className="flex justify-between items-start mb-4">
@@ -47,4 +48,4 @@ export function DocCard({ title, tag, subTag, time, isSearch }: DocCardProps) {
       )}
     </div>
   );
-}
+});
