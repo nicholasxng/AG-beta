@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { saveChatMessage, getChatHistory } from './firestore';
+import { saveChatMessage, getChatHistory, saveUserProfile, deleteUserProfile } from './firestore';
 
 // Mock firebase/firestore
 vi.mock('firebase/firestore', () => ({
@@ -10,13 +10,17 @@ vi.mock('firebase/firestore', () => ({
   orderBy: vi.fn(),
   limit: vi.fn(),
   serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP'),
+  doc: vi.fn((db, collectionPath, docId) => ({ path: `${collectionPath}/${docId}` })),
+  setDoc: vi.fn(),
+  deleteDoc: vi.fn(),
 }));
 
 vi.mock('./auth', () => ({
   db: {},
 }));
 
-import { addDoc, getDocs } from 'firebase/firestore';
+import { addDoc, getDocs, setDoc, deleteDoc, doc } from 'firebase/firestore';
+import { db } from './auth';
 
 describe('firestore chat helpers', () => {
   beforeEach(() => {
@@ -62,6 +66,47 @@ describe('firestore chat helpers', () => {
     it('should return empty array if userId is missing', async () => {
       const history = await getChatHistory('');
       expect(history).toEqual([]);
+    });
+  });
+
+  // Tests: Firebase user profile persistence.
+  describe('saveUserProfile', () => {
+    it('should call setDoc with the correct path and profile data', async () => {
+      const mockProfile = { id: 'test-id', display_name: 'Test User' };
+      vi.mocked(setDoc).mockResolvedValueOnce();
+
+      await saveUserProfile('user-123', mockProfile as any);
+
+      expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
+      expect(setDoc).toHaveBeenCalledTimes(1);
+      expect(setDoc).toHaveBeenCalledWith(
+        { path: 'user_profiles/user-123' },
+        mockProfile,
+        { merge: true }
+      );
+    });
+
+    it('should throw an error if userId is missing or empty', async () => {
+      await expect(saveUserProfile('', {} as any)).rejects.toThrow('userId is required to save user profile');
+      await expect(saveUserProfile('   ', {} as any)).rejects.toThrow('userId is required to save user profile');
+    });
+  });
+
+  // Tests: Firebase user profile persistence.
+  describe('deleteUserProfile', () => {
+    it('should call deleteDoc with the correct path', async () => {
+      vi.mocked(deleteDoc).mockResolvedValueOnce();
+
+      await deleteUserProfile('user-123');
+
+      expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
+      expect(deleteDoc).toHaveBeenCalledTimes(1);
+      expect(deleteDoc).toHaveBeenCalledWith({ path: 'user_profiles/user-123' });
+    });
+
+    it('should throw an error if userId is missing or empty', async () => {
+      await expect(deleteUserProfile('')).rejects.toThrow('userId is required to delete user profile');
+      await expect(deleteUserProfile('   ')).rejects.toThrow('userId is required to delete user profile');
     });
   });
 });
