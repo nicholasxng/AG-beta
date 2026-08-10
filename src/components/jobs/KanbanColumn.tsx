@@ -13,7 +13,8 @@ export interface KanbanColumnProps {
   isEmpty?: boolean;
 }
 
-export function KanbanColumn({ title, count, icon, isEmpty }: KanbanColumnProps) {
+// ⚡ Bolt: Memoize KanbanColumn to prevent unnecessary re-renders in Kanban boards
+export const KanbanColumn = React.memo(function KanbanColumn({ title, count, icon, isEmpty }: KanbanColumnProps) {
   return (
     <div className="w-[300px] shrink-0 flex flex-col bg-gray-50 dark:bg-brand-surface-low rounded-xl p-3 border border-gray-100 dark:border-brand-outline-variant">
       <div className="flex justify-between items-center mb-4 px-2">
@@ -47,4 +48,4 @@ export function KanbanColumn({ title, count, icon, isEmpty }: KanbanColumnProps)
       </div>
     </div>
   );
-}
+});
