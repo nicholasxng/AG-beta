@@ -36,6 +36,10 @@
 ## 2026-07-31 - Extract Profile Sync Side-Effect in AppShell
 **Learning:** The implementation for extracting the profile sync side-effect into `useProfileSync` was present, but it was not actually being used inside `AppShell.tsx`, defeating the purpose of the refactor.
 **Action:** Always ensure that when extracting logic into a custom hook, the hook is actually instantiated and replaces the old logic within the component.
+## 2026-08-07 - Memoize handleAddSignal in SearchBriefMatrix
+
+**Learning:** `SearchBriefMatrix` was rendering `AddSignalModal` and passing a `handleAddSignal` function as a prop (`onAdd`), but `handleAddSignal` wasn't memoized using `useCallback`. This breaks the `React.memo` optimization and causes the child component to re-render on every keystroke/update, defeating the purpose of memoization.
+**Action:** Always wrap event handler functions (like `handleAddSignal`) in `React.useCallback` when they are passed as props to memoized child components, ensuring their reference remains stable across renders unless dependencies change.
 ## 2026-08-04 - Extract SignalPill from SearchBriefMatrix
 
 **Learning:** Extracted the `SignalPill` component from `SearchBriefMatrix.tsx` into a separate file to enforce single responsibility and make the matrix component cleaner. Ensure you don't miss the requirement to add a comment at the top of the extracted module explaining the purpose.
