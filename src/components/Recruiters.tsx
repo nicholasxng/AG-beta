@@ -135,7 +135,8 @@ export default function Recruiters({
         <div className="flex items-center gap-3 bg-brand-surface-low px-4 py-2 rounded-lg border border-brand-outline-variant shadow-sm shrink-0">
           <button
             onClick={() => setSelectedMatchIndex((prev) => (prev - 1 + matches.length) % matches.length)}
-            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant"
+            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
+            aria-label="Previous match"
           >
             <ChevronLeft size={16} className="stroke-[2.5]" />
           </button>
@@ -149,7 +150,8 @@ export default function Recruiters({
           </div>
           <button
             onClick={() => setSelectedMatchIndex((prev) => (prev + 1) % matches.length)}
-            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant"
+            className="p-1 hover:text-brand-primary transition-colors text-brand-on-surface-variant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
+            aria-label="Next match"
           >
             <ChevronRight size={16} className="stroke-[2.5]" />
           </button>

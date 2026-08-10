@@ -181,7 +181,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
             <div className="bg-white dark:bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant rounded-2xl p-6 shadow-sm mb-8 relative">
               {/* Mock Audio Player */}
               <div className="flex items-center gap-4 mb-4">
-                <button className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-blue-700 dark:hover:bg-brand-primary/90 transition-colors">
+                <button aria-label="Play voicemail" className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-blue-700 dark:hover:bg-brand-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
                   <Play fill="white" size={18} className="ml-1" />
                 </button>
                 <div className="flex-1 flex items-center gap-1 opacity-50">
