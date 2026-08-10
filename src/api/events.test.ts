@@ -148,4 +148,27 @@ describe('events', () => {
       expect.any(Error),
     );
   });
+
+  // Tests: Invalid payload error handling
+  it('should abort and log error if payload is missing userId, messageId, or text', async () => {
+    setupEventListeners();
+
+    sessionEventEmitter.emit('session_ended', {
+      userId: 'user-123',
+      messageId: '',
+      text: 'Missing messageId',
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(logger.error).toHaveBeenCalledWith(
+      '[Events] Invalid session_ended payload',
+      expect.objectContaining({
+        userId: 'user-123',
+        messageId: '',
+      }),
+    );
+    expect(adminDb.runTransaction).not.toHaveBeenCalled();
+    expect(MemoryService.add).not.toHaveBeenCalled();
+  });
 });
