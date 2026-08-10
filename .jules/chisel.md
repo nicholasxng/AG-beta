@@ -41,3 +41,7 @@
 
 **Learning:** `Dashboard.tsx` was a large component containing a completely static timeline UI section (Journey Timeline). Since it used no local state or props from the parent, extracting it to a standalone component `JourneyTimeline.tsx` was extremely safe and completely behavior-preserving, reducing the size of the parent by ~80 lines.
 **Action:** Extracting large chunks of static or presentation-only JSX from overgrown components (like dashboards) is a highly effective, low-risk way to enforce structural decomposition. Always look for visually distinct sections that don't depend on parent context to extract first.
+## 2026-08-04 - Extract SignalPill from SearchBriefMatrix
+
+**Learning:** Extracted the `SignalPill` component from `SearchBriefMatrix.tsx` into a separate file to enforce single responsibility and make the matrix component cleaner. Ensure you don't miss the requirement to add a comment at the top of the extracted module explaining the purpose.
+**Action:** When extracting a component into its own file, always document the reason for the extraction and the purpose of the component as per the instructions in `AGENTS.md`.
