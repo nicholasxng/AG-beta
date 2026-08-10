@@ -7,7 +7,7 @@ interface LoadingAnimationProps {
   label?: string;
 }
 
-export const LoadingAnimation: React.FC<LoadingAnimationProps> = ({ size = 'md', color = 'bg-blue-600', label }) => {
+export const LoadingAnimation: React.FC<LoadingAnimationProps> = ({ size = 'md', color = 'bg-blue-600 dark:bg-brand-primary', label }) => {
   const dimensions = {
     sm: 'h-4 w-1',
     md: 'h-6 w-1.5',
@@ -44,7 +44,7 @@ export const LoadingAnimation: React.FC<LoadingAnimationProps> = ({ size = 'md',
         <motion.p
           animate={{ opacity: [0.4, 0.8, 0.4] }}
           transition={{ duration: 1.5, repeat: Infinity }}
-          className="text-xs font-bold text-gray-600 tracking-wider uppercase"
+          className="text-xs font-bold text-gray-600 dark:text-brand-on-surface-variant tracking-wider uppercase"
         >
           {label}
         </motion.p>

@@ -28,13 +28,21 @@ interface RecruitersProps {
 }
 
 // ⚡ Bolt: Memoize ScoreGauge to prevent SVG recreation and layout recalculations on every scanning tick
-const ScoreGauge = React.memo(({ score }: { score: number }) => {
+const ScoreGauge = React.memo(({ score, isInterested = false }: { score: number; isInterested?: boolean }) => {
   const radius = 28;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (score / 100) * circumference;
 
+  // PILOT 3: elite-fit glow — tertiary teal when interested (user acted = stronger
+  // signal, per design contract), otherwise primary blue at score >= 90.
+  const glowClass = isInterested
+    ? 'glow-ring glow-ring--gauge glow-ring--tertiary'
+    : score >= 90
+      ? 'glow-ring glow-ring--gauge'
+      : '';
+
   return (
-    <div className="relative w-16 h-16 flex items-center justify-center shrink-0 bg-brand-surface-lowest rounded-full border border-brand-outline-variant shadow-sm z-10">
+    <div className={`relative w-16 h-16 flex items-center justify-center shrink-0 bg-brand-surface-lowest rounded-full border border-brand-outline-variant shadow-sm z-10 ${glowClass}`}>
       <svg className="absolute inset-0 w-full h-full -rotate-90">
         <circle
           r={radius}
@@ -153,7 +161,7 @@ export default function Recruiters({
       {/* Bento Grid layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-[450px]">
         {/* Primary Match Card (col span 8) */}
-        <section className="col-span-1 lg:col-span-8 bg-brand-surface rounded-xl border border-brand-outline-variant overflow-hidden relative shadow-sm flex flex-col justify-between">
+        <section className="glow-ring glow-ring--hero col-span-1 lg:col-span-8 bg-brand-surface rounded-xl border border-brand-outline-variant overflow-hidden relative shadow-sm flex flex-col justify-between">
           <div className="absolute top-0 right-0 w-64 h-64 bg-brand-primary-container/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="p-6 md:p-8 relative z-10 flex flex-col h-full gap-6">
@@ -180,7 +188,7 @@ export default function Recruiters({
                 </div>
               </div>
 
-              <ScoreGauge score={selectedMatch?.matchScore || 85} />
+              <ScoreGauge score={selectedMatch?.matchScore || 85} isInterested={selectedMatch?.isInterested} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">

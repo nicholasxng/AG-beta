@@ -91,3 +91,215 @@ body {
   background-color: var(--color-brand-background);
   color: var(--color-brand-on-background);
 }
+
+/* ── Dark mode (system preference) ─────────────────────────────────────────
+   TRUE dark mode: follows prefers-color-scheme, no toggle, no JS.
+   Tailwind v4 compiles utilities to `var(--color-*)`, so overriding the
+   theme variables under `prefers-color-scheme: dark` flips every token-backed
+   class automatically (~60% of the UI). Raw gray/blue utilities that bypass
+   the tokens are handled with `dark:` variants in the components (v4's `dark:`
+   variant defaults to the same media query).
+   Light-mode appearance is byte-identical: the base @theme block is untouched
+   and these overrides only apply inside the media query. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Surfaces — deep gray-900 base, subtle elevation steps */
+    --color-brand-background: #0b1120;
+    --color-brand-on-background: #f9fafb;
+    --color-brand-surface: #111827;
+    --color-brand-surface-dim: #0b1120;
+    --color-brand-surface-bright: #374151;
+    --color-brand-surface-lowest: #1f2937;
+    --color-brand-surface-low: #1a2332;
+    --color-brand-surface-container: #1f2937;
+    --color-brand-surface-high: #374151;
+    --color-brand-surface-highest: #4b5563;
+    --color-brand-surface-variant: #1f2937;
+
+    /* Text & lines */
+    --color-brand-on-surface: #f9fafb;
+    --color-brand-on-surface-variant: #9ca3af;
+    --color-brand-outline: #9ca3af;
+    --color-brand-outline-variant: #1f2937;
+
+    /* Primary — brightened one step for AA text contrast on dark surfaces */
+    --color-brand-primary: #3b82f6;
+    --color-brand-on-primary: #ffffff;
+    --color-brand-primary-container: #172554;
+    --color-brand-on-primary-container: #dbeafe;
+
+    /* Secondary / tertiary / error — containers go dark, on-* go light */
+    --color-brand-secondary: #818cf8;
+    --color-brand-on-secondary: #0b1120;
+    --color-brand-secondary-container: #312e81;
+    --color-brand-on-secondary-container: #e0e7ff;
+
+    --color-brand-tertiary: #14b8a6;
+    --color-brand-on-tertiary: #0b1120;
+    --color-brand-tertiary-container: #115e59;
+    --color-brand-on-tertiary-container: #ccfbf1;
+
+    --color-brand-error: #f87171;
+    --color-brand-on-error: #ffffff;
+    --color-brand-error-container: #7f1d1d;
+    --color-brand-on-error-container: #fecaca;
+  }
+
+  /* Scrollbar thumb slightly brighter than the hairline so it reads on dark */
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--color-brand-surface-high);
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-brand-surface-highest);
+  }
+}
+
+/* ── Welcome-back glow ring (experimental) ──────────────────────────────────
+   Pure-CSS rotating conic-gradient border glow. A registered @property --angle
+   is animated by @keyframes rotate-angle, and the gradient is clipped to a
+   ~2px ring using mask-composite: exclude. No JS rotation logic involved. */
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes rotate-angle {
+  to {
+    --angle: 360deg;
+  }
+}
+
+.glow-ring {
+  position: relative;
+  padding: 3px;
+  border-radius: 24px; /* outer radius — card uses ~22px inside */
+}
+
+/* Crisp rotating ring — the core trick: conic-gradient + mask ring */
+.glow-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 55deg,
+    var(--color-brand-primary) 95deg,
+    transparent 135deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: rotate-angle 2s linear infinite;
+}
+
+/* Soft blurred halo — a duplicate ring behind the card for a subtle glow.
+   Unmasked so the blur can breathe outward beyond the card edges. */
+.glow-ring::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 32px;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 55deg,
+    var(--color-brand-primary) 95deg,
+    transparent 135deg
+  );
+  filter: blur(10px);
+  opacity: 0.45;
+  pointer-events: none;
+  animation: rotate-angle 2s linear infinite;
+}
+
+/* ── Glow-ring modifiers (throwaway pilots — each class is independently
+   removable; the base .glow-ring defaults above stay untouched) ─────────── */
+
+/* PILOT 1 — chat composer (input + send button) while idle: pill radius
+   matches rounded-full, 60° arc, 2s rotation, NO halo (chatbox can drop below
+   300px at the panel's min-width). padding is restored to 8px (matches
+   px-2 py-2) so the base .glow-ring 3px padding never shifts the layout. */
+.glow-ring--chatbox {
+  border-radius: 9999px; /* matches rounded-full */
+  padding: 8px; /* matches px-2 py-2 — keep original inner spacing */
+}
+.glow-ring--chatbox::after {
+  padding: 4px; /* ring thickness: thicker than the base 3px so the orbiting
+                   comet stands out — scoped to --chatbox only, base .glow-ring
+                   and other pilots stay at their own widths */
+  background: conic-gradient(
+    from var(--angle),
+    transparent 130deg,
+    var(--color-brand-primary) 190deg,
+    transparent 250deg
+  );
+  animation-duration: 2s;
+}
+.glow-ring--chatbox::before {
+  display: none; /* no halo — chatbox can be <300px at min panel width */
+}
+
+/* PILOT 2 — primary "Curated Match" hero card: radius matches rounded-xl,
+   40° arc, 2s rotation, tamed halo. padding: 0 so the base 3px doesn't nudge
+   the section's children — the ring renders via the absolute ::after. */
+.glow-ring--hero {
+  border-radius: 12px; /* matches rounded-xl */
+  padding: 0; /* restore pre-glow layout; inner wrapper owns spacing */
+}
+.glow-ring--hero::after {
+  background: conic-gradient(
+    from var(--angle),
+    transparent 155deg,
+    var(--color-brand-primary) 195deg,
+    transparent 235deg
+  );
+  animation-duration: 2s;
+}
+.glow-ring--hero::before {
+  inset: -6px;
+  border-radius: 18px;
+  filter: blur(8px);
+  opacity: 0.25;
+  animation-duration: 2s;
+}
+
+/* PILOT 3 — ScoreGauge: circular geometry, thin ring, 50° arc, NO halo.
+   Base color is primary blue; add glow-ring--tertiary for the interested state. */
+.glow-ring--gauge {
+  border-radius: 9999px;
+}
+.glow-ring--gauge::after {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--angle),
+    transparent 150deg,
+    var(--color-brand-primary) 200deg,
+    transparent 250deg
+  );
+}
+.glow-ring--gauge::before {
+  display: none; /* no halo on small (<300px) elements; to enable: inset:-4px; filter:blur(6px); opacity:.3 */
+}
+
+/* Tertiary color variant (interested state for the gauge) */
+.glow-ring--tertiary::after,
+.glow-ring--tertiary::before {
+  background: conic-gradient(
+    from var(--angle),
+    transparent 150deg,
+    #0d9488 200deg,
+    transparent 250deg
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-ring,
+  .glow-ring::before,
+  .glow-ring::after {
+    animation: none;
+  }
+}

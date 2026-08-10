@@ -53,19 +53,19 @@ export function AddSignalModal({ isOpen, onClose, onAdd, category, fitLevel }: A
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs font-['Epilogue',sans-serif]">
-      <div className="bg-white border border-gray-200 rounded-xl w-full max-w-md p-6 shadow-xl relative">
+      <div className="bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant rounded-xl w-full max-w-md p-6 shadow-xl relative">
         <button
           aria-label="Close modal"
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
+          className="absolute top-4 right-4 text-brand-outline hover:text-brand-on-surface-variant transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary rounded"
         >
           <X size={18} />
         </button>
 
-        <h3 className="text-[16px] font-semibold text-gray-900 mb-2">
+        <h3 className="text-[16px] font-semibold text-brand-on-surface mb-2">
           Add Signal to {displayCategory} ({displayFitLevel})
         </h3>
-        <p className="text-[13px] text-gray-500 mb-4 leading-relaxed">
+        <p className="text-[13px] text-gray-500 dark:text-brand-on-surface-variant mb-4 leading-relaxed">
           Describe a signal that indicates this fit level for your search brief.
         </p>
 
@@ -76,25 +76,25 @@ export function AddSignalModal({ isOpen, onClose, onAdd, category, fitLevel }: A
               onChange={(e) => setSignalText(e.target.value)}
               placeholder="Describe the preference or constraint..."
               rows={3}
-              className="w-full border border-gray-200 rounded-lg p-3 text-[14px] focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
+              className="w-full border border-gray-200 dark:border-brand-outline-variant rounded-lg p-3 text-[14px] focus:outline-none focus:border-brand-primary focus:ring-brand-primary"
               required
               autoFocus
             />
-            <p className="text-[11px] text-gray-400 mt-1 italic">{getExample()}</p>
+            <p className="text-[11px] text-brand-outline mt-1 italic">{getExample()}</p>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-gray-200 rounded-md text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              className="px-4 py-2 border border-gray-200 dark:border-brand-outline-variant rounded-md text-[13px] font-medium text-gray-700 dark:text-brand-on-surface hover:bg-gray-50 dark:hover:bg-brand-surface-low transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!signalText.trim()}
-              className="px-4 py-2 bg-black hover:bg-gray-800 text-white rounded-md text-[13px] font-medium disabled:opacity-50 transition-colors"
+              className="px-4 py-2 bg-black hover:bg-gray-800 dark:bg-brand-primary dark:hover:bg-brand-primary/90 text-white rounded-md text-[13px] font-medium disabled:opacity-50 transition-colors"
             >
               Add Signal
             </button>

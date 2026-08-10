@@ -9,9 +9,9 @@ export class MemoryService {
    * Search for relevant memories. Fails open on timeout (returns empty string).
    */
   static async search(threadId: string, query: string): Promise<string> {
-    const token = process.env.MEM0_API_KEY;
+    const token = process.env.MEM0_ATLAS_API_KEY;
     if (!token) {
-      logger.warn('[MemoryService] Missing MEM0_API_KEY, skipping search');
+      logger.warn('[MemoryService] Missing MEM0_ATLAS_API_KEY, skipping search');
       return '';
     }
 
@@ -62,9 +62,9 @@ export class MemoryService {
    * Add a memory to the user's thread with exponential backoff on HTTP 429
    */
   static async add(threadId: string, content: string, sender: 'user' | 'coach', maxRetries = 3): Promise<void> {
-    const token = process.env.MEM0_API_KEY;
+    const token = process.env.MEM0_ATLAS_API_KEY;
     if (!token) {
-      logger.warn('[MemoryService] Missing MEM0_API_KEY, skipping add');
+      logger.warn('[MemoryService] Missing MEM0_ATLAS_API_KEY, skipping add');
       return;
     }
 
