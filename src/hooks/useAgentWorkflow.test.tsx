@@ -25,7 +25,7 @@ import { User } from 'firebase/auth';
 const mockUser = { uid: 'test-user' } as unknown as User;
 
 function TestComponent() {
-  const { currentStep, jobs, refreshJobs, assessSpecificJob, assessedJobs } = useWorkflowState();
+  const { currentStep, jobs, refreshJobs, assessSpecificJob, assessedJobs, clearWorkflowState } = useWorkflowState();
 
   return (
     <div>
@@ -37,6 +37,9 @@ function TestComponent() {
       </button>
       <button onClick={() => assessSpecificJob(jobs[0])} data-testid="btn-assess">
         Assess
+      </button>
+      <button onClick={() => clearWorkflowState()} data-testid="btn-clear">
+        Clear State
       </button>
     </div>
   );
@@ -136,6 +139,32 @@ describe('useAgentWorkflow', () => {
       expect(screen.getByTestId('step').textContent).toBe('assessment');
     });
     expect(screen.getByTestId('assessed-count').textContent).toBe('1');
+  });
+
+  // Tests: Agent workflow state clearance
+  it('clears workflow state back to default', async () => {
+    vi.mocked(apiClient.fetchJobsApi).mockResolvedValueOnce({
+      jobs: [{ company: 'A', title: 'B' }],
+    });
+
+    renderWithProviders(<TestComponent />);
+
+    await act(async () => {
+      screen.getByTestId('btn-refresh').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('jobs-count').textContent).toBe('1');
+    });
+
+    await act(async () => {
+      screen.getByTestId('btn-clear').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('jobs-count').textContent).toBe('0');
+      expect(screen.getByTestId('step').textContent).toBe('setup');
+    });
   });
 });
 
