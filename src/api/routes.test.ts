@@ -5,7 +5,7 @@ import routes from './routes.ts';
 import { readGoogleDoc, createGoogleDoc } from '../lib/docs.ts';
 import { readJobOpportunities } from '../lib/sheets.ts';
 import { WorkflowService } from './WorkflowService.ts';
-import * as supervisorMod from '../agents/supervisor.ts';
+import * as supervisorMod from '../agents/account-partner/AccountPartner.ts';
 
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
@@ -30,9 +30,14 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
 vi.mock('../lib/docs.ts');
 vi.mock('../lib/sheets.ts');
 vi.mock('./WorkflowService.ts');
-vi.mock('../agents/supervisor.ts', () => ({
+vi.mock('../agents/account-partner/AccountPartner.ts', () => ({
   SupervisorWorkflow: {
-    getState: vi.fn().mockResolvedValue({ values: { user_context: '' } }),
+    getState: vi.fn().mockResolvedValue({ values: { user_context: '' }, next: ['casualChat'] }),
+    updateState: vi.fn().mockResolvedValue(undefined),
+    invoke: vi.fn().mockResolvedValue({ values: { resumed: true } }),
+  },
+  AccountPartnerWorkflow: {
+    getState: vi.fn().mockResolvedValue({ values: { user_context: '' }, next: ['casualChat'] }),
     updateState: vi.fn().mockResolvedValue(undefined),
     invoke: vi.fn().mockResolvedValue({ values: { resumed: true } }),
   },
@@ -58,7 +63,7 @@ describe('Express API Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Re-initialize mocks that need default return values after clearAllMocks resets them
-    vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({ values: { user_context: '' } } as any);
+    vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({ values: { user_context: '' }, next: ['casualChat'] } as any);
     vi.mocked(supervisorMod.SupervisorWorkflow.invoke).mockResolvedValue({ values: { resumed: true } } as any);
     vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockResolvedValue(undefined as any);
   });
@@ -306,7 +311,6 @@ describe('Express API Routes', () => {
       expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
         { configurable: { thread_id: 't123' } },
         { human_feedback: { action: 'approve', payload: 'looks good' } },
-        'HumanReview',
       );
       expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(null, {
         configurable: { thread_id: 't123' },
@@ -329,7 +333,6 @@ describe('Express API Routes', () => {
           human_feedback: { action: 'modify', payload: 'change something' },
           user_context: expect.stringContaining('[Modification request: change something]'),
         }),
-        'HumanReview',
       );
     });
 

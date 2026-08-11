@@ -3,8 +3,9 @@ import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import { readJobOpportunities } from '../lib/sheets.ts';
 import { readGoogleDoc, createGoogleDoc } from '../lib/docs.ts';
+import { HumanMessage } from '@langchain/core/messages';
 import { WorkflowService } from './WorkflowService.ts';
-import { SupervisorWorkflow } from '../agents/supervisor.ts';
+import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner.ts';
 import { withSSE } from '../lib/sse.ts';
 import onboardingRoutes from './onboarding.ts';
 import { runBackgroundJobs } from './cron.ts';
@@ -285,18 +286,20 @@ router.post('/chat', async (req, res) => {
     }
 
     // Start or resume with the user's message.
-    // Explicitly reset per-turn ephemeral state so stale routing_history /
-    // agent_outputs from previous turns don't short-circuit shouldRoute.
-    const state = await SupervisorWorkflow.invoke(
+    let state = await SupervisorWorkflow.invoke(
       {
-        messages: [{ role: 'user', content: message, id: crypto.randomUUID() }],
+        mode: 'chat',
+        messages: [new HumanMessage({ content: message, id: crypto.randomUUID() })],
         user_context: memoryContext,
-        human_feedback: null,
-        routing_history: ['__RESET__'],
-        agent_outputs: { __RESET__: true },
       },
       config,
     );
+
+    // Auto-resume if parked before casualChat (and not parked at HumanReview)
+    const snapshot = await SupervisorWorkflow.getState(config);
+    if (snapshot?.next?.includes('casualChat')) {
+      state = await SupervisorWorkflow.invoke(null, config);
+    }
 
     // Emit session_ended for extraction
     const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
@@ -334,8 +337,6 @@ router.post('/chat/resume', async (req, res) => {
     const config = { configurable: { thread_id } };
 
     // Inject the human's response into the graph's state.
-    // For 'modify' or 'reject', prepend the refinement/feedback instruction into user_context so
-    // Researcher actually receives it — human_feedback is cleared before Researcher runs.
     const stateUpdate: Record<string, any> = { human_feedback: { action, payload } };
     if ((action === 'modify' || action === 'reject') && payload) {
       const currentState = await SupervisorWorkflow.getState(config);
@@ -344,10 +345,16 @@ router.post('/chat/resume', async (req, res) => {
       stateUpdate.user_context = `[${label}: ${payload}]\n${existing}`;
     }
 
-    await SupervisorWorkflow.updateState(config, stateUpdate, 'HumanReview');
+    await SupervisorWorkflow.updateState(config, stateUpdate);
 
     // Resume the graph
-    const state = await SupervisorWorkflow.invoke(null, config);
+    let state = await SupervisorWorkflow.invoke(null, config);
+
+    // Auto-resume post-approval if re-parked before casualChat
+    const snapshot = await SupervisorWorkflow.getState(config);
+    if (snapshot?.next?.includes('casualChat')) {
+      state = await SupervisorWorkflow.invoke(null, config);
+    }
 
     // Emit session_ended for extraction
     const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
