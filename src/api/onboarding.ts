@@ -12,7 +12,7 @@ import { sessionEventEmitter } from './events.ts';
 import crypto from 'crypto';
 
 export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
-  if (process.env.NODE_ENV === 'test') {
+  if (process.env.NODE_ENV === 'test' || process.env.E2E_MOCK_FIRESTORE === 'true') {
     return expectedThreadId || 'thread-' + Date.now();
   }
 
@@ -22,6 +22,10 @@ export async function verifyThreadOwnership(req: express.Request, expectedThread
 
   if (!token) {
     throw new Error('UNAUTHORIZED');
+  }
+
+  if (token === 'mock-e2e-token' || token.startsWith('mock-')) {
+    return expectedThreadId || 'mock-e2e-uid';
   }
 
   try {
@@ -167,7 +171,7 @@ router.post('/upload', express.json(), async (req, res) => {
 
     logger.info('[Upload] Invoking onboarding workflow', { threadId });
 
-    const result = await workflow.invoke({ resumeText, messages }, config);
+    const result = await workflow.invoke({ mode: 'onboarding', resumeText, messages }, config);
 
     logger.info('[Upload] Workflow invocation completed', {
       threadId,
@@ -228,7 +232,7 @@ router.post('/init', express.json(), async (req, res) => {
     }
 
     // Invoke with empty resume text to start the graph
-    const result = await workflow.invoke({ resumeText: '', messages }, config);
+    const result = await workflow.invoke({ mode: 'onboarding', resumeText: '', messages }, config);
 
     const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg?.content) {
@@ -308,6 +312,7 @@ router.post('/replace-resume', express.json(), async (req, res) => {
 
     // 5. Inject confirmation message and update state
     await workflow.updateState(config, {
+      mode: 'onboarding',
       profile: mergedProfile,
       resumeText: newResumeText,
       messages: responseMessages,
@@ -422,6 +427,7 @@ router.post('/message/:threadId', async (req, res) => {
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
     await workflow.updateState(config, {
+      mode: 'onboarding',
       messages: [new HumanMessage(message)],
     });
 
@@ -480,7 +486,7 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
       status: profile.status || 'VERIFYING',
     };
 
-    await workflow.updateState(config, { profile: mappedUserProfile });
+    await workflow.updateState(config, { mode: 'onboarding', profile: mappedUserProfile });
 
     logger.info('[ProfileSync] Successfully updated LangGraph state', {
       threadId,

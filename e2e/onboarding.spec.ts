@@ -96,13 +96,13 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // 8. Assert that the UI navigates to the "Account Partner" tab and chat starts
     // Wait for the AI's first message to appear (LLM response takes a few seconds)
     await expect(page.getByPlaceholder(/Ask Atlas anything.../i)).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('.whitespace-pre-wrap')).toBeVisible();
+    await expect(page.locator('.markdown-body, .whitespace-pre-wrap')).toBeVisible();
 
     // --- AGY-72: Replace Resume Flow ---
 
     // 9. Go to Profile Tab
     await page.getByText('Profile', { exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
 
     // 10. Switch to Editor Tab
     await page.getByRole('button', { name: 'Editor' }).click();
@@ -121,7 +121,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // 12. Go back to Partner tab to verify system message
     await page.getByText('Partner', { exact: true }).click();
     // Verify system message or just any message indicating success
-    await expect(page.locator('.whitespace-pre-wrap').last()).toContainText(/I've received your updated resume/i, {
+    await expect(page.locator('.markdown-body, .whitespace-pre-wrap').last()).toContainText(/I've received your updated resume/i, {
       timeout: 10000,
     });
   });
@@ -187,6 +187,6 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // Should go straight to dashboard/chat since there's no LLM extraction time
     await expect(page.getByPlaceholder(/Ask Atlas anything.../i)).toBeVisible({ timeout: 15000 });
     // Wait for the AI's first message bubble to appear (either loading or text)
-    await expect(page.locator('.whitespace-pre-wrap')).toBeVisible();
+    await expect(page.locator('.markdown-body, .whitespace-pre-wrap')).toBeVisible();
   });
 });
