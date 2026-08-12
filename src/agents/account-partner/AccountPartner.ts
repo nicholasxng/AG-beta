@@ -200,16 +200,7 @@ ${state.resumeText}
     }
   };
 
-  const meetAndGreetNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
-    const { profile, messages } = state;
-    const uid = config?.configurable?.thread_id;
-
-    logger.info('meetAndGreetNode started', {
-      messageCount: messages.length,
-      profileStatus: profile.status,
-      profileComplete: isProfileComplete(profile),
-    });
-
+  const synthesizeProfileUpdates = async (profile: UserProfile, messages: BaseMessage[]): Promise<UserProfile> => {
     let currentProfile = { ...profile };
     const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
@@ -242,11 +233,26 @@ Only output fields where you found NEW, explicit information in the user's lates
             currentProfile.skills = Array.from(new Set([...(currentProfile.skills || []), ...rawUpdates.skills]));
           }
         }
-        logger.info('meetAndGreetNode incremental synthesis completed', { currentProfile });
+        logger.info('incremental synthesis completed', { currentProfile });
       } catch (e: any) {
         logger.warn('Incremental synthesis failed, continuing with previous profile...', { error: e.message });
       }
     }
+    return currentProfile;
+  };
+
+  const meetAndGreetNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
+    const { profile, messages } = state;
+    const uid = config?.configurable?.thread_id;
+
+    logger.info('meetAndGreetNode started', {
+      messageCount: messages.length,
+      profileStatus: profile.status,
+      profileComplete: isProfileComplete(profile),
+    });
+
+    const currentProfile = await synthesizeProfileUpdates(profile, messages);
+    const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
     const profileSummary = [
       `Name: ${currentProfile.name?.trim() || '(not yet gathered)'}`,
@@ -393,6 +399,8 @@ Keep it concise and warm. Do NOT output a large markdown summary, just a convers
   const casualChatNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('casualChatNode started');
 
+    const updatedProfile = await synthesizeProfileUpdates(state.profile, state.messages);
+
     const userContextStr = state.user_context ? `\n\nUser Context / Feedback:\n${state.user_context}\n` : '';
 
     const prompt = `You are an expert Account Partner at a recruiting firm. 
@@ -411,6 +419,7 @@ Keep it conversational, warm, and professional.`;
       logger.info('casualChatNode completed');
 
       return {
+        profile: updatedProfile,
         messages: [response],
       };
     } catch (error: any) {

@@ -478,7 +478,7 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
 
     const mappedUserProfile = {
       name: profile.name || '',
-      experience: Array.isArray(profile.experience) ? profile.experience : [],
+      experience: Array.isArray(profile.experience) ? JSON.stringify(profile.experience) : (profile.experience || ''),
       skills: profile.skills || [],
       intangibles: profile.intangibles || '',
       motivations: profile.motivations || '',
