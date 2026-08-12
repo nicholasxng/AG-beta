@@ -78,6 +78,30 @@ export const OnboardingStateAnnotation = Annotation.Root({
     reducer: (x, y) => (y === null ? null : (y ?? x)),
     default: () => null,
   }),
+  vectors: Annotation<Record<string, { status: 'unasked'|'asked'|'probed'|'complete', criteria: string, value: any, evidence: string | null }>>({
+    reducer: (x, y) => ({ ...x, ...(y ?? {}) }),
+    default: () => ({
+      compensation: { status: 'unasked', criteria: 'Contains a monetary base figure or range', value: null, evidence: null },
+      environment: { status: 'unasked', criteria: 'Identifies preference for startup (0-1), growth, or enterprise scale', value: null, evidence: null },
+      dealbreakers: { status: 'unasked', criteria: 'Identifies at least one strict dealbreaker or red flag in a role', value: null, evidence: null },
+      sectors: { status: 'unasked', criteria: 'Identifies a list of preferred or excluded industries', value: null, evidence: null },
+      nextRole: { status: 'unasked', criteria: 'The title and scope of the next desired role', value: null, evidence: null },
+      motivations: { status: 'unasked', criteria: 'Core driving factors for a career move', value: null, evidence: null },
+      intangibles: { status: 'unasked', criteria: 'Cultural or behavioral traits important to the user', value: null, evidence: null }
+    }),
+  }),
+  active_vector: Annotation<string | null>({
+    reducer: (x, y) => y !== undefined ? y : x,
+    default: () => 'compensation',
+  }),
+  interview_turn_count: Annotation<number>({
+    reducer: (x, y) => y,
+    default: () => 0
+  }),
+  _gate_evaluation: Annotation<any>({
+    reducer: (x, y) => y,
+    default: () => null
+  })
 });
 
 // AGY-30: Zod schema for validating Gemini structured output shape
@@ -91,23 +115,7 @@ const profileSchema = z.object({
 });
 
 export function isProfileComplete(profile: UserProfile): boolean {
-  return !!(
-    profile.name?.trim() &&
-    profile.experience?.trim() &&
-    (profile.skills?.length ?? 0) > 0 &&
-    profile.intangibles?.trim() &&
-    profile.motivations?.trim() &&
-    profile.nextRole?.trim()
-  );
-}
-
-export function detectRepetition(messages: BaseMessage[], newContent: string): boolean {
-  const aiMessages = messages.filter(
-    (m: any) => m._getType?.() === 'ai' || m.role === 'assistant',
-  );
-  if (aiMessages.length === 0) return false;
-  const lastContent = (aiMessages[aiMessages.length - 1] as any)?.content?.toString().trim() ?? '';
-  return lastContent !== '' && lastContent === newContent.trim();
+  return profile.status === 'COMPLETE';
 }
 
 // Use a module-level checkpointer so thread state persists across API requests
@@ -241,136 +249,210 @@ Only output fields where you found NEW, explicit information in the user's lates
     return currentProfile;
   };
 
-  const meetAndGreetNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
-    const { profile, messages } = state;
-    const uid = config?.configurable?.thread_id;
+  const MAX_TURNS = 15;
 
-    logger.info('meetAndGreetNode started', {
-      messageCount: messages.length,
-      profileStatus: profile.status,
-      profileComplete: isProfileComplete(profile),
-    });
+  const generateQuestionNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    logger.info('generateQuestionNode started', { active_vector: state.active_vector });
+    if (!state.active_vector) return { messages: [] };
 
-    const currentProfile = await synthesizeProfileUpdates(profile, messages);
-    const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
-
-    const profileSummary = [
-      `Name: ${currentProfile.name?.trim() || '(not yet gathered)'}`,
-      `Experience: ${currentProfile.experience?.trim() || '(not yet gathered)'}`,
-      `Skills: ${currentProfile.skills?.join(', ') || '(not yet gathered)'}`,
-      `Intangibles: ${currentProfile.intangibles?.trim() || '(not yet gathered)'}`,
-      `Motivations: ${currentProfile.motivations?.trim() || '(not yet gathered)'}`,
-      `Next Role: ${currentProfile.nextRole?.trim() || '(not yet gathered)'}`,
-    ].join('\n');
-
-    let memoryContext = '';
-    if (uid && userMessages.length > 0) {
-      try {
-        const lastUserMessage = userMessages[userMessages.length - 1].content?.toString() || 'career profile';
-        const mem0Context = await MemoryService.search(uid, lastUserMessage);
-        if (mem0Context) {
-          memoryContext = `\n\nImportant Context from Long-Term Memory (Past Sessions):\n${mem0Context}\n`;
-        }
-      } catch (e: any) {
-        logger.warn('Failed to fetch memory context for prompt hydration', { error: e.message });
-      }
-    }
-
-    const systemPrompt = `You are an expert Account Partner at a recruiting firm. Your role is to conduct a warm, engaging meet-and-greet with the user to verify their resume and deepen your understanding of them beyond the resume.
-
-
-Current profile snapshot:
-${profileSummary}${memoryContext}
-
-Guidelines:
-- If this is your first message (no prior conversation):
-  - If their profile is entirely empty, acknowledge that they haven't uploaded a resume yet and ask how you can help.
-  - If they have profile data, greet them warmly and ask them to verify the key information extracted.
-- If the user confirms information or provides corrections, acknowledge naturally.
-- YOUR GOAL is to fill in the "(not yet gathered)" fields above.
-- Ask ONE focused question at a time to explore their intangibles (working style), motivations, and what they want in their nextRole.
-- Do NOT repeat questions you have already asked.
-- Be conversational, warm, and professional.
-
+    const activeVectorData = state.vectors[state.active_vector];
+    const systemPrompt = `You are an expert Account Partner at a recruiting firm.
+Your GOAL is to extract information that satisfies this criteria: "${activeVectorData.criteria}".
+Ask a clear, professional, and targeted behavioral question to elicit this information.
+Do NOT repeat questions you have already asked. Do NOT use yes/no questions.
 Output ONLY your message to the user. No preamble.`;
 
+    const inputMessages = [{ role: 'system', content: systemPrompt }, ...state.messages];
+
+    let responseMessage: any = null;
+    if (state.resumeText.includes('mock resume text for E2E testing') && !state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))) {
+      responseMessage = new AIMessage(`Mock question for ${state.active_vector}`);
+    } else {
+      const response = await llm.invoke(inputMessages);
+      responseMessage = response;
+    }
+    
+    return {
+      vectors: { [state.active_vector]: { ...activeVectorData, status: 'asked' } },
+      messages: [responseMessage],
+    };
+  };
+
+  const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    logger.info('semanticGateNode started', { active_vector: state.active_vector });
+    
+    if (state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') || state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))) {
+      const allComplete = Object.keys(state.vectors).reduce((acc, key) => {
+        acc[key] = { ...state.vectors[key], status: 'complete', value: 'mocked', evidence: 'mocked' };
+        return acc;
+      }, {} as any);
+      return { vectors: allComplete, interviewComplete: true, _gate_evaluation: { is_complete: true, mocked: true } };
+    }
+
+    if (!state.active_vector) return { _gate_evaluation: { is_complete: true } };
+
+    // Gate Precondition
+    const lastMessage = state.messages[state.messages.length - 1];
+    const isHuman = lastMessage && (lastMessage._getType?.() === 'human' || (lastMessage as any).role === 'user');
+    const isUploadNote = isHuman && lastMessage.content?.toString().includes("uploaded my resume");
+    
+    // Branch 1: no question for the active vector (or upload note is the last thing)
+    if (!lastMessage || isUploadNote) {
+       return { _gate_evaluation: { skipped: 'no_question' } };
+    }
+
+    // Branch 2: question pending with no new user answer
+    if (!isHuman) {
+       return { _gate_evaluation: { skipped: 'pending_question' } };
+    }
+
+    // --- Proceed with Gate Evaluation (User answered) ---
+    const activeVectorData = state.vectors[state.active_vector];
+    const gateSchema = z.object({
+      reasoning: z.string().describe('Reasoning for the completeness evaluation.'),
+      is_complete: z.boolean().describe('True if the user provided the required information.'),
+      extracted_value: z.any().nullable().describe('The extracted value if complete, otherwise null.'),
+      evidence_quote: z.string().nullable().describe('The exact quote from the user proving the value.'),
+      missing_info_notes: z.string().nullable().describe('If incomplete, what specific info is missing.')
+    });
+
+    const structuredPrimaryLlm = primaryLlm.withStructuredOutput(gateSchema);
+    const structuredFallbackLlm = fallbackLlm.withStructuredOutput(gateSchema);
+    const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
+
+    const prompt = `You are a strict data completeness evaluator.
+Evaluate the conversation history against the criteria for the current active vector.
+Vector: ${state.active_vector}
+Criteria: ${activeVectorData.criteria}
+
+Constraints:
+1. Generate your reasoning first, explicitly quoting the user's text that satisfies the criteria.
+2. If the user's answer is irrelevant, evasive, or lacks the specific information requested, you MUST output is_complete: false.`;
+
+    const recentMessages = state.messages.slice(-6);
+
     try {
-      const inputMessages =
-        messages.length > 0
-          ? [{ role: 'system', content: systemPrompt }, ...messages]
-          : [
-              { role: 'system', content: systemPrompt },
-              {
-                role: 'user',
-                content: "Hi, I've just uploaded my resume. Please introduce yourself and let's get started!",
-              },
-            ];
-
-      let newContent = '';
-      let responseMessage: any = null;
+      let evaluation: any;
       if (state.resumeText.includes('mock resume text for E2E testing')) {
-        newContent = 'Hi! This is a mock AI response for E2E testing. Everything looks great.';
-        responseMessage = new AIMessage(newContent);
+         if (lastMessage.content?.toString().includes('sandwich')) {
+           evaluation = { reasoning: 'mocked incomplete', is_complete: false, extracted_value: null, evidence_quote: null, missing_info_notes: 'No monetary figure' };
+         } else {
+           evaluation = { reasoning: 'mocked complete', is_complete: true, extracted_value: 'mock value', evidence_quote: 'mock quote', missing_info_notes: null };
+         }
       } else {
-        const response = await llm.invoke(inputMessages);
-        newContent = response.content?.toString() ?? '';
-        responseMessage = response;
+        evaluation = await structuredLlm.invoke([{ role: 'system', content: prompt }, ...recentMessages]);
       }
-
-      const isMockFlow = state.resumeText.includes('mock resume text for E2E testing');
-      if (!isMockFlow && detectRepetition(messages, newContent)) {
-        logger.warn('meetAndGreetNode: repetition detected — returning fallback message', {
-          preview: newContent.substring(0, 100),
-        });
-        return {
-          profile: currentProfile,
-          messages: [
-            {
-              role: 'assistant',
-              content: "I'm sorry, I'm having trouble understanding. Could you rephrase your last point?",
-            },
-          ],
-          interviewComplete: false,
-        };
-      }
-
-      const complete = isProfileComplete(currentProfile) && userMessages.length > 0;
-
-      logger.info('meetAndGreetNode completed', {
-        responseLength: newContent.length,
-        userTurns: userMessages.length,
-        interviewComplete: complete,
-      });
-
+      
+      logger.info('semanticGateNode evaluated', { evaluation });
       return {
-        profile: currentProfile,
-        messages:
-          messages.length === 0
-            ? [
-                new HumanMessage("Hi, I've just uploaded my resume. Please introduce yourself and let's get started!"),
-                responseMessage,
-              ]
-            : [responseMessage],
-        interviewComplete: complete,
+        interview_turn_count: state.interview_turn_count + 1,
+        _gate_evaluation: evaluation
       };
-    } catch (error: any) {
-      logger.error('meetAndGreetNode failed', {
-        error: error.message,
-        stack: error.stack,
-      });
-      throw error;
+    } catch (e: any) {
+       logger.error('semanticGateNode failed', { error: e.message });
+       return { _gate_evaluation: { is_complete: false, missing_info_notes: 'Evaluation failed. Please re-ask.' } };
     }
   };
 
-  const routeAfterMeetAndGreet = (state: typeof OnboardingStateAnnotation.State): string => {
-    return state.interviewComplete ? 'finalizeProfile' : 'meetAndGreet';
+  const clarifyNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    logger.info('clarifyNode started');
+    const evaluation = state._gate_evaluation;
+    const activeVectorData = state.vectors[state.active_vector!];
+    
+    const systemPrompt = `You are an expert Account Partner.
+The user's previous answer was incomplete.
+Missing information: ${evaluation?.missing_info_notes || 'Specific details required.'}
+Active vector criteria: ${activeVectorData?.criteria}
+
+Constraints:
+- If the user asks a question back or lacks information (e.g. "what is the market?"), answer briefly with concrete anchors (e.g., salary ranges, options) and re-ask.
+- Do NOT repeat your previous wording verbatim.
+- Avoid yes/no questions.
+- Output ONLY the question/response to the user.`;
+
+    const inputMessages = [{ role: 'system', content: systemPrompt }, ...state.messages];
+    
+    let responseMessage: any = null;
+    if (state.resumeText.includes('mock resume text for E2E testing') && !state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))) {
+      responseMessage = new AIMessage(`Mock clarification for ${state.active_vector}`);
+    } else {
+      const response = await llm.invoke(inputMessages);
+      responseMessage = response;
+    }
+    
+    return {
+      messages: [responseMessage]
+    };
+  };
+
+  const recordAndAdvanceNode = async (state: typeof OnboardingStateAnnotation.State) => {
+    logger.info('recordAndAdvanceNode started');
+    const evaluation = state._gate_evaluation;
+    
+    const updatedVectors = { ...state.vectors };
+    if (state.active_vector && evaluation && evaluation.is_complete) {
+      updatedVectors[state.active_vector] = {
+        ...updatedVectors[state.active_vector],
+        status: 'complete',
+        value: evaluation.extracted_value,
+        evidence: evaluation.evidence_quote
+      };
+    }
+
+    const unaskedVectors = Object.keys(updatedVectors).filter(k => updatedVectors[k].status === 'unasked');
+    const nextVector = unaskedVectors.length > 0 ? unaskedVectors[0] : null;
+    const isComplete = nextVector === null;
+
+    return {
+      vectors: updatedVectors,
+      active_vector: nextVector,
+      interviewComplete: isComplete
+    };
+  };
+
+  const routeEvaluation = (state: typeof OnboardingStateAnnotation.State): string => {
+    if (state.interview_turn_count > MAX_TURNS) return 'finalizeProfile';
+    const evaluation = state._gate_evaluation;
+    
+    if (evaluation?.skipped === 'no_question') {
+      return 'generateQuestion';
+    }
+
+    if (evaluation?.skipped === 'pending_question' || evaluation?.skipped === true) {
+      return '__end__';
+    }
+
+    if (evaluation?.mocked) return 'finalizeProfile';
+    if (evaluation?.is_complete) return 'recordAndAdvance';
+    return 'clarify';
+  };
+
+  const routeAfterRecord = (state: typeof OnboardingStateAnnotation.State): string => {
+    return state.interviewComplete ? 'finalizeProfile' : 'generateQuestion';
   };
 
   const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('finalizeProfileNode started');
 
-    const prompt = `You are an expert Account Partner. The user has just confirmed their profile is complete.
-Briefly congratulate them on finishing their profile, and summarize the key selling points (skills, intangibles, motivations) you've learned about them.
+    const isMock = state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') || state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'));
+    
+    let finalProfile = { ...state.profile, status: 'COMPLETE' as const };
+    
+    if (state.vectors) {
+      if (state.vectors.intangibles?.value) finalProfile.intangibles = state.vectors.intangibles.value;
+      if (state.vectors.motivations?.value) finalProfile.motivations = state.vectors.motivations.value;
+      if (state.vectors.nextRole?.value) finalProfile.nextRole = state.vectors.nextRole.value;
+    }
+
+    if (isMock) {
+       return {
+         profile: finalProfile,
+         messages: [new AIMessage('Mock finalized profile. Thank you.')]
+       };
+    }
+
+    const prompt = `You are an expert Account Partner. The user has just finished their profile interview.
+Briefly congratulate them on finishing their profile, and summarize the key selling points you've learned about them based on the conversation.
 Let them know you are saving their profile and they can click "Finish Setup" to view matched jobs.
 Keep it concise and warm. Do NOT output a large markdown summary, just a conversational read-back. Do NOT repeat your previous messages verbatim.`;
 
@@ -384,7 +466,7 @@ Keep it concise and warm. Do NOT output a large markdown summary, just a convers
       logger.info('finalizeProfileNode completed successfully');
 
       return {
-        profile: { ...state.profile, status: 'COMPLETE' as const },
+        profile: finalProfile,
         messages: [response],
       };
     } catch (error: any) {
@@ -455,7 +537,10 @@ Keep it conversational, warm, and professional.`;
 
   const workflow = new StateGraph(OnboardingStateAnnotation)
     .addNode('ingestResume', ingestResumeNode)
-    .addNode('meetAndGreet', meetAndGreetNode)
+    .addNode('generateQuestion', generateQuestionNode)
+    .addNode('semanticGate', semanticGateNode)
+    .addNode('clarify', clarifyNode)
+    .addNode('recordAndAdvance', recordAndAdvanceNode)
     .addNode('finalizeProfile', finalizeProfileNode)
     .addNode('casualChat', casualChatNode)
     .addNode('HumanReview', HumanReviewNode)
@@ -463,10 +548,19 @@ Keep it conversational, warm, and professional.`;
       ingestResume: 'ingestResume',
       casualChat: 'casualChat',
     })
-    .addEdge('ingestResume', 'meetAndGreet')
-    .addConditionalEdges('meetAndGreet', routeAfterMeetAndGreet, {
-      meetAndGreet: 'meetAndGreet',
+    .addEdge('ingestResume', 'semanticGate')
+    .addEdge('generateQuestion', 'semanticGate')
+    .addConditionalEdges('semanticGate', routeEvaluation, {
+      generateQuestion: 'generateQuestion',
+      recordAndAdvance: 'recordAndAdvance',
+      clarify: 'clarify',
       finalizeProfile: 'finalizeProfile',
+      __end__: '__end__'
+    })
+    .addEdge('clarify', 'semanticGate')
+    .addConditionalEdges('recordAndAdvance', routeAfterRecord, {
+      generateQuestion: 'generateQuestion',
+      finalizeProfile: 'finalizeProfile'
     })
     .addEdge('finalizeProfile', 'casualChat')
     .addConditionalEdges('casualChat', routeAfterCasualChat, {
@@ -477,7 +571,7 @@ Keep it conversational, warm, and professional.`;
 
   return workflow.compile({
     checkpointer,
-    interruptBefore: ['meetAndGreet', 'casualChat', 'HumanReview'],
+    interruptBefore: ['semanticGate', 'casualChat', 'HumanReview'],
   });
 }
 

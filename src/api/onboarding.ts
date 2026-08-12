@@ -358,11 +358,16 @@ router.get('/stream/:threadId', async (req, res) => {
     // passing `null` resumes execution. streamEvents intercepts the LLM tokens.
     const stream = await workflow.streamEvents(null, { ...config, version: 'v2' });
 
+    const allowedStreamNodes = ['generateQuestion', 'clarify', 'casualChat', 'finalizeProfile'];
+
     for await (const event of stream) {
       if (event.event === 'on_chat_model_stream') {
-        const chunkText = event.data.chunk?.content;
-        if (typeof chunkText === 'string' && chunkText.length > 0) {
-          onChunk(chunkText);
+        const nodeName = event.metadata?.langgraph_node;
+        if (nodeName && allowedStreamNodes.includes(nodeName)) {
+          const chunkText = event.data.chunk?.content;
+          if (typeof chunkText === 'string' && chunkText.length > 0) {
+            onChunk(chunkText);
+          }
         }
       }
     }

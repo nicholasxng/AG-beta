@@ -235,7 +235,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       const mockStream = {
         async *[Symbol.asyncIterator]() {
-          yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } } };
+          yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } }, metadata: { langgraph_node: 'generateQuestion' } };
           yield { event: 'other_event', data: {} };
         },
       };
