@@ -21,3 +21,16 @@ Only the human engineer (Nicholas / Antigravity) may edit protected sections.
 
 The `<!-- SPECKIT START -->` / `<!-- SPECKIT END -->` block in root `AGENTS.md` must be kept current.
 When a feature spec is active, populate it with a pointer to the current `plan.md`. Clear it when the phase is complete.
+
+## SpecKit Reference & Execution Protocol
+
+Official Reference: [Agentic SDD](https://github.github.com/spec-kit/reference/agentic-sdd.html) \| [Agentic Bug Fix](https://github.github.com/spec-kit/reference/agentic-bugfix.html) \| [Spec Persistence](https://github.github.com/spec-kit/concepts/spec-persistence.html)
+
+### SDD Execution Pipeline
+`/speckit-constitution` → `/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-checklist` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`
+
+- **`specify` vs `plan` boundary**: `spec.md` defines **WHAT and WHY** (user behavior/goals). `plan.md` defines **HOW** (tech stack, architecture, data contracts).
+- **Bug Triage Pipeline**: `/speckit-bug-assess` (triage root cause) → `/speckit-bug-fix` (surgical fix) → `/speckit-bug-test` (regression proof).
+
+### Spec Persistence Policy
+This project uses the **Flow-Forward** model. Historical feature spec directories under `specs/` (e.g., `specs/AGY-1`, `specs/AGY-113`) are **immutable historical audit trails**. Never edit or overwrite past feature spec directories when implementing new work; create a new sequential feature directory instead.
