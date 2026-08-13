@@ -49,3 +49,6 @@
 
 **Learning:** Extracted the `SignalPill` component from `SearchBriefMatrix.tsx` into a separate file to enforce single responsibility and make the matrix component cleaner. Ensure you don't miss the requirement to add a comment at the top of the extracted module explaining the purpose.
 **Action:** When extracting a component into its own file, always document the reason for the extraction and the purpose of the component as per the instructions in `AGENTS.md`.
+>> 2026-08-07 - Extract fetchModelsApi side effect from useWorkflow
+**Learning:** `useWorkflow.tsx` contained an inline `useEffect` that handled the fetching, sorting, and formatting of AI models via an API call. This coupled network I/O with the UI context provider state management.
+**Action:** Extract network calls and complex state management logic into dedicated custom hooks (e.g. `src/hooks/useModels.ts`) to decouple logic from components/providers.
