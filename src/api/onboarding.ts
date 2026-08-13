@@ -7,7 +7,7 @@ import { HumanMessage } from '@langchain/core/messages';
 import logger from '../lib/logger.ts';
 import { withSSE } from '../lib/sse.ts';
 import { callLLM } from '../lib/llm.ts';
-import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin } from './lib/firestore-admin.ts';
+import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
 import { sessionEventEmitter } from './events.ts';
 import crypto from 'crypto';
 
@@ -192,6 +192,7 @@ router.post('/upload', express.json(), async (req, res) => {
           userId: threadId,
           messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
           text,
+          replyText: lastAiMsg?.content?.toString()
         });
       }
     }
@@ -234,6 +235,7 @@ router.post('/init', express.json(), async (req, res) => {
     // Invoke with empty resume text to start the graph
     const result = await workflow.invoke({ mode: 'onboarding', resumeText: '', messages }, config);
 
+    const lastAiMsg = result.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
     const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg?.content) {
       const text = lastUserMsg.content.toString();
@@ -242,11 +244,16 @@ router.post('/init', express.json(), async (req, res) => {
           userId: threadId,
           messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
           text,
+          replyText: lastAiMsg?.content?.toString()
         });
       }
     }
 
-    res.json({ thread_id: threadId, profile: result.profile });
+    res.json({ 
+      thread_id: threadId, 
+      profile: result.profile,
+      pendingOverrides: result.pendingOverrides || [],
+    });
   } catch (error: any) {
     logger.error('[Init] Failed to initialize thread', { error: error.message });
     if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
@@ -362,6 +369,10 @@ router.get('/stream/:threadId', async (req, res) => {
 
     for await (const event of stream) {
       if (event.event === 'on_chat_model_stream') {
+        const tags = event.tags || [];
+        if (tags.includes('synthesis_structured_output')) {
+          continue; // Prevent structured JSON output from leaking into user UI
+        }
         const nodeName = event.metadata?.langgraph_node;
         if (nodeName && allowedStreamNodes.includes(nodeName)) {
           const chunkText = event.data.chunk?.content;
@@ -396,6 +407,7 @@ router.get('/stream/:threadId', async (req, res) => {
           userId: threadId,
           messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
           text,
+          replyText: lastAiMessage?.content?.toString()
         });
       }
     }
@@ -404,6 +416,7 @@ router.get('/stream/:threadId', async (req, res) => {
       status: finalState.values?.profile?.status || 'VERIFYING',
       profile: finalState.values?.profile || null,
       lastAiMessage: lastAiMessage ? lastAiMessage.content?.toString() : null,
+      pendingOverrides: finalState.values?.pendingOverrides || [],
     };
   });
 });
@@ -429,17 +442,18 @@ router.post('/message/:threadId', async (req, res) => {
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
 
+    const messageId = crypto.createHash('md5').update(message).digest('hex');
+
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
     await workflow.updateState(config, {
       mode: 'onboarding',
-      messages: [new HumanMessage(message)],
+      messages: [new HumanMessage({ content: message, id: messageId })],
     });
 
     await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
 
     // AGY-130: Emit session_ended event for real-time Mem0 extraction
-    const messageId = crypto.createHash('md5').update(message).digest('hex');
     if (!message.startsWith('(System Note:')) {
       sessionEventEmitter.emit('session_ended', {
         userId: threadId,
@@ -481,10 +495,46 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
 
+    const currentState = await workflow.getState(config);
+    const existingProfile = currentState.values.profile || {};
+    
+    // Derive tombstones for user-provenance cells removed by the UI
+    let searchBriefRemoved = [...(existingProfile.searchBriefRemoved || [])];
+    
+    if (existingProfile.searchBrief && profile.searchBrief) {
+      const categories: (keyof typeof existingProfile.searchBrief)[] = ['location', 'compensation', 'culture', 'role'];
+      const levels = ['excellent', 'good', 'borderline', 'not_a_fit'] as const;
+      
+      for (const cat of categories) {
+        for (const level of levels) {
+          const oldSignals = existingProfile.searchBrief[cat]?.[level] || [];
+          const newSignals = profile.searchBrief[cat]?.[level] || [];
+          
+          for (const oldSig of oldSignals) {
+            if (oldSig.provenance === 'user' || oldSig.provenance === 'ai') { // UI remove generates tombstone regardless? Wait, the plan says "only for user-provenance cells", let's re-read the plan.
+              // Wait, plan says "only for `user`-provenance cells".
+              if (oldSig.provenance === 'user') {
+                const stillExists = newSignals.some((s: any) => s.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
+                if (!stillExists) {
+                  // Only add if not already in tombstones
+                  const alreadyTombstoned = searchBriefRemoved.some(t => t.category === cat && t.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
+                  if (!alreadyTombstoned) {
+                    searchBriefRemoved.push({ category: cat, text: oldSig.text });
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
     const mappedUserProfile = {
       name: profile.name || '',
       experience: Array.isArray(profile.experience) ? JSON.stringify(profile.experience) : (profile.experience || ''),
       skills: profile.skills || [],
+      searchBrief: profile.searchBrief,
+      searchBriefRemoved: searchBriefRemoved,
       intangibles: profile.intangibles || '',
       motivations: profile.motivations || '',
       nextRole: profile.nextRole || '',
@@ -496,7 +546,7 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
     logger.info('[ProfileSync] Successfully updated LangGraph state', {
       threadId,
     });
-    res.json({ success: true, threadId });
+    res.json({ success: true, threadId, profile: mappedUserProfile });
   } catch (error: any) {
     logger.error('[ProfileSync] Failed to sync profile', {
       threadId,
@@ -550,6 +600,86 @@ router.get('/history/:threadId', async (req, res) => {
     res.json({ messages: formattedMessages });
   } catch (error: any) {
     logger.error('[History] Failed', { error: error.message });
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Forbidden' });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// AGY-Reset: Prototype reset profile endpoint
+router.post('/reset', express.json(), async (req, res) => {
+  try {
+    const { threadId } = req.body;
+    const uid = await verifyThreadOwnership(req, threadId);
+
+    logger.info('[Reset] Wiping data for user', { uid });
+
+    // 1. Recursive delete of user profile and subcollections
+    if (adminDb && process.env.E2E_MOCK_FIRESTORE !== 'true') {
+      const userProfileRef = adminDb.collection('user_profiles').doc(uid);
+      await adminDb.recursiveDelete(userProfileRef);
+      logger.info('[Reset] Deleted user_profiles recursively', { uid });
+
+      // 2. Delete checkpoint recursively
+      await adminDb.recursiveDelete(adminDb.collection('checkpoints').doc(uid)).catch(() => {});
+
+      // 3. Batch delete seen_jobs
+      const seenJobsQuery = await adminDb.collection('seen_jobs').where('userId', '==', uid).get();
+      if (!seenJobsQuery.empty) {
+        const batch = adminDb.batch();
+        seenJobsQuery.docs.forEach((doc: any) => batch.delete(doc.ref));
+        await batch.commit();
+        logger.info(`[Reset] Deleted ${seenJobsQuery.size} seen_jobs`, { uid });
+      }
+    }
+
+    // 4. Delete from Storage
+    if (adminStorage && process.env.E2E_MOCK_FIRESTORE !== 'true') {
+      try {
+        const bucket = adminStorage.bucket('ai-career-agency-dev-2026.firebasestorage.app');
+        const [files] = await bucket.getFiles({ prefix: `resumes/${uid}/` });
+        await Promise.all(files.map(file => file.delete()));
+        logger.info(`[Reset] Deleted ${files.length} files from storage`, { uid });
+      } catch (err: any) {
+         logger.warn('[Reset] Failed to delete storage files', { error: err.message });
+      }
+    }
+
+    // 5. Delete from Mem0 (fail-open)
+    const mem0Key = process.env.MEM0_ATLAS_API_KEY;
+    if (mem0Key) {
+      try {
+        // Delete all memories for the user
+        const mem0ResMemories = await fetch(`https://api.mem0.ai/v1/memories/?user_id=${uid}`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Token ${mem0Key}`
+          }
+        });
+        if (!mem0ResMemories.ok) {
+           logger.warn(`[Reset] Mem0 memories deletion returned status ${mem0ResMemories.status}`);
+        }
+        
+        // Delete the user entity itself
+        const mem0ResEntity = await fetch(`https://api.mem0.ai/v2/entities/user/${uid}/`, {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Token ${mem0Key}`
+          }
+        });
+        if (!mem0ResEntity.ok) {
+           logger.warn(`[Reset] Mem0 entity deletion returned status ${mem0ResEntity.status}`);
+        }
+        
+        logger.info('[Reset] Wiped Mem0 memory and entity', { uid });
+      } catch (e: any) {
+        logger.warn('[Reset] Failed to wipe mem0', { error: e.message });
+      }
+    }
+
+    res.json({ success: true });
+  } catch (error: any) {
+    logger.error('[Reset] Failed', { error: error.message });
     if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
     if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Forbidden' });
     res.status(500).json({ error: error.message });

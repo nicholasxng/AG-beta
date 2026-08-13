@@ -5,6 +5,7 @@ export interface ChatState {
   isStreaming: boolean;
   streamError: string | null;
   hasAutoGreeted: boolean;
+  pendingOverrides: any[];
 }
 
 const defaultState: ChatState = {
@@ -12,6 +13,7 @@ const defaultState: ChatState = {
   isStreaming: false,
   streamError: null,
   hasAutoGreeted: false,
+  pendingOverrides: [],
 };
 
 type Listener = () => void;

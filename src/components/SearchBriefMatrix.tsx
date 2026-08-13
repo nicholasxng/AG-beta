@@ -69,14 +69,16 @@ export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
   } | null>(null);
 
   const handleAddSignal = React.useCallback(
-    (signal: string) => {
+    (signalText: string) => {
       if (!modalState) return;
       const { category, fitLevel } = modalState;
 
       const currentCategory = searchBrief[category] || { excellent: [], good: [], borderline: [], not_a_fit: [] };
       const currentSignals = currentCategory[fitLevel] || [];
 
-      if (currentSignals.includes(signal)) return; // Avoid duplicates
+      if (currentSignals.some(s => s.text === signalText)) return; // Avoid duplicates
+
+      const signal = { text: signalText, provenance: 'user' as const };
 
       const updatedBrief = {
         ...searchBrief,
@@ -93,8 +95,6 @@ export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
 
   const handleRemoveSignal = React.useCallback(
     (category: 'location' | 'compensation' | 'culture' | 'role', fitLevel: FitLevel, signalIndex: number) => {
-      if (isReadOnly) return;
-
       const currentCategory = searchBrief[category];
       const currentSignals = currentCategory[fitLevel] || [];
 
@@ -116,8 +116,8 @@ export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
       <div className="flex items-center justify-between">
         <h3 className="text-[15px] font-semibold text-brand-on-surface">Search Brief Matrix</h3>
         {isReadOnly && (
-          <span className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-brand-surface-container border border-amber-100 dark:border-brand-outline-variant px-2.5 py-1 rounded-md font-medium">
-            <Lock size={12} /> Editor Locked (Chat Active)
+          <span className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-brand-surface-container border border-amber-100 dark:border-brand-outline-variant px-2.5 py-1 rounded-md font-medium" aria-label="AI signals locked while chat is active">
+            <Lock size={12} /> AI Signals Locked
           </span>
         )}
       </div>
@@ -158,14 +158,12 @@ export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
                           />
                         ))}
 
-                        {!isReadOnly && (
-                          <button
-                            onClick={() => setModalState({ isOpen: true, category: cat.id, fitLevel: level.id })}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-dashed border-gray-300 dark:border-brand-outline hover:border-gray-400 dark:hover:border-brand-outline-variant text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface transition-all bg-gray-50/50 dark:bg-brand-surface-low/50 hover:bg-gray-50 dark:hover:bg-brand-surface-low cursor-pointer"
-                          >
-                            <Plus size={11} /> Add signal
-                          </button>
-                        )}
+                        <button
+                          onClick={() => setModalState({ isOpen: true, category: cat.id, fitLevel: level.id })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-dashed border-gray-300 dark:border-brand-outline hover:border-gray-400 dark:hover:border-brand-outline-variant text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface transition-all bg-gray-50/50 dark:bg-brand-surface-low/50 hover:bg-gray-50 dark:hover:bg-brand-surface-low cursor-pointer"
+                        >
+                          <Plus size={11} /> Add signal
+                        </button>
 
                         {isReadOnly && signals.length === 0 && (
                           <span className="text-[12px] text-gray-400 dark:text-brand-outline italic">No signals defined</span>

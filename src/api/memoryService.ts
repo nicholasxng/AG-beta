@@ -59,33 +59,50 @@ export class MemoryService {
   }
 
   /**
-   * Add a memory to the user's thread with exponential backoff on HTTP 429
+   * Add a batch of messages to the user's thread with exponential backoff on HTTP 429
    */
-  static async add(threadId: string, content: string, sender: 'user' | 'coach', maxRetries = 3): Promise<void> {
+  static async add(
+    threadId: string, 
+    messages: { role: 'user' | 'assistant' | 'coach'; content: string }[], 
+    options?: { metadata?: Record<string, string>; customInstructions?: string },
+    maxRetries = 3
+  ): Promise<void> {
     const token = process.env.MEM0_ATLAS_API_KEY;
     if (!token) {
       logger.warn('[MemoryService] Missing MEM0_ATLAS_API_KEY, skipping add');
       return;
     }
 
+    // Map 'coach' to 'assistant'
+    const mappedMessages = messages.map(m => ({
+      role: m.role === 'coach' ? 'assistant' : m.role,
+      content: m.content
+    }));
+
     let attempt = 0;
 
     while (attempt < maxRetries) {
       try {
+        const body: any = {
+          messages: mappedMessages,
+          user_id: threadId,
+          infer: true,
+        };
+        
+        if (options?.metadata) body.metadata = options.metadata;
+        if (options?.customInstructions) body.custom_instructions = options.customInstructions;
+
         const response = await fetch(MEM0_API_URL + '/', {
           method: 'POST',
           headers: {
             Authorization: `Token ${token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            messages: [{ role: sender, content }],
-            user_id: threadId,
-          }),
+          body: JSON.stringify(body),
         });
 
         if (response.ok) {
-          logger.debug('[MemoryService] Successfully added memory', { threadId });
+          logger.debug('[MemoryService] Successfully added memory batch', { threadId });
           return;
         }
 
@@ -100,7 +117,8 @@ export class MemoryService {
           continue;
         }
 
-        logger.error(`[MemoryService] Memory add failed with status ${response.status}`, { threadId });
+        const responseText = await response.text().catch(() => 'No body');
+        logger.error(`[MemoryService] Memory add failed with status ${response.status}`, { threadId, responseBody: responseText });
         return; // Fail open on 500 etc.
       } catch (error: any) {
         if (error instanceof RetryExhaustedError) {

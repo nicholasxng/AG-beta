@@ -7,28 +7,28 @@ import { SearchBrief } from '../types';
 
 const mockSearchBrief: SearchBrief = {
   location: {
-    excellent: ['Remote'],
-    good: ['Hybrid (SF)'],
-    borderline: ['South Bay'],
-    not_a_fit: ['East Coast'],
+    excellent: [{text: 'Remote', provenance: 'user'}],
+    good: [{text: 'Hybrid (SF)', provenance: 'user'}],
+    borderline: [{text: 'South Bay', provenance: 'user'}],
+    not_a_fit: [{text: 'East Coast', provenance: 'user'}],
   },
   compensation: {
-    excellent: ['$200k+'],
-    good: ['$170k+'],
-    borderline: ['$150k+'],
-    not_a_fit: ['Under $130k'],
+    excellent: [{text: '$200k+', provenance: 'user'}],
+    good: [{text: '$170k+', provenance: 'user'}],
+    borderline: [{text: '$150k+', provenance: 'user'}],
+    not_a_fit: [{text: 'Under $130k', provenance: 'user'}],
   },
   culture: {
-    excellent: ['High Autonomy'],
-    good: ['Collaborative'],
-    borderline: ['Fast paced'],
-    not_a_fit: ['Micromanagement'],
+    excellent: [{text: 'High Autonomy', provenance: 'user'}],
+    good: [{text: 'Collaborative', provenance: 'user'}],
+    borderline: [{text: 'Fast paced', provenance: 'user'}],
+    not_a_fit: [{text: 'Micromanagement', provenance: 'user'}],
   },
   role: {
-    excellent: ['Staff Frontend'],
-    good: ['Senior Frontend'],
-    borderline: ['Fullstack'],
-    not_a_fit: ['Pure backend'],
+    excellent: [{text: 'Staff Frontend', provenance: 'user'}],
+    good: [{text: 'Senior Frontend', provenance: 'user'}],
+    borderline: [{text: 'Fullstack', provenance: 'user'}],
+    not_a_fit: [{text: 'Pure backend', provenance: 'user'}],
   },
 };
 

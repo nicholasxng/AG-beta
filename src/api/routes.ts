@@ -302,6 +302,7 @@ router.post('/chat', async (req, res) => {
     }
 
     // Emit session_ended for extraction
+    const lastAiMsg = state.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
     const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg && lastUserMsg.content) {
       const textStr = lastUserMsg.content.toString();
@@ -310,6 +311,7 @@ router.post('/chat', async (req, res) => {
           userId: thread_id,
           messageId: lastUserMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
           text: textStr,
+          replyText: lastAiMsg?.content?.toString()
         });
       }
     }
@@ -357,6 +359,7 @@ router.post('/chat/resume', async (req, res) => {
     }
 
     // Emit session_ended for extraction
+    const lastAiMsg = state.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
     const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
     if (lastUserMsg && lastUserMsg.content) {
       const textStr = lastUserMsg.content.toString();
@@ -365,6 +368,7 @@ router.post('/chat/resume', async (req, res) => {
           userId: thread_id,
           messageId: lastUserMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
           text: textStr,
+          replyText: lastAiMsg?.content?.toString()
         });
       }
     }

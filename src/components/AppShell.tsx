@@ -54,7 +54,7 @@ import { PartnerView } from './views/PartnerView';
 import { Profile } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { syncLangGraphProfileApi } from '../lib/apiClient';
-import { saveUserProfile, deleteUserProfile } from '../lib/firestore';
+import { saveUserProfile } from '../lib/firestore';
 import { chatStore } from '../lib/ChatStore';
 import { useProfileSync } from '../hooks/useProfileSync';
 
@@ -108,24 +108,29 @@ export default function AppShell() {
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
     if (userProfile && setProfile) {
-      setProfile((prev: any) => ({
-        ...prev,
-        name: userProfile.name || prev.name,
-        extractedSummary: userProfile.experience || userProfile.intangibles || prev.extractedSummary,
-        skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
-        experience: [
-          {
-            id: '1',
-            role: userProfile.nextRole || 'Extracted Experience',
-            company: 'Analyzed from Resume',
-            period: 'Past - Present',
-            aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
-            active: true,
-            completed: true,
-          },
-        ],
-        readinessScore: 85,
-      }));
+      setProfile((prev: any) => {
+        const newProfile = {
+          ...prev,
+          name: userProfile.name || prev.name,
+          extractedSummary: userProfile.experience || userProfile.intangibles || prev.extractedSummary,
+          skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
+          experience: [
+            {
+              id: '1',
+              role: userProfile.nextRole || 'Extracted Experience',
+              company: 'Analyzed from Resume',
+              period: 'Past - Present',
+              aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
+              active: true,
+              completed: true,
+            },
+          ],
+          readinessScore: 85,
+        };
+        // Persist to Firestore so hot reloads don't drop the user back to the start screen
+        handleSaveProfile(newProfile).catch(err => console.error("Failed to persist onboarding profile", err));
+        return newProfile;
+      });
 
       // Clear the chat store so ChatInterface's useEffect triggers the true AI greeting
       chatStore.setState({ messages: [] });
@@ -135,15 +140,47 @@ export default function AppShell() {
 
   const handleResetProfile = async () => {
     if (user && user.uid !== MOCK_USER_ID) {
+      const confirmed = window.confirm("Are you sure you want to reset your profile? All data will be lost.");
+      if (!confirmed) return;
+
       try {
-        await Promise.race([
-          deleteUserProfile(user.uid),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore delete timed out')), 5000)),
-        ]);
+        const token = await user.getIdToken();
+        const res = await fetch('/api/onboarding/reset', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ threadId: user.uid }),
+        });
+
+        if (!res.ok) {
+          throw new Error('Failed to reset profile on backend');
+        }
+
+        // Clear per-UID local storage keys
+        localStorage.removeItem(`recruiter_seen_jobs_${user.uid}`);
+        localStorage.removeItem(`recruiter_sheetId_${user.uid}`);
+        localStorage.removeItem(`recruiter_docId_${user.uid}`);
+
+        // Reset in-memory states
+        chatStore.reset();
+        setProfile(INITIAL_PROFILE);
+        if (workflowState?.clearWorkflowState) {
+          workflowState.clearWorkflowState();
+        }
+
+        // Hard reload to re-fetch useOnboarding and show onboarding flow
+        window.location.reload();
+        return;
       } catch (err) {
         console.error('Failed to reset profile:', err);
+        alert('Failed to reset profile. Please try again.');
+        return;
       }
     }
+    
+    // Fallback for mock user
     if (handleLogout) {
       await handleLogout();
       setProfile(INITIAL_PROFILE);
