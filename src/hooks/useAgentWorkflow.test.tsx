@@ -25,18 +25,23 @@ import { User } from 'firebase/auth';
 const mockUser = { uid: 'test-user' } as unknown as User;
 
 function TestComponent() {
-  const { currentStep, jobs, refreshJobs, assessSpecificJob, assessedJobs } = useWorkflowState();
+  const { currentStep, jobs, refreshJobs, assessSpecificJob, assessedJobs, workflowThreadId, error, clearWorkflowState } = useWorkflowState();
 
   return (
     <div>
       <div data-testid="step">{currentStep}</div>
       <div data-testid="jobs-count">{jobs.length}</div>
       <div data-testid="assessed-count">{assessedJobs.length}</div>
+      <div data-testid="workflow-thread-id">{workflowThreadId || 'null'}</div>
+      <div data-testid="error">{error || 'null'}</div>
       <button onClick={() => refreshJobs()} data-testid="btn-refresh">
         Refresh
       </button>
       <button onClick={() => assessSpecificJob(jobs[0])} data-testid="btn-assess">
         Assess
+      </button>
+      <button onClick={() => clearWorkflowState()} data-testid="btn-clear">
+        Clear
       </button>
     </div>
   );
@@ -137,7 +142,44 @@ describe('useAgentWorkflow', () => {
     });
     expect(screen.getByTestId('assessed-count').textContent).toBe('1');
   });
+
+  // Tests: Agent Workflow state management and reset functionality
+  it('clears workflow state correctly', async () => {
+    renderWithProviders(
+      <ClearStateProviderHookModifier>
+        <TestComponent />
+      </ClearStateProviderHookModifier>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('step').textContent).toBe('assessment');
+      expect(screen.getByTestId('workflow-thread-id').textContent).toBe('test-thread-id');
+      expect(screen.getByTestId('error').textContent).toBe('test-error');
+    });
+
+    await act(async () => {
+      screen.getByTestId('btn-clear').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('step').textContent).toBe('setup');
+      expect(screen.getByTestId('workflow-thread-id').textContent).toBe('null');
+      expect(screen.getByTestId('error').textContent).toBe('null');
+    });
+  });
 });
+
+// Helper component to inject state before clearing
+function ClearStateProviderHookModifier({ children }: { children: React.ReactNode }) {
+  const { setBackground, setCurrentStep, setWorkflowThreadId, setError } = useWorkflowState();
+  React.useEffect(() => {
+    setBackground('test background');
+    setCurrentStep('assessment');
+    setWorkflowThreadId('test-thread-id');
+    setError('test-error');
+  }, [setBackground, setCurrentStep, setWorkflowThreadId, setError]);
+  return <>{children}</>;
+}
 
 // Helper component to inject background state before assessing
 function WorkflowStateProviderHookModifier({ children }: { children: React.ReactNode }) {
