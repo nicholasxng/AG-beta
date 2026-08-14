@@ -123,7 +123,13 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body).toHaveProperty('profile');
       expect(typeof response.body.profile).toBe('object');
       expect(response.body.profile).toEqual({
-        experience: 'Mocked experience extracted from test.',
+        experience: [{
+          id: '1',
+          role: 'Extracted Experience',
+          company: 'Analyzed from Resume',
+          period: 'Past - Present',
+          aiNote: 'Mocked experience extracted from test.'
+        }],
         skills: ['JavaScript', 'TypeScript'],
       });
     });
@@ -235,7 +241,13 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.profile).toEqual({
-        experience: 'New merged experience',
+        experience: [{
+          id: '1',
+          role: 'Extracted Experience',
+          company: 'Analyzed from Resume',
+          period: 'Past - Present',
+          aiNote: 'New merged experience'
+        }],
         skills: ['New merged skill'],
       });
     });
