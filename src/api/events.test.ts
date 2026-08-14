@@ -159,8 +159,6 @@ describe('events', () => {
       text: 'Missing messageId',
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
     expect(logger.error).toHaveBeenCalledWith(
       '[Events] Invalid session_ended payload',
       expect.objectContaining({
