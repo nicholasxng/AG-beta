@@ -158,12 +158,14 @@ export const SearchBriefMatrix = React.memo(function SearchBriefMatrix({
                           />
                         ))}
 
-                        <button
-                          onClick={() => setModalState({ isOpen: true, category: cat.id, fitLevel: level.id })}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-dashed border-gray-300 dark:border-brand-outline hover:border-gray-400 dark:hover:border-brand-outline-variant text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface transition-all bg-gray-50/50 dark:bg-brand-surface-low/50 hover:bg-gray-50 dark:hover:bg-brand-surface-low cursor-pointer"
-                        >
-                          <Plus size={11} /> Add signal
-                        </button>
+                        {!isReadOnly && (
+                          <button
+                            onClick={() => setModalState({ isOpen: true, category: cat.id, fitLevel: level.id })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border border-dashed border-gray-300 dark:border-brand-outline hover:border-gray-400 dark:hover:border-brand-outline-variant text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface transition-all bg-gray-50/50 dark:bg-brand-surface-low/50 hover:bg-gray-50 dark:hover:bg-brand-surface-low cursor-pointer"
+                          >
+                            <Plus size={11} /> Add signal
+                          </button>
+                        )}
 
                         {isReadOnly && signals.length === 0 && (
                           <span className="text-[12px] text-gray-400 dark:text-brand-outline italic">No signals defined</span>

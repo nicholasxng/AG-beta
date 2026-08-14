@@ -72,8 +72,8 @@ describe('SearchBriefMatrix', () => {
     // Verify callback was called with updated search brief
     expect(onUpdate).toHaveBeenCalledTimes(1);
     const updatedBrief = onUpdate.mock.calls[0][0] as SearchBrief;
-    expect(updatedBrief.location.excellent).toContain('Within 30 mins commute');
-    expect(updatedBrief.location.excellent).toContain('Remote');
+    expect(updatedBrief.location.excellent).toContainEqual(expect.objectContaining({ text: 'Within 30 mins commute' }));
+    expect(updatedBrief.location.excellent).toContainEqual(expect.objectContaining({ text: 'Remote' }));
   });
 
   it('allows removing a signal', () => {
@@ -92,21 +92,32 @@ describe('SearchBriefMatrix', () => {
     // Verify callback was called with 'Remote' removed
     expect(onUpdate).toHaveBeenCalledTimes(1);
     const updatedBrief = onUpdate.mock.calls[0][0] as SearchBrief;
-    expect(updatedBrief.location.excellent).not.toContain('Remote');
+    expect(updatedBrief.location.excellent).not.toContainEqual(expect.objectContaining({ text: 'Remote' }));
   });
 
-  it('respects isReadOnly prop', () => {
+  it('respects isReadOnly prop for AI signals', () => {
     const onUpdate = vi.fn();
-    render(<SearchBriefMatrix searchBrief={mockSearchBrief} onUpdateSearchBrief={onUpdate} isReadOnly={true} />);
+    const briefWithAI = {
+      ...mockSearchBrief,
+      location: {
+        ...mockSearchBrief.location,
+        excellent: [{text: 'Remote', provenance: 'user' as const}, {text: 'AI Added', provenance: 'ai' as const}],
+      }
+    };
+    render(<SearchBriefMatrix searchBrief={briefWithAI} onUpdateSearchBrief={onUpdate} isReadOnly={true} />);
 
     // Check locked badge
-    expect(screen.getByText('Editor Locked (Chat Active)')).toBeInTheDocument();
+    expect(screen.getByText('AI Signals Locked')).toBeInTheDocument();
 
     // Verify no "+ Add signal" buttons are rendered
     expect(screen.queryByText('Add signal')).not.toBeInTheDocument();
 
-    // Verify no delete buttons are rendered on pills
+    // Verify delete button is rendered on user pills
     const remotePill = screen.getByText('Remote');
-    expect(remotePill.querySelector('button')).not.toBeInTheDocument();
+    expect(remotePill.querySelector('button')).toBeInTheDocument();
+
+    // Verify no delete buttons are rendered on AI pills
+    const aiPill = screen.getByText('AI Added');
+    expect(aiPill.querySelector('button')).not.toBeInTheDocument();
   });
 });
