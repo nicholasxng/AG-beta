@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { Message } from '../types';
+import { PendingOverride } from './mergeSearchBrief';
+
 export interface ChatState {
   messages: Message[];
   isStreaming: boolean;
   streamError: string | null;
   hasAutoGreeted: boolean;
-  pendingOverrides: any[];
+  pendingOverrides: PendingOverride[];
 }
 
 const defaultState: ChatState = {

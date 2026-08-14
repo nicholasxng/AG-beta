@@ -11,6 +11,24 @@ import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminSto
 import { sessionEventEmitter } from './events.ts';
 import crypto from 'crypto';
 
+export function formatProfileForClient(profile: any) {
+  if (!profile) return null;
+  const clone = { ...profile };
+  if (typeof clone.experience === 'string') {
+    try {
+      const parsed = JSON.parse(clone.experience);
+      if (Array.isArray(parsed)) {
+        clone.experience = parsed;
+      } else {
+        clone.experience = [{ id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present', aiNote: clone.experience }];
+      }
+    } catch {
+      clone.experience = [{ id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present', aiNote: clone.experience }];
+    }
+  }
+  return clone;
+}
+
 export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
   if (process.env.NODE_ENV === 'test' || process.env.E2E_MOCK_FIRESTORE === 'true') {
     return expectedThreadId || 'thread-' + Date.now();
@@ -197,7 +215,7 @@ router.post('/upload', express.json(), async (req, res) => {
       }
     }
 
-    res.json({ thread_id: threadId, profile: result.profile });
+    res.json({ thread_id: threadId, profile: formatProfileForClient(result.profile) });
   } catch (error: any) {
     logger.error('[Upload] Upload endpoint failed', {
       error: error.message,
@@ -251,7 +269,7 @@ router.post('/init', express.json(), async (req, res) => {
 
     res.json({ 
       thread_id: threadId, 
-      profile: result.profile,
+      profile: formatProfileForClient(result.profile),
       pendingOverrides: result.pendingOverrides || [],
     });
   } catch (error: any) {
@@ -328,7 +346,7 @@ router.post('/replace-resume', express.json(), async (req, res) => {
     await saveChatMessageAdmin(threadId, { text: assistantMsgText, sender: 'coach' });
 
     logger.info('[ReplaceResume] Successfully merged and updated profile', { threadId });
-    res.json({ success: true, profile: mergedProfile, messages: responseMessages });
+    res.json({ success: true, profile: formatProfileForClient(mergedProfile), messages: responseMessages });
   } catch (error: any) {
     logger.error('[ReplaceResume] Failed to replace resume', {
       threadId,
@@ -414,7 +432,7 @@ router.get('/stream/:threadId', async (req, res) => {
 
     return {
       status: finalState.values?.profile?.status || 'VERIFYING',
-      profile: finalState.values?.profile || null,
+      profile: formatProfileForClient(finalState.values?.profile) || null,
       lastAiMessage: lastAiMessage ? lastAiMessage.content?.toString() : null,
       pendingOverrides: finalState.values?.pendingOverrides || [],
     };
@@ -511,16 +529,13 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
           const newSignals = profile.searchBrief[cat]?.[level] || [];
           
           for (const oldSig of oldSignals) {
-            if (oldSig.provenance === 'user' || oldSig.provenance === 'ai') { // UI remove generates tombstone regardless? Wait, the plan says "only for user-provenance cells", let's re-read the plan.
-              // Wait, plan says "only for `user`-provenance cells".
-              if (oldSig.provenance === 'user') {
-                const stillExists = newSignals.some((s: any) => s.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
-                if (!stillExists) {
-                  // Only add if not already in tombstones
-                  const alreadyTombstoned = searchBriefRemoved.some(t => t.category === cat && t.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
-                  if (!alreadyTombstoned) {
-                    searchBriefRemoved.push({ category: cat, text: oldSig.text });
-                  }
+            if (oldSig.provenance === 'user') {
+              const stillExists = newSignals.some((s: any) => s.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
+              if (!stillExists) {
+                // Only add if not already in tombstones
+                const alreadyTombstoned = searchBriefRemoved.some(t => t.category === cat && t.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
+                if (!alreadyTombstoned) {
+                  searchBriefRemoved.push({ category: cat, text: oldSig.text });
                 }
               }
             }
@@ -546,7 +561,7 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
     logger.info('[ProfileSync] Successfully updated LangGraph state', {
       threadId,
     });
-    res.json({ success: true, threadId, profile: mappedUserProfile });
+    res.json({ success: true, threadId, profile: formatProfileForClient(mappedUserProfile) });
   } catch (error: any) {
     logger.error('[ProfileSync] Failed to sync profile', {
       threadId,
@@ -636,7 +651,8 @@ router.post('/reset', express.json(), async (req, res) => {
     // 4. Delete from Storage
     if (adminStorage && process.env.E2E_MOCK_FIRESTORE !== 'true') {
       try {
-        const bucket = adminStorage.bucket('ai-career-agency-dev-2026.firebasestorage.app');
+        const bucketName = process.env.FIREBASE_STORAGE_BUCKET || 'ai-career-agency-dev-2026.firebasestorage.app';
+        const bucket = adminStorage.bucket(bucketName);
         const [files] = await bucket.getFiles({ prefix: `resumes/${uid}/` });
         await Promise.all(files.map(file => file.delete()));
         logger.info(`[Reset] Deleted ${files.length} files from storage`, { uid });

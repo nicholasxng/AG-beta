@@ -112,19 +112,21 @@ export default function AppShell() {
         const newProfile = {
           ...prev,
           name: userProfile.name || prev.name,
-          extractedSummary: userProfile.experience || userProfile.intangibles || prev.extractedSummary,
+          extractedSummary: typeof userProfile.experience === 'string' ? userProfile.experience : (userProfile.intangibles || prev.extractedSummary),
           skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
-          experience: [
-            {
-              id: '1',
-              role: userProfile.nextRole || 'Extracted Experience',
-              company: 'Analyzed from Resume',
-              period: 'Past - Present',
-              aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
-              active: true,
-              completed: true,
-            },
-          ],
+          experience: Array.isArray(userProfile.experience) && userProfile.experience.length > 0 
+            ? userProfile.experience 
+            : [
+                {
+                  id: '1',
+                  role: userProfile.nextRole || 'Extracted Experience',
+                  company: 'Analyzed from Resume',
+                  period: 'Past - Present',
+                  aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
+                  active: true,
+                  completed: true,
+                },
+              ],
           readinessScore: 85,
         };
         // Persist to Firestore so hot reloads don't drop the user back to the start screen

@@ -74,19 +74,23 @@ export function mergeSearchBrief(
 
       if (existing) {
         // Add collision
-        if (delta.provenance === 'user' && existing.signal.provenance === 'ai') {
+        const isUpgradingProvenance = delta.provenance === 'user' && existing.signal.provenance === 'ai';
+        if (isUpgradingProvenance) {
           // User overrides AI -> upgrade provenance
           existing.signal.provenance = 'user';
+        }
+
+        // If user is adding this (or upgrading), they might be changing the fitLevel
+        if (delta.provenance === 'user') {
           existing.signal.evidence = delta.evidenceQuote || existing.signal.evidence;
           // Move to new fit level if changed
           if (existing.level !== delta.fitLevel) {
             newBrief[delta.category][existing.level] = newBrief[delta.category][existing.level].filter(
-              (s) => s.text !== existing.signal.text
+              (s) => normalize(s.text) !== normalize(existing.signal.text)
             );
             newBrief[delta.category][delta.fitLevel].push(existing.signal);
           }
         }
-        // If user vs user, or ai vs ai, it's idempotent (no-op except maybe updating evidence)
       } else {
         // New addition
         newBrief[delta.category][delta.fitLevel].push({

@@ -63,6 +63,10 @@ export const OnboardingStateAnnotation = Annotation.Root({
     reducer: (x, y) => y ?? x, // last-write-wins reducer
     default: () => [],
   }),
+  synthesisFailed: Annotation<boolean>({
+    reducer: (x, y) => y ?? x,
+    default: () => false,
+  }),
   resumeText: Annotation<string>({
     reducer: (x, y) => y ?? x,
     default: () => '',
@@ -225,8 +229,10 @@ ${state.resumeText}
     }
   };
 
-  const synthesizeProfileUpdates = async (profile: UserProfile, messages: BaseMessage[]): Promise<UserProfile> => {
+  const synthesizeProfileUpdates = async (profile: UserProfile, messages: BaseMessage[]): Promise<{ profile: UserProfile, pendingOverrides: any[], synthesisFailed: boolean }> => {
     let currentProfile = { ...profile };
+    let pendingOverridesOut: any[] = [];
+    let synthesisFailedOut = false;
     const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
     if (userMessages.length > 0) {
@@ -279,20 +285,17 @@ CRITICAL FOR SEARCH BRIEF DELTAS:
                 currentProfile.searchBriefRemoved || []
               );
               currentProfile.searchBrief = newBrief;
-              // Add any pending overrides from conflicting AI removals to state?
-              // Wait, synthesizeProfileUpdates returns currentProfile. I should also update pendingOverrides in state.
-              // I will append it as a property on currentProfile, and the node will extract it and return it for the pendingOverrides reducer.
-              (currentProfile as any)._pendingOverrides = pendingOverrides;
+              pendingOverridesOut = pendingOverrides;
             }
           }
         }
         logger.info('incremental synthesis completed', { currentProfile });
       } catch (e: any) {
         logger.warn('Incremental synthesis failed, continuing with previous profile...', { error: e.message });
-        (currentProfile as any)._synthesisFailed = true;
+        synthesisFailedOut = true;
       }
     }
-    return currentProfile;
+    return { profile: currentProfile, pendingOverrides: pendingOverridesOut, synthesisFailed: synthesisFailedOut };
   };
 
   const MAX_TURNS = 15;
@@ -648,9 +651,8 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
   const casualChatNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('casualChatNode started');
 
-    const updatedProfile = await synthesizeProfileUpdates(state.profile, state.messages);
+    const { profile: updatedProfile, pendingOverrides, synthesisFailed } = await synthesizeProfileUpdates(state.profile, state.messages);
 
-    const pendingOverrides = (updatedProfile as any)._pendingOverrides || [];
     // Calculate simple diff of what was added by AI this turn
     const addedSignals: any[] = [];
     if (state.profile.searchBrief && updatedProfile.searchBrief) {
@@ -668,7 +670,6 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
       }
     }
 
-    const synthesisFailed = (updatedProfile as any)._synthesisFailed;
     const diffStr = synthesisFailed 
       ? `[SYNTHESIS FAILED THIS TURN - DO NOT CONFIRM CHANGES]` 
       : `Pending Removals (User must confirm): ${JSON.stringify(pendingOverrides)}
@@ -705,6 +706,7 @@ RULES:
       return {
         profile: updatedProfile,
         pendingOverrides: pendingOverrides.length > 0 ? pendingOverrides : [],
+        synthesisFailed,
         messages: [response],
       };
     } catch (error: any) {
