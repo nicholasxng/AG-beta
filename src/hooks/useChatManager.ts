@@ -78,6 +78,7 @@ export function useChatManager(
                 messages: updatedMessages,
                 isStreaming: false,
                 streamError: data.error || null,
+                pendingOverrides: data.result?.pendingOverrides || prev.pendingOverrides,
               };
             });
           } else if (data.type === 'error') {
