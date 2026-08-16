@@ -30,18 +30,38 @@ export interface TimelineItem {
 
 export type FitLevel = 'excellent' | 'good' | 'borderline' | 'not_a_fit';
 
+export const SearchBriefSignalZodSchema = z.union([
+  z.string(),
+  z.object({
+    text: z.string(),
+    provenance: z.enum(['ai', 'user']).default('user'),
+    evidence: z.string().optional(),
+  })
+]).transform((val) => {
+  if (typeof val === 'string') {
+    return { text: val, provenance: 'user' as const };
+  }
+  return val as SearchBriefSignal;
+});
+
+export interface SearchBriefSignal {
+  text: string;
+  provenance: 'ai' | 'user';
+  evidence?: string;
+}
+
 export const SearchBriefCategoryZodSchema = z.object({
-  excellent: z.array(z.string()),
-  good: z.array(z.string()),
-  borderline: z.array(z.string()),
-  not_a_fit: z.array(z.string()),
+  excellent: z.array(SearchBriefSignalZodSchema).default([]),
+  good: z.array(SearchBriefSignalZodSchema).default([]),
+  borderline: z.array(SearchBriefSignalZodSchema).default([]),
+  not_a_fit: z.array(SearchBriefSignalZodSchema).default([]),
 });
 
 export interface SearchBriefCategory {
-  excellent: string[];
-  good: string[];
-  borderline: string[];
-  not_a_fit: string[];
+  excellent: SearchBriefSignal[];
+  good: SearchBriefSignal[];
+  borderline: SearchBriefSignal[];
+  not_a_fit: SearchBriefSignal[];
 }
 
 export const SearchBriefZodSchema = z.object({
@@ -65,6 +85,10 @@ export const ProfileZodSchema = z.object({
   experience: z.array(TimelineItemZodSchema),
   readinessScore: z.number(),
   searchBrief: SearchBriefZodSchema.optional(),
+  searchBriefRemoved: z.array(z.object({
+    category: z.string(),
+    text: z.string(),
+  })).default([]).optional(),
   intangibles: z.string().optional(),
   motivations: z.string().optional(),
   nextRole: z.string().optional(),
@@ -78,6 +102,7 @@ export interface Profile {
   experience: TimelineItem[];
   readinessScore: number;
   searchBrief?: SearchBrief;
+  searchBriefRemoved?: { category: string; text: string }[];
   intangibles?: string;
   motivations?: string;
   nextRole?: string;

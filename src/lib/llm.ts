@@ -32,6 +32,10 @@ export async function callLLM(prompt: string | any[], config: LLMConfig): Promis
         isRateLimit ||
         isTimeout ||
         errorMessage.includes('500') ||
+        errorMessage.includes('502') ||
+        errorMessage.includes('503') ||
+        errorMessage.includes('504') ||
+        errorMessage.includes('UNAVAILABLE') ||
         errorMessage.includes('INTERNAL') ||
         errorMessage.includes('timeout');
 

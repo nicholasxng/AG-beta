@@ -16,6 +16,10 @@ export const adminDb = process.env.E2E_MOCK_FIRESTORE === 'true' ? mockAdminDb :
 
 export const adminAuth = process.env.E2E_MOCK_FIRESTORE === 'true' ? mockAdminAuth : getAuth();
 
+import { getStorage } from 'firebase-admin/storage';
+// In E2E tests, we won't call this or we mock it in the route
+export const adminStorage = process.env.E2E_MOCK_FIRESTORE === 'true' ? null : getStorage();
+
 export interface ChatLogMessage {
   id?: string;
   text: string;
