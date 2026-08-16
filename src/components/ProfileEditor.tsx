@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Profile, SearchBrief } from '../types';
+import { Profile, SearchBrief, ProfileZodSchema } from '../types';
 import { SearchBriefMatrix } from './SearchBriefMatrix';
 import { Info, Save, AlertCircle, UploadCloud, Loader2 } from 'lucide-react';
 import { useResumeUpload } from '../hooks/useResumeUpload';
@@ -58,13 +58,15 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       setIsSaving(true);
       setError(null);
       const parsed = JSON.parse(jsonText);
-      await onSave(parsed);
-    } catch (err: any) {
-      if (err.name === 'ZodError') {
-        setError(`Validation Error: ${err.errors.map((e: any) => e.message).join(', ')}`);
-      } else {
-        setError(`Failed to save: ${err.message}`);
+      const validated = ProfileZodSchema.safeParse(parsed);
+      if (!validated.success) {
+        const errMessages = validated.error.issues.map((e: any) => e.message).join(', ');
+        setError(`Validation Error: ${errMessages}`);
+        return;
       }
+      await onSave(validated.data as Profile);
+    } catch (err: any) {
+      setError(`Failed to save: ${err.message}`);
     } finally {
       setIsSaving(false);
     }

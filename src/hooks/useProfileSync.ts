@@ -38,7 +38,7 @@ export function useProfileSync({
         const newThreadId = user?.uid || crypto.randomUUID();
         setIsHistoryLoading(true);
         // Must await sync BEFORE setting thread ID so the backend doesn't start the FTUE
-        syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: 'COMPLETE' })
+        syncLangGraphProfileApi(newThreadId, { ...fetchedProfile, status: fetchedProfile.status || 'VERIFYING' })
           .then(async () => {
             try {
               // Direct client-side Firestore fetch (authenticated via Firebase Auth context)

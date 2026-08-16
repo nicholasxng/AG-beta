@@ -11,6 +11,7 @@ describe('ProfileEditor', () => {
     extractedSummary: 'Test summary',
     readinessScore: 80,
     status: 'COMPLETE',
+    searchBriefRemoved: [],
   };
 
   beforeEach(() => {

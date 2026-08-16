@@ -4,6 +4,8 @@
 import React, { useState } from 'react';
 import { auth } from '../lib/auth';
 import { uploadResumeToStorage } from '../lib/storage';
+
+import { chatStore } from '../lib/ChatStore';
 import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
 
 export type Step = 'welcome' | 'intent' | 'upload' | 'loading' | 'voicemail';
@@ -49,6 +51,7 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
       // Wait an extra second for smooth UX
       await new Promise((r) => setTimeout(r, 1000));
 
+      chatStore.setState({ pendingOverrides: data.pendingOverrides || [] });
       setUploadResult(data);
       setStep('voicemail');
     } catch (err) {
@@ -67,6 +70,7 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
         const intentLabel = intentOptions.find((o) => o.id === intent)?.label;
         const threadId = auth.currentUser?.uid || 'anonymous';
         const data = await initOnboardingThreadApi(intentLabel, threadId);
+        chatStore.setState({ pendingOverrides: data.pendingOverrides || [] });
         onComplete(data.thread_id, data.profile);
       } catch (err) {
         console.error('Failed to init thread', err);

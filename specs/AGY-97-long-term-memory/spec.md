@@ -59,17 +59,17 @@ _(Note: Explicit synchronous memory deletion by the user requires tool-calling c
 
 ### Functional Requirements
 
-- **FR-001**: After every Atlas conversation turn, the system MUST queue an asynchronous memory extraction step that reads the latest messages and upserts structured facts into the user's Memory Graph.
-- **FR-002**: The Memory Graph MUST store facts in three categories: **Entities** (companies, people, roles), **Concepts** (skills, preferences, dealbreakers), and **Workstreams** (active applications, learning goals).
-- **FR-003**: Before Atlas generates any response, it MUST hydrate its context by reading the user's Memory Graph and injecting it into the system prompt.
-- **FR-004**: The system MUST deduplicate and resolve contradictions during extraction — the LLM is responsible for identifying if a new fact supersedes an old one and overwriting it, rather than appending contradictory duplicates.
-- **FR-005**: The Memory Graph MUST be user-scoped — one flat Firestore document per authenticated user (`user_profiles/{uid}/memory`) — ensuring no cross-user data leakage.
-- **FR-006**: The memory extraction step MUST be non-blocking — it runs asynchronously and must not delay the streaming of Atlas's response to the user.
+- **FR-001**: After every Atlas conversation turn, the system MUST queue an asynchronous memory extraction step (buffered, batch-managed) that reads the latest messages and flushes to Mem0.
+- **FR-002**: The Memory Graph MUST be backed by the Mem0 SaaS API (`https://api.mem0.ai/v1/`), which manages entities, concepts, and relationships automatically.
+- **FR-003**: Before Atlas generates any response, it MUST hydrate its context by querying Mem0 using the latest user message and injecting the retrieved facts into the system prompt.
+- **FR-004**: The system MUST deduplicate and resolve contradictions during extraction — Mem0 inherently handles this by updating existing facts based on new information.
+- **FR-005**: The Memory Graph MUST be user-scoped — passed as `user_id` to Mem0, ensuring no cross-user data leakage.
+- **FR-006**: The memory extraction step MUST be non-blocking — it runs asynchronously, batching messages and triggering on `session_ended` events to prevent blocking the chat response.
 
 ### Key Entities
 
-- **Memory Graph**: A single Firestore document scoped to each user (`user_profiles/{uid}/memory`), containing three top-level arrays: `entities`, `concepts`, and `workstreams`. Each entry includes: `id`, `label`, `value`, `category`, `sentiment` (optional), `confidence` (0–1), `priority` ('high' | 'medium' | 'low'), `source`, `created_at`, `updated_at`.
-
+- **Mem0 Entities**: A collection of memories managed by Mem0 SaaS, queried and filtered using `user_id={uid}`. They automatically handle structural categorization such as relationships, time context, and contradictions internally.
+- **Local Cache (Optional)**: If Mem0 latency becomes an issue, a local sync or cache strategy might be introduced later, but for Phase 2a, the system reads and writes directly to the Mem0 API.
 ---
 
 ## Success Criteria _(mandatory)_

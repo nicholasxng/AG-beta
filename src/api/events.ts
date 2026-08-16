@@ -9,9 +9,12 @@ export interface SessionEndedPayload {
   userId: string;
   messageId: string;
   text: string;
+  replyText?: string;
 }
 
 let isSetup = false;
+const threadBuffers = new Map<string, { role: 'user' | 'assistant'; content: string }[]>();
+const failedFlushes = new Map<string, number>();
 
 export function setupEventListeners() {
   if (isSetup) return;
@@ -19,7 +22,7 @@ export function setupEventListeners() {
 
   sessionEventEmitter.on('session_ended', async (payload: SessionEndedPayload) => {
     try {
-      const { userId, messageId, text } = payload;
+      const { userId, messageId, text, replyText } = payload;
       if (!userId || !messageId || !text) {
         logger.error('[Events] Invalid session_ended payload', payload);
         return;
@@ -40,14 +43,42 @@ export function setupEventListeners() {
         return true;
       });
 
-      if (!isNew) {
-        logger.info(`[Events] Message ${messageId} already extracted for user ${userId}. Skipping.`);
-        return;
+      let buffer = threadBuffers.get(userId) || [];
+
+      if (isNew) {
+        buffer.push({ role: 'user', content: text });
+      } else {
+        logger.info(`[Events] Message ${messageId} already processed for user ${userId}. Deduping user turn.`);
       }
 
-      logger.info(`[Events] Triggering background extraction for message ${messageId} of user ${userId}`);
-      await MemoryService.add(userId, text, 'user');
-      logger.info(`[Events] Background extraction completed for message ${messageId}`);
+      if (replyText) {
+        buffer.push({ role: 'assistant', content: replyText });
+      }
+
+      threadBuffers.set(userId, buffer);
+
+      if (replyText) {
+        if (buffer.length > 0) {
+          try {
+            logger.info(`[Events] Flushing batch of ${buffer.length} messages for user ${userId}`);
+            await MemoryService.add(userId, buffer, {
+              customInstructions: "store only durable career facts; ignore greetings/confirmations; prefer the most recent statement when facts conflict"
+            });
+            threadBuffers.delete(userId);
+            failedFlushes.delete(userId);
+          } catch (error) {
+            logger.error(`[Events] Failed to flush buffer for user ${userId}`, error);
+            const fails = (failedFlushes.get(userId) || 0) + 1;
+            if (fails >= 2 || buffer.length > 10) {
+              logger.error(`[Events] Dropping buffer for user ${userId} due to ${fails} fails or size ${buffer.length}`);
+              threadBuffers.delete(userId);
+              failedFlushes.delete(userId);
+            } else {
+              failedFlushes.set(userId, fails);
+            }
+          }
+        }
+      }
     } catch (error) {
       logger.error('[Events] Error during background extraction:', error);
     }
