@@ -49,3 +49,6 @@
 
 **Learning:** Extracted the `SignalPill` component from `SearchBriefMatrix.tsx` into a separate file to enforce single responsibility and make the matrix component cleaner. Ensure you don't miss the requirement to add a comment at the top of the extracted module explaining the purpose.
 **Action:** When extracting a component into its own file, always document the reason for the extraction and the purpose of the component as per the instructions in `AGENTS.md`.
+## 2026-08-10 - Extracted SuggestionList from ChatInterface
+**Learning:** Found an inline list of static SuggestionChip components cluttering the render cycle and structural logic of the main `ChatInterface.tsx` component.
+**Action:** Extracted this static list into a dedicated, `React.memo`-wrapped `SuggestionList` component to clean up the parent layout while keeping the PR small (only 2 files touched).

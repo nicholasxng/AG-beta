@@ -157,14 +157,7 @@ export const ChatInterface = React.memo(function ChatInterface({
       <div className="p-6 bg-gradient-to-t from-white dark:from-brand-surface via-white dark:via-brand-surface to-transparent sticky bottom-0">
         <div className="max-w-[600px] mx-auto">
           {/* Suggestion Chips */}
-          <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
-            <SuggestionChip label="Search for roles" />
-            <SuggestionChip label="Featured roles" />
-            <SuggestionChip label="Update preferences" />
-            <SuggestionChip label="Salary help" />
-            <SuggestionChip label="CV help" />
-            <SuggestionChip label="Coaching" />
-          </div>
+          <SuggestionList />
 
           {/* Input Box */}
           <div className={`flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all ${
