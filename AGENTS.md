@@ -53,6 +53,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | High-stakes routing, state design, or irreversible decisions | `doubt-driven-development` |
 | Writing adversarial or E2E tests | `agency-test-automation-engineer` |
 | Scoped bug fix (minimal diff required) | `agency-minimal-change-engineer` |
+| Bug triage & resolution pipeline | `/speckit-bug-assess` → `/speckit-bug-fix` → `/speckit-bug-test` |
 | Pre-PR QA gate (mandatory) | `agency-reality-checker` + `agency-evidence-collector` |
 | Security review | `agency-privacy-engineer` |
 | UX critique during plan phase | `agency-ux-researcher` |

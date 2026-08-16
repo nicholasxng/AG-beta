@@ -1,13 +1,11 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import dotenv from 'dotenv';
 import apiRoutes from './src/api/routes.ts';
 import morgan from 'morgan';
 
 import { setupEventListeners } from './src/api/events.ts';
-
-dotenv.config();
 
 export async function createApp() {
   const app = express();

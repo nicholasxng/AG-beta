@@ -103,7 +103,7 @@ describe('MemoryService', () => {
         json: async () => ({ success: true }),
       } as any);
 
-      await MemoryService.add('thread-123', 'User likes Vue.js', 'user');
+      await MemoryService.add('thread-123', [{ role: 'user', content: 'User likes Vue.js' }]);
 
       expect(fetch).toHaveBeenCalledWith(
         'https://api.mem0.ai/v1/memories/',
@@ -123,7 +123,7 @@ describe('MemoryService', () => {
         .mockResolvedValueOnce({ ok: false, status: 429 } as any)
         .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true }) } as any);
 
-      const addPromise = MemoryService.add('thread-123', 'User likes React', 'user', 3);
+      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'User likes React' }], undefined, 3);
 
       // advance timers for the delays (e.g. 1000ms, 2000ms)
       await vi.advanceTimersByTimeAsync(1000); // after 1st retry
@@ -143,7 +143,7 @@ describe('MemoryService', () => {
       vi.mocked(fetch).mockResolvedValue({ ok: false, status: 429 } as any);
 
       let rejectedError: any = null;
-      const addPromise = MemoryService.add('thread-123', 'Fail max', 'user', 2).catch((e) => {
+      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'Fail max' }], undefined, 2).catch((e) => {
         rejectedError = e;
       });
 
@@ -162,10 +162,10 @@ describe('MemoryService', () => {
     it('should fail open on 500 Internal Server Error', async () => {
       vi.useFakeTimers();
 
-      vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500 } as any);
+      vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500, text: async () => 'Internal Server Error' } as any);
 
       let rejectedError: any = null;
-      const addPromise = MemoryService.add('thread-123', 'Fail max', 'user', 2).catch((e) => {
+      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'Fail max' }], undefined, 2).catch((e) => {
         rejectedError = e;
       });
 

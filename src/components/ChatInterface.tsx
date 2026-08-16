@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Plus, Mic, Phone, RotateCcw, CheckCircle2 } from 'lucide-react';
-import { SuggestionList } from './chat/SuggestionList';
+import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
+import { SuggestionChip } from './chat/SuggestionChip';
 import { LoadingAnimation } from './LoadingAnimation';
 import { Message } from '../types';
 
@@ -62,7 +62,7 @@ export const ChatInterface = React.memo(function ChatInterface({
 }: ChatInterfaceProps) {
   const [inputText, setInputText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
-  const { messages, isStreaming, streamError } = useChatStore();
+  const { messages, isStreaming, streamError, pendingOverrides } = useChatStore();
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
@@ -118,6 +118,38 @@ export const ChatInterface = React.memo(function ChatInterface({
              </div>
           )}
           <div ref={chatEndRef} />
+          
+          {pendingOverrides && pendingOverrides.length > 0 && !isStreaming && (
+            <div className="space-y-3 mt-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
+              {pendingOverrides.map((override, idx) => (
+                <div key={idx} className="bg-brand-primary-container border border-blue-200 dark:bg-brand-surface-container dark:border-brand-outline-variant rounded-xl p-4 shadow-sm flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                  <div className="flex-1">
+                    <h4 className="text-sm font-semibold text-brand-on-primary-container dark:text-brand-on-surface mb-1">
+                      Confirm Update: {override.category}
+                    </h4>
+                    <p className="text-[13px] text-blue-800 dark:text-brand-on-surface-variant">
+                      I noticed you want to remove "{override.removal}" ({override.fitLevel}). 
+                      {override.replacement ? ` Should I replace it with "${override.replacement}"?` : ' Should I remove it permanently?'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                    <button 
+                      onClick={() => handleSend(`Decline. Keep "${override.removal}".`)}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-brand-outline bg-white dark:bg-brand-surface text-brand-on-primary-container dark:text-brand-on-surface hover:bg-blue-50 dark:hover:bg-brand-surface-low transition-colors text-sm font-medium"
+                    >
+                      <X size={14} /> Decline
+                    </button>
+                    <button 
+                      onClick={() => handleSend(`Apply. Remove "${override.removal}"${override.replacement ? ` and add "${override.replacement}"` : ''}.`)}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary hover:bg-blue-700 dark:hover:bg-brand-primary/90 text-white transition-colors text-sm font-medium shadow-sm"
+                    >
+                      <Check size={14} /> Apply
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

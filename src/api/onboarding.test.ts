@@ -50,14 +50,42 @@ vi.mock('@google/genai', async (importOriginal) => {
 process.env.GEMINI_API_KEY = 'test-api-key';
 
 // Mock the Firebase Admin SDK functions
-vi.mock('./lib/firestore-admin.ts', () => ({
-  adminAuth: {
-    verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-user' }),
-  },
-  saveChatMessageAdmin: vi.fn().mockResolvedValue(undefined),
-  getChatHistoryAdmin: vi.fn().mockResolvedValue([]),
-}));
-
+vi.mock('./lib/firestore-admin.ts', () => {
+  const batchMock = {
+    delete: vi.fn(),
+    commit: vi.fn().mockResolvedValue(undefined),
+  };
+  return {
+    adminAuth: {
+      verifyIdToken: vi.fn().mockResolvedValue({ uid: 'test-user' }),
+    },
+    saveChatMessageAdmin: vi.fn().mockResolvedValue(undefined),
+    getChatHistoryAdmin: vi.fn().mockResolvedValue([]),
+    adminDb: {
+      collection: vi.fn().mockReturnValue({
+        doc: vi.fn().mockReturnValue({
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
+        where: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({
+            empty: false,
+            size: 1,
+            docs: [{ ref: 'ref1' }]
+          })
+        })
+      }),
+      recursiveDelete: vi.fn().mockResolvedValue(undefined),
+      batch: vi.fn().mockReturnValue(batchMock),
+    },
+    adminStorage: {
+      bucket: vi.fn().mockReturnValue({
+        getFiles: vi.fn().mockResolvedValue([[
+          { delete: vi.fn().mockResolvedValue(undefined) }
+        ]])
+      })
+    }
+  };
+});
 const app = express();
 app.use(express.json());
 app.use('/api/onboarding', onboardingRoutes);
@@ -95,7 +123,13 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body).toHaveProperty('profile');
       expect(typeof response.body.profile).toBe('object');
       expect(response.body.profile).toEqual({
-        experience: 'Mocked experience extracted from test.',
+        experience: [{
+          id: '1',
+          role: 'Extracted Experience',
+          company: 'Analyzed from Resume',
+          period: 'Past - Present',
+          aiNote: 'Mocked experience extracted from test.'
+        }],
         skills: ['JavaScript', 'TypeScript'],
       });
     });
@@ -207,7 +241,13 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.profile).toEqual({
-        experience: 'New merged experience',
+        experience: [{
+          id: '1',
+          role: 'Extracted Experience',
+          company: 'Analyzed from Resume',
+          period: 'Past - Present',
+          aiNote: 'New merged experience'
+        }],
         skills: ['New merged skill'],
       });
     });
@@ -235,7 +275,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       const mockStream = {
         async *[Symbol.asyncIterator]() {
-          yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } } };
+          yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } }, metadata: { langgraph_node: 'generateQuestion' } };
           yield { event: 'other_event', data: {} };
         },
       };
@@ -351,6 +391,33 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const response = await request(app).get('/api/onboarding/history/t1');
       expect(response.status).toBe(500);
       expect(response.body.error).toBe('History error');
+    });
+  });
+
+  describe('POST /api/onboarding/reset', () => {
+    it('should reset user profile successfully', async () => {
+      const originalFetch = global.fetch;
+      global.fetch = vi.fn().mockResolvedValue({ ok: true });
+      process.env.MEM0_ATLAS_API_KEY = 'test-mem0-key';
+
+      const response = await request(app).post('/api/onboarding/reset').send({ threadId: 'test-user' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+
+      global.fetch = originalFetch;
+    });
+
+    it('should handle unauthenticated requests', async () => {
+      const originalEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      const { adminAuth } = await import('./lib/firestore-admin.ts');
+      vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('UNAUTHORIZED'));
+
+      const response = await request(app).post('/api/onboarding/reset').send({ threadId: 'unauth-user' });
+
+      expect(response.status).toBe(401);
+      process.env.NODE_ENV = originalEnv;
     });
   });
 });
