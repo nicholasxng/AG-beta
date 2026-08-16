@@ -19,6 +19,7 @@ export default function Sidebar({ activeTab, onNavigate }: SidebarProps) {
     <aside className="hidden md:flex flex-col h-full w-64 bg-brand-surface border-r border-brand-outline-variant py-6 px-4 gap-4 fixed left-0 top-0 z-40 shrink-0">
       {/* Brand logo header */}
       <button
+        aria-label="Home"
         onClick={() => onNavigate('Strategic Overview')}
         className="mb-6 px-3 flex flex-col gap-1 text-left w-full focus:outline-none hover:opacity-85 active:scale-[0.98] transition-all cursor-pointer"
       >
