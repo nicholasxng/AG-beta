@@ -49,6 +49,10 @@
 
 **Learning:** Extracted the `SignalPill` component from `SearchBriefMatrix.tsx` into a separate file to enforce single responsibility and make the matrix component cleaner. Ensure you don't miss the requirement to add a comment at the top of the extracted module explaining the purpose.
 **Action:** When extracting a component into its own file, always document the reason for the extraction and the purpose of the component as per the instructions in `AGENTS.md`.
+## 2026-08-15 - Extract ChatMessageItem from ChatInterface
+
+**Learning:** Extracted the memoized `ChatMessageItem` component out of `ChatInterface.tsx` to enforce single responsibility and simplify the main chat file. Discovered during code review that imports should be properly placed at the top of the file, not left inline where the extracted code originally was.
+**Action:** When extracting components and replacing them with imports, ensure the `import` statement is always hoisted to the top of the destination file to satisfy standard linting configurations and maintain code cleanliness.
 
 ## 2026-08-13 - Extract fetchModelsApi side effect from useWorkflow
 **Learning:** `useWorkflow.tsx` contained an inline `useEffect` that handled the fetching, sorting, and formatting of AI models via an API call. This coupled network I/O with the UI context provider state management.
