@@ -53,3 +53,11 @@
 
 **Learning:** Extracted the memoized `ChatMessageItem` component out of `ChatInterface.tsx` to enforce single responsibility and simplify the main chat file. Discovered during code review that imports should be properly placed at the top of the file, not left inline where the extracted code originally was.
 **Action:** When extracting components and replacing them with imports, ensure the `import` statement is always hoisted to the top of the destination file to satisfy standard linting configurations and maintain code cleanliness.
+
+## 2026-08-13 - Extract fetchModelsApi side effect from useWorkflow
+**Learning:** `useWorkflow.tsx` contained an inline `useEffect` that handled the fetching, sorting, and formatting of AI models via an API call. This coupled network I/O with the UI context provider state management.
+**Action:** Extract network calls and complex state management logic into dedicated custom hooks (e.g. `src/hooks/useModels.ts`) to decouple logic from components/providers.
+## 2026-08-12 - Extract ScoreGauge from Recruiters
+
+**Learning:** Extracted the `ScoreGauge` circular progress indicator from `Recruiters.tsx` into its own separate file `ScoreGauge.tsx`. This improves single responsibility by separating the SVG rendering code from the main UI layout and makes the component easier to manage.
+**Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
