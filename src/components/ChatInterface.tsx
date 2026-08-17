@@ -8,7 +8,8 @@ import { Message } from '../types';
 import { useChatStore, chatStore } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 import { ChatMessageItem } from './chat/ChatMessageItem';
-
+import { useAutoScroll } from '../hooks/useAutoScroll';
+import { SuggestionList } from './chat/SuggestionList';
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
@@ -27,17 +28,12 @@ export const ChatInterface = React.memo(function ChatInterface({
   const [inputText, setInputText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const { messages, isStreaming, streamError, pendingOverrides } = useChatStore();
-  const chatEndRef = useRef<HTMLDivElement>(null);
 
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
   const { startStream, handleSend: handleSendManager } = useChatManager(workflowThreadId, onProfileUpdate, setIsComplete);
 
-
-
-  // Auto-scroll to bottom when messages update
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isStreaming]);
+  // 🪨 Chisel: Extracted auto-scroll logic into custom hook
+  const chatEndRef = useAutoScroll<HTMLDivElement>([messages, isStreaming]);
 
   // Trigger the AI's first greeting if the conversation is empty and history is not loading
   useEffect(() => {
