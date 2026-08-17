@@ -7,3 +7,7 @@
 
 **Learning:** Vitest's `afterEach` must be explicitly imported when used in testing files, as missing it causes the linter (`tsc --noEmit`) to fail with `Cannot find name 'afterEach'`.
 **Action:** Always import `afterEach` from `vitest` alongside `describe`, `it`, `expect`, `vi`, and `beforeEach` when writing or updating test files.
+## 2026-08-14 - Duplicate PR Avoidance
+
+**Learning:** When generating a coverage test, it's possible that the latest `main` branch already includes the exact test you are trying to write, which was previously merged. Trying to commit the same new test file causes an add/add merge conflict.
+**Action:** When a PR gets closed as a duplicate due to the file already existing on `main`, immediately close the current workflow. Acknowledge that the work is superseded, reset any working tree changes, and do not attempt to recommit the duplicate code.
