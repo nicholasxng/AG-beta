@@ -21,6 +21,7 @@ export default function MobileNav({ activeTab, onNavigate, isOpen, setIsOpen }: 
     <>
       <nav className="md:hidden flex justify-between items-center w-full px-5 h-16 fixed top-0 bg-brand-surface border-b border-brand-outline-variant z-50 shadow-sm shrink-0">
         <button
+          aria-label="Home"
           onClick={() => handleNav('Strategic Overview')}
           className="flex items-center gap-2 focus:outline-none cursor-pointer hover:opacity-85 transition-opacity"
         >

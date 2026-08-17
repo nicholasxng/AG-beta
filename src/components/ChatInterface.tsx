@@ -7,6 +7,7 @@ import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '../lib/merg
 import { Message, UserProfile } from '../types';
 import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
+import { ChatMessageItem } from './chat/ChatMessageItem';
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
@@ -16,43 +17,6 @@ interface ChatInterfaceProps {
   isHistoryLoading?: boolean;
 }
 
-// ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
-const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLoading: boolean }) => (
-  <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-    {msg.sender === 'coach' && (
-      <div className="w-8 h-8 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0 mr-3 mt-1">
-        <span className="text-white text-[11px] font-bold">A</span>
-      </div>
-    )}
-    <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-brand-surface-container px-5 py-3 rounded-2xl rounded-tr-sm' : 'py-1'}`}>
-      {msg.sender === 'user' ? (
-        <div className="markdown-body">
-          <ReactMarkdown>{msg.text}</ReactMarkdown>
-        </div>
-      ) : (
-        <div className="text-gray-800 dark:text-brand-on-surface">
-          {msg.text ? (
-            <div className="markdown-body">
-              <ReactMarkdown>{msg.text}</ReactMarkdown>
-            </div>
-          ) : showLoading ? (
-            <LoadingAnimation size="sm" />
-          ) : ""}
-        </div>
-      )}
-    </div>
-  </div>
-), (prevProps, nextProps) => {
-  // Only re-render if the text changed (for streaming updates)
-  // or if its loading status changed (for the last message loading state)
-  // Check sender to ensure it's not a completely different message
-  return (
-    prevProps.msg.id === nextProps.msg.id &&
-    prevProps.msg.text === nextProps.msg.text &&
-    prevProps.msg.sender === nextProps.msg.sender &&
-    prevProps.showLoading === nextProps.showLoading
-  );
-});
 
 export const ChatInterface = React.memo(function ChatInterface({
   workflowThreadId, 
@@ -204,14 +168,7 @@ export const ChatInterface = React.memo(function ChatInterface({
       <div className="p-6 bg-gradient-to-t from-white dark:from-brand-surface via-white dark:via-brand-surface to-transparent sticky bottom-0">
         <div className="max-w-[600px] mx-auto">
           {/* Suggestion Chips */}
-          <div className="flex gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
-            <SuggestionChip label="Search for roles" />
-            <SuggestionChip label="Featured roles" />
-            <SuggestionChip label="Update preferences" />
-            <SuggestionChip label="Salary help" />
-            <SuggestionChip label="CV help" />
-            <SuggestionChip label="Coaching" />
-          </div>
+          <SuggestionList />
 
           {/* Input Box */}
           <div className={`flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all ${
