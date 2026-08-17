@@ -43,6 +43,7 @@ import { AnimatePresence } from 'framer-motion';
 import { NavItem } from './sidebar/NavItem';
 import { RecentJobItem } from './sidebar/RecentJobItem';
 import { ChatInterface } from './ChatInterface';
+import { SearchBriefPane } from './SearchBriefPane';
 
 // AGY-60: Extracted views
 import { InboxView } from './views/InboxView';
@@ -86,9 +87,26 @@ export default function AppShell() {
     [user?.uid, workflowThreadId],
   );
 
+  const handleRestoreSession = useCallback(
+    (threadId: string, restoredProfile: Profile | null, messages?: any[]) => {
+      if (messages && messages.length > 0) {
+        chatStore.setState({ messages, hasAutoGreeted: true });
+      }
+      if (setWorkflowThreadId) setWorkflowThreadId(threadId);
+      if (restoredProfile) {
+        setProfile((prev) => ({
+          ...prev,
+          ...restoredProfile,
+        }));
+      }
+    },
+    [setWorkflowThreadId],
+  );
+
   const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(
     user,
     workflowThreadId || null,
+    handleRestoreSession,
   );
 
   // Delegate LangGraph profile-sync + history fetch to the dedicated hook.
@@ -315,6 +333,7 @@ export default function AppShell() {
       {/* 2. CENTER COLUMN: Chat Interface */}
       <ChatInterface
         workflowThreadId={workflowThreadId || null}
+        profile={profile}
         onProfileUpdate={handleProfileUpdate}
         onViewJobs={handleViewJobs}
         isHistoryLoading={isHistoryLoading}
@@ -326,10 +345,10 @@ export default function AppShell() {
         onMouseDown={handleDragStart}
       />
 
-      {/* 3. RIGHT COLUMN: Context Panel — AGY-60: uses extracted view components */}
+      {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen) */}
       <div className="bg-brand-surface-low h-full overflow-y-auto shrink-0" style={{ width: rightPanelWidth }}>
         <div className="h-full">
-          {activeView === 'inbox' && <InboxView />}
+          {activeView === 'inbox' && <SearchBriefPane brief={profile.searchBrief} />}
           {activeView === 'profile' && (
             <ProfileView
               profile={profile}
@@ -340,7 +359,7 @@ export default function AppShell() {
             />
           )}
           {activeView === 'jobs' && <JobsView />}
-          {activeView === 'documents' && <DocumentsView />}
+          {activeView === 'documents' && <SearchBriefPane brief={profile.searchBrief} />}
           {activeView === 'partner' && <PartnerView />}
         </div>
       </div>

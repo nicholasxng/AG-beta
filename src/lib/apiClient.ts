@@ -214,3 +214,13 @@ export const startChatStreamApi = async (
   eventSource.onerror = onError;
   return eventSource;
 };
+
+export const fetchOnboardingStateApi = async () => {
+  const res = await fetch('/api/onboarding/state', {
+    headers: { ...(await getAuthHeaders()) },
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+};
+

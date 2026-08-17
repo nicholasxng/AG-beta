@@ -1,8 +1,7 @@
 import { Profile, Message } from './types';
+import { createEmptySearchBrief } from './lib/mergeSearchBrief';
 
 export const MOCK_USER_ID = 'mock-user-123';
-
-const EMPTY_CATEGORY = { excellent: [], good: [], borderline: [], not_a_fit: [] };
 
 export const INITIAL_PROFILE: Profile = {
   name: '',
@@ -10,12 +9,7 @@ export const INITIAL_PROFILE: Profile = {
   skills: [],
   experience: [],
   readinessScore: 0,
-  searchBrief: {
-    location: { ...EMPTY_CATEGORY },
-    compensation: { ...EMPTY_CATEGORY },
-    culture: { ...EMPTY_CATEGORY },
-    role: { ...EMPTY_CATEGORY },
-  },
+  searchBrief: createEmptySearchBrief(),
 };
 
 export const INITIAL_MESSAGES: Message[] = [

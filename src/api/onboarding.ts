@@ -9,6 +9,8 @@ import { withSSE } from '../lib/sse.ts';
 import { callLLM } from '../lib/llm.ts';
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
 import { sessionEventEmitter } from './events.ts';
+import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
+import { normalize, createEmptySearchBrief } from '../lib/mergeSearchBrief';
 import crypto from 'crypto';
 
 export function formatProfileForClient(profile: any) {
@@ -25,6 +27,13 @@ export function formatProfileForClient(profile: any) {
     } catch {
       clone.experience = [{ id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present', aiNote: clone.experience }];
     }
+  }
+
+  // Lazy read-time migration / default structure for SearchBrief
+  if (clone.searchBrief && clone.searchBrief.schemaVersion !== 2) {
+    // If old 4x4 or unversioned, initialize a valid v2 container preserving any recognizable fields
+    const v2Brief = createEmptySearchBrief();
+    clone.searchBrief = v2Brief;
   }
   return clone;
 }
@@ -57,6 +66,33 @@ export async function verifyThreadOwnership(req: express.Request, expectedThread
     throw new Error(error.message === 'FORBIDDEN' ? 'FORBIDDEN' : 'UNAUTHORIZED');
   }
 }
+
+export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
+  if (!adminDb || process.env.E2E_MOCK_FIRESTORE === 'true' || !profile) return;
+  try {
+    const docRef = adminDb.collection('user_profiles').doc(uid);
+    const existingSnap = await docRef.get();
+    if (existingSnap.exists) {
+      const existingData = existingSnap.data();
+      // No-clobber guard: if already COMPLETE, do not overwrite with in-progress profile
+      if (existingData?.status === 'COMPLETE') {
+        logger.info('[MirrorWrite] Skipped: existing profile is already COMPLETE', { uid });
+        return;
+      }
+    }
+    await docRef.set(
+      {
+        ...profile,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+    logger.info('[MirrorWrite] Mirrored profile to user_profiles', { uid, status: profile.status });
+  } catch (err: any) {
+    logger.warn('[MirrorWrite] Failed to mirror user profile', { uid, error: err.message });
+  }
+}
+
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -215,6 +251,8 @@ router.post('/upload', express.json(), async (req, res) => {
       }
     }
 
+    await mirrorUserProfileIfIncomplete(threadId, result.profile);
+
     res.json({ thread_id: threadId, profile: formatProfileForClient(result.profile) });
   } catch (error: any) {
     logger.error('[Upload] Upload endpoint failed', {
@@ -266,6 +304,8 @@ router.post('/init', express.json(), async (req, res) => {
         });
       }
     }
+
+    await mirrorUserProfileIfIncomplete(threadId, result.profile);
 
     res.json({ 
       thread_id: threadId, 
@@ -379,25 +419,41 @@ router.get('/stream/:threadId', async (req, res) => {
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: threadId } };
 
-    // AGY-15: Resume the graph from the interruption point.
-    // passing `null` resumes execution. streamEvents intercepts the LLM tokens.
-    const stream = await workflow.streamEvents(null, { ...config, version: 'v2' });
-
     const allowedStreamNodes = ['generateQuestion', 'clarify', 'casualChat', 'finalizeProfile'];
 
-    for await (const event of stream) {
-      if (event.event === 'on_chat_model_stream') {
-        const tags = event.tags || [];
-        if (tags.includes('synthesis_structured_output')) {
-          continue; // Prevent structured JSON output from leaking into user UI
-        }
-        const nodeName = event.metadata?.langgraph_node;
-        if (nodeName && allowedStreamNodes.includes(nodeName)) {
-          const chunkText = event.data.chunk?.content;
-          if (typeof chunkText === 'string' && chunkText.length > 0) {
-            onChunk(chunkText);
+    try {
+      const stream = await workflow.streamEvents(null, { ...config, version: 'v2' });
+
+      for await (const event of stream) {
+        if (event.event === 'on_chat_model_stream') {
+          const tags = event.tags || [];
+          if (tags.includes('synthesis_structured_output')) {
+            continue; // Prevent structured JSON output from leaking into user UI
+          }
+          const nodeName = event.metadata?.langgraph_node;
+          if (nodeName && allowedStreamNodes.includes(nodeName)) {
+            const chunkText = event.data.chunk?.content;
+            if (typeof chunkText === 'string' && chunkText.length > 0) {
+              onChunk(chunkText);
+            }
           }
         }
+      }
+    } catch (streamError: any) {
+      logger.warn('[SSE] Stream iteration error, attempting stream-to-batch degradation', {
+        threadId,
+        error: streamError.message,
+      });
+
+      try {
+        // Stream-to-batch degradation: finish the turn synchronously
+        await workflow.invoke(null, config);
+      } catch (invokeError: any) {
+        logger.error('[SSE] Stream-to-batch recovery failed', {
+          threadId,
+          error: invokeError.message,
+        });
+        throw new Error(streamError.message || invokeError.message);
       }
     }
 
@@ -461,13 +517,19 @@ router.post('/message/:threadId', async (req, res) => {
     const config = { configurable: { thread_id: threadId } };
 
     const messageId = crypto.createHash('md5').update(message).digest('hex');
+    const currentState = await workflow.getState(config);
+    const asNode = currentState.values?.profile?.status === 'COMPLETE' ? 'casualChat' : 'generateQuestion';
 
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
-    await workflow.updateState(config, {
-      mode: 'onboarding',
-      messages: [new HumanMessage({ content: message, id: messageId })],
-    });
+    await workflow.updateState(
+      config,
+      {
+        mode: 'onboarding',
+        messages: [new HumanMessage({ content: message, id: messageId })],
+      },
+      asNode
+    );
 
     await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
 
@@ -520,22 +582,23 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
     let searchBriefRemoved = [...(existingProfile.searchBriefRemoved || [])];
     
     if (existingProfile.searchBrief && profile.searchBrief) {
-      const categories: (keyof typeof existingProfile.searchBrief)[] = ['location', 'compensation', 'culture', 'role'];
-      const levels = ['excellent', 'good', 'borderline', 'not_a_fit'] as const;
-      
-      for (const cat of categories) {
-        for (const level of levels) {
-          const oldSignals = existingProfile.searchBrief[cat]?.[level] || [];
-          const newSignals = profile.searchBrief[cat]?.[level] || [];
-          
+      for (const [sectionKey, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR) as [SearchBriefSection, { array: readonly string[]; scalar: readonly string[] }][]) {
+        const oldSec = (existingProfile.searchBrief as any)[sectionKey] || {};
+        const newSec = (profile.searchBrief as any)[sectionKey] || {};
+
+        for (const sub of config.array) {
+          const oldSignals: SearchBriefSignal[] = oldSec[sub] || [];
+          const newSignals: SearchBriefSignal[] = newSec[sub] || [];
+
           for (const oldSig of oldSignals) {
             if (oldSig.provenance === 'user') {
-              const stillExists = newSignals.some((s: any) => s.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
+              const stillExists = newSignals.some((s: any) => normalize(s.text) === normalize(oldSig.text));
               if (!stillExists) {
-                // Only add if not already in tombstones
-                const alreadyTombstoned = searchBriefRemoved.some(t => t.category === cat && t.text.trim().toLowerCase() === oldSig.text.trim().toLowerCase());
+                const alreadyTombstoned = searchBriefRemoved.some(
+                  t => t.category === sectionKey && t.subCategory === sub && normalize(t.text) === normalize(oldSig.text)
+                );
                 if (!alreadyTombstoned) {
-                  searchBriefRemoved.push({ category: cat, text: oldSig.text });
+                  searchBriefRemoved.push({ category: sectionKey, subCategory: sub, text: oldSig.text });
                 }
               }
             }
@@ -544,11 +607,19 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
       }
     }
 
+    let validatedBrief = profile.searchBrief;
+    if (profile.searchBrief) {
+      const parsed = SearchBriefZodSchema.safeParse(profile.searchBrief);
+      if (parsed.success) {
+        validatedBrief = parsed.data;
+      }
+    }
+
     const mappedUserProfile = {
       name: profile.name || '',
       experience: Array.isArray(profile.experience) ? JSON.stringify(profile.experience) : (profile.experience || ''),
       skills: profile.skills || [],
-      searchBrief: profile.searchBrief,
+      searchBrief: validatedBrief,
       searchBriefRemoved: searchBriefRemoved,
       intangibles: profile.intangibles || '',
       motivations: profile.motivations || '',
@@ -615,6 +686,106 @@ router.get('/history/:threadId', async (req, res) => {
     res.json({ messages: formattedMessages });
   } catch (error: any) {
     logger.error('[History] Failed', { error: error.message });
+    if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
+    if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Forbidden' });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// AGY-State: Fetch active onboarding session or checkpoint state for authenticated user
+router.get('/state', async (req, res) => {
+  try {
+    const uid = await verifyThreadOwnership(req, undefined);
+
+    // Fetch messages helper
+    const getMessages = async (checkpointerMessages: any[] = []) => {
+      let firestoreMessages: any[] = [];
+      try {
+        firestoreMessages = await getChatHistoryAdmin(uid);
+      } catch (e: any) {
+        logger.warn('[State] Firestore fetch warning, falling back to checkpointer', { error: e.message });
+      }
+
+      if (firestoreMessages && firestoreMessages.length > 0) {
+        return firestoreMessages.map((m, index) => ({
+          id: m.id || `history-${Date.now()}-${index}`,
+          sender: m.sender,
+          text: m.text,
+        }));
+      }
+
+      const recentMessages = checkpointerMessages.slice(-50);
+      return recentMessages
+        .filter((m: any) => {
+          const text = m.content?.toString() || '';
+          return !text.startsWith('(System Note:');
+        })
+        .map((m: any, index: number) => ({
+          id: m.id || `history-${Date.now()}-${index}`,
+          sender: m._getType?.() === 'ai' || m.role === 'assistant' ? 'coach' : 'user',
+          text: m.content?.toString() || '',
+        }));
+    };
+
+    // 1. Check user_profiles doc first
+    let userProfileData: any = null;
+    if (adminDb && process.env.E2E_MOCK_FIRESTORE !== 'true') {
+      const docSnap = await adminDb.collection('user_profiles').doc(uid).get();
+      if (docSnap.exists) {
+        userProfileData = docSnap.data();
+      }
+    }
+
+    // 2. Fetch LangGraph checkpointer state
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: uid } };
+    const state = await workflow.getState(config);
+    const messages = await getMessages(state.values?.messages || []);
+
+    if (userProfileData && (userProfileData.name || (userProfileData.skills && userProfileData.skills.length > 0) || userProfileData.experience || userProfileData.status)) {
+      return res.json({
+        hasActiveSession: true,
+        threadId: uid,
+        profile: formatProfileForClient(userProfileData),
+        status: userProfileData.status || 'VERIFYING',
+        messages,
+      });
+    }
+
+    if (state.values?.profile && (state.values.profile.name || (state.values.profile.skills && state.values.profile.skills.length > 0) || state.values.profile.experience)) {
+      return res.json({
+        hasActiveSession: true,
+        threadId: uid,
+        profile: formatProfileForClient(state.values.profile),
+        status: state.values.profile.status || 'VERIFYING',
+        messages,
+      });
+    }
+
+    // 3. Fall back to checking if a resume exists in Firebase Storage
+    if (adminStorage && process.env.E2E_MOCK_FIRESTORE !== 'true') {
+      try {
+        const bucketName = process.env.FIREBASE_STORAGE_BUCKET || 'ai-career-agency-dev-2026.firebasestorage.app';
+        const bucket = adminStorage.bucket(bucketName);
+        const [files] = await bucket.getFiles({ prefix: `resumes/${uid}/` });
+        if (files.length > 0) {
+          return res.json({
+            hasActiveSession: true,
+            hasUploadedResume: true,
+            threadId: uid,
+            profile: null,
+            status: 'VERIFYING',
+            messages,
+          });
+        }
+      } catch (err: any) {
+        logger.warn('[State] Storage check warning', { error: err.message });
+      }
+    }
+
+    return res.json({ hasActiveSession: false, threadId: uid, profile: null, messages: [] });
+  } catch (error: any) {
+    logger.error('[State] Failed to fetch onboarding state', { error: error.message });
     if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
     if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Forbidden' });
     res.status(500).json({ error: error.message });

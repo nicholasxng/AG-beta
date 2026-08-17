@@ -11,18 +11,39 @@ export function withSSE(res: Response, handler: (onChunk: (chunk: string) => voi
     res.write(`data: ${JSON.stringify({ type: 'chunk', text: chunk })}\n\n`);
   };
 
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(heartbeat);
+    }
+  }, 15000);
+
+  const cleanup = () => {
+    clearInterval(heartbeat);
+  };
+
   handler(onChunk)
     .then((result) => {
+      cleanup();
       logger.info('[SSE] Stream ended successfully', { result });
       res.write(`data: ${JSON.stringify({ type: 'done', result })}\n\n`);
       res.end();
     })
     .catch((error) => {
+      cleanup();
       logger.error('[SSE] Stream error', {
         error: error.message,
         stack: error.stack,
       });
-      res.write(`data: ${JSON.stringify({ type: 'error', error: error.message })}\n\n`);
+      res.write(
+        `data: ${JSON.stringify({
+          type: 'error',
+          code: 'UPSTREAM_STREAM_FAILED',
+          error: error.message || 'Stream processing failed',
+          canRetry: true,
+        })}\n\n`
+      );
       res.end();
     });
 }

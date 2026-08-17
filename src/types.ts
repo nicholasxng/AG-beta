@@ -28,8 +28,6 @@ export interface TimelineItem {
   completed?: boolean;
 }
 
-export type FitLevel = 'excellent' | 'good' | 'borderline' | 'not_a_fit';
-
 export const SearchBriefSignalZodSchema = z.union([
   z.string(),
   z.object({
@@ -50,32 +48,138 @@ export interface SearchBriefSignal {
   evidence?: string;
 }
 
-export const SearchBriefCategoryZodSchema = z.object({
-  excellent: z.array(SearchBriefSignalZodSchema).default([]),
-  good: z.array(SearchBriefSignalZodSchema).default([]),
-  borderline: z.array(SearchBriefSignalZodSchema).default([]),
-  not_a_fit: z.array(SearchBriefSignalZodSchema).default([]),
+export const SearchBriefScalarZodSchema = z.union([
+  z.string(),
+  z.object({
+    value: z.string(),
+    provenance: z.enum(['ai', 'user']).default('user'),
+    evidence: z.string().optional(),
+    updatedAt: z.string().optional(),
+  })
+]).transform((val) => {
+  if (typeof val === 'string') {
+    return { value: val, provenance: 'user' as const };
+  }
+  return val as SearchBriefScalar;
 });
 
-export interface SearchBriefCategory {
-  excellent: SearchBriefSignal[];
-  good: SearchBriefSignal[];
-  borderline: SearchBriefSignal[];
-  not_a_fit: SearchBriefSignal[];
+export interface SearchBriefScalar {
+  value: string;
+  provenance: 'ai' | 'user';
+  evidence?: string;
+  updatedAt?: string;
 }
 
-export const SearchBriefZodSchema = z.object({
-  location: SearchBriefCategoryZodSchema,
-  compensation: SearchBriefCategoryZodSchema,
-  culture: SearchBriefCategoryZodSchema,
-  role: SearchBriefCategoryZodSchema,
+export const SearchBriefOverviewZodSchema = z.union([
+  z.string(),
+  z.object({
+    text: z.string(),
+    provenance: z.enum(['ai', 'user']).default('user'),
+    evidence: z.string().optional(),
+    updatedAt: z.string().optional(),
+  })
+]).transform((val) => {
+  if (typeof val === 'string') {
+    return { text: val, provenance: 'user' as const };
+  }
+  return val as { text: string; provenance: 'ai' | 'user'; evidence?: string; updatedAt?: string };
 });
 
+export const SearchBriefNarrativeZodSchema = z.object({
+  text: z.string(),
+  provenance: z.enum(['ai', 'user']).default('ai'),
+  sourceHash: z.string().optional(),
+  updatedAt: z.string().optional(),
+});
+
+export interface SearchBriefNarrative {
+  text: string;
+  provenance: 'ai' | 'user';
+  sourceHash?: string;
+  updatedAt?: string;
+}
+
+export const SEARCH_BRIEF_DESCRIPTOR = {
+  targetSectors: { array: ['ideal', 'openTo', 'exclusions'], scalar: [] },
+  targetCompanies: { array: ['similarTo', 'wouldLike', 'exclusions'], scalar: [] },
+  targetJobs: { array: ['exampleRoleTitles', 'exclusions'], scalar: ['levelFloor'] },
+  location: { array: ['mustHave', 'wouldLike', 'exclusions'], scalar: [] },
+  compensation: { array: ['expected'], scalar: ['minimum'] },
+  skillsAndTools: { array: ['wantsToWorkWith', 'exclusions'], scalar: [] },
+  fitCalibration: { array: ['excellent', 'good', 'borderline', 'notAFit'], scalar: [] },
+} as const;
+
+export type SearchBriefSection = keyof typeof SEARCH_BRIEF_DESCRIPTOR;
+
+export const SearchBriefZodSchema = z.object({
+  schemaVersion: z.literal(2).default(2),
+  overview: SearchBriefOverviewZodSchema.default({ text: '', provenance: 'user' }),
+  targetSectors: z.object({
+    narrative: SearchBriefNarrativeZodSchema.optional(),
+    ideal: z.array(SearchBriefSignalZodSchema).default([]),
+    openTo: z.array(SearchBriefSignalZodSchema).default([]),
+    exclusions: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ ideal: [], openTo: [], exclusions: [] }),
+  targetCompanies: z.object({
+    narrative: SearchBriefNarrativeZodSchema.optional(),
+    similarTo: z.array(SearchBriefSignalZodSchema).default([]),
+    wouldLike: z.array(SearchBriefSignalZodSchema).default([]),
+    exclusions: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ similarTo: [], wouldLike: [], exclusions: [] }),
+  targetJobs: z.object({
+    narrative: SearchBriefNarrativeZodSchema.optional(),
+    exampleRoleTitles: z.array(SearchBriefSignalZodSchema).default([]),
+    levelFloor: SearchBriefScalarZodSchema.default({ value: '', provenance: 'user' }),
+    exclusions: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ exampleRoleTitles: [], levelFloor: { value: '', provenance: 'user' }, exclusions: [] }),
+  location: z.object({
+    narrative: SearchBriefNarrativeZodSchema.optional(),
+    mustHave: z.array(SearchBriefSignalZodSchema).default([]),
+    wouldLike: z.array(SearchBriefSignalZodSchema).default([]),
+    exclusions: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ mustHave: [], wouldLike: [], exclusions: [] }),
+  compensation: z.object({
+    narrative: SearchBriefNarrativeZodSchema.optional(),
+    minimum: SearchBriefScalarZodSchema.default({ value: '', provenance: 'user' }),
+    expected: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ minimum: { value: '', provenance: 'user' }, expected: [] }),
+  skillsAndTools: z.object({
+    narrative: SearchBriefNarrativeZodSchema.optional(),
+    wantsToWorkWith: z.array(SearchBriefSignalZodSchema).default([]),
+    exclusions: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ wantsToWorkWith: [], exclusions: [] }),
+  fitCalibration: z.object({
+    excellent: z.array(SearchBriefSignalZodSchema).default([]),
+    good: z.array(SearchBriefSignalZodSchema).default([]),
+    borderline: z.array(SearchBriefSignalZodSchema).default([]),
+    notAFit: z.array(SearchBriefSignalZodSchema).default([]),
+  }).default({ excellent: [], good: [], borderline: [], notAFit: [] }),
+});
+
+export type FitLevel = 'excellent' | 'good' | 'borderline' | 'not_a_fit';
+
 export interface SearchBrief {
-  location: SearchBriefCategory;
-  compensation: SearchBriefCategory;
-  culture: SearchBriefCategory;
-  role: SearchBriefCategory;
+  schemaVersion: 2;
+  overview?: { text: string; provenance: 'ai' | 'user'; evidence?: string; updatedAt?: string };
+  targetSectors: { narrative?: SearchBriefNarrative; ideal: SearchBriefSignal[]; openTo: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
+  targetCompanies: { narrative?: SearchBriefNarrative; similarTo: SearchBriefSignal[]; wouldLike: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
+  targetJobs: { narrative?: SearchBriefNarrative; exampleRoleTitles: SearchBriefSignal[]; levelFloor?: SearchBriefScalar; exclusions: SearchBriefSignal[] };
+  location: { narrative?: SearchBriefNarrative; mustHave: SearchBriefSignal[]; wouldLike: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
+  compensation: { narrative?: SearchBriefNarrative; minimum?: SearchBriefScalar; expected: SearchBriefSignal[] };
+  skillsAndTools: { narrative?: SearchBriefNarrative; wantsToWorkWith: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
+  fitCalibration: { excellent: SearchBriefSignal[]; good: SearchBriefSignal[]; borderline: SearchBriefSignal[]; notAFit: SearchBriefSignal[] };
+}
+
+export const SearchBriefRemovedZodSchema = z.object({
+  category: z.string(),
+  subCategory: z.string(),
+  text: z.string(),
+});
+
+export interface SearchBriefTombstone {
+  category: string;
+  subCategory: string;
+  text: string;
 }
 
 export const ProfileZodSchema = z.object({
@@ -85,14 +189,21 @@ export const ProfileZodSchema = z.object({
   experience: z.array(TimelineItemZodSchema),
   readinessScore: z.number(),
   searchBrief: SearchBriefZodSchema.optional(),
-  searchBriefRemoved: z.array(z.object({
-    category: z.string(),
-    text: z.string(),
-  })).default([]).optional(),
+  searchBriefRemoved: z.array(SearchBriefRemovedZodSchema).default([]).optional(),
+  deferredTopics: z.array(z.string()).default([]).optional(),
   intangibles: z.string().optional(),
   motivations: z.string().optional(),
   nextRole: z.string().optional(),
   status: z.enum(['PENDING', 'VERIFYING', 'COMPLETE']).optional(),
+});
+
+export const SearchBriefDeltaZodSchema = z.object({
+  type: z.enum(['add', 'remove', 'set']),
+  category: z.string(),
+  subCategory: z.string(),
+  text: z.string(),
+  evidenceQuote: z.string().optional(),
+  provenance: z.enum(['ai', 'user']).default('user'),
 });
 
 export interface Profile {
@@ -102,12 +213,15 @@ export interface Profile {
   experience: TimelineItem[];
   readinessScore: number;
   searchBrief?: SearchBrief;
-  searchBriefRemoved?: { category: string; text: string }[];
+  searchBriefRemoved?: SearchBriefTombstone[];
+  deferredTopics?: string[];
   intangibles?: string;
   motivations?: string;
   nextRole?: string;
   status?: 'PENDING' | 'VERIFYING' | 'COMPLETE';
 }
+
+export type UserProfile = Profile;
 
 export interface JobMatch {
   id: string;
