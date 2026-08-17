@@ -11,3 +11,7 @@
 
 **Learning:** When generating a coverage test, it's possible that the latest `main` branch already includes the exact test you are trying to write, which was previously merged. Trying to commit the same new test file causes an add/add merge conflict.
 **Action:** When a PR gets closed as a duplicate due to the file already existing on `main`, immediately close the current workflow. Acknowledge that the work is superseded, reset any working tree changes, and do not attempt to recommit the duplicate code.
+## 2026-08-10 - Vitest Async Testing Flakiness Risk
+
+**Learning:** Using arbitrary `setTimeout(..., 50)` delays to wait for detached async event listeners inside tests introduces flakiness, especially under heavy load in CI environments. This violates the philosophy that "flaky tests are worse than no tests."
+**Action:** Avoid hardcoded delays. Use deterministic promise tracking, mock synchronization, or Vitest's fake timers/flush promises capabilities (where appropriate and safe) when testing asynchronous event handlers.
