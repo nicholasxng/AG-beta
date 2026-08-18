@@ -180,8 +180,6 @@ export default function AppShell() {
 
         // Clear per-UID local storage keys
         localStorage.removeItem(`recruiter_seen_jobs_${user.uid}`);
-        localStorage.removeItem(`recruiter_sheetId_${user.uid}`);
-        localStorage.removeItem(`recruiter_docId_${user.uid}`);
 
         // Reset in-memory states
         chatStore.reset();

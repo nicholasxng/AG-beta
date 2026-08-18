@@ -3,9 +3,7 @@ import { type Job, type Assessment, type ApplicationMapping, type Step } from '.
 export type { Step };
 
 import { useAuth } from './useAuth';
-import { useSettings } from './useSettings';
 import { useJobFeed } from './useJobFeed';
-import { useBackgroundDoc } from './useBackgroundDoc';
 import { useDragDrop } from './useDragDrop';
 import { useAssessment } from './useAssessment';
 import { useResumeGen } from './useResumeGen';
@@ -38,9 +36,7 @@ export interface WorkflowStateContextType {
   loadMoreJobs: () => void;
   allUnseenJobs: Job[];
   assessSpecificJob: (job: Job) => Promise<void>;
-  fetchBackgroundFromDoc: () => Promise<void>;
   generateResume: (index: number) => Promise<void>;
-  exportToGoogleDocs: () => Promise<void>;
   prepApplication: () => Promise<void>;
   handleDragStart: (e: React.DragEvent, job: any) => void;
   handleDrop: (e: React.DragEvent) => void;
@@ -52,28 +48,25 @@ export interface WorkflowStateContextType {
 export const WorkflowStateContext = React.createContext<WorkflowStateContextType | null>(null);
 
 export function WorkflowStateProvider({ children }: { children: React.ReactNode }) {
-  const { user, token } = useAuth();
-  const { sheetId, docId, saveSettings } = useSettings();
+  const { user } = useAuth();
 
   const [currentStep, setCurrentStep] = useState<Step>('setup');
   const [workflowThreadId, setWorkflowThreadId] = useState<string | null>(null);
+  const [background, setBackground] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const jobFeed = useJobFeed({ user, token, sheetId, docId, saveSettings, setError });
-  const backgroundDoc = useBackgroundDoc({ token, docId, sheetId, saveSettings, setError });
+  const jobFeed = useJobFeed({ user, setError });
   const dragDrop = useDragDrop();
   const assessment = useAssessment({
     user,
-    token,
     workflowThreadId,
     setWorkflowThreadId,
-    background: backgroundDoc.background,
+    background,
     setCurrentStep,
     setError,
     onAfterAssessment: () => dragDrop.resetDragDrop(),
   });
   const resumeGen = useResumeGen({
-    token,
     workflowThreadId,
     assessedJobs: assessment.assessedJobs,
     setCurrentStep,
@@ -83,7 +76,7 @@ export function WorkflowStateProvider({ children }: { children: React.ReactNode 
 
   const clearWorkflowState = () => {
     jobFeed.resetJobFeed();
-    backgroundDoc.resetBackground();
+    setBackground('');
     dragDrop.resetDragDrop();
     assessment.resetAssessment();
     resumeGen.resetResumeGen();
@@ -98,10 +91,11 @@ export function WorkflowStateProvider({ children }: { children: React.ReactNode 
     setCurrentStep,
     workflowThreadId,
     setWorkflowThreadId,
+    background,
+    setBackground,
     error,
     setError,
     ...jobFeed,
-    ...backgroundDoc,
     ...dragDrop,
     ...assessment,
     ...resumeGen,

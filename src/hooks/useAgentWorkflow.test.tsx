@@ -3,10 +3,9 @@
  */
 import React from 'react';
 import { render, screen, act, waitFor } from '@testing-library/react';
-import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { WorkflowStateProvider, useWorkflowState } from './useAgentWorkflow';
 import { AuthContext } from './useAuth';
-import { SettingsContext } from './useSettings';
 import * as apiClient from '../lib/apiClient';
 
 vi.mock('../lib/apiClient');
@@ -25,7 +24,7 @@ import { User } from 'firebase/auth';
 const mockUser = { uid: 'test-user' } as unknown as User;
 
 function TestComponent() {
-  const { currentStep, jobs, refreshJobs, assessSpecificJob, assessedJobs, workflowThreadId, error, clearWorkflowState } = useWorkflowState();
+  const { currentStep, jobs, setJobs, refreshJobs, assessSpecificJob, assessedJobs, workflowThreadId, error, clearWorkflowState } = useWorkflowState();
 
   return (
     <div>
@@ -34,10 +33,13 @@ function TestComponent() {
       <div data-testid="assessed-count">{assessedJobs.length}</div>
       <div data-testid="workflow-thread-id">{workflowThreadId || 'null'}</div>
       <div data-testid="error">{error || 'null'}</div>
+      <button onClick={() => setJobs([{ company: 'A', title: 'B' }])} data-testid="btn-populate">
+        Populate
+      </button>
       <button onClick={() => refreshJobs()} data-testid="btn-refresh">
         Refresh
       </button>
-      <button onClick={() => assessSpecificJob(jobs[0])} data-testid="btn-assess">
+      <button onClick={() => assessSpecificJob(jobs[0] || { company: 'A', title: 'B' })} data-testid="btn-assess">
         Assess
       </button>
       <button onClick={() => clearWorkflowState()} data-testid="btn-clear">
@@ -47,7 +49,7 @@ function TestComponent() {
   );
 }
 
-function renderWithProviders(ui: React.ReactElement, background: string = 'test background') {
+function renderWithProviders(ui: React.ReactElement) {
   return render(
     <AuthContext.Provider
       value={{
@@ -65,25 +67,9 @@ function renderWithProviders(ui: React.ReactElement, background: string = 'test 
         setUser: vi.fn(),
       }}
     >
-      <SettingsContext.Provider
-        value={{
-          sheetId: 'sheet-1',
-          docId: 'doc-1',
-          isSettingsLoading: false,
-          setIsSettingsLoading: vi.fn(),
-          setDocId: vi.fn(),
-          setSheetId: vi.fn(),
-          useFallback: false,
-          setUseFallback: vi.fn(),
-          saveSettings: vi.fn(),
-          clearSettings: vi.fn(),
-        }}
-      >
-        <WorkflowStateProvider>
-          {/* We need a way to set the background so assessSpecificJob won't fail early */}
-          {ui}
-        </WorkflowStateProvider>
-      </SettingsContext.Provider>
+      <WorkflowStateProvider>
+        {ui}
+      </WorkflowStateProvider>
     </AuthContext.Provider>,
   );
 }
@@ -93,30 +79,19 @@ describe('useAgentWorkflow', () => {
     vi.clearAllMocks();
   });
 
-  it('fetches jobs successfully', async () => {
-    vi.mocked(apiClient.fetchJobsApi).mockResolvedValueOnce({
-      jobs: [{ company: 'A', title: 'B' }],
-    });
-
+  it('populates and resets jobs in state', async () => {
     renderWithProviders(<TestComponent />);
 
     await act(async () => {
-      screen.getByTestId('btn-refresh').click();
+      screen.getByTestId('btn-populate').click();
     });
 
-    await waitFor(() => {
-      expect(screen.getByTestId('jobs-count').textContent).toBe('1');
-    });
-    expect(apiClient.fetchJobsApi).toHaveBeenCalledWith('sheet-1', 'token');
+    expect(screen.getByTestId('jobs-count').textContent).toBe('1');
   });
 
   it('handles assessment flow correctly', async () => {
-    vi.mocked(apiClient.fetchJobsApi).mockResolvedValueOnce({
-      jobs: [{ company: 'A', title: 'B' }],
-    });
-
     // Create a mock implementation that immediately calls onChunk with a done status
-    vi.mocked(apiClient.startWorkflowStreamingApi).mockImplementationOnce(async (payload, signal, onChunk) => {
+    vi.mocked(apiClient.startWorkflowStreamingApi).mockImplementationOnce(async (_payload, _signal, onChunk) => {
       onChunk('test');
       return { jobs: [{ company: 'A', title: 'B' }], assessments: [] };
     });
@@ -127,12 +102,12 @@ describe('useAgentWorkflow', () => {
       </WorkflowStateProviderHookModifier>,
     );
 
-    // Fetch jobs first
+    // Populate jobs first
     await act(async () => {
-      screen.getByTestId('btn-refresh').click();
+      screen.getByTestId('btn-populate').click();
     });
 
-    // Now trigger assess (assuming background is injected by the modifier component)
+    // Now trigger assess
     await act(async () => {
       screen.getByTestId('btn-assess').click();
     });
@@ -143,7 +118,6 @@ describe('useAgentWorkflow', () => {
     expect(screen.getByTestId('assessed-count').textContent).toBe('1');
   });
 
-  // Tests: Agent Workflow state management and reset functionality
   it('clears workflow state correctly', async () => {
     renderWithProviders(
       <ClearStateProviderHookModifier>

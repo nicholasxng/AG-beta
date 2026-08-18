@@ -1,5 +1,8 @@
 # Implementation Plan: Decompose `useAgentWorkflow.tsx` Monolith
 
+> [!NOTE]
+> **Historical MVP Document**: This document records an earlier decomposition sprint. Google Sheets and Google Docs references described herein have been deprecated per [ADR-002](file:///docs/adr/002-deprecate-google-sheets-and-docs.md).
+
 ## Overview
 
 [`useAgentWorkflow.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/hooks/useAgentWorkflow.tsx) is a 424-line provider that fuses 6 unrelated concerns: job fetching, seen-job Firestore tracking, SSE-streaming assessment, Google Doc background import, resume generation + export, application prep, and drag-and-drop event handling. We decompose it into 6 focused single-concern hooks, each with its own test file. The `WorkflowStateProvider` becomes a thin coordinator (~80 lines) that assembles the same context shape consumers already depend on — so **`App.tsx` and `AppShell.tsx` require zero changes**.

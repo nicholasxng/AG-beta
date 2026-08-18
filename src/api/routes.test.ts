@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import routes from './routes.ts';
-import { readGoogleDoc, createGoogleDoc } from '../lib/docs.ts';
-import { readJobOpportunities } from '../lib/sheets.ts';
 import { WorkflowService } from './WorkflowService.ts';
 import * as supervisorMod from '../agents/account-partner/AccountPartner.ts';
 import { runBackgroundJobs } from './cron.ts';
@@ -28,8 +26,6 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
 });
 
 // Mock dependencies
-vi.mock('../lib/docs.ts');
-vi.mock('../lib/sheets.ts');
 vi.mock('./WorkflowService.ts');
 vi.mock('./cron.ts');
 vi.mock('../agents/account-partner/AccountPartner.ts', () => ({
@@ -141,50 +137,6 @@ describe('Express API Routes', () => {
     });
   });
 
-  describe('POST /api/docs/read', () => {
-    it('should require documentId and accessToken', async () => {
-      const res = await request(app).post('/api/docs/read').send({});
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('documentId and accessToken are required');
-    });
-
-    it('should return text from google docs', async () => {
-      vi.mocked(readGoogleDoc).mockResolvedValueOnce('mock doc text');
-      const res = await request(app).post('/api/docs/read').send({ documentId: 'doc1', accessToken: 'token1' });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ text: 'mock doc text' });
-    });
-
-    it('should handle errors', async () => {
-      vi.mocked(readGoogleDoc).mockRejectedValueOnce(new Error('Doc error'));
-      const res = await request(app).post('/api/docs/read').send({ documentId: 'doc1', accessToken: 'token1' });
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('Doc error');
-    });
-  });
-
-  describe('POST /api/docs/create', () => {
-    it('should require title, content, and accessToken', async () => {
-      const res = await request(app).post('/api/docs/create').send({});
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('title, content, and accessToken are required');
-    });
-
-    it('should create doc and return documentId', async () => {
-      vi.mocked(createGoogleDoc).mockResolvedValueOnce('new-doc-id');
-      const res = await request(app).post('/api/docs/create').send({ title: 'T', content: 'C', accessToken: 'A' });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ documentId: 'new-doc-id' });
-    });
-
-    it('should handle errors', async () => {
-      vi.mocked(createGoogleDoc).mockRejectedValueOnce(new Error('Create error'));
-      const res = await request(app).post('/api/docs/create').send({ title: 'T', content: 'C', accessToken: 'A' });
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('Create error');
-    });
-  });
-
   describe('GET /api/models', () => {
     it('should return filtered models', async () => {
       const res = await request(app).get('/api/models');
@@ -211,28 +163,6 @@ describe('Express API Routes', () => {
       const res = await request(app).get('/api/models');
       expect(res.status).toBe(500);
       expect(res.body.error).toBe('Model error');
-    });
-  });
-
-  describe('POST /api/sheets/jobs', () => {
-    it('should require sheetId and accessToken', async () => {
-      const res = await request(app).post('/api/sheets/jobs').send({});
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('sheetId and accessToken are required');
-    });
-
-    it('should return jobs', async () => {
-      vi.mocked(readJobOpportunities).mockResolvedValueOnce([]);
-      const res = await request(app).post('/api/sheets/jobs').send({ sheetId: 'S', accessToken: 'A' });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ jobs: [] });
-    });
-
-    it('should handle errors', async () => {
-      vi.mocked(readJobOpportunities).mockRejectedValueOnce(new Error('Sheet error'));
-      const res = await request(app).post('/api/sheets/jobs').send({ sheetId: 'S', accessToken: 'A' });
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('Sheet error');
     });
   });
 

@@ -1,5 +1,8 @@
 # TODO: Decompose `useAgentWorkflow.tsx` Monolith
 
+> [!NOTE]
+> **Historical MVP Document**: This document records an earlier decomposition sprint. Google Sheets and Google Docs tasks described herein have been deprecated per [ADR-002](file:///docs/adr/002-deprecate-google-sheets-and-docs.md).
+
 Branch: `refactor/decompose-workflow-hook`
 
 ---

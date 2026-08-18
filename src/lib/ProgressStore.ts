@@ -4,9 +4,6 @@ export type ProgressState = {
   estimatedTime: string | null;
   logs: string[];
   isProcessing: boolean;
-  isExporting: boolean;
-  isImporting: boolean;
-  isFetchingJobs: boolean;
 };
 
 const defaultState: ProgressState = {
@@ -15,9 +12,6 @@ const defaultState: ProgressState = {
   estimatedTime: null,
   logs: [],
   isProcessing: false,
-  isExporting: false,
-  isImporting: false,
-  isFetchingJobs: false,
 };
 
 type Listener = (state: ProgressState) => void;
@@ -42,7 +36,7 @@ class ProgressStore {
   }
 
   private checkInterval() {
-    if ((this.state.isProcessing || this.state.isExporting) && this.state.progress < 90) {
+    if (this.state.isProcessing && this.state.progress < 90) {
       if (!this.interval) {
         this.interval = setInterval(() => {
           this.setState((prev) => {
@@ -65,7 +59,7 @@ class ProgressStore {
         }, 1000);
       }
     } else {
-      if (this.interval && !this.state.isProcessing && !this.state.isExporting) {
+      if (this.interval && !this.state.isProcessing) {
         clearInterval(this.interval);
         this.interval = null;
         if (this.state.progress !== 0 || this.state.estimatedTime !== null) {

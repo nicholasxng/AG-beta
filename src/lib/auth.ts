@@ -13,9 +13,6 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({
   prompt: 'select_account',
 });
-provider.addScope('https://www.googleapis.com/auth/spreadsheets.readonly');
-provider.addScope('https://www.googleapis.com/auth/documents'); // Full access to create/write
-provider.addScope('https://www.googleapis.com/auth/documents.readonly');
 
 let isSigningIn = false;
 let cachedAccessToken: string | null = null;
@@ -28,8 +25,7 @@ export const initAuth = (onAuthSuccess?: (user: User, token: string | null) => v
       } else if (!isSigningIn) {
         // If we have a user but no token, and not in middle of sign in flow,
         // it means we're in a fresh session (e.g., page reload).
-        // Instead of logging out, we keep them logged in but with a null token.
-        // The app can prompt for re-auth later if Sheets access is needed.
+        // Instead of logging out, we keep them logged in.
         if (onAuthSuccess) onAuthSuccess(user, null);
       }
     } else {
