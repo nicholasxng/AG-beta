@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   fetchModelsApi,
-  fetchJobsApi,
-  readGoogleDocApi,
-  createGoogleDocApi,
   resumeWorkflowJsonApi,
   uploadResumeApi,
   syncLangGraphProfileApi,
@@ -121,63 +118,6 @@ describe('apiClient', () => {
       });
       const result = await resumeWorkflowJsonApi({});
       expect(result).toEqual({ result: 'ok' });
-    });
-  });
-
-  describe('readGoogleDocApi', () => {
-    it('throws error if response has error', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ error: 'Read failed' }),
-      });
-      await expect(readGoogleDocApi('doc-1', 'token')).rejects.toThrow('Read failed');
-    });
-
-    it('returns data on success', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ text: 'doc content' }),
-      });
-      const result = await readGoogleDocApi('doc-1', 'token');
-      expect(result).toEqual({ text: 'doc content' });
-    });
-  });
-
-  describe('createGoogleDocApi', () => {
-    it('throws error if response has error', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ error: 'Create failed' }),
-      });
-      await expect(createGoogleDocApi('title', 'content', 'token')).rejects.toThrow('Create failed');
-    });
-
-    it('returns data on success', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ documentId: 'doc-1' }),
-      });
-      const result = await createGoogleDocApi('title', 'content', 'token');
-      expect(result).toEqual({ documentId: 'doc-1' });
-    });
-  });
-
-  describe('fetchJobsApi', () => {
-    it('throws error if response has error', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ error: 'Fetch failed' }),
-      });
-      await expect(fetchJobsApi('sheet-1', 'token')).rejects.toThrow('Fetch failed');
-    });
-
-    it('returns data on success', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ jobs: [] }),
-      });
-      const result = await fetchJobsApi('sheet-1', 'token');
-      expect(result).toEqual({ jobs: [] });
     });
   });
 

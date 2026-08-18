@@ -16,8 +16,7 @@ function StatefulHarness() {
   const [step, setStep] = React.useState('setup');
   const [error, setError] = React.useState<string | null>(null);
 
-  const { generatedResume, selectedJobIndex, generateResume, exportToGoogleDocs } = useResumeGen({
-    token: 'test-token',
+  const { generatedResume, selectedJobIndex, generateResume } = useResumeGen({
     workflowThreadId: 'thread-123',
     assessedJobs: mockJobs,
     setCurrentStep: (s) => setStep(s as string),
@@ -33,9 +32,6 @@ function StatefulHarness() {
       <button data-testid="btn-generate" onClick={() => generateResume(0)}>
         Generate
       </button>
-      <button data-testid="btn-export" onClick={exportToGoogleDocs}>
-        Export
-      </button>
     </div>
   );
 }
@@ -43,7 +39,6 @@ function StatefulHarness() {
 describe('useResumeGen', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.spyOn(window, 'open').mockImplementation(() => null);
   });
 
   it('transitions to resume step on success', async () => {
@@ -80,42 +75,6 @@ describe('useResumeGen', () => {
     // Step should remain 'setup'
     expect(screen.getByTestId('step').textContent).toBe('setup');
     expect(screen.getByTestId('generated-resume').textContent).toBe('');
-  });
-
-  it('exportToGoogleDocs does nothing if selectedJobIndex is null', async () => {
-    render(<StatefulHarness />);
-
-    await act(async () => {
-      screen.getByTestId('btn-export').click();
-    });
-
-    expect(apiClient.createGoogleDocApi).not.toHaveBeenCalled();
-  });
-
-  it('exportToGoogleDocs calls API and opens window on success', async () => {
-    vi.mocked(apiClient.resumeWorkflowStreamingApi).mockImplementationOnce(async (_payload, onChunk) => {
-      return { generatedResume: 'Generated Resume' };
-    });
-    vi.mocked(apiClient.createGoogleDocApi).mockResolvedValueOnce({
-      documentId: 'doc-456',
-    });
-
-    render(<StatefulHarness />);
-
-    // Generate to set selectedJobIndex and generatedResume
-    await act(async () => {
-      screen.getByTestId('btn-generate').click();
-    });
-
-    // Now export
-    await act(async () => {
-      screen.getByTestId('btn-export').click();
-    });
-
-    await waitFor(() => {
-      expect(apiClient.createGoogleDocApi).toHaveBeenCalledWith('Resume - Acme', 'Generated Resume', 'test-token');
-      expect(window.open).toHaveBeenCalledWith('https://docs.google.com/document/d/doc-456/edit', '_blank');
-    });
   });
 
   it('SSE chunks are accumulated with STREAM: prefix pattern', async () => {

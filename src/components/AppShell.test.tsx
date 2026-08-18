@@ -102,8 +102,6 @@ describe('AppShell', () => {
     });
 
     expect(window.localStorage.removeItem).toHaveBeenCalledWith('recruiter_seen_jobs_test-user');
-    expect(window.localStorage.removeItem).toHaveBeenCalledWith('recruiter_sheetId_test-user');
-    expect(window.localStorage.removeItem).toHaveBeenCalledWith('recruiter_docId_test-user');
     expect(window.location.reload).toHaveBeenCalled();
   });
 

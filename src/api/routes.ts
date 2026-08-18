@@ -1,8 +1,6 @@
 import express, { Response } from 'express';
 import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
-import { readJobOpportunities } from '../lib/sheets.ts';
-import { readGoogleDoc, createGoogleDoc } from '../lib/docs.ts';
 import { HumanMessage } from '@langchain/core/messages';
 import { WorkflowService } from './WorkflowService.ts';
 import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner.ts';
@@ -39,37 +37,7 @@ router.post('/cron/trigger', async (req, res) => {
   }
 });
 
-// Read Google Doc
-router.post('/docs/read', async (req, res) => {
-  const { documentId, accessToken } = req.body;
-  if (!documentId || !accessToken) {
-    return res.status(400).json({ error: 'documentId and accessToken are required' });
-  }
-
-  try {
-    const text = await readGoogleDoc(documentId, accessToken);
-    res.json({ text });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Create Google Doc
-router.post('/docs/create', async (req, res) => {
-  const { title, content, accessToken } = req.body;
-  if (!title || !content || !accessToken) {
-    return res.status(400).json({ error: 'title, content, and accessToken are required' });
-  }
-
-  try {
-    const documentId = await createGoogleDoc(title, content, accessToken);
-    res.json({ documentId });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Read Google Sheets
+// Models configuration
 router.get('/models', async (req, res) => {
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -88,20 +56,6 @@ router.get('/models', async (req, res) => {
       primaryModel: process.env.GEMINI_PRIMARY_MODEL || '',
       fallbackModel: process.env.GEMINI_FALLBACK_MODEL || '',
     });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-router.post('/sheets/jobs', async (req, res) => {
-  const { sheetId, accessToken } = req.body;
-  if (!sheetId || !accessToken) {
-    return res.status(400).json({ error: 'sheetId and accessToken are required' });
-  }
-
-  try {
-    const jobs = await readJobOpportunities(sheetId, accessToken);
-    res.json({ jobs });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

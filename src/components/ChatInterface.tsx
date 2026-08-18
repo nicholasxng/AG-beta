@@ -8,6 +8,7 @@ import { Message } from '../types';
 import { useChatStore, chatStore } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 import { ChatMessageItem } from './chat/ChatMessageItem';
+import { SuggestionList } from './chat/SuggestionList';
 
 
 interface ChatInterfaceProps {

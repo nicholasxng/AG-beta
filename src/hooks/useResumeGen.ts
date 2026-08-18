@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { progressStore } from '../lib/ProgressStore';
-import { resumeWorkflowStreamingApi, createGoogleDocApi } from '../lib/apiClient';
+import { resumeWorkflowStreamingApi } from '../lib/apiClient';
 import type { Job, Step } from '../types';
 
 export interface UseResumeGenParams {
-  token: string | null;
   workflowThreadId: string | null;
   assessedJobs: Job[];
   setCurrentStep: (step: Step) => void;
@@ -17,15 +16,13 @@ export interface UseResumeGenResult {
   selectedJobIndex: number | null;
   setSelectedJobIndex: React.Dispatch<React.SetStateAction<number | null>>;
   generateResume: (index: number) => Promise<void>;
-  exportToGoogleDocs: () => Promise<void>;
   resetResumeGen: () => void;
 }
 
 /**
- * Manages generating a tailored resume using SSE streaming and exporting it to Google Docs.
+ * Manages generating a tailored resume using SSE streaming.
  */
 export function useResumeGen({
-  token,
   workflowThreadId,
   assessedJobs,
   setCurrentStep,
@@ -87,32 +84,6 @@ export function useResumeGen({
     }
   };
 
-  const exportToGoogleDocs = async () => {
-    if (selectedJobIndex === null || !generatedResume) return;
-    progressStore.setState({
-      isExporting: true,
-      logs: ['Creating Google Doc...'],
-      progress: 20,
-      status: 'Syncing with Google Drive...',
-      estimatedTime: '~10s',
-    });
-
-    const job = assessedJobs[selectedJobIndex];
-    const title = `Resume - ${job?.company || 'Tailored'}`;
-
-    try {
-      const data = await createGoogleDocApi(title, generatedResume || '', token!);
-      progressStore.setState((prev) => ({
-        logs: [...prev.logs, 'Google Doc created successfully!'],
-      }));
-      window.open(`https://docs.google.com/document/d/${data.documentId}/edit`, '_blank');
-    } catch (err: any) {
-      setError(`Failed to export: ${err.message}`);
-    } finally {
-      progressStore.setState({ isExporting: false });
-    }
-  };
-
   const resetResumeGen = () => {
     setGeneratedResume('');
     setSelectedJobIndex(null);
@@ -124,7 +95,6 @@ export function useResumeGen({
     selectedJobIndex,
     setSelectedJobIndex,
     generateResume,
-    exportToGoogleDocs,
     resetResumeGen,
   };
 }

@@ -16,39 +16,6 @@ export const fetchModelsApi = async () => {
   return data;
 };
 
-export const fetchJobsApi = async (sheetId: string, accessToken: string) => {
-  const jobsRes = await fetch('/api/sheets/jobs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify({ sheetId, accessToken }),
-  });
-  const data = await jobsRes.json();
-  if (data.error) throw new Error(data.error);
-  return data;
-};
-
-export const readGoogleDocApi = async (documentId: string, accessToken: string) => {
-  const res = await fetch('/api/docs/read', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ documentId, accessToken }),
-  });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data;
-};
-
-export const createGoogleDocApi = async (title: string, content: string, accessToken: string) => {
-  const res = await fetch('/api/docs/create', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, content, accessToken }),
-  });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data;
-};
-
 async function readSSEStream(response: Response, onChunk: (chunk: string) => void): Promise<any> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error('No reader found in stream');

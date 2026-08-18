@@ -10,7 +10,6 @@ import { getJobId } from '../lib/jobUtils';
 
 export interface UseAssessmentParams {
   user: User | null;
-  token: string | null;
   workflowThreadId: string | null;
   setWorkflowThreadId: (id: string) => void;
   background: string;
@@ -35,7 +34,6 @@ export interface UseAssessmentResult {
  */
 export function useAssessment({
   user,
-  token,
   workflowThreadId,
   setWorkflowThreadId,
   background,

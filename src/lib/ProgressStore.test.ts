@@ -10,9 +10,6 @@ describe('ProgressStore', () => {
       estimatedTime: null,
       logs: [],
       isProcessing: false,
-      isExporting: false,
-      isImporting: false,
-      isFetchingJobs: false,
     });
   });
 

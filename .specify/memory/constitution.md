@@ -58,8 +58,8 @@ The current technology stack serves as the foundational constraint, though it is
 
 - React (Vite) frontend with Tailwind CSS
 - Express backend for LangGraph orchestration
-- Firebase Firestore for data persistence
-- Google Sheets/Docs/PDF for reading jobs and writing resumes
+- Firebase Firestore & Storage for data persistence (user profiles, search briefs, resume PDFs)
+- Automated SearchBrief & search aggregators for candidate profiling and job sourcing
 
 ## Governance
 
@@ -67,4 +67,4 @@ The current technology stack serves as the foundational constraint, though it is
 - **Test Reports**: AI agents MUST present a clear test report to the user after each change, before prompting the user to commit.
 - **Architecture Reviews**: Stack enforcement is not infinitely rigid; the architecture will be reviewed periodically by the human user and this constitution updated as necessary.
 
-**Version**: 1.3.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-06-18
+**Version**: 1.4.0 | **Ratified**: 2026-06-10 | **Last Amended**: 2026-08-17
