@@ -11,11 +11,10 @@ This document details the infrastructure architecture, step-by-step setup proced
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│                   Local or Git Trigger                 │
-│                 (Developer / Cloud Build)              │
+│                   GitHub Repository                    │
+│                 (nicholasxng/AG-beta)                  │
 └───────────────────────────┬────────────────────────────┘
-                            │
-                            │ gcloud builds submit / Trigger
+                            │ Git Push (or manual CLI submit)
                             ▼
 ┌────────────────────────────────────────────────────────┐
 │                      Cloud Build                       │
@@ -133,7 +132,7 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
     --member="serviceAccount:${COMPUTE_SA}" \
-    --role="roles/storage.objectUser"
+    --role="roles/storage.objectAdmin"
 ```
 
 ---
@@ -176,15 +175,32 @@ rm -f /tmp/cleanup-policy.json
 
 ---
 
-### Step 5: Execute Build & Deploy
+### Step 5: Execute Deployment (Choose Option A or Option B)
 
-You can trigger deployment on-demand directly from your local terminal:
+#### Option A: Set Up Automated GitHub Push Trigger (Recommended)
+Automatically builds and deploys every time you push to the `main` branch:
+
+```bash
+gcloud beta builds triggers create github \
+    --name="ag-beta-push-trigger" \
+    --repository="projects/$PROJECT_ID/locations/$REGION/connections/nicholasxng/gitRepositoryLinks/nicholasxng-AG-beta" \
+    --branch-pattern="^main$" \
+    --build-config="cloudbuild.yaml" \
+    --region=$REGION
+```
+
+#### Option B: On-Demand Manual Deployment via CLI
+Deploys immediately from your local terminal without an automated webhook:
 
 ```bash
 gcloud builds submit --config=cloudbuild.yaml .
 ```
 
-To fetch your live service URL after deployment:
+---
+
+### Step 6: Verify Live Service URL
+
+Fetch your live Cloud Run HTTPS URL:
 
 ```bash
 gcloud run services describe ag-beta-service \
@@ -194,10 +210,10 @@ gcloud run services describe ag-beta-service \
 
 ---
 
-### Step 6: Post-Deployment Step — Authorize Firebase Auth Domain
+### Step 7: Post-Deployment Step — Authorize Firebase Auth Domain
 
 > [!WARNING]
-> **Required for User Sign-In**: Firebase Authentication will reject Google Sign-In popups (`signInWithPopup`) with `auth/unauthorized-domain` until the exact Cloud Run hostname is authorized. (Wildcards like `*.a.run.app` are not supported by Firebase Auth).
+> **Required for User Sign-In**: Firebase Authentication will reject Google Sign-In popups (`signInWithPopup`) with `auth/unauthorized-domain` until the exact Cloud Run hostname is authorized.
 
 1. Copy your live Cloud Run domain hostname (e.g., `ag-beta-service-xyz123-uc.a.run.app`).
 2. Open the [Firebase Console](https://console.firebase.google.com/) $\rightarrow$ Select project **`ai-career-agency-dev-2026`**.
@@ -206,7 +222,7 @@ gcloud run services describe ag-beta-service \
 
 ---
 
-### Step 7: Rollback Procedure
+### Step 8: Rollback Procedure
 
 Because each build produces both a unique `$COMMIT_SHA` tag and a `latest` tag, you can immediately roll back to any previous working container revision in the Artifact Registry without rebuilding:
 
