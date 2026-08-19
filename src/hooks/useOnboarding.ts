@@ -4,8 +4,13 @@ import { db } from '../lib/auth';
 import { MOCK_USER_ID } from '../mockData';
 import type { User } from 'firebase/auth';
 import { Profile } from '../types';
+import { fetchOnboardingStateApi } from '../lib/apiClient';
 
-export function useOnboarding(user: User | null, workflowThreadId: string | null) {
+export function useOnboarding(
+  user: User | null,
+  workflowThreadId: string | null,
+  onRestoreSession?: (threadId: string, profile: Profile | null, messages?: any[]) => void,
+) {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [fetchedProfile, setFetchedProfile] = useState<Profile | null>(null);
@@ -28,6 +33,24 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
 
       setIsChecking(true);
       try {
+        // 1. Check backend onboarding state (checks user_profiles, LangGraph checkpointer, and Storage)
+        const state = await fetchOnboardingStateApi().catch((e) => {
+          console.warn('Failed to fetch backend onboarding state, falling back to Firestore client SDK:', e);
+          return null;
+        });
+
+        if (state && state.hasActiveSession) {
+          if (state.profile) {
+            setFetchedProfile(state.profile as Profile);
+          }
+          setShowOnboarding(false);
+          if (onRestoreSession) {
+            onRestoreSession(state.threadId || user.uid, state.profile as Profile | null, state.messages);
+          }
+          return;
+        }
+
+        // 2. Client-side Firestore fallback
         const profileRef = doc(db, 'user_profiles', user.uid);
         const profileDoc = await Promise.race([
           getDoc(profileRef),
@@ -54,7 +77,7 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
     }
 
     checkResume();
-  }, [user, workflowThreadId]);
+  }, [user, workflowThreadId, onRestoreSession]);
 
   return {
     showOnboarding,
@@ -63,3 +86,4 @@ export function useOnboarding(user: User | null, workflowThreadId: string | null
     fetchedProfile,
   };
 }
+

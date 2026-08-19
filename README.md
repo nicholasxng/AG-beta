@@ -53,7 +53,7 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
 - **Backend**: Express Server (`server.ts`) hosting API proxy endpoints and serving compiled static builds in production.
 - **Orchestration**: LangGraph (`StateGraph`, `MemorySaver`) for executing multi-agent workflows and managing state via human-in-the-loop interrupts.
 - **Data & Storage**: Firebase Firestore for candidate profiles and search briefs, and Firebase Storage for master resume PDFs.
-- **Models & SDKs**: `@google/genai` TypeScript SDK (leveraging `gemini-2.5-flash` by default), featuring fallback safety handlers when offline.
+- **Models & SDKs**: LangChain & `@google/genai` TypeScript SDK with dual-tier fallback architecture (`GEMINI_PRIMARY_MODEL` and `GEMINI_FALLBACK_MODEL`).
 - **Design Framework**: Azure Minimalist design pairing elegant "Epilogue" display typography with high-contrast minimalist styling.
 
 ---
@@ -71,8 +71,9 @@ CareerAgent coordinates three distinct, highly integrated specialized agents:
 
    ```env
    GEMINI_API_KEY="your-gemini-api-key"
-   APP_URL="your-app-url"
-   GEMINI_MODEL="gemini-2.5-flash"
+   APP_URL="http://localhost:3000"
+   GEMINI_PRIMARY_MODEL="gemini-3.7-flash"
+   GEMINI_FALLBACK_MODEL="gemini-3.6-flash"
    ```
 
 3. **Start Development Server**:

@@ -64,6 +64,8 @@ vi.mock('./lib/firestore-admin.ts', () => {
     adminDb: {
       collection: vi.fn().mockReturnValue({
         doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          set: vi.fn().mockResolvedValue(undefined),
           delete: vi.fn().mockResolvedValue(undefined),
         }),
         where: vi.fn().mockReturnValue({
@@ -91,8 +93,18 @@ app.use(express.json());
 app.use('/api/onboarding', onboardingRoutes);
 
 describe('Onboarding API Routes (AGY-22)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
+    const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+    const workflowMock = createOnboardingWorkflow();
+    workflowMock.getState = vi.fn().mockResolvedValue({
+      values: {
+        profile: {
+          experience: 'Old experience',
+          skills: ['Old skill'],
+        },
+      },
+    });
   });
 
   describe('POST /api/onboarding/upload', () => {
@@ -420,4 +432,71 @@ describe('Onboarding API Routes (AGY-22)', () => {
       process.env.NODE_ENV = originalEnv;
     });
   });
+
+  describe('GET /api/onboarding/state', () => {
+    it('should return active session if checkpointer state has profile', async () => {
+      const response = await request(app).get('/api/onboarding/state');
+      expect(response.status).toBe(200);
+      expect(response.body.hasActiveSession).toBe(true);
+      expect(response.body.profile).toBeDefined();
+    });
+
+    it('should return hasActiveSession false if no profile or checkpoint exists', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const { adminStorage } = await import('./lib/firestore-admin.ts');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockResolvedValue({ values: { profile: null } });
+      vi.mocked(adminStorage!.bucket).mockReturnValueOnce({
+        getFiles: vi.fn().mockResolvedValue([[]]),
+      } as any);
+
+      const response = await request(app).get('/api/onboarding/state');
+      expect(response.status).toBe(200);
+      expect(response.body.hasActiveSession).toBe(false);
+    });
+
+    it('should handle unauthenticated state requests', async () => {
+      const originalEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      const { adminAuth } = await import('./lib/firestore-admin.ts');
+      vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('UNAUTHORIZED'));
+
+      const response = await request(app).get('/api/onboarding/state');
+      expect(response.status).toBe(401);
+      process.env.NODE_ENV = originalEnv;
+    });
+  });
+
+  describe('mirrorUserProfileIfIncomplete', () => {
+    it('should write stub to user_profiles if doc does not exist', async () => {
+      const { mirrorUserProfileIfIncomplete } = await import('./onboarding');
+      const { adminDb } = await import('./lib/firestore-admin.ts');
+      const setMock = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(adminDb.collection).mockReturnValueOnce({
+        doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: false }),
+          set: setMock,
+        }),
+      } as any);
+
+      await mirrorUserProfileIfIncomplete('test-uid', { name: 'Test Candidate', status: 'VERIFYING' });
+      expect(setMock).toHaveBeenCalled();
+    });
+
+    it('should not clobber if profile is already COMPLETE', async () => {
+      const { mirrorUserProfileIfIncomplete } = await import('./onboarding');
+      const { adminDb } = await import('./lib/firestore-admin.ts');
+      const setMock = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(adminDb.collection).mockReturnValueOnce({
+        doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ status: 'COMPLETE' }) }),
+          set: setMock,
+        }),
+      } as any);
+
+      await mirrorUserProfileIfIncomplete('test-uid', { name: 'New Stub', status: 'VERIFYING' });
+      expect(setMock).not.toHaveBeenCalled();
+    });
+  });
 });
+

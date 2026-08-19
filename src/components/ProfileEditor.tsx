@@ -160,6 +160,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
         {error && <div className="bg-red-50 dark:bg-brand-error-container text-brand-error p-3 text-sm font-medium border-b border-red-100 dark:border-brand-error-container">{error}</div>}
 
         <textarea
+          data-testid="profile-json-editor"
           value={jsonText}
           onChange={handleJsonChange}
           disabled={isReadOnly}

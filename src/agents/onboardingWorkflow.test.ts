@@ -26,7 +26,7 @@ import {
   performSmartMerge,
   type UserProfile,
 } from './onboardingWorkflow';
-import { HumanMessage } from '@langchain/core/messages';
+import { HumanMessage, AIMessage } from '@langchain/core/messages';
 
 // ---------------------------------------------------------------------------
 // Mock LLM to isolate node logic from real Gemini API
@@ -441,34 +441,149 @@ describe('finalizeProfile node', () => {
     vi.clearAllMocks();
   });
 
-  it('returns COMPLETE status and synthesizes summary message after a full interview', async () => {
+  it('returns COMPLETE status and synthesizes 1:1 brief and overview when finalizing profile', async () => {
+    // 0. Mock resume ingestion
+    mockStructuredInvoke.mockResolvedValueOnce({
+      skills: ['TypeScript', 'System Design'],
+      experience: 'Staff Engineer at Acme',
+      name: 'Jane Doe',
+    });
+
+    // 1. Mock gate evaluation of user's answer
+    mockStructuredInvoke.mockResolvedValueOnce({
+      reasoning: 'User provided 190k base',
+      is_complete: true,
+      is_deferred: false,
+      extracted_value: '$190,000',
+      evidence_quote: 'I require 190k base',
+      missing_info_notes: null,
+    });
+
+    // 2. Mock overview & section narrative synthesis in finalizeProfileNode (structuredLlm.invoke)
+    mockStructuredInvoke.mockResolvedValueOnce({
+      parsed: {
+        overview: 'Staff Engineer with 10+ years scaling distributed systems.\n\nLooking for high-impact infrastructure roles.',
+        targetSectorsNarrative: 'Drawn to deep developer tooling and infrastructure systems.',
+        fitCalibration: {
+          excellent: ['High autonomy'],
+          good: ['Developer Tools'],
+          borderline: ['Enterprise'],
+        }
+      }
+    });
+
+    // 3. Final congratulatory message mock (llm.invoke)
     globalMockInvoke.mockResolvedValueOnce({
-      content: "You're a Staff Engineer with strong TypeScript and System Design skills...",
+      content: "Congratulations! Your profile is complete and we've set up your search brief.",
       _getType: () => 'ai',
+      role: 'assistant',
     });
 
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: 'test-finalize-' + Date.now() } };
 
-    // Set up state indicating all vectors are complete
-    await workflow.invoke(
-      {
-        resumeText: 'full resume text',
-        interviewComplete: true,
-      },
-      config
-    );
+    // Ingest resume -> pauses before semanticGate
+    await workflow.invoke({ resumeText: 'full resume text' }, config);
 
-    // Call finalizeProfile by simulating router skipping recordAndAdvance to finalizeProfile
+    // Set state where 6 vectors are complete/deferred, compensation is active with a user answer
     await workflow.updateState(config, {
-       _gate_evaluation: { is_complete: true, mocked: true } // Mocked so we route to finalizeProfile directly if we want
+      active_vector: 'compensation',
+      messages: [
+        new AIMessage('What is your minimum compensation?'),
+        new HumanMessage('I require 190k base.'),
+      ],
+      vectors: {
+        compensation: { status: 'unasked', criteria: 'Base floor', value: null, evidence: null },
+        sectors: { status: 'complete', criteria: 'Preferred sectors', value: 'Developer Tools', evidence: 'Dev tools focus' },
+        dealbreakers: { status: 'complete', criteria: 'Exclusions', value: 'Crypto', evidence: 'No crypto' },
+        environment: { status: 'deferred', criteria: 'Startup vs enterprise', value: null, evidence: null },
+        nextRole: { status: 'complete', criteria: 'Next role', value: 'Staff TPM', evidence: 'Staff level' },
+        motivations: { status: 'complete', criteria: 'Motivations', value: 'Impact', evidence: 'Impact' },
+        intangibles: { status: 'complete', criteria: 'Intangibles', value: 'Autonomy', evidence: 'High autonomy' },
+      },
     });
 
-    // Actually, let's just trigger finalizeProfile directly
-    // Wait, with interruptBefore, we can't just run an arbitrary node.
-    // Instead of forcing it, let's trust the logic. The logic sets status COMPLETE on finalizeProfile.
-    // The integration test below tests this.
-    expect(true).toBe(true);
+    // Run workflow (semanticGate -> recordAndAdvance -> finalizeProfile)
+    await workflow.invoke(null, config);
+
+    const finalState = await workflow.getState(config);
+    expect(finalState.values.profile.status).toBe('COMPLETE');
+    expect(finalState.values.profile.searchBrief.schemaVersion).toBe(2);
+    expect(finalState.values.profile.searchBrief.compensation.minimum?.value).toBe('$190,000');
+    expect(finalState.values.profile.searchBrief.targetSectors.ideal[0].text).toBe('Developer Tools');
+    expect(finalState.values.profile.searchBrief.fitCalibration.notAFit[0].text).toBe('Crypto');
+    
+    // New calibration assertions
+    expect(finalState.values.profile.searchBrief.fitCalibration.excellent[0].text).toBe('High autonomy');
+    expect(finalState.values.profile.searchBrief.fitCalibration.good[0].text).toBe('Developer Tools');
+    expect(finalState.values.profile.searchBrief.fitCalibration.borderline[0].text).toBe('Enterprise');
+    
+    expect(finalState.values.profile.deferredTopics).toContain('environment');
+    expect(finalState.values.profile.searchBrief.overview?.text).toContain('Staff Engineer with 10+ years scaling distributed systems.');
+    
+    // Stored narrative and sourceHash verification
+    expect(finalState.values.profile.searchBrief.targetSectors.narrative?.text).toBe('Drawn to deep developer tooling and infrastructure systems.');
+    expect(finalState.values.profile.searchBrief.targetSectors.narrative?.sourceHash).toBeDefined();
+    expect(finalState.values.profile.searchBrief.targetSectors.narrative?.provenance).toBe('ai');
+  });
+
+  it('drives casualChatNode with updated overview text and persists modified overview in brief state', async () => {
+    // 1. Mock synthesizeProfileUpdates (structuredLlm call in casualChatNode)
+    mockStructuredInvoke.mockResolvedValueOnce({
+      searchBriefDeltas: [
+        {
+          type: 'set',
+          category: 'overview',
+          subCategory: 'overview',
+          text: 'Updated overview emphasizing technical leadership and distributed infra.',
+          evidenceQuote: 'Please tweak my overview to emphasize leadership and infra.',
+        },
+      ],
+    });
+
+    // 2. Mock conversational response from casualChatNode (llm.invoke)
+    globalMockInvoke.mockResolvedValueOnce({
+      content: "I've updated your overview to highlight your technical leadership.",
+      _getType: () => 'ai',
+      role: 'assistant',
+    });
+
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: 'test-casual-overview-' + Date.now() } };
+
+    // Initialize state as COMPLETE (parked at casualChat)
+    await workflow.updateState(config, {
+      profile: {
+        name: 'Jane Doe',
+        experience: 'Staff Engineer',
+        skills: ['TypeScript'],
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          overview: { text: 'Initial overview text.', provenance: 'ai' },
+          targetSectors: { ideal: [], openTo: [], exclusions: [] },
+          targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+          targetJobs: { exampleRoleTitles: [], exclusions: [] },
+          location: { mustHave: [], wouldLike: [], exclusions: [] },
+          compensation: { expected: [] },
+          skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+          fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+        },
+      },
+      messages: [
+        new AIMessage("Congratulations! Your profile is complete."),
+        new HumanMessage("Please tweak my overview to emphasize leadership and infra."),
+      ],
+    }, 'casualChat');
+
+    // Drive casualChatNode execution
+    await workflow.invoke(null, config);
+
+    const finalState = await workflow.getState(config);
+    expect(finalState.values.profile.status).toBe('COMPLETE');
+    expect(finalState.values.profile.searchBrief.overview?.text).toBe(
+      'Updated overview emphasizing technical leadership and distributed infra.'
+    );
   });
 });
 

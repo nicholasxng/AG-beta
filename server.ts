@@ -5,7 +5,23 @@ import { createServer as createViteServer } from 'vite';
 import apiRoutes from './src/api/routes.ts';
 import morgan from 'morgan';
 
+import logger from './src/lib/logger.ts';
 import { setupEventListeners } from './src/api/events.ts';
+
+// Process-level safety net for unhandled asynchronous rejections (e.g. dropped upstream LLM sockets)
+process.on('unhandledRejection', (reason: any) => {
+  logger.error('[Process] Unhandled Promise Rejection (caught by safety net):', {
+    reason: reason?.message || reason,
+    stack: reason?.stack,
+  });
+});
+
+process.on('uncaughtException', (error: Error) => {
+  logger.error('[Process] Uncaught Exception (caught by safety net):', {
+    error: error.message,
+    stack: error.stack,
+  });
+});
 
 export async function createApp() {
   const app = express();

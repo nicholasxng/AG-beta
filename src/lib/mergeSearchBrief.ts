@@ -1,18 +1,22 @@
-import { SearchBrief, FitLevel, SearchBriefSignal, SearchBriefCategory } from '../types';
+import {
+  SearchBrief,
+  SearchBriefSignal,
+  SearchBriefScalar,
+  SearchBriefTombstone,
+  SEARCH_BRIEF_DESCRIPTOR,
+  SearchBriefSection,
+} from '../types';
 
 export interface SearchBriefDelta {
-  type: 'add' | 'remove';
-  category: keyof SearchBrief;
-  fitLevel: FitLevel;
+  type: 'add' | 'remove' | 'set';
+  category: string;
+  subCategory: string;
   text: string;
   evidenceQuote?: string;
   provenance: 'ai' | 'user';
 }
 
-export interface SearchBriefTombstone {
-  category: keyof SearchBrief;
-  text: string;
-}
+export type { SearchBriefTombstone };
 
 export function normalize(text: string): string {
   // Bounded normalize: trim and strip basic punctuation/politeness
@@ -21,86 +25,230 @@ export function normalize(text: string): string {
 
 export interface PendingOverride {
   category: string;
-  fitLevel: string;
+  subCategory: string;
   removal: string;
   replacement?: string;
+}
+
+export function createEmptySearchBrief(): SearchBrief {
+  return {
+    schemaVersion: 2,
+    overview: { text: '', provenance: 'user' },
+    targetSectors: { ideal: [], openTo: [], exclusions: [] },
+    targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+    targetJobs: { exampleRoleTitles: [], levelFloor: undefined, exclusions: [] },
+    location: { mustHave: [], wouldLike: [], exclusions: [] },
+    compensation: { minimum: undefined, expected: [] },
+    skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+    fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+  };
+}
+
+// Helper to find a signal across all subcategories in a section
+export function findSignal(
+  brief: SearchBrief,
+  category: string,
+  text: string
+): { subCategory: string; signal: SearchBriefSignal } | null {
+  const catConfig = (SEARCH_BRIEF_DESCRIPTOR as any)[category];
+  if (!catConfig) return null;
+  const normalizedTarget = normalize(text);
+  const catObj = (brief as any)[category];
+  if (!catObj) return null;
+
+  for (const subCat of catConfig.array) {
+    const list = catObj[subCat] as SearchBriefSignal[] | undefined;
+    if (Array.isArray(list)) {
+      const found = list.find((s) => normalize(s.text) === normalizedTarget);
+      if (found) return { subCategory: subCat, signal: found };
+    }
+  }
+  return null;
+}
+
+// Helper to detect completely empty sections for session-start natural revisit
+export function findEmptySections(brief: SearchBrief | undefined): SearchBriefSection[] {
+  if (!brief) return Object.keys(SEARCH_BRIEF_DESCRIPTOR) as SearchBriefSection[];
+  const emptySections: SearchBriefSection[] = [];
+
+  for (const [sectionKey, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR) as [SearchBriefSection, { array: readonly string[]; scalar: readonly string[] }][]) {
+    const sectionObj = (brief as any)[sectionKey];
+    if (!sectionObj) {
+      emptySections.push(sectionKey);
+      continue;
+    }
+
+    let hasContent = false;
+    for (const subCat of config.array) {
+      const list = sectionObj[subCat];
+      if (Array.isArray(list) && list.length > 0) {
+        hasContent = true;
+        break;
+      }
+    }
+
+    if (!hasContent && config.scalar.length > 0) {
+      for (const scalarKey of config.scalar) {
+        const scalarVal = sectionObj[scalarKey];
+        if (scalarVal && typeof scalarVal === 'object' && scalarVal.value && scalarVal.value.trim().length > 0) {
+          hasContent = true;
+          break;
+        }
+      }
+    }
+
+    if (!hasContent) {
+      emptySections.push(sectionKey);
+    }
+  }
+
+  return emptySections;
 }
 
 export function mergeSearchBrief(
   currentBrief: SearchBrief | undefined,
   deltas: SearchBriefDelta[],
-  currentTombstones: SearchBriefTombstone[]
+  currentTombstones: SearchBriefTombstone[] = [],
+  now: string = new Date().toISOString()
 ): { newBrief: SearchBrief; newTombstones: SearchBriefTombstone[]; pendingOverrides: PendingOverride[] } {
-  const newBrief: SearchBrief = currentBrief ? JSON.parse(JSON.stringify(currentBrief)) : {
-    location: { excellent: [], good: [], borderline: [], not_a_fit: [] },
-    compensation: { excellent: [], good: [], borderline: [], not_a_fit: [] },
-    culture: { excellent: [], good: [], borderline: [], not_a_fit: [] },
-    role: { excellent: [], good: [], borderline: [], not_a_fit: [] },
+  const empty = createEmptySearchBrief();
+  const rawBrief = currentBrief ? JSON.parse(JSON.stringify(currentBrief)) : {};
+  const newBrief: SearchBrief = {
+    ...empty,
+    ...rawBrief,
+    overview: { ...empty.overview, ...(rawBrief.overview || {}) },
+    targetSectors: { ...empty.targetSectors, ...(rawBrief.targetSectors || {}) },
+    targetCompanies: { ...empty.targetCompanies, ...(rawBrief.targetCompanies || {}) },
+    targetJobs: { ...empty.targetJobs, ...(rawBrief.targetJobs || {}) },
+    location: { ...empty.location, ...(rawBrief.location || {}) },
+    compensation: { ...empty.compensation, ...(rawBrief.compensation || {}) },
+    skillsAndTools: { ...empty.skillsAndTools, ...(rawBrief.skillsAndTools || {}) },
+    fitCalibration: { ...empty.fitCalibration, ...(rawBrief.fitCalibration || {}) },
+    schemaVersion: 2,
   };
 
   let newTombstones = [...currentTombstones];
   const pendingOverrides: PendingOverride[] = [];
 
-  // Helper to find a signal across all fitLevels in a category
-  const findSignal = (cat: keyof SearchBrief, text: string): { level: FitLevel; signal: SearchBriefSignal } | null => {
-    const category = newBrief[cat];
-    const normalizedTarget = normalize(text);
-    for (const level of ['excellent', 'good', 'borderline', 'not_a_fit'] as FitLevel[]) {
-      const found = category[level].find((s) => normalize(s.text) === normalizedTarget);
-      if (found) return { level, signal: found };
-    }
-    return null;
-  };
-
   for (const delta of deltas) {
-    const normalizedText = normalize(delta.text);
-    const originalText = delta.text.trim();
+    const category = delta.category as keyof typeof SEARCH_BRIEF_DESCRIPTOR;
+    const catConfig = SEARCH_BRIEF_DESCRIPTOR[category];
+    const originalText = delta.text ? delta.text.trim() : '';
+    const normalizedText = normalize(originalText);
+
+    // Special handling for top-level overview
+    if (delta.category === 'overview') {
+      if (delta.type === 'set' || delta.type === 'add') {
+        const existing = newBrief.overview;
+        if (delta.provenance === 'user' || !existing?.text || existing.provenance === 'ai') {
+          newBrief.overview = {
+            text: originalText,
+            provenance: delta.provenance,
+            evidence: delta.evidenceQuote,
+            updatedAt: now,
+          };
+        }
+      }
+      continue;
+    }
+
+    if (!catConfig) continue;
+
+    // Check if target is a scalar field (e.g. compensation.minimum or targetJobs.levelFloor)
+    const isScalarField = (catConfig.scalar as readonly string[]).includes(delta.subCategory);
+
+    if (isScalarField) {
+      const sectionObj = (newBrief as any)[category];
+      if (!sectionObj) continue;
+      const currentScalar = sectionObj[delta.subCategory] as SearchBriefScalar | undefined;
+
+      if (delta.type === 'remove') {
+        if (delta.provenance === 'user' || currentScalar?.provenance === 'ai') {
+          sectionObj[delta.subCategory] = undefined;
+        } else if (delta.provenance === 'ai' && currentScalar?.provenance === 'user' && currentScalar.value) {
+          // AI cannot silently remove a user scalar without pending override
+          pendingOverrides.push({
+            category: delta.category,
+            subCategory: delta.subCategory,
+            removal: currentScalar.value,
+            replacement: '',
+          });
+        }
+      } else {
+        // 'set' or 'add' on a scalar
+        if (delta.provenance === 'user' || !currentScalar?.value || currentScalar.provenance === 'ai') {
+          sectionObj[delta.subCategory] = {
+            value: originalText,
+            provenance: delta.provenance,
+            evidence: delta.evidenceQuote,
+            updatedAt: now,
+          };
+        } else if (delta.provenance === 'ai' && currentScalar?.provenance === 'user' && currentScalar.value !== originalText) {
+          // AI cannot silently overwrite user scalar. Emit pending override
+          pendingOverrides.push({
+            category: delta.category,
+            subCategory: delta.subCategory,
+            removal: currentScalar.value,
+            replacement: originalText,
+          });
+        }
+      }
+      continue;
+    }
+
+    // Array field handling
     const isTombstoned = newTombstones.some(
-      (t) => t.category === delta.category && normalize(t.text) === normalizedText
+      (t) => t.category === delta.category && t.subCategory === delta.subCategory && normalize(t.text) === normalizedText
     );
 
-    if (delta.type === 'add') {
-      const existing = findSignal(delta.category, normalizedText);
+    if (delta.type === 'add' || delta.type === 'set') {
+      const existing = findSignal(newBrief, delta.category, normalizedText);
 
-      // Manual re-add clears tombstone
+      // Manual re-add clears tombstone for this exact (category, subCategory)
       if (delta.provenance === 'user' && isTombstoned) {
         newTombstones = newTombstones.filter(
-          (t) => !(t.category === delta.category && normalize(t.text) === normalizedText)
+          (t) => !(t.category === delta.category && t.subCategory === delta.subCategory && normalize(t.text) === normalizedText)
         );
       } else if (delta.provenance === 'ai' && isTombstoned) {
         // AI add blocked by tombstone
         continue;
       }
 
+      const sectionObj = (newBrief as any)[delta.category];
+      if (!sectionObj || !Array.isArray(sectionObj[delta.subCategory])) {
+        // If subcategory doesn't exist, ensure array exists or fallback to first array subcategory
+        const validSub = (catConfig.array as readonly string[]).includes(delta.subCategory) ? delta.subCategory : catConfig.array[0];
+        if (!sectionObj[validSub]) sectionObj[validSub] = [];
+        delta.subCategory = validSub;
+      }
+
       if (existing) {
-        // Add collision
+        // Add collision / update
         const isUpgradingProvenance = delta.provenance === 'user' && existing.signal.provenance === 'ai';
         if (isUpgradingProvenance) {
-          // User overrides AI -> upgrade provenance
           existing.signal.provenance = 'user';
         }
 
-        // If user is adding this (or upgrading), they might be changing the fitLevel
         if (delta.provenance === 'user') {
           existing.signal.evidence = delta.evidenceQuote || existing.signal.evidence;
-          // Move to new fit level if changed
-          if (existing.level !== delta.fitLevel) {
-            newBrief[delta.category][existing.level] = newBrief[delta.category][existing.level].filter(
-              (s) => normalize(s.text) !== normalize(existing.signal.text)
+          // Move subCategory if changed
+          if (existing.subCategory !== delta.subCategory) {
+            sectionObj[existing.subCategory] = sectionObj[existing.subCategory].filter(
+              (s: SearchBriefSignal) => normalize(s.text) !== normalize(existing.signal.text)
             );
-            newBrief[delta.category][delta.fitLevel].push(existing.signal);
+            sectionObj[delta.subCategory].push(existing.signal);
           }
         }
       } else {
         // New addition
-        newBrief[delta.category][delta.fitLevel].push({
+        sectionObj[delta.subCategory].push({
           text: originalText,
           provenance: delta.provenance,
           evidence: delta.evidenceQuote,
         });
       }
     } else if (delta.type === 'remove') {
-      const existing = findSignal(delta.category, normalizedText);
+      const existing = findSignal(newBrief, delta.category, normalizedText);
       if (!existing) continue;
 
       if (delta.provenance === 'ai') {
@@ -108,20 +256,27 @@ export function mergeSearchBrief(
           // AI cannot silently remove user signal. Emit pending override
           pendingOverrides.push({
             category: delta.category,
-            fitLevel: existing.level,
+            subCategory: existing.subCategory,
             removal: existing.signal.text,
           });
           continue;
         }
       } else if (delta.provenance === 'user') {
         // User manual remove generates a tombstone
-        newTombstones.push({ category: delta.category, text: originalText });
+        newTombstones.push({
+          category: delta.category,
+          subCategory: existing.subCategory,
+          text: originalText,
+        });
       }
 
       // Perform removal
-      newBrief[delta.category][existing.level] = newBrief[delta.category][existing.level].filter(
-        (s) => normalize(s.text) !== normalizedText
-      );
+      const sectionObj = (newBrief as any)[delta.category];
+      if (sectionObj && Array.isArray(sectionObj[existing.subCategory])) {
+        sectionObj[existing.subCategory] = sectionObj[existing.subCategory].filter(
+          (s: SearchBriefSignal) => normalize(s.text) !== normalizedText
+        );
+      }
     }
   }
 

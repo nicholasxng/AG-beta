@@ -1,83 +1,183 @@
 import { describe, it, expect } from 'vitest';
-import { mergeSearchBrief, SearchBriefDelta } from './mergeSearchBrief';
+import { mergeSearchBrief, createEmptySearchBrief, findSignal, findEmptySections, SearchBriefDelta } from './mergeSearchBrief';
 import { SearchBrief } from '../types';
 
-describe('mergeSearchBrief', () => {
-  const getEmptyBrief = (): SearchBrief => ({
-    location: { excellent: [], good: [], borderline: [], not_a_fit: [] },
-    compensation: { excellent: [], good: [], borderline: [], not_a_fit: [] },
-    culture: { excellent: [], good: [], borderline: [], not_a_fit: [] },
-    role: { excellent: [], good: [], borderline: [], not_a_fit: [] },
+describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
+  it('creates an empty SearchBrief with schemaVersion 2', () => {
+    const brief = createEmptySearchBrief();
+    expect(brief.schemaVersion).toBe(2);
+    expect(brief.targetSectors.ideal).toEqual([]);
+    expect(brief.compensation.minimum).toBeUndefined();
   });
 
-  it('adds a new signal', () => {
+  it('adds a new signal to array sub-field', () => {
     const { newBrief, newTombstones, pendingOverrides } = mergeSearchBrief(
-      getEmptyBrief(),
-      [{ type: 'add', category: 'location', fitLevel: 'excellent', text: 'SF', provenance: 'ai' }],
+      createEmptySearchBrief(),
+      [{ type: 'add', category: 'location', subCategory: 'mustHave', text: 'San Francisco, CA', provenance: 'ai' }],
       []
     );
-    expect(newBrief.location.excellent).toHaveLength(1);
-    expect(newBrief.location.excellent[0]).toEqual({ text: 'SF', provenance: 'ai', evidence: undefined });
+    expect(newBrief.location.mustHave).toHaveLength(1);
+    expect(newBrief.location.mustHave[0]).toEqual({
+      text: 'San Francisco, CA',
+      provenance: 'ai',
+      evidence: undefined,
+    });
     expect(newTombstones).toHaveLength(0);
     expect(pendingOverrides).toHaveLength(0);
   });
 
-  it('deduplicates and user wins over ai', () => {
-    let brief = getEmptyBrief();
-    brief.location.excellent.push({ text: 'SF', provenance: 'ai' });
+  it('B1 Regression: set on array field is safely handled as add without corrupting array', () => {
+    const initial = createEmptySearchBrief();
     const { newBrief } = mergeSearchBrief(
-      brief,
-      [{ type: 'add', category: 'location', fitLevel: 'excellent', text: 'sf', provenance: 'user' }],
+      initial,
+      [{ type: 'set', category: 'location', subCategory: 'mustHave', text: 'Seattle, WA', provenance: 'ai' }],
       []
     );
-    expect(newBrief.location.excellent).toHaveLength(1);
-    expect(newBrief.location.excellent[0].provenance).toBe('user');
+    expect(Array.isArray(newBrief.location.mustHave)).toBe(true);
+    expect(newBrief.location.mustHave).toHaveLength(1);
+    expect(newBrief.location.mustHave[0].text).toBe('Seattle, WA');
+  });
+
+  it('sets a scalar field with provenance', () => {
+    const { newBrief } = mergeSearchBrief(
+      createEmptySearchBrief(),
+      [{ type: 'set', category: 'compensation', subCategory: 'minimum', text: '$180,000', provenance: 'ai' }],
+      []
+    );
+    expect(newBrief.compensation.minimum?.value).toBe('$180,000');
+    expect(newBrief.compensation.minimum?.provenance).toBe('ai');
+  });
+
+  it('scalar field user provenance overrides AI provenance', () => {
+    let brief = createEmptySearchBrief();
+    brief.compensation.minimum = { value: '$150,000', provenance: 'ai', updatedAt: '2026-08-14' };
+
+    const { newBrief } = mergeSearchBrief(
+      brief,
+      [{ type: 'set', category: 'compensation', subCategory: 'minimum', text: '$180,000', provenance: 'user' }],
+      []
+    );
+    expect(newBrief.compensation.minimum?.value).toBe('$180,000');
+    expect(newBrief.compensation.minimum?.provenance).toBe('user');
+  });
+
+  it('scalar field AI cannot overwrite user provenance without pending override', () => {
+    let brief = createEmptySearchBrief();
+    brief.compensation.minimum = { value: '$180,000', provenance: 'user', updatedAt: '2026-08-14' };
+
+    const { newBrief, pendingOverrides } = mergeSearchBrief(
+      brief,
+      [{ type: 'set', category: 'compensation', subCategory: 'minimum', text: '$150,000', provenance: 'ai', evidenceQuote: 'Maybe 150k' }],
+      []
+    );
+    expect(newBrief.compensation.minimum?.value).toBe('$180,000');
+    expect(pendingOverrides).toHaveLength(1);
+    expect(pendingOverrides[0].removal).toBe('$180,000');
+    expect(pendingOverrides[0].replacement).toBe('$150,000');
+  });
+
+  it('N2 Regression: AI scalar removal emits pending override when user scalar exists', () => {
+    let brief = createEmptySearchBrief();
+    brief.compensation.minimum = { value: '$200,000', provenance: 'user', updatedAt: '2026-08-14' };
+
+    const { newBrief, pendingOverrides } = mergeSearchBrief(
+      brief,
+      [{ type: 'remove', category: 'compensation', subCategory: 'minimum', text: '$200,000', provenance: 'ai' }],
+      []
+    );
+    expect(newBrief.compensation.minimum?.value).toBe('$200,000');
+    expect(pendingOverrides).toHaveLength(1);
+    expect(pendingOverrides[0].removal).toBe('$200,000');
+  });
+
+  it('deduplicates and user wins over ai in array signals', () => {
+    let brief = createEmptySearchBrief();
+    brief.location.mustHave.push({ text: 'SF', provenance: 'ai' });
+    const { newBrief } = mergeSearchBrief(
+      brief,
+      [{ type: 'add', category: 'location', subCategory: 'mustHave', text: 'sf', provenance: 'user' }],
+      []
+    );
+    expect(newBrief.location.mustHave).toHaveLength(1);
+    expect(newBrief.location.mustHave[0].provenance).toBe('user');
   });
 
   it('ai remove user requires pending override', () => {
-    let brief = getEmptyBrief();
-    brief.location.excellent.push({ text: 'SF', provenance: 'user' });
+    let brief = createEmptySearchBrief();
+    brief.location.mustHave.push({ text: 'SF', provenance: 'user' });
     const { newBrief, pendingOverrides } = mergeSearchBrief(
       brief,
-      [{ type: 'remove', category: 'location', fitLevel: 'excellent', text: 'SF', provenance: 'ai', evidenceQuote: 'Hates SF' }],
+      [{ type: 'remove', category: 'location', subCategory: 'mustHave', text: 'SF', provenance: 'ai', evidenceQuote: 'Hates SF' }],
       []
     );
-    // Matrix unchanged
-    expect(newBrief.location.excellent).toHaveLength(1);
+    // Brief unchanged
+    expect(newBrief.location.mustHave).toHaveLength(1);
     // Generates pending override
     expect(pendingOverrides).toHaveLength(1);
     expect(pendingOverrides[0].removal).toBe('SF');
   });
 
-  it('tombstone blocks AI add', () => {
+  it('tombstone blocks AI add in same subCategory', () => {
     const { newBrief } = mergeSearchBrief(
-      getEmptyBrief(),
-      [{ type: 'add', category: 'location', fitLevel: 'excellent', text: 'SF', provenance: 'ai' }],
-      [{ category: 'location', text: 'SF' }]
+      createEmptySearchBrief(),
+      [{ type: 'add', category: 'location', subCategory: 'mustHave', text: 'SF', provenance: 'ai' }],
+      [{ category: 'location', subCategory: 'mustHave', text: 'SF' }]
     );
-    expect(newBrief.location.excellent).toHaveLength(0);
+    expect(newBrief.location.mustHave).toHaveLength(0);
+  });
+
+  it('B2 Regression: tombstone on (targetCompanies, wouldLike) does NOT block add to (targetCompanies, exclusions)', () => {
+    const { newBrief } = mergeSearchBrief(
+      createEmptySearchBrief(),
+      [{ type: 'add', category: 'targetCompanies', subCategory: 'exclusions', text: 'Consultancies', provenance: 'ai' }],
+      [{ category: 'targetCompanies', subCategory: 'wouldLike', text: 'Consultancies' }]
+    );
+    expect(newBrief.targetCompanies.exclusions).toHaveLength(1);
+    expect(newBrief.targetCompanies.exclusions[0].text).toBe('Consultancies');
   });
 
   it('user add clears tombstone', () => {
     const { newBrief, newTombstones } = mergeSearchBrief(
-      getEmptyBrief(),
-      [{ type: 'add', category: 'location', fitLevel: 'excellent', text: 'SF', provenance: 'user' }],
-      [{ category: 'location', text: 'SF' }]
+      createEmptySearchBrief(),
+      [{ type: 'add', category: 'location', subCategory: 'mustHave', text: 'SF', provenance: 'user' }],
+      [{ category: 'location', subCategory: 'mustHave', text: 'SF' }]
     );
-    expect(newBrief.location.excellent).toHaveLength(1);
+    expect(newBrief.location.mustHave).toHaveLength(1);
     expect(newTombstones).toHaveLength(0);
   });
 
   it('user remove adds tombstone', () => {
-    let brief = getEmptyBrief();
-    brief.location.excellent.push({ text: 'SF', provenance: 'user' });
+    let brief = createEmptySearchBrief();
+    brief.location.mustHave.push({ text: 'SF', provenance: 'user' });
     const { newBrief, newTombstones } = mergeSearchBrief(
       brief,
-      [{ type: 'remove', category: 'location', fitLevel: 'excellent', text: 'SF', provenance: 'user' }],
+      [{ type: 'remove', category: 'location', subCategory: 'mustHave', text: 'SF', provenance: 'user' }],
       []
     );
-    expect(newBrief.location.excellent).toHaveLength(0);
+    expect(newBrief.location.mustHave).toHaveLength(0);
     expect(newTombstones).toHaveLength(1);
     expect(newTombstones[0].text).toBe('SF');
+    expect(newTombstones[0].category).toBe('location');
+    expect(newTombstones[0].subCategory).toBe('mustHave');
+  });
+
+  it('findSignal searches across all subcategories', () => {
+    let brief = createEmptySearchBrief();
+    brief.targetSectors.exclusions.push({ text: 'Defense / Weapons', provenance: 'user' });
+    const found = findSignal(brief, 'targetSectors', 'defense / weapons');
+    expect(found).not.toBeNull();
+    expect(found?.subCategory).toBe('exclusions');
+    expect(found?.signal.provenance).toBe('user');
+  });
+
+  it('findEmptySections detects empty blocks', () => {
+    let brief = createEmptySearchBrief();
+    const empty = findEmptySections(brief);
+    expect(empty).toContain('targetSectors');
+    expect(empty).toContain('compensation');
+
+    brief.compensation.minimum = { value: '$180k', provenance: 'user', updatedAt: '2026-08-14' };
+    const updatedEmpty = findEmptySections(brief);
+    expect(updatedEmpty).not.toContain('compensation');
   });
 });

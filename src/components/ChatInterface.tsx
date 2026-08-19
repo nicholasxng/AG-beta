@@ -2,17 +2,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
+import { SuggestionList } from './chat/SuggestionList';
 import { LoadingAnimation } from './LoadingAnimation';
-import { Message } from '../types';
-
-import { useChatStore, chatStore } from '../lib/ChatStore';
+import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '../lib/mergeSearchBrief';
+import { Message, UserProfile } from '../types';
+import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 import { ChatMessageItem } from './chat/ChatMessageItem';
-import { SuggestionList } from './chat/SuggestionList';
-
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
+  profile?: UserProfile;
   onProfileUpdate: (profile: any) => void;
   onViewJobs?: () => void;
   isHistoryLoading?: boolean;
@@ -21,6 +21,7 @@ interface ChatInterfaceProps {
 
 export const ChatInterface = React.memo(function ChatInterface({
   workflowThreadId, 
+  profile,
   onProfileUpdate,
   onViewJobs,
   isHistoryLoading = false
@@ -40,13 +41,65 @@ export const ChatInterface = React.memo(function ChatInterface({
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
 
-  // Trigger the AI's first greeting if the conversation is empty and history is not loading
+  // Trigger AI stream if conversation is empty (initial greet) OR if the last message was from the user (unfinished turn)
   useEffect(() => {
-    if (workflowThreadId && messages.length === 0 && !isStreaming && !isHistoryLoading && !chatStore.getState().hasAutoGreeted) {
+    if (!workflowThreadId || isStreaming || isHistoryLoading) return;
+
+    const shouldGreet = messages.length === 0 && !chatStore.getState().hasAutoGreeted;
+    const isUnfinishedTurn = messages.length > 0 && messages[messages.length - 1].sender === 'user';
+
+    if (shouldGreet) {
       chatStore.setState({ hasAutoGreeted: true });
       startStream();
+    } else if (isUnfinishedTurn) {
+      startStream();
     }
-  }, [workflowThreadId, messages.length, isStreaming, isHistoryLoading, startStream]);
+  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream]);
+
+  // M1: Direct resolution of pending overrides with user provenance
+  const handleApplyOverride = (override: PendingOverride) => {
+    if (profile?.searchBrief) {
+      const deltas: SearchBriefDelta[] = [];
+      if (override.replacement) {
+        deltas.push({
+          type: 'add',
+          category: override.category as any,
+          subCategory: override.subCategory as any,
+          text: override.replacement,
+          provenance: 'user',
+        });
+      }
+      deltas.push({
+        type: 'remove',
+        category: override.category as any,
+        subCategory: override.subCategory as any,
+        text: override.removal,
+        provenance: 'user',
+      });
+
+      const merged = mergeSearchBrief(
+        profile.searchBrief,
+        deltas,
+        (profile.searchBriefRemoved as any) || []
+      );
+
+      onProfileUpdate({
+        ...profile,
+        searchBrief: merged.newBrief,
+        searchBriefRemoved: merged.newTombstones,
+      });
+    }
+
+    chatStore.setState((prev: ChatState) => ({
+      pendingOverrides: prev.pendingOverrides.filter((o: PendingOverride) => o !== override),
+    }));
+  };
+
+  const handleDeclineOverride = (override: PendingOverride) => {
+    chatStore.setState((prev: ChatState) => ({
+      pendingOverrides: prev.pendingOverrides.filter((o: PendingOverride) => o !== override),
+    }));
+  };
 
   const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputText;
@@ -54,13 +107,14 @@ export const ChatInterface = React.memo(function ChatInterface({
     if (!textToSend) setInputText("");
     await handleSendManager(text);
   };
+
   return (
     <div className="flex-1 flex flex-col bg-white dark:bg-brand-surface border-r border-gray-200 dark:border-brand-outline-variant min-w-[300px] h-full relative">
       
       {/* Chat Feed */}
       <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
         <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800 dark:text-brand-on-surface">
-          {messages.map((msg, index) => (
+          {messages.map((msg: Message, index: number) => (
             <ChatMessageItem
               key={msg.id || index}
               msg={msg}
@@ -86,27 +140,27 @@ export const ChatInterface = React.memo(function ChatInterface({
           
           {pendingOverrides && pendingOverrides.length > 0 && !isStreaming && (
             <div className="space-y-3 mt-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
-              {pendingOverrides.map((override, idx) => (
+              {pendingOverrides.map((override: PendingOverride, idx: number) => (
                 <div key={idx} className="bg-brand-primary-container border border-blue-200 dark:bg-brand-surface-container dark:border-brand-outline-variant rounded-xl p-4 shadow-sm flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
                   <div className="flex-1">
                     <h4 className="text-sm font-semibold text-brand-on-primary-container dark:text-brand-on-surface mb-1">
                       Confirm Update: {override.category}
                     </h4>
                     <p className="text-[13px] text-blue-800 dark:text-brand-on-surface-variant">
-                      I noticed you want to remove "{override.removal}" ({override.fitLevel}). 
+                      I noticed you want to update "{override.removal}" in {override.category} ({override.subCategory}). 
                       {override.replacement ? ` Should I replace it with "${override.replacement}"?` : ' Should I remove it permanently?'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                     <button 
-                      onClick={() => handleSend(`Decline. Keep "${override.removal}".`)}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-brand-outline bg-white dark:bg-brand-surface text-brand-on-primary-container dark:text-brand-on-surface hover:bg-blue-50 dark:hover:bg-brand-surface-low transition-colors text-sm font-medium"
+                      onClick={() => handleDeclineOverride(override)}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-brand-outline bg-white dark:bg-brand-surface text-brand-on-primary-container dark:text-brand-on-surface hover:bg-blue-50 dark:hover:bg-brand-surface-low transition-colors text-sm font-medium cursor-pointer"
                     >
                       <X size={14} /> Decline
                     </button>
                     <button 
-                      onClick={() => handleSend(`Apply. Remove "${override.removal}"${override.replacement ? ` and add "${override.replacement}"` : ''}.`)}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary hover:bg-blue-700 dark:hover:bg-brand-primary/90 text-white transition-colors text-sm font-medium shadow-sm"
+                      onClick={() => handleApplyOverride(override)}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary hover:bg-blue-700 dark:hover:bg-brand-primary/90 text-white transition-colors text-sm font-medium shadow-sm cursor-pointer"
                     >
                       <Check size={14} /> Apply
                     </button>

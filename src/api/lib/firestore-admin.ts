@@ -13,6 +13,11 @@ if (getApps().length === 0 && process.env.E2E_MOCK_FIRESTORE !== 'true') {
 }
 
 export const adminDb = process.env.E2E_MOCK_FIRESTORE === 'true' ? mockAdminDb : getFirestore();
+if (process.env.E2E_MOCK_FIRESTORE !== 'true') {
+  try {
+    adminDb.settings({ ignoreUndefinedProperties: true });
+  } catch (_) {}
+}
 
 export const adminAuth = process.env.E2E_MOCK_FIRESTORE === 'true' ? mockAdminAuth : getAuth();
 
