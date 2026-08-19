@@ -41,13 +41,20 @@ export const ChatInterface = React.memo(function ChatInterface({
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming]);
 
-  // Trigger the AI's first greeting if the conversation is empty and history is not loading
+  // Trigger AI stream if conversation is empty (initial greet) OR if the last message was from the user (unfinished turn)
   useEffect(() => {
-    if (workflowThreadId && messages.length === 0 && !isStreaming && !isHistoryLoading && !chatStore.getState().hasAutoGreeted) {
+    if (!workflowThreadId || isStreaming || isHistoryLoading) return;
+
+    const shouldGreet = messages.length === 0 && !chatStore.getState().hasAutoGreeted;
+    const isUnfinishedTurn = messages.length > 0 && messages[messages.length - 1].sender === 'user';
+
+    if (shouldGreet) {
       chatStore.setState({ hasAutoGreeted: true });
       startStream();
+    } else if (isUnfinishedTurn) {
+      startStream();
     }
-  }, [workflowThreadId, messages.length, isStreaming, isHistoryLoading, startStream]);
+  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream]);
 
   // M1: Direct resolution of pending overrides with user provenance
   const handleApplyOverride = (override: PendingOverride) => {

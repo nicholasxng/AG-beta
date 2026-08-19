@@ -750,11 +750,6 @@ Intangibles: ${finalProfile.intangibles || ''}
 
 Please generate the structured overview, section narratives, and fit calibration based on the snapshot above.`;
 
-          const fallbackLlm = new ChatGoogleGenerativeAI({
-            model: MODEL_CONFIG.fallback,
-            temperature: 0,
-          });
-          
           const structuredLlm = primaryLlm
             .withStructuredOutput(finalizeSchema, { includeRaw: true })
             .withFallbacks({
