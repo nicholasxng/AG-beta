@@ -1,0 +1,336 @@
+# GCP Cloud Run Deployment & Teardown Runbook
+
+This document details the infrastructure architecture, step-by-step setup procedures, free-tier guardrails, post-deployment configuration, and complete teardown/unwind instructions for deploying **AG-beta** to Google Cloud Platform (GCP).
+
+> [!IMPORTANT]
+> **Security Notice**: This document contains only architectural references, public project identifiers, and command templates. **No private keys, API tokens, or credentials are stored here.** Sensitive values are managed exclusively via Google Cloud Secret Manager.
+
+---
+
+## 🏗️ Architecture Overview
+
+```
+┌────────────────────────────────────────────────────────┐
+│                   Local or Git Trigger                 │
+│                 (Developer / Cloud Build)              │
+└───────────────────────────┬────────────────────────────┘
+                            │
+                            │ gcloud builds submit / Trigger
+                            ▼
+┌────────────────────────────────────────────────────────┐
+│                      Cloud Build                       │
+│    (Runs CI tests, Docker multi-stage build & cache)   │
+└───────┬────────────────────────────────────────┬───────┘
+        │                                        │
+        │ 1. Push Image                          │ 2. Deploy Revision
+        ▼                                        ▼
+┌───────────────────────────┐            ┌───────────────────────────┐
+│     Artifact Registry     │            │         Cloud Run         │
+│ (Max 2 images kept: <500MB)│            │(Scale-to-zero, max-inst=3)│
+└───────────────────────────┘            └───────┬─────────────┬─────┘
+                                                 │ Mounts      │ Accesses
+                                                 ▼             ▼
+                                   ┌────────────────┐   ┌───────────────┐
+                                   │ Secret Manager │   │ Firestore &   │
+                                   │ (Gemini/Mem0)  │   │ Cloud Storage │
+                                   └────────────────┘   └───────────────┘
+```
+
+---
+
+## 💰 Free-Tier Cost Guardrails
+
+To ensure this deployment remains within Google Cloud's **Always Free** tier limits:
+1. **Cloud Run**:
+   - `--min-instances 0` (scales to zero when idle = $0 compute cost).
+   - `--max-instances 3` (prevents unexpected traffic spikes from runaway scaling).
+   - `--memory 512Mi` / `--cpu 1` (well within the monthly 360,000 vCPU-seconds and 180,000 GiB-seconds free quota).
+   - `--timeout 900` (15-minute ceiling accommodating LangGraph human-in-the-loop and LLM retry backoffs).
+2. **Artifact Registry**:
+   - Free tier limit: **500 MB/month**.
+   - Cleanup policy configured to retain only the **2 most recent image versions**.
+   - *Note*: Cleanup policy evaluation runs asynchronously (~24–48h cycle in GCP), so image deletions are not instantaneous.
+3. **Cloud Build**:
+   - **2,500 build-minutes/month** free per billing account.
+   - Layer caching (`--cache-from`) enabled in `cloudbuild.yaml` to minimize build duration and consume minimal build minutes.
+4. **Secret Manager**:
+   - 6 active secret versions free per month.
+
+---
+
+## 🚀 Step-by-Step Setup & Deployment
+
+### Prerequisites & Variables
+
+Set your target Project ID in your terminal session:
+
+```bash
+export PROJECT_ID="ai-career-agency-dev-2026"
+export REGION="us-central1"
+gcloud config set project $PROJECT_ID
+```
+
+---
+
+### Step 1: Enable Required GCP APIs
+
+```bash
+gcloud services enable \
+    cloudbuild.googleapis.com \
+    run.googleapis.com \
+    artifactregistry.googleapis.com \
+    secretmanager.googleapis.com
+```
+
+---
+
+### Step 2: Configure Secret Manager
+
+Store private API keys securely in Secret Manager so they are never exposed in code, image layers, or build logs:
+
+```bash
+# 1. Create secret containers
+gcloud secrets create GEMINI_API_KEY --replication-policy="automatic"
+gcloud secrets create MEM0_ATLAS_API_KEY --replication-policy="automatic"
+
+# 2. Add secret values (replace placeholders with your real keys)
+echo -n "<YOUR_GEMINI_API_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
+echo -n "<YOUR_MEM0_ATLAS_API_KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-
+```
+
+---
+
+### Step 3: Configure IAM Permissions
+
+Grant necessary least-privilege permissions to the Cloud Build and Cloud Run service accounts:
+
+```bash
+export PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
+
+# 1. Cloud Build SA permissions: deploy to Cloud Run, act as service account, and push to Artifact Registry
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/run.admin"
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/iam.serviceAccountUser"
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/artifactregistry.writer"
+
+# 2. Cloud Run Runtime SA permissions: access Secret Manager, Firestore, and Cloud Storage (resume PDF uploads)
+export COMPUTE_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/secretmanager.secretAccessor"
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/datastore.user"
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/storage.objectUser"
+```
+
+---
+
+### Step 4: Create Artifact Registry with Auto-Cleanup Policy
+
+```bash
+# 1. Create docker repository
+gcloud artifacts repositories create ag-beta-repo \
+    --repository-format=docker \
+    --location=$REGION \
+    --description="Docker repository for AG-beta"
+
+# 2. Apply cleanup policy to keep only latest 2 images (<500MB free quota)
+cat << 'EOF' > /tmp/cleanup-policy.json
+[
+  {
+    "name": "keep-latest-two",
+    "action": {"type": "Keep"},
+    "mostRecentVersions": {
+      "keepCount": 2
+    }
+  },
+  {
+    "name": "delete-untagged-and-old",
+    "action": {"type": "Delete"},
+    "condition": {
+      "olderThan": "86400s"
+    }
+  }
+]
+EOF
+
+gcloud artifacts repositories set-cleanup-policies ag-beta-repo \
+    --location=$REGION \
+    --policy=/tmp/cleanup-policy.json
+
+rm -f /tmp/cleanup-policy.json
+```
+
+---
+
+### Step 5: Execute Build & Deploy
+
+You can trigger deployment on-demand directly from your local terminal:
+
+```bash
+gcloud builds submit --config=cloudbuild.yaml .
+```
+
+To fetch your live service URL after deployment:
+
+```bash
+gcloud run services describe ag-beta-service \
+    --region=$REGION \
+    --format='value(status.url)'
+```
+
+---
+
+### Step 6: Post-Deployment Step — Authorize Firebase Auth Domain
+
+> [!WARNING]
+> **Required for User Sign-In**: Firebase Authentication will reject Google Sign-In popups (`signInWithPopup`) with `auth/unauthorized-domain` until the exact Cloud Run hostname is authorized. (Wildcards like `*.a.run.app` are not supported by Firebase Auth).
+
+1. Copy your live Cloud Run domain hostname (e.g., `ag-beta-service-xyz123-uc.a.run.app`).
+2. Open the [Firebase Console](https://console.firebase.google.com/) $\rightarrow$ Select project **`ai-career-agency-dev-2026`**.
+3. Navigate to **Authentication** $\rightarrow$ **Settings** $\rightarrow$ **Authorized domains**.
+4. Click **Add domain** and paste your exact Cloud Run hostname (`ag-beta-service-xyz123-uc.a.run.app`).
+
+---
+
+### Step 7: Rollback Procedure
+
+Because each build produces both a unique `$COMMIT_SHA` tag and a `latest` tag, you can immediately roll back to any previous working container revision in the Artifact Registry without rebuilding:
+
+```bash
+export PREVIOUS_SHA="<PREVIOUS_GIT_COMMIT_SHA>"
+
+gcloud run deploy ag-beta-service \
+    --image="us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$PREVIOUS_SHA" \
+    --region=$REGION
+```
+
+---
+
+## 🔒 Reliability & Security Posture (Follow-up Items)
+
+1. **State Persistence vs. In-Process `MemorySaver`**:
+   - The assessment workflow (`workflow.ts:278`) currently uses an in-process `MemorySaver`. With `--max-instances 3` and scale-to-zero, an interrupted assessment cannot resume across container restarts or if a request routes to a different instance.
+   - *Mitigation*: Setting `--max-instances 1` is an immediate zero-cost fix for single-user scenarios; migrating the assessment graph checkpointing to `FirestoreSaver` will provide full multi-instance resilience.
+2. **Authentication Bypass Hardening**:
+   - In development/testing, `src/api/onboarding.ts` permits mock tokens (`mock-*`). For production defense-in-depth, ensure `verifyThreadOwnership` only permits `mock-*` tokens when `process.env.NODE_ENV !== 'production'`.
+3. **Cron Triggers (`CRON_SECRET`)**:
+   - `/api/cron/trigger` returns `401 Unauthorized` by design when `CRON_SECRET` is unset. When scheduling recurring Cloud Scheduler jobs, add `CRON_SECRET` to Secret Manager and mount it into Cloud Run.
+4. **Hermetic CI Execution**:
+   - Step 0 runs `npm ci && npm run lint && npm test` fully hermetically (MSW + in-memory mocks), ensuring zero reliance on live cloud APIs during build gating.
+
+---
+
+## 📄 CI/CD Specification (`cloudbuild.yaml`) Reference
+
+Below is the complete build definition stored at the root of the repository [`cloudbuild.yaml`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/cloudbuild.yaml):
+
+```yaml
+steps:
+  # Step 0: Run Linting and Unit Tests before building container
+  - name: 'node:22-alpine'
+    entrypoint: 'sh'
+    args:
+      - '-c'
+      - |
+        npm ci
+        npm run lint
+        npm test
+
+  # Step 1: Pull previous image for Docker cache acceleration (saves build minutes)
+  - name: 'gcr.io/cloud-builders/docker'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        docker pull us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest || exit 0
+
+  # Step 2: Build container image with Docker cache
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--cache-from'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest'
+      - '.'
+
+  # Step 3: Push image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app'
+
+  # Step 4: Deploy to Cloud Run with Secret Manager and Free Tier constraints
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - 'ag-beta-service'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--allow-unauthenticated'
+      - '--cpu=1'
+      - '--memory=512Mi'
+      - '--min-instances=0'
+      - '--max-instances=3'
+      - '--timeout=900'
+      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.5-flash,GEMINI_FALLBACK_MODEL=gemini-2.5-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest'
+
+images:
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+```
+
+---
+
+## 🛑 Complete Teardown & Unwind Runbook
+
+If you wish to decommission or completely remove all deployment resources, run these commands. 
+
+> [!NOTE]
+> This teardown will **NOT** delete or alter your Firestore database collections, search briefs, user data, or Git repository source code.
+
+```bash
+export PROJECT_ID="ai-career-agency-dev-2026"
+export REGION="us-central1"
+
+# 1. Delete the Cloud Run service
+gcloud run services delete ag-beta-service --region=$REGION --quiet
+
+# 2. Delete the Artifact Registry Docker repository and all stored container images
+gcloud artifacts repositories delete ag-beta-repo --location=$REGION --quiet
+
+# 3. Delete the Secret Manager secrets
+gcloud secrets delete GEMINI_API_KEY --quiet
+gcloud secrets delete MEM0_ATLAS_API_KEY --quiet
+
+# 4. Delete Cloud Build trigger (if one was registered)
+gcloud builds triggers delete ag-beta-push-trigger --region=$REGION --quiet 2>/dev/null || true
+
+# 5. Remove local cloudbuild.yaml (optional)
+rm -f cloudbuild.yaml
+```
+
+*(Note: IAM policy bindings assigned at the project level in Step 3 remain on the service accounts unless explicitly removed via `gcloud projects remove-iam-policy-binding`)*
