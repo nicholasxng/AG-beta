@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import apiRoutes from './src/api/routes.ts';
 import morgan from 'morgan';
 
@@ -38,6 +37,7 @@ export async function createApp() {
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'test') {
     if (process.env.NODE_ENV !== 'production') {
+      const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
         server: { middlewareMode: true },
         appType: 'spa',
