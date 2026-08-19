@@ -6,7 +6,6 @@ import { WorkflowService } from './WorkflowService.ts';
 import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner.ts';
 import { withSSE } from '../lib/sse.ts';
 import onboardingRoutes from './onboarding.ts';
-import { runBackgroundJobs } from './cron.ts';
 import { sessionEventEmitter } from './events.ts';
 import { MemoryService } from './memoryService.ts';
 import { verifyThreadOwnership } from './onboarding.ts';
@@ -18,23 +17,6 @@ router.use('/onboarding', onboardingRoutes);
 // Health check
 router.get('/health', (req, res) => {
   res.json({ status: 'ok' });
-});
-
-// Trigger background jobs via Cloud Scheduler
-router.post('/cron/trigger', async (req, res) => {
-  const authHeader = req.headers.authorization;
-  // If CRON_SECRET is not set in the environment, default to denying all to be safe.
-  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  try {
-    // We must await this so Cloud Run doesn't sleep the container mid-execution
-    await runBackgroundJobs();
-    res.json({ status: 'ok' });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
 });
 
 // Models configuration
