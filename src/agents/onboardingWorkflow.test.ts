@@ -526,6 +526,65 @@ describe('finalizeProfile node', () => {
     expect(finalState.values.profile.searchBrief.targetSectors.narrative?.sourceHash).toBeDefined();
     expect(finalState.values.profile.searchBrief.targetSectors.narrative?.provenance).toBe('ai');
   });
+
+  it('drives casualChatNode with updated overview text and persists modified overview in brief state', async () => {
+    // 1. Mock synthesizeProfileUpdates (structuredLlm call in casualChatNode)
+    mockStructuredInvoke.mockResolvedValueOnce({
+      searchBriefDeltas: [
+        {
+          type: 'set',
+          category: 'overview',
+          subCategory: 'overview',
+          text: 'Updated overview emphasizing technical leadership and distributed infra.',
+          evidenceQuote: 'Please tweak my overview to emphasize leadership and infra.',
+        },
+      ],
+    });
+
+    // 2. Mock conversational response from casualChatNode (llm.invoke)
+    globalMockInvoke.mockResolvedValueOnce({
+      content: "I've updated your overview to highlight your technical leadership.",
+      _getType: () => 'ai',
+      role: 'assistant',
+    });
+
+    const workflow = createOnboardingWorkflow();
+    const config = { configurable: { thread_id: 'test-casual-overview-' + Date.now() } };
+
+    // Initialize state as COMPLETE (parked at casualChat)
+    await workflow.updateState(config, {
+      profile: {
+        name: 'Jane Doe',
+        experience: 'Staff Engineer',
+        skills: ['TypeScript'],
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          overview: { text: 'Initial overview text.', provenance: 'ai' },
+          targetSectors: { ideal: [], openTo: [], exclusions: [] },
+          targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+          targetJobs: { exampleRoleTitles: [], exclusions: [] },
+          location: { mustHave: [], wouldLike: [], exclusions: [] },
+          compensation: { expected: [] },
+          skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+          fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+        },
+      },
+      messages: [
+        new AIMessage("Congratulations! Your profile is complete."),
+        new HumanMessage("Please tweak my overview to emphasize leadership and infra."),
+      ],
+    }, 'casualChat');
+
+    // Drive casualChatNode execution
+    await workflow.invoke(null, config);
+
+    const finalState = await workflow.getState(config);
+    expect(finalState.values.profile.status).toBe('COMPLETE');
+    expect(finalState.values.profile.searchBrief.overview?.text).toBe(
+      'Updated overview emphasizing technical leadership and distributed infra.'
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------
