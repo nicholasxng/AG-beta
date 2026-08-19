@@ -2,6 +2,10 @@ steps:
   # Step 0: Run Linting and Unit Tests before building container
   - name: 'node:22-alpine'
     entrypoint: 'sh'
+    env:
+      - 'GEMINI_PRIMARY_MODEL=gemini-3.7-flash'
+      - 'GEMINI_FALLBACK_MODEL=gemini-3.6-flash'
+      - 'NODE_ENV=test'
     args:
       - '-c'
       - |
