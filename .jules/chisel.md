@@ -61,3 +61,6 @@
 
 **Learning:** Extracted the `ScoreGauge` circular progress indicator from `Recruiters.tsx` into its own separate file `ScoreGauge.tsx`. This improves single responsibility by separating the SVG rendering code from the main UI layout and makes the component easier to manage.
 **Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
+## 2026-08-19 - Extract SearchBriefView logic into a custom hook
+**Learning:** Extracted state management and update handlers from `SearchBriefView.tsx` into `useSearchBriefEditor.ts` to improve modularity and testability. Need to ensure extracted modules always contain a comment at the top explaining their purpose, as required by the docs.
+**Action:** Remember to add an explanatory comment at the top of extracted modules.
