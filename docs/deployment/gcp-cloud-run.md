@@ -105,34 +105,49 @@ Grant necessary least-privilege permissions to the Cloud Build and Cloud Run ser
 
 ```bash
 export PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
-
-# 1. Cloud Build SA permissions: deploy to Cloud Run, act as service account, and push to Artifact Registry
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
-    --role="roles/run.admin"
-
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
-    --role="roles/iam.serviceAccountUser"
-
-gcloud projects add-iam-policy-binding $PROJECT_ID \
-    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
-    --role="roles/artifactregistry.writer"
-
-# 2. Cloud Run Runtime SA permissions: access Secret Manager, Firestore, and Cloud Storage (resume PDF uploads)
 export COMPUTE_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 
+# 1. Cloud Build SA permissions
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/run.admin" --condition=None
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/iam.serviceAccountUser" --condition=None
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+    --role="roles/artifactregistry.writer" --condition=None
+
+# 2. Cloud Run & Developer Connect Runtime SA permissions
 gcloud projects add-iam-policy-binding $PROJECT_ID \
     --member="serviceAccount:${COMPUTE_SA}" \
-    --role="roles/secretmanager.secretAccessor"
+    --role="roles/secretmanager.secretAccessor" --condition=None
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
     --member="serviceAccount:${COMPUTE_SA}" \
-    --role="roles/datastore.user"
+    --role="roles/datastore.user" --condition=None
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
     --member="serviceAccount:${COMPUTE_SA}" \
-    --role="roles/storage.objectAdmin"
+    --role="roles/storage.objectAdmin" --condition=None
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/cloudbuild.builds.builder" --condition=None
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/logging.logWriter" --condition=None
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/developerconnect.user" --condition=None
+
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/developerconnect.readTokenAccessor" --condition=None
 ```
 
 ---
@@ -168,7 +183,7 @@ EOF
 
 gcloud artifacts repositories set-cleanup-policies ag-beta-repo \
     --location=$REGION \
-    --policy=/tmp/cleanup-policy.json
+    --policy=/tmp/cleanup-policy.json --no-dry-run
 
 rm -f /tmp/cleanup-policy.json
 ```
@@ -181,16 +196,17 @@ rm -f /tmp/cleanup-policy.json
 Automatically builds and deploys every time you push to the `main` branch:
 
 ```bash
-gcloud beta builds triggers create github \
+gcloud beta builds triggers create developer-connect \
     --name="ag-beta-push-trigger" \
-    --repository="projects/$PROJECT_ID/locations/$REGION/connections/nicholasxng/gitRepositoryLinks/nicholasxng-AG-beta" \
+    --git-repository-link="projects/$PROJECT_ID/locations/$REGION/connections/nicholasxng/gitRepositoryLinks/nicholasxng-AG-beta" \
     --branch-pattern="^main$" \
     --build-config="cloudbuild.yaml" \
-    --region=$REGION
+    --region=$REGION \
+    --service-account="projects/$PROJECT_ID/serviceAccounts/${COMPUTE_SA}"
 ```
 
 #### Option B: On-Demand Manual Deployment via CLI
-Deploys immediately from your local terminal without an automated webhook:
+Deploys immediately from your local terminal without waiting for a git push:
 
 ```bash
 gcloud builds submit --config=cloudbuild.yaml .
