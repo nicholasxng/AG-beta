@@ -7,7 +7,7 @@ describe('deriveSectionNarrative', () => {
     expect(deriveSectionNarrative('targetSectors')).toBeNull();
   });
 
-  it('derives targetSectors narrative correctly', () => {
+  it('derives targetSectors narrative correctly without repeating exclusions in prose', () => {
     const brief: SearchBrief = {
       schemaVersion: 2,
       targetSectors: {
@@ -24,11 +24,11 @@ describe('deriveSectionNarrative', () => {
     };
 
     expect(deriveSectionNarrative('targetSectors', brief)).toBe(
-      'Ideally targeting roles in Developer Tools, while remaining open to opportunities in Enterprise Software. Strictly excluding roles in Crypto.'
+      'Ideally targeting roles in Developer Tools, while remaining open to opportunities in Enterprise Software.'
     );
   });
 
-  it('derives targetJobs narrative correctly with level floor', () => {
+  it('derives targetJobs narrative correctly for titles without repeating level floors or exclusions', () => {
     const brief: SearchBrief = {
       schemaVersion: 2,
       targetSectors: { ideal: [], openTo: [], exclusions: [] },
@@ -45,7 +45,7 @@ describe('deriveSectionNarrative', () => {
     };
 
     expect(deriveSectionNarrative('targetJobs', brief)).toBe(
-      'Targeting roles such as Staff TPM. The strict level floor is Staff, with no exceptions for down-leveling. Roles including People Management are not a fit.'
+      'Targeting roles such as Staff TPM.'
     );
   });
 

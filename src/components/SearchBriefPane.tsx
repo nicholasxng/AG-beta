@@ -126,7 +126,7 @@ export const SearchBriefPane: React.FC<SearchBriefPaneProps> = ({ brief, classNa
         ) : (
           <div className="space-y-6 text-sm text-neutral-800">
             {/* Document Title & Overview */}
-            <div className={getHighlightClass('overview')}>
+            <div className="mb-6">
               <h1 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Search Brief</h1>
               {brief?.overview?.text ? (
                 <p className="text-[15px] leading-relaxed text-neutral-800 font-normal whitespace-pre-line mb-3">{brief.overview.text}</p>
@@ -138,160 +138,190 @@ export const SearchBriefPane: React.FC<SearchBriefPaneProps> = ({ brief, classNa
             </div>
 
             {/* Target sectors */}
-            <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('targetSectors')}`}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-2">Target sectors</h2>
-              {resolveSectionNarrative('targetSectors', brief) && (
-                <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{resolveSectionNarrative('targetSectors', brief)}</p>
-              )}
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
-                {brief?.targetSectors?.ideal && brief.targetSectors.ideal.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Ideal: </span>
-                    {brief.targetSectors.ideal.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.targetSectors?.openTo && brief.targetSectors.openTo.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Open to: </span>
-                    {brief.targetSectors.openTo.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.targetSectors?.exclusions && brief.targetSectors.exclusions.length > 0 && (
-                  <li className="text-rose-700">
-                    <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
-                    {brief.targetSectors.exclusions.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </section>
+            {(() => {
+              const narrative = resolveSectionNarrative('targetSectors', brief);
+              return (
+                <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('targetSectors')}`}>
+                  <h2 className="text-base font-semibold text-neutral-900 mb-2">Target sectors</h2>
+                  {narrative && (
+                    <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{narrative}</p>
+                  )}
+                  <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
+                    {brief?.targetSectors?.ideal && brief.targetSectors.ideal.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Ideal: </span>
+                        {brief.targetSectors.ideal.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.targetSectors?.openTo && brief.targetSectors.openTo.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Open to: </span>
+                        {brief.targetSectors.openTo.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.targetSectors?.exclusions && brief.targetSectors.exclusions.length > 0 && (
+                      <li className="text-rose-700">
+                        <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
+                        {brief.targetSectors.exclusions.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              );
+            })()}
 
             {/* Target companies */}
-            <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('targetCompanies')}`}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-2">Target companies</h2>
-              {resolveSectionNarrative('targetCompanies', brief) && (
-                <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{resolveSectionNarrative('targetCompanies', brief)}</p>
-              )}
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
-                {brief?.targetCompanies?.similarTo && brief.targetCompanies.similarTo.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Similar to: </span>
-                    {brief.targetCompanies.similarTo.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.targetCompanies?.wouldLike && brief.targetCompanies.wouldLike.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Would like: </span>
-                    {brief.targetCompanies.wouldLike.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.targetCompanies?.exclusions && brief.targetCompanies.exclusions.length > 0 && (
-                  <li className="text-rose-700">
-                    <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
-                    {brief.targetCompanies.exclusions.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </section>
+            {(() => {
+              const narrative = resolveSectionNarrative('targetCompanies', brief);
+              return (
+                <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('targetCompanies')}`}>
+                  <h2 className="text-base font-semibold text-neutral-900 mb-2">Target companies</h2>
+                  {narrative && (
+                    <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{narrative}</p>
+                  )}
+                  <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
+                    {brief?.targetCompanies?.similarTo && brief.targetCompanies.similarTo.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Similar to: </span>
+                        {brief.targetCompanies.similarTo.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.targetCompanies?.wouldLike && brief.targetCompanies.wouldLike.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Would like: </span>
+                        {brief.targetCompanies.wouldLike.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.targetCompanies?.exclusions && brief.targetCompanies.exclusions.length > 0 && (
+                      <li className="text-rose-700">
+                        <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
+                        {brief.targetCompanies.exclusions.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              );
+            })()}
 
             {/* Target jobs */}
-            <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('targetJobs')}`}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-2">Target jobs</h2>
-              {resolveSectionNarrative('targetJobs', brief) && (
-                <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{resolveSectionNarrative('targetJobs', brief)}</p>
-              )}
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
-                {brief?.targetJobs?.exampleRoleTitles && brief.targetJobs.exampleRoleTitles.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Example role titles: </span>
-                    {brief.targetJobs.exampleRoleTitles.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.targetJobs?.levelFloor?.value && (
-                  <li className="text-amber-800">
-                    <span className="font-semibold text-amber-900">Level floor (Hard stop): </span>
-                    {brief.targetJobs.levelFloor.value}
-                  </li>
-                )}
-                {brief?.targetJobs?.exclusions && brief.targetJobs.exclusions.length > 0 && (
-                  <li className="text-rose-700">
-                    <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
-                    {brief.targetJobs.exclusions.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </section>
+            {(() => {
+              const narrative = resolveSectionNarrative('targetJobs', brief);
+              return (
+                <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('targetJobs')}`}>
+                  <h2 className="text-base font-semibold text-neutral-900 mb-2">Target jobs</h2>
+                  {narrative && (
+                    <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{narrative}</p>
+                  )}
+                  <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
+                    {brief?.targetJobs?.exampleRoleTitles && brief.targetJobs.exampleRoleTitles.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Example role titles: </span>
+                        {brief.targetJobs.exampleRoleTitles.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.targetJobs?.levelFloor?.value && (
+                      <li className="text-amber-800">
+                        <span className="font-semibold text-amber-900">Level floor (Hard stop): </span>
+                        {brief.targetJobs.levelFloor.value}
+                      </li>
+                    )}
+                    {brief?.targetJobs?.exclusions && brief.targetJobs.exclusions.length > 0 && (
+                      <li className="text-rose-700">
+                        <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
+                        {brief.targetJobs.exclusions.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              );
+            })()}
 
             {/* Location */}
-            <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('location')}`}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-2">Location</h2>
-              {resolveSectionNarrative('location', brief) && (
-                <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{resolveSectionNarrative('location', brief)}</p>
-              )}
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
-                {brief?.location?.mustHave && brief.location.mustHave.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Must have: </span>
-                    {brief.location.mustHave.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.location?.wouldLike && brief.location.wouldLike.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Would like: </span>
-                    {brief.location.wouldLike.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.location?.exclusions && brief.location.exclusions.length > 0 && (
-                  <li className="text-rose-700">
-                    <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
-                    {brief.location.exclusions.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </section>
+            {(() => {
+              const narrative = resolveSectionNarrative('location', brief);
+              return (
+                <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('location')}`}>
+                  <h2 className="text-base font-semibold text-neutral-900 mb-2">Location</h2>
+                  {narrative && (
+                    <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{narrative}</p>
+                  )}
+                  <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
+                    {brief?.location?.mustHave && brief.location.mustHave.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Must have: </span>
+                        {brief.location.mustHave.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.location?.wouldLike && brief.location.wouldLike.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Would like: </span>
+                        {brief.location.wouldLike.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.location?.exclusions && brief.location.exclusions.length > 0 && (
+                      <li className="text-rose-700">
+                        <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
+                        {brief.location.exclusions.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              );
+            })()}
 
             {/* Compensation */}
-            <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('compensation')}`}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-2">Compensation</h2>
-              {resolveSectionNarrative('compensation', brief) && (
-                <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{resolveSectionNarrative('compensation', brief)}</p>
-              )}
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
-                {brief?.compensation?.minimum?.value && (
-                  <li className="text-amber-800">
-                    <span className="font-semibold text-amber-900">Minimum (Hard stop): </span>
-                    {brief.compensation.minimum.value}
-                  </li>
-                )}
-                {brief?.compensation?.expected && brief.compensation.expected.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Expected: </span>
-                    {brief.compensation.expected.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </section>
+            {(() => {
+              const narrative = resolveSectionNarrative('compensation', brief);
+              return (
+                <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('compensation')}`}>
+                  <h2 className="text-base font-semibold text-neutral-900 mb-2">Compensation</h2>
+                  {narrative && (
+                    <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{narrative}</p>
+                  )}
+                  <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
+                    {brief?.compensation?.minimum?.value && (
+                      <li className="text-amber-800">
+                        <span className="font-semibold text-amber-900">Minimum (Hard stop): </span>
+                        {brief.compensation.minimum.value}
+                      </li>
+                    )}
+                    {brief?.compensation?.expected && brief.compensation.expected.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Expected: </span>
+                        {brief.compensation.expected.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              );
+            })()}
 
             {/* Skills and tools */}
-            <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('skillsAndTools')}`}>
-              <h2 className="text-base font-semibold text-neutral-900 mb-2">Skills and tools</h2>
-              {resolveSectionNarrative('skillsAndTools', brief) && (
-                <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{resolveSectionNarrative('skillsAndTools', brief)}</p>
-              )}
-              <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
-                {brief?.skillsAndTools?.wantsToWorkWith && brief.skillsAndTools.wantsToWorkWith.length > 0 && (
-                  <li>
-                    <span className="font-semibold text-neutral-900">Wants to work with: </span>
-                    {brief.skillsAndTools.wantsToWorkWith.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-                {brief?.skillsAndTools?.exclusions && brief.skillsAndTools.exclusions.length > 0 && (
-                  <li className="text-rose-700">
-                    <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
-                    {brief.skillsAndTools.exclusions.map((s) => s.text).join(', ')}
-                  </li>
-                )}
-              </ul>
-            </section>
+            {(() => {
+              const narrative = resolveSectionNarrative('skillsAndTools', brief);
+              return (
+                <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('skillsAndTools')}`}>
+                  <h2 className="text-base font-semibold text-neutral-900 mb-2">Skills and tools</h2>
+                  {narrative && (
+                    <p className="text-[15px] leading-relaxed text-neutral-800 font-normal mb-3">{narrative}</p>
+                  )}
+                  <ul className="space-y-1.5 pl-4 list-disc marker:text-neutral-400">
+                    {brief?.skillsAndTools?.wantsToWorkWith && brief.skillsAndTools.wantsToWorkWith.length > 0 && (
+                      <li>
+                        <span className="font-semibold text-neutral-900">Wants to work with: </span>
+                        {brief.skillsAndTools.wantsToWorkWith.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                    {brief?.skillsAndTools?.exclusions && brief.skillsAndTools.exclusions.length > 0 && (
+                      <li className="text-rose-700">
+                        <span className="font-semibold text-rose-900">Exclusions (Hard stop): </span>
+                        {brief.skillsAndTools.exclusions.map((s) => s.text).join(', ')}
+                      </li>
+                    )}
+                  </ul>
+                </section>
+              );
+            })()}
 
             {/* Fit calibration */}
             <section className={`pt-2 border-t border-neutral-100 ${getHighlightClass('fitCalibration')}`}>

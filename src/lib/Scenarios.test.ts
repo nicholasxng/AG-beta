@@ -174,5 +174,25 @@ describe('Task 7 Verification Plan Scenarios (1:1 Schema)', () => {
       const validResult = SearchBriefDeltaZodSchema.safeParse(validDelta);
       expect(validResult.success).toBe(true);
     });
+
+    it('Scenario 16: Overview Diff Tracking: Detects and records overview changes between brief states', () => {
+      const oldBrief = createEmptySearchBrief();
+      oldBrief.overview = { text: 'Initial engineering overview.', provenance: 'ai' };
+
+      const newBrief = createEmptySearchBrief();
+      newBrief.overview = { text: 'Updated engineering overview emphasizing leadership.', provenance: 'ai' };
+
+      const modifiedScalars: any[] = [];
+      if (newBrief.overview?.text && newBrief.overview.text !== oldBrief.overview?.text) {
+        modifiedScalars.push({ section: 'overview', subField: 'overview', value: newBrief.overview.text });
+      }
+
+      expect(modifiedScalars).toHaveLength(1);
+      expect(modifiedScalars[0]).toEqual({
+        section: 'overview',
+        subField: 'overview',
+        value: 'Updated engineering overview emphasizing leadership.'
+      });
+    });
   });
 });

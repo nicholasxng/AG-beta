@@ -957,7 +957,10 @@ Current Section (${secKey}) Content:
 ${JSON.stringify(secObj)}`;
 
           const regenLlm = primaryLlm
-            .withStructuredOutput(sectionRegenSchema, { includeRaw: true });
+            .withStructuredOutput(sectionRegenSchema, { includeRaw: true })
+            .withFallbacks({
+              fallbacks: [fallbackLlm.withStructuredOutput(sectionRegenSchema, { includeRaw: true })],
+            });
 
           const regenRes = await regenLlm.invoke([
             { role: 'system', content: regenPrompt },

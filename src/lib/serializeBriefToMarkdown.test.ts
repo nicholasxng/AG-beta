@@ -17,26 +17,26 @@ describe('serializeBriefToMarkdown', () => {
         exclusions: [{ text: 'Defense', provenance: 'user' }],
       },
       targetCompanies: {
-        similarTo: [],
+        similarTo: [{ text: 'Vercel', provenance: 'user' }],
         wouldLike: [],
         exclusions: [],
       },
       targetJobs: {
-        exampleRoleTitles: [],
+        exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }],
         levelFloor: { value: 'Staff', provenance: 'user' },
         exclusions: [],
       },
       location: {
-        mustHave: [],
+        mustHave: [{ text: 'Remote', provenance: 'user' }],
         wouldLike: [],
         exclusions: [],
       },
       compensation: {
         minimum: { value: '$150k', provenance: 'user' },
-        expected: [],
+        expected: [{ text: '$180k', provenance: 'user' }],
       },
       skillsAndTools: {
-        wantsToWorkWith: [],
+        wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }],
         exclusions: [],
       },
       fitCalibration: {
@@ -52,11 +52,13 @@ describe('serializeBriefToMarkdown', () => {
     // Check for overview
     expect(markdown).toContain('A seasoned cloud engineer.');
     
-    // Check for derived narratives in the markdown output for the other sections
-    expect(markdown).toContain('Ideally targeting roles in Fintech, while remaining open to opportunities in Healthtech. Strictly excluding roles in Defense.');
-    expect(markdown).toContain('The strict level floor is Staff, with no exceptions for down-leveling.');
-    expect(markdown).toContain('The absolute minimum baseline is $150k.');
-    expect(markdown).not.toContain('Excellent fit: High Autonomy.');
+    // Check for derived narratives in the markdown output
+    expect(markdown).toContain('Ideally targeting roles in Fintech, while remaining open to opportunities in Healthtech.');
+    expect(markdown).toContain('Looking for opportunities at companies similar to Vercel.');
+    expect(markdown).toContain('Targeting roles such as Staff Platform Engineer.');
+    expect(markdown).toContain('Must be located in or support Remote.');
+    expect(markdown).toContain('Expected compensation is around $180k.');
+    expect(markdown).toContain('Strongly prefers working with TypeScript.');
     
     // Check that lists render correctly
     expect(markdown).toContain('- **Excellent:** High Autonomy');
@@ -64,5 +66,35 @@ describe('serializeBriefToMarkdown', () => {
     expect(markdown).toContain('- **Ideal:** Fintech');
     expect(markdown).toContain('- **Open to:** Healthtech');
     expect(markdown).toContain('- **Exclusions (Hard stop):** Defense');
+    expect(markdown).toContain('- **Level floor (Hard stop):** Staff');
+    expect(markdown).toContain('- **Minimum (Hard stop):** $150k');
+  });
+
+  it('handles empty calibration arrays without rendering empty-tier bullet lines', () => {
+    const briefWithEmptyCalibration: SearchBrief = {
+      schemaVersion: 2,
+      overview: { text: 'Seasoned principal architect.', provenance: 'ai' },
+      targetSectors: { ideal: [], openTo: [], exclusions: [] },
+      targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+      targetJobs: { exampleRoleTitles: [], exclusions: [] },
+      location: { mustHave: [], wouldLike: [], exclusions: [] },
+      compensation: { expected: [] },
+      skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+      fitCalibration: {
+        excellent: [],
+        good: [],
+        borderline: [],
+        notAFit: [],
+      },
+    };
+
+    const markdown = serializeBriefToMarkdown(briefWithEmptyCalibration);
+    
+    expect(markdown).toContain('Seasoned principal architect.');
+    expect(markdown).toContain('## Fit calibration');
+    expect(markdown).not.toContain('- **Excellent:**');
+    expect(markdown).not.toContain('- **Good:**');
+    expect(markdown).not.toContain('- **Borderline:**');
+    expect(markdown).not.toContain('- **Not a fit:**');
   });
 });

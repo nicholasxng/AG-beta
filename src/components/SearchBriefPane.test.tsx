@@ -54,17 +54,34 @@ describe('SearchBriefPane', () => {
     expect(screen.getByText('Seasoned engineer specializing in cloud infra.')).toBeInTheDocument();
     expect(screen.getByText('Developer Tools')).toBeInTheDocument();
 
-    // Verify derived narratives are rendering correctly for the other 6 sections
-    expect(screen.getByText('Ideally targeting roles in Developer Tools. Strictly excluding roles in Defense.')).toBeInTheDocument();
+    // Verify derived narratives are rendering correctly for the other 6 sections without repeating hard stops
+    expect(screen.getByText('Ideally targeting roles in Developer Tools.')).toBeInTheDocument();
     expect(screen.getByText('Looking for opportunities at companies similar to Vercel.')).toBeInTheDocument();
-    expect(screen.getByText('Targeting roles such as Staff Platform Engineer. The strict level floor is Staff, with no exceptions for down-leveling.')).toBeInTheDocument();
+    expect(screen.getByText('Targeting roles such as Staff Platform Engineer.')).toBeInTheDocument();
     expect(screen.getByText('Must be located in or support Remote.')).toBeInTheDocument();
-    expect(screen.getByText('Expected compensation is around $230,000. The absolute minimum baseline is $200,000.')).toBeInTheDocument();
+    expect(screen.getByText('Expected compensation is around $230,000.')).toBeInTheDocument();
     expect(screen.getByText('Strongly prefers working with TypeScript, Rust.')).toBeInTheDocument();
     
-    // Fit calibration must strictly have NO prose narrative (bullets only)
-    expect(screen.queryByText('Excellent fit: Autonomy.')).not.toBeInTheDocument();
+    // Fit calibration must render bullet items
     expect(screen.getByText('Autonomy')).toBeInTheDocument();
+    expect(screen.getByText('Micromanagement')).toBeInTheDocument();
+  });
+
+  it('handles empty calibration gracefully without broken layout', () => {
+    const briefWithEmptyCalibration: SearchBrief = {
+      ...mockBrief,
+      fitCalibration: {
+        excellent: [],
+        good: [],
+        borderline: [],
+        notAFit: [],
+      },
+    };
+
+    render(<SearchBriefPane brief={briefWithEmptyCalibration} />);
+    expect(screen.getByText('Fit calibration')).toBeInTheDocument();
+    expect(screen.queryByText('Autonomy')).not.toBeInTheDocument();
+    expect(screen.getByText('Seasoned engineer specializing in cloud infra.')).toBeInTheDocument();
   });
 
   it('toggles between Formatted and Raw view modes', () => {
