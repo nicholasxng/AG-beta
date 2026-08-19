@@ -7,7 +7,7 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { FirestoreSaver } from '../firestoreSaver';
 import { MemoryService } from '../../api/memoryService';
 import { SearchBrief, SearchBriefTombstone, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal } from '../../types';
-import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections, createEmptySearchBrief } from '../../lib/mergeSearchBrief';
+import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '../../lib/mergeSearchBrief';
 import { computeSectionHash } from '../../lib/searchBriefNarrative';
 
 // AGY-28: Model Configuration

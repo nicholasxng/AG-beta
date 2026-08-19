@@ -31,7 +31,7 @@ export function formatProfileForClient(profile: any) {
 
   // Lazy read-time migration / default structure for SearchBrief
   if (clone.searchBrief && clone.searchBrief.schemaVersion !== 2) {
-    // If old 4x4 or unversioned, initialize a valid v2 container preserving any recognizable fields
+    // If old 4x4 or unversioned, upgrade cleanly to an initialized v2 container
     const v2Brief = createEmptySearchBrief();
     clone.searchBrief = v2Brief;
   }
@@ -143,8 +143,8 @@ async function extractResumeWithGemini(fileBuffer: Buffer, mimeType: string): Pr
 
   const extractedText = await callLLM(parts, {
     geminiApiKey: apiKey,
-    primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.5-flash',
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash',
+    primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.7-flash',
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash',
   });
 
   logger.info('[Gemini Multimodal] Document extraction complete', {
