@@ -324,7 +324,7 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.5-flash,GEMINI_FALLBACK_MODEL=gemini-2.5-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
       - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest'
 
 images:
