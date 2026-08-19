@@ -58,5 +58,8 @@ images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest'
 
+substitutions:
+  COMMIT_SHA: 'manual'
+
 options:
   logging: CLOUD_LOGGING_ONLY
