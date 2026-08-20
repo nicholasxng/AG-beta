@@ -6,9 +6,17 @@ import logger from '../../lib/logger';
 import { adminDb } from '../../api/lib/firestore-admin';
 import { FirestoreSaver } from '../firestoreSaver';
 import { MemoryService } from '../../api/memoryService';
-import { SearchBrief, SearchBriefTombstone, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal } from '../../types';
+import {
+  SearchBrief,
+  SearchBriefTombstone,
+  SEARCH_BRIEF_DESCRIPTOR,
+  SearchBriefSection,
+  SearchBriefSignal,
+  UserProfile,
+} from '../../types';
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '../../lib/mergeSearchBrief';
 import { computeSectionHash } from '../../lib/searchBriefNarrative';
+import { isMockEnv } from '../../config/env';
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
@@ -24,19 +32,7 @@ export const MODEL_CONFIG = {
   },
 };
 
-export interface UserProfile {
-  id?: string;
-  name?: string;
-  experience?: string;
-  skills?: string[];
-  searchBrief?: SearchBrief;
-  searchBriefRemoved?: SearchBriefTombstone[];
-  deferredTopics?: string[];
-  intangibles?: string;
-  motivations?: string;
-  nextRole?: string;
-  status: 'PENDING' | 'VERIFYING' | 'COMPLETE';
-}
+export type { UserProfile };
 
 // AGY-30: Explicit empty profile sentinel for fallback cases (FR-003.1)
 export const EMPTY_PROFILE: UserProfile = {
@@ -95,25 +91,70 @@ export const OnboardingStateAnnotation = Annotation.Root({
     reducer: (x, y) => (y === null ? null : (y ?? x)),
     default: () => null,
   }),
-  vectors: Annotation<Record<string, { status: 'unasked'|'asked'|'probed'|'complete'|'deferred', criteria: string, value: any, evidence: string | null }>>({
+  vectors: Annotation<
+    Record<
+      string,
+      {
+        status: 'unasked' | 'asked' | 'probed' | 'complete' | 'deferred';
+        criteria: string;
+        value: any;
+        evidence: string | null;
+      }
+    >
+  >({
     reducer: (x, y) => ({ ...x, ...(y ?? {}) }),
     default: () => ({
-      compensation: { status: 'unasked', criteria: 'Contains a monetary base floor and/or expected target', value: null, evidence: null },
-      environment: { status: 'unasked', criteria: 'Identifies preference for startup (0-1), growth, or enterprise scale', value: null, evidence: null },
-      dealbreakers: { status: 'unasked', criteria: 'Identifies at least one strict dealbreaker or exclusion in a role', value: null, evidence: null },
-      sectors: { status: 'unasked', criteria: 'Identifies a list of preferred or excluded industries', value: null, evidence: null },
-      nextRole: { status: 'unasked', criteria: 'The title, level floor, and scope of the next desired role', value: null, evidence: null },
-      motivations: { status: 'unasked', criteria: 'Core driving factors for a career move', value: null, evidence: null },
-      intangibles: { status: 'unasked', criteria: 'Cultural or behavioral traits important to the user', value: null, evidence: null }
+      compensation: {
+        status: 'unasked',
+        criteria: 'Contains a monetary base floor and/or expected target',
+        value: null,
+        evidence: null,
+      },
+      environment: {
+        status: 'unasked',
+        criteria: 'Identifies preference for startup (0-1), growth, or enterprise scale',
+        value: null,
+        evidence: null,
+      },
+      dealbreakers: {
+        status: 'unasked',
+        criteria: 'Identifies at least one strict dealbreaker or exclusion in a role',
+        value: null,
+        evidence: null,
+      },
+      sectors: {
+        status: 'unasked',
+        criteria: 'Identifies a list of preferred or excluded industries',
+        value: null,
+        evidence: null,
+      },
+      nextRole: {
+        status: 'unasked',
+        criteria: 'The title, level floor, and scope of the next desired role',
+        value: null,
+        evidence: null,
+      },
+      motivations: {
+        status: 'unasked',
+        criteria: 'Core driving factors for a career move',
+        value: null,
+        evidence: null,
+      },
+      intangibles: {
+        status: 'unasked',
+        criteria: 'Cultural or behavioral traits important to the user',
+        value: null,
+        evidence: null,
+      },
     }),
   }),
   active_vector: Annotation<string | null>({
-    reducer: (x, y) => y !== undefined ? y : x,
+    reducer: (x, y) => (y !== undefined ? y : x),
     default: () => 'compensation',
   }),
   interview_turn_count: Annotation<number>({
     reducer: (x, y) => y,
-    default: () => 0
+    default: () => 0,
   }),
   askedTopics: Annotation<string[]>({
     reducer: (x, y) => Array.from(new Set([...(x || []), ...(y || [])])),
@@ -121,8 +162,8 @@ export const OnboardingStateAnnotation = Annotation.Root({
   }),
   _gate_evaluation: Annotation<any>({
     reducer: (x, y) => y,
-    default: () => null
-  })
+    default: () => null,
+  }),
 });
 
 // AGY-30: Zod schema for validating Gemini structured output shape
@@ -133,13 +174,31 @@ const profileSchema = z.object({
   intangibles: z.string().default('').describe('Behavioral/working style characteristics inferred from the resume.'),
   motivations: z.string().default('').describe('Driving factors or potential career motivations.'),
   nextRole: z.string().default('').describe('Desired future position based on career trajectory.'),
-  searchBriefDeltas: z.array(z.object({
-    type: z.enum(['add', 'remove', 'set']),
-    category: z.string().describe("Section name: targetSectors, targetCompanies, targetJobs, location, compensation, skillsAndTools, fitCalibration, or overview"),
-    subCategory: z.string().describe("Sub-field: ideal, openTo, exclusions, similarTo, wouldLike, exampleRoleTitles, levelFloor, mustHave, minimum, expected, wantsToWorkWith, excellent, good, borderline, notAFit, or overview"),
-    text: z.string().describe("The specific criteria text or scalar value"),
-    evidenceQuote: z.string().optional().describe("Direct quote from the user supporting this addition, removal, or scalar update")
-  })).default([]).describe("Additions, removals, or scalar updates to the user's Search Brief preferences based on their explicit statements.")
+  searchBriefDeltas: z
+    .array(
+      z.object({
+        type: z.enum(['add', 'remove', 'set']),
+        category: z
+          .string()
+          .describe(
+            'Section name: targetSectors, targetCompanies, targetJobs, location, compensation, skillsAndTools, fitCalibration, or overview',
+          ),
+        subCategory: z
+          .string()
+          .describe(
+            'Sub-field: ideal, openTo, exclusions, similarTo, wouldLike, exampleRoleTitles, levelFloor, mustHave, minimum, expected, wantsToWorkWith, excellent, good, borderline, notAFit, or overview',
+          ),
+        text: z.string().describe('The specific criteria text or scalar value'),
+        evidenceQuote: z
+          .string()
+          .optional()
+          .describe('Direct quote from the user supporting this addition, removal, or scalar update'),
+      }),
+    )
+    .default([])
+    .describe(
+      "Additions, removals, or scalar updates to the user's Search Brief preferences based on their explicit statements.",
+    ),
 });
 
 export function isProfileComplete(profile: UserProfile): boolean {
@@ -154,14 +213,14 @@ export function createOnboardingWorkflow() {
     model: MODEL_CONFIG.primary,
     temperature: 0,
     maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
   });
 
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
     maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
   });
 
   const llm = primaryLlm.withFallbacks({ fallbacks: [fallbackLlm] });
@@ -236,7 +295,10 @@ ${state.resumeText}
     }
   };
 
-  const synthesizeProfileUpdates = async (profile: UserProfile, messages: BaseMessage[]): Promise<{ profile: UserProfile, pendingOverrides: any[], synthesisFailed: boolean }> => {
+  const synthesizeProfileUpdates = async (
+    profile: UserProfile,
+    messages: BaseMessage[],
+  ): Promise<{ profile: UserProfile; pendingOverrides: any[]; synthesisFailed: boolean }> => {
     let currentProfile = { ...profile };
     let pendingOverridesOut: any[] = [];
     let synthesisFailedOut = false;
@@ -276,7 +338,7 @@ CRITICAL FOR SEARCH BRIEF DELTAS:
         // Tag with invoke-options metadata to filter from SSE stream
         const rawUpdates = await structuredLlm.invoke(
           [{ role: 'system', content: updatePrompt }, ...messages],
-          { tags: ['synthesis_structured_output'] } // Used to filter in SSE loop
+          { tags: ['synthesis_structured_output'] }, // Used to filter in SSE loop
         );
 
         if (rawUpdates) {
@@ -291,15 +353,15 @@ CRITICAL FOR SEARCH BRIEF DELTAS:
 
           if (rawUpdates.searchBriefDeltas && rawUpdates.searchBriefDeltas.length > 0) {
             // Vagueness guard: Pre-filter drops deltas lacking evidenceQuote
-            const validDeltas = rawUpdates.searchBriefDeltas.filter(
-              (delta: any) => delta.evidenceQuote && delta.evidenceQuote.trim().length > 0
-            ).map((d: any) => ({ ...d, provenance: 'ai' as const }));
+            const validDeltas = rawUpdates.searchBriefDeltas
+              .filter((delta: any) => delta.evidenceQuote && delta.evidenceQuote.trim().length > 0)
+              .map((d: any) => ({ ...d, provenance: 'ai' as const }));
 
             if (validDeltas.length > 0) {
               const { newBrief, pendingOverrides } = mergeSearchBrief(
                 currentProfile.searchBrief,
                 validDeltas as SearchBriefDelta[],
-                currentProfile.searchBriefRemoved || []
+                currentProfile.searchBriefRemoved || [],
               );
               currentProfile.searchBrief = newBrief;
               pendingOverridesOut = pendingOverrides;
@@ -323,16 +385,17 @@ CRITICAL FOR SEARCH BRIEF DELTAS:
 
     const uid = config?.configurable?.thread_id;
     const activeVectorData = state.vectors[state.active_vector];
-    
+
     // Check if this is the first real question to the user
-    const hasPriorAIMessage = state.messages.some(m => m._getType?.() === 'ai' || (m as any).role === 'assistant');
+    const hasPriorAIMessage = state.messages.some((m) => m._getType?.() === 'ai' || (m as any).role === 'assistant');
 
     let memoryContext = '';
     // Only fetch from Mem0 if this isn't the very first interaction
     if (uid && hasPriorAIMessage) {
       try {
         const userMessages = state.messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
-        const lastUserMessage = userMessages.length > 0 ? userMessages[userMessages.length - 1].content?.toString() : 'career profile';
+        const lastUserMessage =
+          userMessages.length > 0 ? userMessages[userMessages.length - 1].content?.toString() : 'career profile';
         const mem0Context = await MemoryService.search(uid, lastUserMessage || 'career profile');
         if (mem0Context) {
           memoryContext = `\n\nImportant Context from Long-Term Memory (Past Sessions):\n${mem0Context}\n`;
@@ -357,10 +420,17 @@ Your GOAL is to ask a targeted question to extract information satisfying this c
 - **Rules**: Do NOT repeat questions you have already asked. Do NOT ask yes/no questions.`;
 
     if (!hasPriorAIMessage) {
+      const expStr =
+        typeof state.profile?.experience === 'string'
+          ? state.profile.experience.trim()
+          : Array.isArray(state.profile?.experience)
+            ? state.profile.experience.map((e: any) => `${e.role} at ${e.company}`).join(', ')
+            : 'Not yet provided';
+
       const profileSummary = [
         `Name: ${state.profile?.name?.trim() || 'Unknown'}`,
-        `Experience: ${state.profile?.experience?.trim() || 'Not yet provided'}`,
-        `Skills: ${state.profile?.skills?.join(', ') || 'Not yet provided'}`
+        `Experience: ${expStr || 'Not yet provided'}`,
+        `Skills: ${state.profile?.skills?.join(', ') || 'Not yet provided'}`,
       ].join('\n');
 
       systemPrompt = `## Role
@@ -391,16 +461,23 @@ ${profileSummary}
     const inputMessages =
       state.messages.length > 0
         ? [{ role: 'system', content: systemPrompt }, ...state.messages]
-        : [{ role: 'system', content: systemPrompt }, new HumanMessage("Please generate the onboarding question based on my profile.")];
+        : [
+            { role: 'system', content: systemPrompt },
+            new HumanMessage('Please generate the onboarding question based on my profile.'),
+          ];
 
     let responseMessage: any = null;
-    if (state.resumeText.includes('mock resume text for E2E testing') && !state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))) {
+    if (
+      isMockEnv() &&
+      (state.resumeText === '' || state.resumeText.includes('mock resume text for E2E testing')) &&
+      !state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))
+    ) {
       responseMessage = new AIMessage(`Mock question for ${state.active_vector}`);
     } else {
       const response = await llm.invoke(inputMessages);
       responseMessage = response;
     }
-    
+
     return {
       vectors: { [state.active_vector]: { ...activeVectorData, status: 'asked' } },
       messages: [responseMessage],
@@ -409,8 +486,12 @@ ${profileSummary}
 
   const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('semanticGateNode started', { active_vector: state.active_vector });
-    
-    if (state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') || state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))) {
+
+    if (
+      isMockEnv() &&
+      (state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') ||
+        state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__')))
+    ) {
       const allComplete = Object.keys(state.vectors).reduce((acc, key) => {
         acc[key] = { ...state.vectors[key], status: 'complete', value: 'mocked', evidence: 'mocked' };
         return acc;
@@ -421,11 +502,11 @@ ${profileSummary}
     if (!state.active_vector) return { _gate_evaluation: { is_complete: true } };
 
     // Gate Precondition
-    const hasPriorAIMessage = state.messages.some(m => (m as any).role === 'assistant' || m._getType?.() === 'ai');
-    
+    const hasPriorAIMessage = state.messages.some((m) => (m as any).role === 'assistant' || m._getType?.() === 'ai');
+
     // Branch 1: no question for the active vector (or this is the very first turn)
     if (!hasPriorAIMessage) {
-       return { _gate_evaluation: { skipped: 'no_question' } };
+      return { _gate_evaluation: { skipped: 'no_question' } };
     }
 
     const lastMessage = state.messages[state.messages.length - 1];
@@ -433,7 +514,7 @@ ${profileSummary}
 
     // Branch 2: question pending with no new user answer
     if (!isHuman) {
-       return { _gate_evaluation: { skipped: 'pending_question' } };
+      return { _gate_evaluation: { skipped: 'pending_question' } };
     }
 
     // --- Proceed with Gate Evaluation (User answered) ---
@@ -441,10 +522,18 @@ ${profileSummary}
     const gateSchema = z.object({
       reasoning: z.string().describe('Reasoning for the completeness or deferral evaluation.'),
       is_complete: z.boolean().describe('True if the user provided the required information.'),
-      is_deferred: z.boolean().default(false).describe('True if the user requested to postpone/defer this topic (e.g. "let me think about it", "can we talk about this later", "skip this for now").'),
+      is_deferred: z
+        .boolean()
+        .default(false)
+        .describe(
+          'True if the user requested to postpone/defer this topic (e.g. "let me think about it", "can we talk about this later", "skip this for now").',
+        ),
       extracted_value: z.any().nullable().describe('The extracted value if complete, otherwise null.'),
       evidence_quote: z.string().nullable().describe('The exact quote from the user proving the value.'),
-      missing_info_notes: z.string().nullable().describe('If incomplete and not deferred, what specific info is missing.')
+      missing_info_notes: z
+        .string()
+        .nullable()
+        .describe('If incomplete and not deferred, what specific info is missing.'),
     });
 
     const structuredPrimaryLlm = primaryLlm.withStructuredOutput(gateSchema);
@@ -467,23 +556,35 @@ Constraints:
     try {
       let evaluation: any;
       if (state.resumeText.includes('mock resume text for E2E testing')) {
-         if (lastMessage.content?.toString().includes('sandwich')) {
-           evaluation = { reasoning: 'mocked incomplete', is_complete: false, extracted_value: null, evidence_quote: null, missing_info_notes: 'No monetary figure' };
-         } else {
-           evaluation = { reasoning: 'mocked complete', is_complete: true, extracted_value: 'mock value', evidence_quote: 'mock quote', missing_info_notes: null };
-         }
+        if (lastMessage.content?.toString().includes('sandwich')) {
+          evaluation = {
+            reasoning: 'mocked incomplete',
+            is_complete: false,
+            extracted_value: null,
+            evidence_quote: null,
+            missing_info_notes: 'No monetary figure',
+          };
+        } else {
+          evaluation = {
+            reasoning: 'mocked complete',
+            is_complete: true,
+            extracted_value: 'mock value',
+            evidence_quote: 'mock quote',
+            missing_info_notes: null,
+          };
+        }
       } else {
         evaluation = await structuredLlm.invoke([{ role: 'system', content: prompt }, ...recentMessages]);
       }
-      
+
       logger.info('semanticGateNode evaluated', { evaluation });
       return {
         interview_turn_count: state.interview_turn_count + 1,
-        _gate_evaluation: evaluation
+        _gate_evaluation: evaluation,
       };
     } catch (e: any) {
-       logger.error('semanticGateNode failed', { error: e.message });
-       return { _gate_evaluation: { is_complete: false, missing_info_notes: 'Evaluation failed. Please re-ask.' } };
+      logger.error('semanticGateNode failed', { error: e.message });
+      return { _gate_evaluation: { is_complete: false, missing_info_notes: 'Evaluation failed. Please re-ask.' } };
     }
   };
 
@@ -495,14 +596,23 @@ Constraints:
     // If the user asked to defer, output a graceful acknowledgment without re-asking
     if (evaluation?.is_deferred) {
       return {
-        messages: [new AIMessage("No problem at all, we can skip this for now—you can always update it in your brief later.")]
+        messages: [
+          new AIMessage('No problem at all, we can skip this for now—you can always update it in your brief later.'),
+        ],
       };
     }
-    
+
+    const expStr =
+      typeof state.profile?.experience === 'string'
+        ? state.profile.experience.trim()
+        : Array.isArray(state.profile?.experience)
+          ? state.profile.experience.map((e: any) => `${e.role} at ${e.company}`).join(', ')
+          : 'Not yet provided';
+
     const profileSummary = [
       `Name: ${state.profile?.name?.trim() || 'Unknown'}`,
-      `Experience: ${state.profile?.experience?.trim() || 'Not yet provided'}`,
-      `Skills: ${state.profile?.skills?.join(', ') || 'Not yet provided'}`
+      `Experience: ${expStr || 'Not yet provided'}`,
+      `Skills: ${state.profile?.skills?.join(', ') || 'Not yet provided'}`,
     ].join('\n');
 
     const systemPrompt = `## Role
@@ -532,25 +642,32 @@ ${profileSummary}`;
     const inputMessages =
       state.messages.length > 0
         ? [{ role: 'system', content: systemPrompt }, ...state.messages]
-        : [{ role: 'system', content: systemPrompt }, new HumanMessage("Please clarify the question based on my profile.")];
-    
+        : [
+            { role: 'system', content: systemPrompt },
+            new HumanMessage('Please clarify the question based on my profile.'),
+          ];
+
     let responseMessage: any = null;
-    if (state.resumeText.includes('mock resume text for E2E testing') && !state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))) {
+    if (
+      isMockEnv() &&
+      (state.resumeText === '' || state.resumeText.includes('mock resume text for E2E testing')) &&
+      !state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))
+    ) {
       responseMessage = new AIMessage(`Mock clarification for ${state.active_vector}`);
     } else {
       const response = await llm.invoke(inputMessages);
       responseMessage = response;
     }
-    
+
     return {
-      messages: [responseMessage]
+      messages: [responseMessage],
     };
   };
 
   const recordAndAdvanceNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('recordAndAdvanceNode started');
     const evaluation = state._gate_evaluation;
-    
+
     const updatedVectors = { ...state.vectors };
     if (state.active_vector && evaluation) {
       if (evaluation.is_deferred) {
@@ -565,26 +682,26 @@ ${profileSummary}`;
           ...updatedVectors[state.active_vector],
           status: 'complete',
           value: evaluation.extracted_value,
-          evidence: evaluation.evidence_quote
+          evidence: evaluation.evidence_quote,
         };
       }
     }
 
-    const unaskedVectors = Object.keys(updatedVectors).filter(k => updatedVectors[k].status === 'unasked');
+    const unaskedVectors = Object.keys(updatedVectors).filter((k) => updatedVectors[k].status === 'unasked');
     const nextVector = unaskedVectors.length > 0 ? unaskedVectors[0] : null;
     const isComplete = nextVector === null;
 
     return {
       vectors: updatedVectors,
       active_vector: nextVector,
-      interviewComplete: isComplete
+      interviewComplete: isComplete,
     };
   };
 
   const routeEvaluation = (state: typeof OnboardingStateAnnotation.State): string => {
     if (state.interview_turn_count > MAX_TURNS) return 'finalizeProfile';
     const evaluation = state._gate_evaluation;
-    
+
     if (evaluation?.skipped === 'no_question') {
       return 'generateQuestion';
     }
@@ -605,8 +722,11 @@ ${profileSummary}`;
   const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('finalizeProfileNode started');
 
-    const isMock = state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') || state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'));
-    
+    const isMock =
+      isMockEnv() &&
+      (state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') ||
+        state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__')));
+
     let finalProfile = { ...state.profile, status: 'COMPLETE' as const };
     const deltas: SearchBriefDelta[] = [];
     let readBackMd = `\n\n**I have extracted the following criteria from our conversation to build your Search Brief:**\n`;
@@ -615,20 +735,27 @@ ${profileSummary}`;
     if (state.vectors) {
       if (state.vectors.intangibles?.value) {
         const vInt = state.vectors.intangibles.value;
-        finalProfile.intangibles = typeof vInt === 'string' ? vInt : (Array.isArray(vInt) ? vInt.join(', ') : JSON.stringify(vInt));
+        finalProfile.intangibles =
+          typeof vInt === 'string' ? vInt : Array.isArray(vInt) ? vInt.join(', ') : JSON.stringify(vInt);
       }
       if (state.vectors.motivations?.value) {
         const vMot = state.vectors.motivations.value;
-        finalProfile.motivations = typeof vMot === 'string' ? vMot : (Array.isArray(vMot) ? vMot.join(', ') : JSON.stringify(vMot));
+        finalProfile.motivations =
+          typeof vMot === 'string' ? vMot : Array.isArray(vMot) ? vMot.join(', ') : JSON.stringify(vMot);
       }
       if (state.vectors.nextRole?.value) {
         const vNext = state.vectors.nextRole.value;
-        finalProfile.nextRole = typeof vNext === 'string'
-          ? vNext
-          : (Array.isArray(vNext?.role_titles) ? vNext.role_titles.join(', ') : (Array.isArray(vNext) ? vNext.join(', ') : JSON.stringify(vNext)));
+        finalProfile.nextRole =
+          typeof vNext === 'string'
+            ? vNext
+            : Array.isArray(vNext?.role_titles)
+              ? vNext.role_titles.join(', ')
+              : Array.isArray(vNext)
+                ? vNext.join(', ')
+                : JSON.stringify(vNext);
       }
 
-      const deferredTopics = Object.keys(state.vectors).filter(k => state.vectors[k]?.status === 'deferred');
+      const deferredTopics = Object.keys(state.vectors).filter((k) => state.vectors[k]?.status === 'deferred');
       if (deferredTopics.length > 0) {
         finalProfile.deferredTopics = deferredTopics;
       }
@@ -653,17 +780,22 @@ ${profileSummary}`;
         };
 
         if (vectorKey === 'compensation') {
-          const compStr = typeof val === 'object' && val !== null ? (val.minimum || val.expected || JSON.stringify(val)) : String(val);
+          const compStr =
+            typeof val === 'object' && val !== null ? val.minimum || val.expected || JSON.stringify(val) : String(val);
           addDelta('compensation', 'minimum', 'set', compStr, 'Minimum Compensation');
         } else if (vectorKey === 'environment') {
-          const envStr = typeof val === 'object' && val !== null ? (val.environment || val.company_type || JSON.stringify(val)) : String(val);
+          const envStr =
+            typeof val === 'object' && val !== null
+              ? val.environment || val.company_type || JSON.stringify(val)
+              : String(val);
           addDelta('targetCompanies', 'wouldLike', 'add', envStr, 'Target Companies');
         } else if (vectorKey === 'dealbreakers') {
           if (Array.isArray(val)) {
-            val.forEach(item => addDelta('fitCalibration', 'notAFit', 'add', String(item), 'Dealbreaker'));
+            val.forEach((item) => addDelta('fitCalibration', 'notAFit', 'add', String(item), 'Dealbreaker'));
           } else if (typeof val === 'object' && val !== null) {
-            Object.values(val).forEach(item => {
-              if (Array.isArray(item)) item.forEach(sub => addDelta('fitCalibration', 'notAFit', 'add', String(sub), 'Dealbreaker'));
+            Object.values(val).forEach((item) => {
+              if (Array.isArray(item))
+                item.forEach((sub) => addDelta('fitCalibration', 'notAFit', 'add', String(sub), 'Dealbreaker'));
               else if (item) addDelta('fitCalibration', 'notAFit', 'add', String(item), 'Dealbreaker');
             });
           } else {
@@ -672,35 +804,40 @@ ${profileSummary}`;
         } else if (vectorKey === 'sectors') {
           if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
             const ideal = val.preferred_sectors || val.ideal || val.preferred;
-            if (Array.isArray(ideal)) ideal.forEach(i => addDelta('targetSectors', 'ideal', 'add', String(i), 'Target Sectors'));
+            if (Array.isArray(ideal))
+              ideal.forEach((i) => addDelta('targetSectors', 'ideal', 'add', String(i), 'Target Sectors'));
             else if (ideal) addDelta('targetSectors', 'ideal', 'add', String(ideal), 'Target Sectors');
 
             const openTo = val.open_to || val.openTo;
-            if (Array.isArray(openTo)) openTo.forEach(o => addDelta('targetSectors', 'openTo', 'add', String(o), 'Open To Sectors'));
+            if (Array.isArray(openTo))
+              openTo.forEach((o) => addDelta('targetSectors', 'openTo', 'add', String(o), 'Open To Sectors'));
             else if (openTo) addDelta('targetSectors', 'openTo', 'add', String(openTo), 'Open To Sectors');
 
             const exclusions = val.excluded_sectors || val.exclusions || val.excluded;
-            if (Array.isArray(exclusions)) exclusions.forEach(e => addDelta('targetSectors', 'exclusions', 'add', String(e), 'Excluded Sectors'));
+            if (Array.isArray(exclusions))
+              exclusions.forEach((e) => addDelta('targetSectors', 'exclusions', 'add', String(e), 'Excluded Sectors'));
             else if (exclusions) addDelta('targetSectors', 'exclusions', 'add', String(exclusions), 'Excluded Sectors');
           } else if (Array.isArray(val)) {
-            val.forEach(item => addDelta('targetSectors', 'ideal', 'add', String(item), 'Target Sectors'));
+            val.forEach((item) => addDelta('targetSectors', 'ideal', 'add', String(item), 'Target Sectors'));
           } else {
             addDelta('targetSectors', 'ideal', 'add', String(val), 'Target Sectors');
           }
         } else if (vectorKey === 'nextRole') {
           if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
             const titles = val.role_titles || val.titles || val.exampleRoleTitles;
-            if (Array.isArray(titles)) titles.forEach(t => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(t), 'Target Job Title'));
+            if (Array.isArray(titles))
+              titles.forEach((t) => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(t), 'Target Job Title'));
             else if (titles) addDelta('targetJobs', 'exampleRoleTitles', 'add', String(titles), 'Target Job Title');
 
             const level = val.levelFloor || val.level_floor || val.level;
             if (level) addDelta('targetJobs', 'levelFloor', 'set', String(level), 'Target Job Level');
 
             const exclusions = val.exclusions || val.excluded;
-            if (Array.isArray(exclusions)) exclusions.forEach(e => addDelta('targetJobs', 'exclusions', 'add', String(e), 'Excluded Roles'));
+            if (Array.isArray(exclusions))
+              exclusions.forEach((e) => addDelta('targetJobs', 'exclusions', 'add', String(e), 'Excluded Roles'));
             else if (exclusions) addDelta('targetJobs', 'exclusions', 'add', String(exclusions), 'Excluded Roles');
           } else if (Array.isArray(val)) {
-            val.forEach(item => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(item), 'Target Job Title'));
+            val.forEach((item) => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(item), 'Target Job Title'));
           } else {
             addDelta('targetJobs', 'exampleRoleTitles', 'add', String(val), 'Target Jobs');
           }
@@ -711,18 +848,59 @@ ${profileSummary}`;
       if (!isMock) {
         try {
           const finalizeSchema = z.object({
-            overview: z.string().describe("Concise, polished, narrative Search Brief overview (exactly 2 paragraphs, ~120 words total) summarizing this candidate's core identity, career trajectory, seniority level, and what they want next. Written in the third person."),
-            targetSectorsNarrative: z.string().optional().describe("1-2 rich positioning sentences for target sectors, grounded in candidate's past experience. HARD STOP PROHIBITION: Do NOT state exclusions in prose."),
-            targetCompaniesNarrative: z.string().optional().describe("1-2 rich positioning sentences for target companies. HARD STOP PROHIBITION: Do NOT state exclusions in prose."),
-            targetJobsNarrative: z.string().optional().describe("1-2 rich positioning sentences for target jobs and role scope. HARD STOP PROHIBITION: Do NOT state exclusions or level floor in prose."),
-            locationNarrative: z.string().optional().describe("1-2 rich sentences on location preferences. HARD STOP PROHIBITION: Do NOT state exclusions in prose."),
-            compensationNarrative: z.string().optional().describe("1-2 rich sentences on compensation expectations. HARD STOP PROHIBITION: Do NOT state minimum baseline in prose."),
-            skillsAndToolsNarrative: z.string().optional().describe("1-2 rich sentences on preferred technical stack and tooling. HARD STOP PROHIBITION: Do NOT state exclusions in prose."),
-            fitCalibration: z.object({
-              excellent: z.array(z.string()).describe("Attributes that make a role an excellent fit for this candidate's archetype."),
-              good: z.array(z.string()).describe("Attributes that make a role a good fit."),
-              borderline: z.array(z.string()).describe("Attributes that make a role a borderline fit."),
-            }).optional().describe("Grade the fit against the candidate's profile archetype (seniority, sector, environment). Do not use generic adjectives.")
+            overview: z
+              .string()
+              .describe(
+                "Concise, polished, narrative Search Brief overview (exactly 2 paragraphs, ~120 words total) summarizing this candidate's core identity, career trajectory, seniority level, and what they want next. Written in the third person.",
+              ),
+            targetSectorsNarrative: z
+              .string()
+              .optional()
+              .describe(
+                "1-2 rich positioning sentences for target sectors, grounded in candidate's past experience. HARD STOP PROHIBITION: Do NOT state exclusions in prose.",
+              ),
+            targetCompaniesNarrative: z
+              .string()
+              .optional()
+              .describe(
+                '1-2 rich positioning sentences for target companies. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+              ),
+            targetJobsNarrative: z
+              .string()
+              .optional()
+              .describe(
+                '1-2 rich positioning sentences for target jobs and role scope. HARD STOP PROHIBITION: Do NOT state exclusions or level floor in prose.',
+              ),
+            locationNarrative: z
+              .string()
+              .optional()
+              .describe(
+                '1-2 rich sentences on location preferences. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+              ),
+            compensationNarrative: z
+              .string()
+              .optional()
+              .describe(
+                '1-2 rich sentences on compensation expectations. HARD STOP PROHIBITION: Do NOT state minimum baseline in prose.',
+              ),
+            skillsAndToolsNarrative: z
+              .string()
+              .optional()
+              .describe(
+                '1-2 rich sentences on preferred technical stack and tooling. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+              ),
+            fitCalibration: z
+              .object({
+                excellent: z
+                  .array(z.string())
+                  .describe("Attributes that make a role an excellent fit for this candidate's archetype."),
+                good: z.array(z.string()).describe('Attributes that make a role a good fit.'),
+                borderline: z.array(z.string()).describe('Attributes that make a role a borderline fit.'),
+              })
+              .optional()
+              .describe(
+                "Grade the fit against the candidate's profile archetype (seniority, sector, environment). Do not use generic adjectives.",
+              ),
           });
 
           const overviewPrompt = `You are an expert executive search partner.
@@ -750,18 +928,18 @@ Intangibles: ${finalProfile.intangibles || ''}
 
 Please generate the structured overview, section narratives, and fit calibration based on the snapshot above.`;
 
-          const structuredLlm = primaryLlm
-            .withStructuredOutput(finalizeSchema, { includeRaw: true })
-            .withFallbacks({
-              fallbacks: [fallbackLlm.withStructuredOutput(finalizeSchema, { includeRaw: true })],
-            });
+          const structuredLlm = primaryLlm.withStructuredOutput(finalizeSchema, { includeRaw: true }).withFallbacks({
+            fallbacks: [fallbackLlm.withStructuredOutput(finalizeSchema, { includeRaw: true })],
+          });
 
           overviewRes = await structuredLlm.invoke(
             [
               { role: 'system', content: overviewPrompt },
-              new HumanMessage('Please generate the structured overview, section narratives, and fit calibration based on the candidate snapshot above.')
+              new HumanMessage(
+                'Please generate the structured overview, section narratives, and fit calibration based on the candidate snapshot above.',
+              ),
             ],
-            { tags: ['synthesis_structured_output'] }
+            { tags: ['synthesis_structured_output'] },
           );
 
           if (overviewRes?.parsed) {
@@ -773,21 +951,21 @@ Please generate the structured overview, section narratives, and fit calibration
                 type: 'set',
                 text: overviewText,
                 provenance: 'ai',
-                evidenceQuote: 'Synthesized from profile snapshot'
+                evidenceQuote: 'Synthesized from profile snapshot',
               });
             }
             if (overviewRes.parsed.fitCalibration) {
-              ['excellent', 'good', 'borderline'].forEach(level => {
+              ['excellent', 'good', 'borderline'].forEach((level) => {
                 const arr = (overviewRes.parsed.fitCalibration as any)[level];
                 if (Array.isArray(arr)) {
-                  arr.forEach(item => {
+                  arr.forEach((item) => {
                     deltas.push({
                       category: 'fitCalibration',
                       subCategory: level as any,
                       type: 'add',
                       text: item,
                       provenance: 'ai',
-                      evidenceQuote: 'Synthesized from profile snapshot'
+                      evidenceQuote: 'Synthesized from profile snapshot',
                     });
                   });
                 }
@@ -801,11 +979,7 @@ Please generate the structured overview, section narratives, and fit calibration
     }
 
     if (deltas.length > 0) {
-      const merged = mergeSearchBrief(
-        finalProfile.searchBrief,
-        deltas,
-        (finalProfile.searchBriefRemoved as any) || []
-      );
+      const merged = mergeSearchBrief(finalProfile.searchBrief, deltas, (finalProfile.searchBriefRemoved as any) || []);
       finalProfile.searchBrief = merged.newBrief;
     } else {
       readBackMd = ''; // Nothing to append
@@ -838,10 +1012,10 @@ Please generate the structured overview, section narratives, and fit calibration
       }
     }
     if (isMock) {
-       return {
-         profile: finalProfile,
-         messages: [new AIMessage('Mock finalized profile. Thank you.')]
-       };
+      return {
+        profile: finalProfile,
+        messages: [new AIMessage('Mock finalized profile. Thank you.')],
+      };
     }
 
     const prompt = `You are an expert Account Partner. The user has just finished their profile interview.
@@ -878,17 +1052,31 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
   const casualChatNode = async (state: typeof OnboardingStateAnnotation.State) => {
     logger.info('casualChatNode started');
 
-    const isMock = state.messages.some(m => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'));
-    const { profile: updatedProfile, pendingOverrides, synthesisFailed } = await synthesizeProfileUpdates(state.profile, state.messages);
+    const isMock = isMockEnv() && state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'));
+    const {
+      profile: updatedProfile,
+      pendingOverrides,
+      synthesisFailed,
+    } = await synthesizeProfileUpdates(state.profile, state.messages);
 
     // Calculate diff using descriptor table
     const addedSignals: any[] = [];
     const modifiedScalars: any[] = [];
     if (state.profile.searchBrief && updatedProfile.searchBrief) {
-      if (updatedProfile.searchBrief.overview?.text && updatedProfile.searchBrief.overview.text !== state.profile.searchBrief.overview?.text) {
-        modifiedScalars.push({ section: 'overview', subField: 'overview', value: updatedProfile.searchBrief.overview.text });
+      if (
+        updatedProfile.searchBrief.overview?.text &&
+        updatedProfile.searchBrief.overview.text !== state.profile.searchBrief.overview?.text
+      ) {
+        modifiedScalars.push({
+          section: 'overview',
+          subField: 'overview',
+          value: updatedProfile.searchBrief.overview.text,
+        });
       }
-      for (const [sectionKey, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR) as [SearchBriefSection, { array: readonly string[]; scalar: readonly string[] }][]) {
+      for (const [sectionKey, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR) as [
+        SearchBriefSection,
+        { array: readonly string[]; scalar: readonly string[] },
+      ][]) {
         const oldSec = (state.profile.searchBrief as any)[sectionKey] || {};
         const newSec = (updatedProfile.searchBrief as any)[sectionKey] || {};
 
@@ -896,7 +1084,7 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
           const oldArr: SearchBriefSignal[] = oldSec[sub] || [];
           const newArr: SearchBriefSignal[] = newSec[sub] || [];
           for (const item of newArr) {
-            if (!oldArr.some(o => o.text.trim().toLowerCase() === item.text.trim().toLowerCase())) {
+            if (!oldArr.some((o) => o.text.trim().toLowerCase() === item.text.trim().toLowerCase())) {
               addedSignals.push({ section: sectionKey, subField: sub, text: item.text, evidence: item.evidence });
             }
           }
@@ -935,7 +1123,11 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
 
         try {
           const sectionRegenSchema = z.object({
-            narrative: z.string().describe(`1-2 rich positioning sentences for the "${secKey}" section, strictly grounded in candidate profile. HARD STOP PROHIBITION: Do NOT state exclusions, compensation minimums, or level floors in prose.`)
+            narrative: z
+              .string()
+              .describe(
+                `1-2 rich positioning sentences for the "${secKey}" section, strictly grounded in candidate profile. HARD STOP PROHIBITION: Do NOT state exclusions, compensation minimums, or level floors in prose.`,
+              ),
           });
 
           const regenPrompt = `You are an expert executive search partner.
@@ -956,15 +1148,13 @@ Next Role: ${updatedProfile.nextRole || ''}
 Current Section (${secKey}) Content:
 ${JSON.stringify(secObj)}`;
 
-          const regenLlm = primaryLlm
-            .withStructuredOutput(sectionRegenSchema, { includeRaw: true })
-            .withFallbacks({
-              fallbacks: [fallbackLlm.withStructuredOutput(sectionRegenSchema, { includeRaw: true })],
-            });
+          const regenLlm = primaryLlm.withStructuredOutput(sectionRegenSchema, { includeRaw: true }).withFallbacks({
+            fallbacks: [fallbackLlm.withStructuredOutput(sectionRegenSchema, { includeRaw: true })],
+          });
 
           const regenRes = await regenLlm.invoke([
             { role: 'system', content: regenPrompt },
-            new HumanMessage(`Please regenerate the narrative for ${secKey}.`)
+            new HumanMessage(`Please regenerate the narrative for ${secKey}.`),
           ]);
 
           if (regenRes?.parsed?.narrative) {
@@ -985,14 +1175,14 @@ ${JSON.stringify(secObj)}`;
 
     // Check for empty sections for natural revisit with once-per-session guard
     const previouslyAsked = state.askedTopics || [];
-    const unpromptedEmpty = findEmptySections(updatedProfile.searchBrief).filter(s => !previouslyAsked.includes(s));
+    const unpromptedEmpty = findEmptySections(updatedProfile.searchBrief).filter((s) => !previouslyAsked.includes(s));
     const topicToAsk = unpromptedEmpty.length > 0 ? unpromptedEmpty[0] : null;
-    const emptySectionHint = topicToAsk 
+    const emptySectionHint = topicToAsk
       ? `\nNOTE FOR PARTNER: The candidate has not yet discussed the section "${topicToAsk}". If opening the conversation, naturally invite them to share preferences for it (one topic max).`
       : '';
 
-    const diffStr = synthesisFailed 
-      ? `[SYNTHESIS FAILED THIS TURN - DO NOT CONFIRM CHANGES]` 
+    const diffStr = synthesisFailed
+      ? `[SYNTHESIS FAILED THIS TURN - DO NOT CONFIRM CHANGES]`
       : `Pending Removals (User must confirm): ${JSON.stringify(pendingOverrides)}
 Added this turn: ${JSON.stringify(addedSignals)}
 Modified scalars: ${JSON.stringify(modifiedScalars)}`;
@@ -1083,12 +1273,12 @@ RULES:
       recordAndAdvance: 'recordAndAdvance',
       clarify: 'clarify',
       finalizeProfile: 'finalizeProfile',
-      __end__: '__end__'
+      __end__: '__end__',
     })
     .addEdge('clarify', 'semanticGate')
     .addConditionalEdges('recordAndAdvance', routeAfterRecord, {
       generateQuestion: 'generateQuestion',
-      finalizeProfile: 'finalizeProfile'
+      finalizeProfile: 'finalizeProfile',
     })
     .addEdge('finalizeProfile', 'casualChat')
     .addConditionalEdges('casualChat', routeAfterCasualChat, {
@@ -1111,13 +1301,13 @@ export async function performSmartMerge(existingProfile: UserProfile, newResumeT
     model: MODEL_CONFIG.primary,
     temperature: 0,
     maxRetries: 0,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
   });
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
     maxRetries: 1,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'dummy-key',
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
   });
 
   const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);

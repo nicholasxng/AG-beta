@@ -33,7 +33,11 @@ export function ProfileCanvas({ profile }: ProfileCanvasProps) {
             Professional Experience
           </h2>
           <div className="text-brand-on-surface-variant whitespace-pre-wrap leading-relaxed">
-            {profile.experience || 'Analyzing...'}
+            {typeof profile.experience === 'string'
+              ? profile.experience
+              : Array.isArray(profile.experience)
+                ? profile.experience.map((e) => `${e.role} at ${e.company} (${e.period})`).join('\n')
+                : 'Analyzing...'}
           </div>
         </div>
 

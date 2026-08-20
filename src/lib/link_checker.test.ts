@@ -100,4 +100,83 @@ describe('Link Checker', () => {
     expect(result.reason).toContain('Network error');
     consoleSpy.mockRestore();
   });
+
+  it('should detect private and cloud metadata IPs correctly', async () => {
+    const { isPrivateIp } = await import('./link_checker');
+    expect(isPrivateIp('127.0.0.1')).toBe(true);
+    expect(isPrivateIp('169.254.169.254')).toBe(true);
+    expect(isPrivateIp('10.0.0.1')).toBe(true);
+    expect(isPrivateIp('192.168.1.1')).toBe(true);
+    expect(isPrivateIp('172.16.0.1')).toBe(true);
+    expect(isPrivateIp('localhost')).toBe(true);
+    expect(isPrivateIp('8.8.8.8')).toBe(false);
+    expect(isPrivateIp('142.250.190.46')).toBe(false);
+  });
+
+  it('should follow 301 -> 200 redirect chain and return active: true', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 301,
+        ok: false,
+        headers: new Headers({ location: 'https://example.com/destination' }),
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        headers: new Headers(),
+      });
+
+    const result = await checkLinkStatus('https://example.com/redirect-source');
+    expect(result.active).toBe(true);
+    expect(result.status).toBe(200);
+    expect(result.finalUrl).toBe('https://example.com/destination');
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('should handle 302 redirect missing location header as inactive', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      status: 302,
+      ok: false,
+      headers: new Headers(),
+    });
+
+    const result = await checkLinkStatus('https://example.com/bad-redirect');
+    expect(result.active).toBe(false);
+  });
+
+  describe('SSRF Protection in Production Environment', () => {
+    it('rejects direct request to private/metadata IP in production', async () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('E2E_MOCK_FIRESTORE', '');
+
+      const result = await checkLinkStatus('http://169.254.169.254/computeMetadata/v1');
+      expect(result.active).toBe(false);
+      expect(result.error).toContain('Invalid, restricted, or excessive redirect URL');
+    });
+
+    it('rejects direct request to localhost in production', async () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('E2E_MOCK_FIRESTORE', '');
+
+      const result = await checkLinkStatus('http://127.0.0.1:8080/internal-admin');
+      expect(result.active).toBe(false);
+      expect(result.error).toContain('Invalid, restricted, or excessive redirect URL');
+    });
+
+    it('rejects redirect hop that targets a private IP in production', async () => {
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('E2E_MOCK_FIRESTORE', '');
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        status: 301,
+        ok: false,
+        headers: new Headers({ location: 'http://127.0.0.1:8080/internal-admin' }),
+      });
+
+      const result = await checkLinkStatus('https://1.1.1.1/apply');
+      expect(result.active).toBe(false);
+      expect(result.error).toContain('Invalid, restricted, or excessive redirect URL');
+    });
+  });
 });

@@ -183,11 +183,12 @@ export interface SearchBriefTombstone {
 }
 
 export const ProfileZodSchema = z.object({
-  name: z.string(),
-  extractedSummary: z.string(),
-  skills: z.array(z.string()),
-  experience: z.array(TimelineItemZodSchema),
-  readinessScore: z.number(),
+  id: z.string().optional(),
+  name: z.string().optional(),
+  extractedSummary: z.string().optional(),
+  skills: z.array(z.string()).default([]),
+  experience: z.union([z.string(), z.array(TimelineItemZodSchema)]).default([]),
+  readinessScore: z.number().optional(),
   searchBrief: SearchBriefZodSchema.optional(),
   searchBriefRemoved: z.array(SearchBriefRemovedZodSchema).default([]).optional(),
   deferredTopics: z.array(z.string()).default([]).optional(),
@@ -207,6 +208,7 @@ export const SearchBriefDeltaZodSchema = z.object({
 });
 
 export interface Profile {
+  id?: string;
   name: string;
   extractedSummary: string;
   skills: string[];
@@ -221,7 +223,21 @@ export interface Profile {
   status?: 'PENDING' | 'VERIFYING' | 'COMPLETE';
 }
 
-export type UserProfile = Profile;
+export interface UserProfile {
+  id?: string;
+  name?: string;
+  extractedSummary?: string;
+  skills?: string[];
+  experience?: string | TimelineItem[];
+  readinessScore?: number;
+  searchBrief?: SearchBrief;
+  searchBriefRemoved?: SearchBriefTombstone[];
+  deferredTopics?: string[];
+  intangibles?: string;
+  motivations?: string;
+  nextRole?: string;
+  status?: 'PENDING' | 'VERIFYING' | 'COMPLETE';
+}
 
 export interface JobMatch {
   id: string;

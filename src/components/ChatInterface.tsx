@@ -5,14 +5,14 @@ import { SuggestionChip } from './chat/SuggestionChip';
 import { SuggestionList } from './chat/SuggestionList';
 import { LoadingAnimation } from './LoadingAnimation';
 import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '../lib/mergeSearchBrief';
-import { Message, UserProfile } from '../types';
+import { Message, Profile, UserProfile } from '../types';
 import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 import { ChatMessageItem } from './chat/ChatMessageItem';
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
-  profile?: UserProfile;
+  profile?: Profile | UserProfile;
   onProfileUpdate: (profile: any) => void;
   onViewJobs?: () => void;
   isHistoryLoading?: boolean;

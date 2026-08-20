@@ -6,9 +6,9 @@ import { WorkflowService } from './WorkflowService.ts';
 import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner.ts';
 import { withSSE } from '../lib/sse.ts';
 import onboardingRoutes from './onboarding.ts';
-import { sessionEventEmitter } from './events.ts';
+import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { MemoryService } from './memoryService.ts';
-import { verifyThreadOwnership } from './onboarding.ts';
+import { verifyThreadOwnership, requireAuth } from './auth.ts';
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ router.get('/health', (req, res) => {
 });
 
 // Models configuration
-router.get('/models', async (req, res) => {
+router.get('/models', requireAuth, async (req, res) => {
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const availableModels = [];
@@ -44,7 +44,7 @@ router.get('/models', async (req, res) => {
 });
 
 // Run Workflow Step: Start Assessment (Recruiter)
-router.post('/workflow/start', async (req, res) => {
+router.post('/workflow/start', requireAuth, async (req, res) => {
   const { background, jobs, llmConfig, thread_id } = req.body;
 
   if (req.query.stream === 'true') {
@@ -77,7 +77,7 @@ router.post('/workflow/start', async (req, res) => {
 });
 
 // Run Workflow Step: Resume Graph
-router.post('/workflow/resume', async (req, res) => {
+router.post('/workflow/resume', requireAuth, async (req, res) => {
   const { thread_id, stateUpdates, llmConfig } = req.body;
 
   if (req.query.stream === 'true') {
@@ -108,7 +108,7 @@ router.post('/workflow/resume', async (req, res) => {
 });
 
 // Real-time AI resume tailoring
-router.post('/tailor/resume', async (req, res) => {
+router.post('/tailor/resume', requireAuth, async (req, res) => {
   const { originalResume, jobTitle } = req.body;
   if (!originalResume || !jobTitle) {
     return res.status(400).json({ error: 'originalResume and jobTitle are required' });
@@ -123,7 +123,7 @@ Role: ${originalResume.role}
 Company: ${originalResume.company}
 Period: ${originalResume.period}
 Bullets:
-${originalResume.bullets.map((b: string) => '- ' + b).join('\\n')}
+${originalResume.bullets.map((b: string) => '- ' + b).join('\n')}
 
 Return a JSON object with:
 {
@@ -161,7 +161,7 @@ Return ONLY valid JSON. Do not use markdown blocks.`;
 });
 
 // Chatbot endpoint
-router.post('/chat/partner', async (req, res) => {
+router.post('/chat/partner', requireAuth, async (req, res) => {
   const { messages } = req.body;
   if (!messages) {
     return res.status(400).json({ error: 'messages array is required' });
@@ -194,7 +194,7 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
     );
   }
 
-  router.get('/test/db/:collection/:doc/:subcollection', async (req, res) => {
+  router.get('/test/db/:collection/:doc/:subcollection', requireAuth, async (req, res) => {
     const { collection, doc, subcollection } = req.params;
     const adminDb = (await import('./lib/firestore-admin.ts')).adminDb;
     const snapshot = await adminDb.collection(collection).doc(doc).collection(subcollection).get();
@@ -238,19 +238,7 @@ router.post('/chat', async (req, res) => {
     }
 
     // Emit session_ended for extraction
-    const lastAiMsg = state.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
-    const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
-    if (lastUserMsg && lastUserMsg.content) {
-      const textStr = lastUserMsg.content.toString();
-      if (!textStr.startsWith('(System Note:')) {
-        sessionEventEmitter.emit('session_ended', {
-          userId: thread_id,
-          messageId: lastUserMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
-          text: textStr,
-          replyText: lastAiMsg?.content?.toString()
-        });
-      }
-    }
+    emitSessionEnded(thread_id, { state });
 
     res.json({ success: true, ...state });
   } catch (error: any) {
@@ -295,19 +283,7 @@ router.post('/chat/resume', async (req, res) => {
     }
 
     // Emit session_ended for extraction
-    const lastAiMsg = state.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
-    const lastUserMsg = state.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
-    if (lastUserMsg && lastUserMsg.content) {
-      const textStr = lastUserMsg.content.toString();
-      if (!textStr.startsWith('(System Note:')) {
-        sessionEventEmitter.emit('session_ended', {
-          userId: thread_id,
-          messageId: lastUserMsg.id || crypto.createHash('md5').update(textStr).digest('hex'),
-          text: textStr,
-          replyText: lastAiMsg?.content?.toString()
-        });
-      }
-    }
+    emitSessionEnded(thread_id, { state });
 
     res.json({ resumed: true, ...state });
   } catch (error: any) {

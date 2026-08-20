@@ -3,9 +3,8 @@ import request from 'supertest';
 import express from 'express';
 import onboardingRoutes from './onboarding';
 
-// Mock the LangGraph workflow so we don't actually hit the Gemini API during integration tests
-vi.mock('../agents/onboardingWorkflow', () => ({
-  createOnboardingWorkflow: vi.fn().mockReturnValue({
+const { mockWorkflow } = vi.hoisted(() => {
+  const mock = {
     invoke: vi.fn().mockResolvedValue({
       profile: {
         experience: 'Mocked experience extracted from test.',
@@ -21,7 +20,14 @@ vi.mock('../agents/onboardingWorkflow', () => ({
       },
     }),
     updateState: vi.fn().mockResolvedValue(undefined),
-  }),
+  };
+  return { mockWorkflow: mock };
+});
+
+// Mock the LangGraph workflow so we don't actually hit the Gemini API during integration tests
+vi.mock('../agents/onboardingWorkflow', () => ({
+  AccountPartnerWorkflow: mockWorkflow,
+  createOnboardingWorkflow: vi.fn().mockReturnValue(mockWorkflow),
   performSmartMerge: vi.fn().mockResolvedValue({
     experience: 'New merged experience',
     skills: ['New merged skill'],
@@ -72,20 +78,18 @@ vi.mock('./lib/firestore-admin.ts', () => {
           get: vi.fn().mockResolvedValue({
             empty: false,
             size: 1,
-            docs: [{ ref: 'ref1' }]
-          })
-        })
+            docs: [{ ref: 'ref1' }],
+          }),
+        }),
       }),
       recursiveDelete: vi.fn().mockResolvedValue(undefined),
       batch: vi.fn().mockReturnValue(batchMock),
     },
     adminStorage: {
       bucket: vi.fn().mockReturnValue({
-        getFiles: vi.fn().mockResolvedValue([[
-          { delete: vi.fn().mockResolvedValue(undefined) }
-        ]])
-      })
-    }
+        getFiles: vi.fn().mockResolvedValue([[{ delete: vi.fn().mockResolvedValue(undefined) }]]),
+      }),
+    },
   };
 });
 const app = express();
@@ -135,13 +139,15 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body).toHaveProperty('profile');
       expect(typeof response.body.profile).toBe('object');
       expect(response.body.profile).toEqual({
-        experience: [{
-          id: '1',
-          role: 'Extracted Experience',
-          company: 'Analyzed from Resume',
-          period: 'Past - Present',
-          aiNote: 'Mocked experience extracted from test.'
-        }],
+        experience: [
+          {
+            id: '1',
+            role: 'Extracted Experience',
+            company: 'Analyzed from Resume',
+            period: 'Past - Present',
+            aiNote: 'Mocked experience extracted from test.',
+          },
+        ],
         skills: ['JavaScript', 'TypeScript'],
       });
     });
@@ -166,12 +172,10 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should handle E2E mock token gracefully', async () => {
-      const response = await request(app)
-        .post('/api/onboarding/upload')
-        .send({
-          resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123',
-          mimeType: 'application/pdf',
-        });
+      const response = await request(app).post('/api/onboarding/upload').send({
+        resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123',
+        mimeType: 'application/pdf',
+      });
 
       expect(response.status).toBe(200);
       expect(response.body.thread_id).toBeDefined();
@@ -253,13 +257,15 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(response.body.profile).toEqual({
-        experience: [{
-          id: '1',
-          role: 'Extracted Experience',
-          company: 'Analyzed from Resume',
-          period: 'Past - Present',
-          aiNote: 'New merged experience'
-        }],
+        experience: [
+          {
+            id: '1',
+            role: 'Extracted Experience',
+            company: 'Analyzed from Resume',
+            period: 'Past - Present',
+            aiNote: 'New merged experience',
+          },
+        ],
         skills: ['New merged skill'],
       });
     });
@@ -287,7 +293,11 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       const mockStream = {
         async *[Symbol.asyncIterator]() {
-          yield { event: 'on_chat_model_stream', data: { chunk: { content: 'chunk 1' } }, metadata: { langgraph_node: 'generateQuestion' } };
+          yield {
+            event: 'on_chat_model_stream',
+            data: { chunk: { content: 'chunk 1' } },
+            metadata: { langgraph_node: 'generateQuestion' },
+          };
           yield { event: 'other_event', data: {} };
         },
       };
@@ -499,4 +509,3 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
   });
 });
-

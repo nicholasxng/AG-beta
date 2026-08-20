@@ -68,7 +68,7 @@ export const startWorkflowStreamingApi = async (
 ) => {
   const response = await fetch('/api/workflow/start?stream=true', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     signal,
     body: JSON.stringify(payload),
   });
@@ -78,7 +78,7 @@ export const startWorkflowStreamingApi = async (
 export const resumeWorkflowStreamingApi = async (payload: any, onChunk: (chunk: string) => void) => {
   const response = await fetch('/api/workflow/resume?stream=true', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify(payload),
   });
   return readSSEStream(response, onChunk);
@@ -87,7 +87,7 @@ export const resumeWorkflowStreamingApi = async (payload: any, onChunk: (chunk: 
 export const resumeWorkflowJsonApi = async (payload: any) => {
   const res = await fetch('/api/workflow/resume', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
     body: JSON.stringify(payload),
   });
   const result = await res.json();
@@ -170,16 +170,18 @@ export const postChatMessageApi = async (threadId: string | null, message: strin
 
 export const startChatStreamApi = async (
   threadId: string | null,
-  onMessage: (event: MessageEvent) => void,
-  onError: (event: Event) => void,
+  signal?: AbortSignal,
+  onChunk?: (chunk: string) => void,
 ) => {
   if (!threadId) throw new Error('No threadId provided');
-  const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
-  const url = token ? `/api/onboarding/stream/${threadId}?token=${token}` : `/api/onboarding/stream/${threadId}`;
-  const eventSource = new EventSource(url);
-  eventSource.onmessage = onMessage;
-  eventSource.onerror = onError;
-  return eventSource;
+  const response = await fetch(`/api/onboarding/stream/${threadId}`, {
+    headers: { ...(await getAuthHeaders()) },
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Stream request failed with status ${response.status}`);
+  }
+  return readSSEStream(response, onChunk || (() => {}));
 };
 
 export const fetchOnboardingStateApi = async () => {
@@ -190,4 +192,3 @@ export const fetchOnboardingStateApi = async () => {
   if (data.error) throw new Error(data.error);
   return data;
 };
-

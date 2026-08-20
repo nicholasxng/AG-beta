@@ -1,5 +1,7 @@
 export {
   createOnboardingWorkflow,
+  AccountPartnerWorkflow,
+  SupervisorWorkflow,
   OnboardingStateAnnotation,
   EMPTY_PROFILE,
   isProfileComplete,

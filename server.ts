@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import './src/config/env.ts';
 import express from 'express';
 import path from 'path';
 import apiRoutes from './src/api/routes.ts';

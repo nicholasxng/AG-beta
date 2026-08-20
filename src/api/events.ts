@@ -3,6 +3,8 @@ import { adminDb } from './lib/firestore-admin.js';
 import { MemoryService } from './memoryService.js';
 import logger from '../lib/logger.js';
 
+import crypto from 'crypto';
+
 export const sessionEventEmitter = new EventEmitter();
 
 export interface SessionEndedPayload {
@@ -10,6 +12,59 @@ export interface SessionEndedPayload {
   messageId: string;
   text: string;
   replyText?: string;
+}
+
+export function emitSessionEnded(
+  userId: string,
+  options: {
+    state?: any;
+    message?: string;
+    messageId?: string;
+    replyText?: string;
+  },
+) {
+  if (!userId) return;
+
+  let text = options.message;
+  let replyText = options.replyText;
+  let messageId = options.messageId;
+
+  if (options.state && options.state.messages) {
+    const lastAiMsg = options.state.messages
+      .filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai')
+      .pop();
+    const lastUserMsg = options.state.messages
+      .filter((m: any) => m.role === 'user' || m._getType?.() === 'human')
+      .pop();
+
+    if (lastUserMsg && lastUserMsg.content) {
+      text = lastUserMsg.content.toString();
+      if (!messageId) {
+        messageId = lastUserMsg.id;
+      }
+    }
+    if (lastAiMsg && lastAiMsg.content && !replyText) {
+      replyText = lastAiMsg.content.toString();
+    }
+  }
+
+  if (!text || text.startsWith('(System Note:')) {
+    return;
+  }
+
+  if (!messageId) {
+    messageId = crypto
+      .createHash('md5')
+      .update(`${userId}:${text}:${Date.now()}`)
+      .digest('hex');
+  }
+
+  sessionEventEmitter.emit('session_ended', {
+    userId,
+    messageId,
+    text,
+    ...(replyText ? { replyText } : {}),
+  });
 }
 
 let isSetup = false;

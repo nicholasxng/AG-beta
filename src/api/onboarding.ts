@@ -1,14 +1,13 @@
 import express, { Response } from 'express';
-import multer from 'multer';
 import { GoogleGenAI } from '@google/genai';
-import { createOnboardingWorkflow } from '../agents/onboardingWorkflow';
+import { AccountPartnerWorkflow } from '../agents/onboardingWorkflow';
 import { HumanMessage } from '@langchain/core/messages';
 
 import logger from '../lib/logger.ts';
 import { withSSE } from '../lib/sse.ts';
 import { callLLM } from '../lib/llm.ts';
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
-import { sessionEventEmitter } from './events.ts';
+import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '../lib/mergeSearchBrief';
 import crypto from 'crypto';
@@ -22,10 +21,26 @@ export function formatProfileForClient(profile: any) {
       if (Array.isArray(parsed)) {
         clone.experience = parsed;
       } else {
-        clone.experience = [{ id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present', aiNote: clone.experience }];
+        clone.experience = [
+          {
+            id: '1',
+            role: 'Extracted Experience',
+            company: 'Analyzed from Resume',
+            period: 'Past - Present',
+            aiNote: clone.experience,
+          },
+        ];
       }
     } catch {
-      clone.experience = [{ id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present', aiNote: clone.experience }];
+      clone.experience = [
+        {
+          id: '1',
+          role: 'Extracted Experience',
+          company: 'Analyzed from Resume',
+          period: 'Past - Present',
+          aiNote: clone.experience,
+        },
+      ];
     }
   }
 
@@ -38,32 +53,28 @@ export function formatProfileForClient(profile: any) {
   return clone;
 }
 
-export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string) {
-  if (process.env.NODE_ENV === 'test' || process.env.E2E_MOCK_FIRESTORE === 'true') {
-    return expectedThreadId || 'thread-' + Date.now();
+import { verifyThreadOwnership } from './auth.ts';
+import { isMockEnv } from '../config/env.ts';
+export { verifyThreadOwnership, isMockEnv };
+
+export function validateStorageUrl(urlStr: string): void {
+  if (isMockEnv()) {
+    return;
   }
-
-  const authHeader = req.headers.authorization;
-  const queryToken = req.query.token as string;
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : queryToken;
-
-  if (!token) {
-    throw new Error('UNAUTHORIZED');
-  }
-
-  if (token === 'mock-e2e-token' || token.startsWith('mock-')) {
-    return expectedThreadId || 'mock-e2e-uid';
-  }
-
+  let parsedUrl: URL;
   try {
-    const decodedToken = await adminAuth.verifyIdToken(token);
-    // In personal tool mode, threadId is always the uid
-    if (expectedThreadId && decodedToken.uid !== expectedThreadId) {
-      throw new Error('FORBIDDEN');
-    }
-    return decodedToken.uid;
-  } catch (error: any) {
-    throw new Error(error.message === 'FORBIDDEN' ? 'FORBIDDEN' : 'UNAUTHORIZED');
+    parsedUrl = new URL(urlStr);
+  } catch {
+    throw new Error('INVALID_STORAGE_URL: Invalid URL format');
+  }
+
+  if (parsedUrl.protocol !== 'https:') {
+    throw new Error('INVALID_STORAGE_URL: Storage URL must use HTTPS');
+  }
+
+  const allowedHosts = ['firebasestorage.googleapis.com', 'storage.googleapis.com'];
+  if (!allowedHosts.includes(parsedUrl.hostname)) {
+    throw new Error(`INVALID_STORAGE_URL: Storage URL host ${parsedUrl.hostname} is not permitted`);
   }
 }
 
@@ -85,7 +96,7 @@ export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
         ...profile,
         updatedAt: new Date().toISOString(),
       },
-      { merge: true }
+      { merge: true },
     );
     logger.info('[MirrorWrite] Mirrored profile to user_profiles', { uid, status: profile.status });
   } catch (err: any) {
@@ -94,7 +105,6 @@ export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
 }
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() });
 
 // Supported MIME types for multimodal document ingestion (FR-003)
 const SUPPORTED_MIME_TYPES: Record<string, string> = {
@@ -177,11 +187,12 @@ router.post('/upload', express.json(), async (req, res) => {
   try {
     // AGY-67: Fetch the file from Firebase Storage URL
     let resumeText = '';
-    if (resumeStorageUrl.includes('mock-token')) {
+    if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
       logger.info('[Upload] E2E test detected, skipping Gemini extraction');
       resumeText = 'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
     } else {
-      const fileResponse = await fetch(resumeStorageUrl);
+      validateStorageUrl(resumeStorageUrl);
+      const fileResponse = await fetch(resumeStorageUrl, { redirect: 'manual' });
       if (!fileResponse.ok) {
         throw new Error(`Failed to fetch file from storage: ${fileResponse.statusText}`);
       }
@@ -206,7 +217,7 @@ router.post('/upload', express.json(), async (req, res) => {
       textLength: resumeText.length,
     });
 
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
 
     // Auth guard (FR-006 / IDOR prevention)
     const uid = await verifyThreadOwnership(req, providedThreadId);
@@ -238,18 +249,7 @@ router.post('/upload', express.json(), async (req, res) => {
       await saveChatMessageAdmin(threadId, { text: lastAiMsg.content.toString(), sender: 'coach' });
     }
 
-    const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
-    if (lastUserMsg?.content) {
-      const text = lastUserMsg.content.toString();
-      if (!text.startsWith('(System Note:')) {
-        sessionEventEmitter.emit('session_ended', {
-          userId: threadId,
-          messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
-          text,
-          replyText: lastAiMsg?.content?.toString()
-        });
-      }
-    }
+    emitSessionEnded(threadId, { state: result });
 
     await mirrorUserProfileIfIncomplete(threadId, result.profile);
 
@@ -259,6 +259,9 @@ router.post('/upload', express.json(), async (req, res) => {
       error: error.message,
       stack: error.stack,
     });
+    if (error.message?.startsWith('INVALID_STORAGE_URL')) {
+      return res.status(400).json({ error: error.message });
+    }
     if (error.message && (error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key'))) {
       return res.status(502).json({ error: 'EXTRACTION_FAILED' });
     }
@@ -271,7 +274,7 @@ router.post('/upload', express.json(), async (req, res) => {
 router.post('/init', express.json(), async (req, res) => {
   try {
     const { intent, threadId: providedThreadId } = req.body;
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
 
     // Auth guard
     const uid = await verifyThreadOwnership(req, providedThreadId);
@@ -291,24 +294,12 @@ router.post('/init', express.json(), async (req, res) => {
     // Invoke with empty resume text to start the graph
     const result = await workflow.invoke({ mode: 'onboarding', resumeText: '', messages }, config);
 
-    const lastAiMsg = result.messages?.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
-    const lastUserMsg = result.messages?.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
-    if (lastUserMsg?.content) {
-      const text = lastUserMsg.content.toString();
-      if (!text.startsWith('(System Note:')) {
-        sessionEventEmitter.emit('session_ended', {
-          userId: threadId,
-          messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
-          text,
-          replyText: lastAiMsg?.content?.toString()
-        });
-      }
-    }
+    emitSessionEnded(threadId, { state: result });
 
     await mirrorUserProfileIfIncomplete(threadId, result.profile);
 
-    res.json({ 
-      thread_id: threadId, 
+    res.json({
+      thread_id: threadId,
       profile: formatProfileForClient(result.profile),
       pendingOverrides: result.pendingOverrides || [],
     });
@@ -339,12 +330,13 @@ router.post('/replace-resume', express.json(), async (req, res) => {
     await verifyThreadOwnership(req, threadId);
     // 1. Fetch the file & 2. Extract text natively via Gemini
     let newResumeText = '';
-    if (resumeStorageUrl.includes('mock-token')) {
+    if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
       logger.info('[ReplaceResume] E2E test detected, skipping Gemini extraction');
       newResumeText =
         'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
     } else {
-      const fileResponse = await fetch(resumeStorageUrl);
+      validateStorageUrl(resumeStorageUrl);
+      const fileResponse = await fetch(resumeStorageUrl, { redirect: 'manual' });
       if (!fileResponse.ok) {
         throw new Error(`Failed to fetch file from storage: ${fileResponse.statusText}`);
       }
@@ -357,7 +349,7 @@ router.post('/replace-resume', express.json(), async (req, res) => {
     }
 
     // 3. Get existing LangGraph state
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
     const currentState = await workflow.getState(config);
     const existingProfile = currentState.values?.profile || {};
@@ -393,6 +385,9 @@ router.post('/replace-resume', express.json(), async (req, res) => {
       error: error.message,
       stack: error.stack,
     });
+    if (error.message?.startsWith('INVALID_STORAGE_URL')) {
+      return res.status(400).json({ error: error.message });
+    }
     if (error.message && (error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key'))) {
       return res.status(502).json({ error: 'EXTRACTION_FAILED' });
     }
@@ -416,7 +411,7 @@ router.get('/stream/:threadId', async (req, res) => {
 
   logger.info(`[SSE] Starting Stream request`, { threadId });
   withSSE(res, async (onChunk) => {
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
 
     const allowedStreamNodes = ['generateQuestion', 'clarify', 'casualChat', 'finalizeProfile'];
@@ -453,7 +448,7 @@ router.get('/stream/:threadId', async (req, res) => {
           threadId,
           error: invokeError.message,
         });
-        throw new Error(streamError.message || invokeError.message);
+        throw streamError;
       }
     }
 
@@ -473,18 +468,7 @@ router.get('/stream/:threadId', async (req, res) => {
       }
     }
 
-    const lastUserMsg = messages.filter((m: any) => m.role === 'user' || m._getType?.() === 'human').pop();
-    if (lastUserMsg?.content) {
-      const text = lastUserMsg.content.toString();
-      if (!text.startsWith('(System Note:')) {
-        sessionEventEmitter.emit('session_ended', {
-          userId: threadId,
-          messageId: lastUserMsg.id || crypto.createHash('md5').update(text).digest('hex'),
-          text,
-          replyText: lastAiMessage?.content?.toString()
-        });
-      }
-    }
+    emitSessionEnded(threadId, { state: finalState.values });
 
     return {
       status: finalState.values?.profile?.status || 'VERIFYING',
@@ -513,7 +497,7 @@ router.post('/message/:threadId', async (req, res) => {
   try {
     await verifyThreadOwnership(req, threadId);
 
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
 
     const messageId = crypto.createHash('md5').update(message).digest('hex');
@@ -528,19 +512,13 @@ router.post('/message/:threadId', async (req, res) => {
         mode: 'onboarding',
         messages: [new HumanMessage({ content: message, id: messageId })],
       },
-      asNode
+      asNode,
     );
 
     await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
 
     // AGY-130: Emit session_ended event for real-time Mem0 extraction
-    if (!message.startsWith('(System Note:')) {
-      sessionEventEmitter.emit('session_ended', {
-        userId: threadId,
-        messageId,
-        text: message,
-      });
-    }
+    emitSessionEnded(threadId, { message, messageId });
 
     res.json({ success: true, threadId });
   } catch (error: any) {
@@ -572,17 +550,20 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
   try {
     await verifyThreadOwnership(req, threadId);
 
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
 
     const currentState = await workflow.getState(config);
     const existingProfile = currentState.values.profile || {};
-    
+
     // Derive tombstones for user-provenance cells removed by the UI
     let searchBriefRemoved = [...(existingProfile.searchBriefRemoved || [])];
-    
+
     if (existingProfile.searchBrief && profile.searchBrief) {
-      for (const [sectionKey, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR) as [SearchBriefSection, { array: readonly string[]; scalar: readonly string[] }][]) {
+      for (const [sectionKey, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR) as [
+        SearchBriefSection,
+        { array: readonly string[]; scalar: readonly string[] },
+      ][]) {
         const oldSec = (existingProfile.searchBrief as any)[sectionKey] || {};
         const newSec = (profile.searchBrief as any)[sectionKey] || {};
 
@@ -595,7 +576,8 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
               const stillExists = newSignals.some((s: any) => normalize(s.text) === normalize(oldSig.text));
               if (!stillExists) {
                 const alreadyTombstoned = searchBriefRemoved.some(
-                  t => t.category === sectionKey && t.subCategory === sub && normalize(t.text) === normalize(oldSig.text)
+                  (t) =>
+                    t.category === sectionKey && t.subCategory === sub && normalize(t.text) === normalize(oldSig.text),
                 );
                 if (!alreadyTombstoned) {
                   searchBriefRemoved.push({ category: sectionKey, subCategory: sub, text: oldSig.text });
@@ -617,7 +599,7 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
 
     const mappedUserProfile = {
       name: profile.name || '',
-      experience: Array.isArray(profile.experience) ? JSON.stringify(profile.experience) : (profile.experience || ''),
+      experience: Array.isArray(profile.experience) ? JSON.stringify(profile.experience) : profile.experience || '',
       skills: profile.skills || [],
       searchBrief: validatedBrief,
       searchBriefRemoved: searchBriefRemoved,
@@ -668,7 +650,7 @@ router.get('/history/:threadId', async (req, res) => {
       return res.json({ messages: formattedMessages });
     }
 
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
     const state = await workflow.getState(config);
 
@@ -737,12 +719,18 @@ router.get('/state', async (req, res) => {
     }
 
     // 2. Fetch LangGraph checkpointer state
-    const workflow = createOnboardingWorkflow();
+    const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: uid } };
     const state = await workflow.getState(config);
     const messages = await getMessages(state.values?.messages || []);
 
-    if (userProfileData && (userProfileData.name || (userProfileData.skills && userProfileData.skills.length > 0) || userProfileData.experience || userProfileData.status)) {
+    if (
+      userProfileData &&
+      (userProfileData.name ||
+        (userProfileData.skills && userProfileData.skills.length > 0) ||
+        userProfileData.experience ||
+        userProfileData.status)
+    ) {
       return res.json({
         hasActiveSession: true,
         threadId: uid,
@@ -752,7 +740,12 @@ router.get('/state', async (req, res) => {
       });
     }
 
-    if (state.values?.profile && (state.values.profile.name || (state.values.profile.skills && state.values.profile.skills.length > 0) || state.values.profile.experience)) {
+    if (
+      state.values?.profile &&
+      (state.values.profile.name ||
+        (state.values.profile.skills && state.values.profile.skills.length > 0) ||
+        state.values.profile.experience)
+    ) {
       return res.json({
         hasActiveSession: true,
         threadId: uid,
@@ -825,10 +818,10 @@ router.post('/reset', express.json(), async (req, res) => {
         const bucketName = process.env.FIREBASE_STORAGE_BUCKET || 'ai-career-agency-dev-2026.firebasestorage.app';
         const bucket = adminStorage.bucket(bucketName);
         const [files] = await bucket.getFiles({ prefix: `resumes/${uid}/` });
-        await Promise.all(files.map(file => file.delete()));
+        await Promise.all(files.map((file) => file.delete()));
         logger.info(`[Reset] Deleted ${files.length} files from storage`, { uid });
       } catch (err: any) {
-         logger.warn('[Reset] Failed to delete storage files', { error: err.message });
+        logger.warn('[Reset] Failed to delete storage files', { error: err.message });
       }
     }
 
@@ -840,24 +833,24 @@ router.post('/reset', express.json(), async (req, res) => {
         const mem0ResMemories = await fetch(`https://api.mem0.ai/v1/memories/?user_id=${uid}`, {
           method: 'DELETE',
           headers: {
-            Authorization: `Token ${mem0Key}`
-          }
+            Authorization: `Token ${mem0Key}`,
+          },
         });
         if (!mem0ResMemories.ok) {
-           logger.warn(`[Reset] Mem0 memories deletion returned status ${mem0ResMemories.status}`);
+          logger.warn(`[Reset] Mem0 memories deletion returned status ${mem0ResMemories.status}`);
         }
-        
+
         // Delete the user entity itself
         const mem0ResEntity = await fetch(`https://api.mem0.ai/v2/entities/user/${uid}/`, {
           method: 'DELETE',
           headers: {
-            Authorization: `Token ${mem0Key}`
-          }
+            Authorization: `Token ${mem0Key}`,
+          },
         });
         if (!mem0ResEntity.ok) {
-           logger.warn(`[Reset] Mem0 entity deletion returned status ${mem0ResEntity.status}`);
+          logger.warn(`[Reset] Mem0 entity deletion returned status ${mem0ResEntity.status}`);
         }
-        
+
         logger.info('[Reset] Wiped Mem0 memory and entity', { uid });
       } catch (e: any) {
         logger.warn('[Reset] Failed to wipe mem0', { error: e.message });

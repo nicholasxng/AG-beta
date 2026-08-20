@@ -99,12 +99,59 @@ export class FirestoreSaver extends BaseCheckpointSaver {
     return config;
   }
 
-  async putWrites(config: RunnableConfig, writes: any[], taskId: string): Promise<void> {
-    // TODO: Basic implementation to satisfy abstract interface.
-    // If parallel fan-out nodes are added later, writes will silently drop. Needs full implementation.
+  async putWrites(config: RunnableConfig, writes: [string, any][], taskId: string, taskPath?: string): Promise<void> {
+    const thread_id = config.configurable?.thread_id;
+    const checkpoint_ns = config.configurable?.checkpoint_ns ?? '';
+    const checkpoint_id = config.configurable?.checkpoint_id ?? '';
+    if (!thread_id) return;
+
+    const serializedWrites = await Promise.all(
+      writes.map(async ([channel, value], idx) => {
+        const [, serializedValue] = await this.serde.dumpsTyped(value);
+        const valData =
+          typeof serializedValue === 'string'
+            ? serializedValue
+            : new TextDecoder().decode(serializedValue as Uint8Array);
+        return {
+          channel,
+          value: valData,
+          idx,
+        };
+      }),
+    );
+
+    const writesCollection = adminDb.collection('checkpoints').doc(thread_id).collection('writes');
+    const writeDocRef = writesCollection.doc(`${taskId}_${checkpoint_id || 'default'}`);
+
+    await writeDocRef.set({
+      taskId,
+      taskPath: taskPath ?? '',
+      checkpoint_ns,
+      checkpoint_id,
+      writes: serializedWrites,
+      updatedAt: new Date().toISOString(),
+    });
   }
 
   async deleteThread(threadId: string): Promise<void> {
-    // TODO: Basic implementation to satisfy abstract interface.
+    if (!threadId) return;
+
+    const threadDocRef = adminDb.collection('checkpoints').doc(threadId);
+
+    if (typeof adminDb.recursiveDelete === 'function') {
+      try {
+        await adminDb.recursiveDelete(threadDocRef);
+      } catch (err: any) {
+        // Idempotent: ignore errors if doc or subcollections don't exist
+      }
+    } else {
+      const writesSnap = await threadDocRef.collection('writes').get().catch(() => null);
+      if (writesSnap && !writesSnap.empty) {
+        const batch = adminDb.batch();
+        writesSnap.docs.forEach((doc: any) => batch.delete(doc.ref));
+        await batch.commit().catch(() => {});
+      }
+      await threadDocRef.delete().catch(() => {});
+    }
   }
 }

@@ -23,8 +23,8 @@ describe('ChatInterface', () => {
 
     (apiClient.postChatMessageApi as any).mockResolvedValue({ ok: true });
 
-    (apiClient.startChatStreamApi as any).mockReturnValue({
-      close: vi.fn(),
+    (apiClient.startChatStreamApi as any).mockResolvedValue({
+      lastAiMessage: 'Done message',
     });
   });
 
@@ -59,23 +59,19 @@ describe('ChatInterface', () => {
   });
 
   it('handles stream messages correctly', async () => {
-    let onMessageCb: any;
-    (apiClient.startChatStreamApi as any).mockImplementation((threadId: any, onMessage: any, onError: any) => {
-      onMessageCb = onMessage;
-      return { close: vi.fn() };
-    });
+    (apiClient.startChatStreamApi as any).mockImplementation(
+      async (_threadId: any, _signal: any, onChunk: (chunk: string) => void) => {
+        onChunk('Hello stream');
+        return { lastAiMessage: 'Hello stream' };
+      },
+    );
 
     render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
 
-    expect(apiClient.startChatStreamApi).toHaveBeenCalled();
-    expect(onMessageCb).toBeDefined();
-
-    // Trigger a chunk event
-    await act(async () => {
-      onMessageCb({ data: JSON.stringify({ type: 'chunk', text: 'Hello stream' }) });
+    await waitFor(() => {
+      expect(apiClient.startChatStreamApi).toHaveBeenCalled();
     });
 
-    // Check if store state updated correctly
     const state = chatStore.getState();
     const lastMsg = state.messages[state.messages.length - 1];
     expect(lastMsg.text).toBe('Hello stream');

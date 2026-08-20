@@ -26,7 +26,7 @@ export function withSSE(res: Response, handler: (onChunk: (chunk: string) => voi
   handler(onChunk)
     .then((result) => {
       cleanup();
-      logger.info('[SSE] Stream ended successfully', { result });
+      logger.info('[SSE] Stream ended successfully', { hasResult: !!result });
       res.write(`data: ${JSON.stringify({ type: 'done', result })}\n\n`);
       res.end();
     })

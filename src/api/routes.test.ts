@@ -59,7 +59,10 @@ describe('Express API Routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Re-initialize mocks that need default return values after clearAllMocks resets them
-    vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({ values: { user_context: '' }, next: ['casualChat'] } as any);
+    vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({
+      values: { user_context: '' },
+      next: ['casualChat'],
+    } as any);
     vi.mocked(supervisorMod.SupervisorWorkflow.invoke).mockResolvedValue({ values: { resumed: true } } as any);
     vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockResolvedValue(undefined as any);
   });

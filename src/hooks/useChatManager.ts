@@ -13,14 +13,14 @@ export function useChatManager(
   onProfileUpdate: (profile: any) => void,
   setIsComplete: (complete: boolean) => void,
 ) {
-  const eventSourceRef = useRef<EventSource | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Cleanup EventSource on unmount
+  // Cleanup stream on unmount
   useEffect(() => {
     return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
     };
   }, []);
@@ -30,9 +30,11 @@ export function useChatManager(
 
     chatStore.setState({ isStreaming: true, streamError: null });
 
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     // Add an empty assistant message to accumulate chunks
     const aiMessageId = `m-ai-${Date.now()}`;
@@ -48,56 +50,51 @@ export function useChatManager(
       ],
     }));
 
-    const eventSource = await startChatStreamApi(
-      workflowThreadId,
-      (event: MessageEvent) => {
-        try {
-          const data = JSON.parse(event.data);
-          if (data.type === 'chunk') {
-            chatStore.setState((prev) => ({
-              messages: prev.messages.map((msg: Message) =>
-                msg.id === aiMessageId ? { ...msg, text: msg.text + data.text } : msg,
-              ),
-            }));
-          } else if (data.type === 'done') {
-            eventSource.close();
-            if (data.result && data.result.profile) {
-              onProfileUpdate(data.result.profile);
-              if (data.result.profile.status === 'COMPLETE') {
-                setIsComplete(true);
-              }
-            }
-            chatStore.setState((prev) => {
-              let updatedMessages = prev.messages;
-              if (data.result && data.result.lastAiMessage) {
-                updatedMessages = updatedMessages.map((msg: Message) =>
-                  msg.id === aiMessageId ? { ...msg, text: data.result.lastAiMessage } : msg,
-                );
-              }
-              return {
-                messages: updatedMessages,
-                isStreaming: false,
-                streamError: data.error || null,
-                pendingOverrides: data.result?.pendingOverrides || prev.pendingOverrides,
-              };
-            });
-          } else if (data.type === 'error') {
-            eventSource.close();
-            chatStore.setState({
-              isStreaming: false,
-              streamError: data.error || 'An unknown error occurred during the response.',
-            });
-          }
-        } catch (err) {
-          console.error('Error parsing stream chunk:', err);
+    try {
+      const result = await startChatStreamApi(
+        workflowThreadId,
+        controller.signal,
+        (chunk: string) => {
+          chatStore.setState((prev) => ({
+            messages: prev.messages.map((msg: Message) =>
+              msg.id === aiMessageId ? { ...msg, text: msg.text + chunk } : msg,
+            ),
+          }));
+        },
+      );
+
+      if (result && result.profile) {
+        onProfileUpdate(result.profile);
+        if (result.profile.status === 'COMPLETE') {
+          setIsComplete(true);
         }
-      },
-      () => {
-        eventSource.close();
-        chatStore.setState({ isStreaming: false, streamError: 'Connection to the stream was lost.' });
-      },
-    );
-    eventSourceRef.current = eventSource;
+      }
+      chatStore.setState((prev) => {
+        let updatedMessages = prev.messages;
+        if (result && result.lastAiMessage) {
+          updatedMessages = updatedMessages.map((msg: Message) =>
+            msg.id === aiMessageId ? { ...msg, text: result.lastAiMessage } : msg,
+          );
+        }
+        return {
+          messages: updatedMessages,
+          isStreaming: false,
+          streamError: null,
+          pendingOverrides: result?.pendingOverrides || prev.pendingOverrides,
+        };
+      });
+    } catch (err: any) {
+      if (controller.signal.aborted) return;
+      console.error('Stream error:', err);
+      chatStore.setState({
+        isStreaming: false,
+        streamError: err.message || 'Connection to the stream was lost.',
+      });
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+    }
   }, [workflowThreadId, onProfileUpdate, setIsComplete]);
 
   const handleSend = useCallback(
