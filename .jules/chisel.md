@@ -61,3 +61,7 @@
 
 **Learning:** Extracted the `ScoreGauge` circular progress indicator from `Recruiters.tsx` into its own separate file `ScoreGauge.tsx`. This improves single responsibility by separating the SVG rendering code from the main UI layout and makes the component easier to manage.
 **Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
+## 2026-08-20 - Extract FitCalibration from SearchBriefView
+
+**Learning:** When extracting components, avoid creating unrequested lockfiles or tracking temporary files (like `.diff`). Also ensure that when testing requires new dependencies they are installed via `--no-save` or `git reset/checkout` is used to restore the unrequested modifications to `package.json` and lockfiles before requesting code review.
+**Action:** Always run `git status` and revert `package.json`, `package-lock.json`, and remove `pnpm-lock.yaml` if it was generated during temporary `pnpm install` commands to ensure boundary rules against modifying dependencies are strictly observed.
