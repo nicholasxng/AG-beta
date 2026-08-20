@@ -226,19 +226,55 @@ gcloud run services describe ag-beta-service \
 
 ---
 
-### Step 7: Post-Deployment Step — Authorize Firebase Auth Domain
+### Step 7: Post-Deployment Step — Authorize Firebase Auth Domains
 
 > [!WARNING]
-> **Required for User Sign-In**: Firebase Authentication will reject Google Sign-In popups (`signInWithPopup`) with `auth/unauthorized-domain` until the exact Cloud Run hostname is authorized.
+> **Required for User Sign-In**: Firebase Authentication will reject Google Sign-In popups (`signInWithPopup`) with `auth/unauthorized-domain` until all access domains are authorized.
 
-1. Copy your live Cloud Run domain hostname (e.g., `ag-beta-service-5vkdjl2f2a-uc.a.run.app`).
-2. Open the [Firebase Console](https://console.firebase.google.com/) $\rightarrow$ Select project **`ai-career-agency-dev-2026`**.
-3. Navigate to **Authentication** $\rightarrow$ **Settings** $\rightarrow$ **Authorized domains**.
-4. Click **Add domain** and paste your exact Cloud Run hostname (`ag-beta-service-5vkdjl2f2a-uc.a.run.app`).
+1. Open the [Firebase Console](https://console.firebase.google.com/) $\rightarrow$ Select project **`ai-career-agency-dev-2026`**.
+2. Navigate to **Authentication** $\rightarrow$ **Settings** $\rightarrow$ **Authorized domains**.
+3. Click **Add domain** and add your domains:
+   * Default Cloud Run URL: `ag-beta-service-5vkdjl2f2a-uc.a.run.app`
+   * Custom Subdomain: `atlas.nicholasng.me`
 
 ---
 
-### Step 8: Rollback Procedure
+### Step 8: Custom Subdomain Mapping (`atlas.nicholasng.me`) via Cloudflare
+
+To point a custom domain/subdomain to your Cloud Run service using Google-Managed SSL certificates and Cloudflare DNS:
+
+#### 1. Base Domain Verification (One-Time)
+1. In GCP Console: Go to **Cloud Run $\rightarrow$ Manage Custom Domains $\rightarrow$ Add Mapping**.
+2. Select `ag-beta-service (us-central1)` and enter base domain: `nicholasng.me`.
+3. Click **Verify in Search Console**:
+   * Google Search Console detects Cloudflare and prompts for 1-click DNS authorization.
+   * Click **Start Verification** $\rightarrow$ Click **Authorize** in Cloudflare to automatically insert the verification `TXT` record (`google-site-verification=...`).
+4. Return to GCP and click **Refresh** to confirm ownership.
+
+#### 2. Create Subdomain Mapping in Cloud Run
+1. In the GCP mapping modal, specify the subdomain: `atlas` (mapping to `atlas.nicholasng.me`).
+2. Click **Continue** to register the route on Google's load balancer.
+3. GCP provides the DNS target record: `ghs.googlehosted.com.`.
+
+#### 3. Configure Cloudflare DNS
+In your Cloudflare dashboard for `nicholasng.me`:
+* **Type**: `CNAME`
+* **Name**: `atlas`
+* **Target**: `ghs.googlehosted.com`
+* **Proxy status**: **DNS only (Grey Cloud ☁️)** *(Critical: Google's ACME certificate authority requires DNS-only mode during initial challenge validation)*
+
+#### 4. Verify Certificate Issuance
+Check the status of Google's managed SSL certificate provisioning via CLI:
+```bash
+gcloud beta run domain-mappings describe \
+    --domain="atlas.nicholasng.me" \
+    --region=$REGION
+```
+*(Once `status.conditions` displays `type: Ready, status: 'True'`, the certificate is active and serving traffic over HTTPS).*
+
+---
+
+### Step 9: Rollback Procedure
 
 Because each build produces both a unique `$COMMIT_SHA` tag and a `latest` tag in Artifact Registry, you can immediately roll back to any previous working container revision without rebuilding:
 
