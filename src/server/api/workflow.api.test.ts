@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 // Ensure the current environment is explicitly set to test before imports
 process.env.NODE_ENV = 'test';
-import { createApp } from '../../server';
+import { createApp } from '../../../server';
 import express from 'express';
 
 describe('Workflow Express API Integration', () => {

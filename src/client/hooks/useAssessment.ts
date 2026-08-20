@@ -6,7 +6,7 @@ import { db } from '../lib/auth';
 import type { User } from 'firebase/auth';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 import type { Job, Assessment, Step } from '../types';
-import { getJobId } from '../lib/jobUtils';
+import { getJobId } from '@/shared/lib/jobUtils';
 
 export interface UseAssessmentParams {
   user: User | null;

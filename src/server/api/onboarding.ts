@@ -9,7 +9,7 @@ import { callLLM } from '../lib/llm.ts';
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
 import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
-import { normalize, createEmptySearchBrief } from '../lib/mergeSearchBrief';
+import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
 
 export function formatProfileForClient(profile: any) {

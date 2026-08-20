@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { User } from 'firebase/auth';
 import type { Job } from '../types';
-import { getJobId } from '../lib/jobUtils';
+import { getJobId } from '@/shared/lib/jobUtils';
 
 export interface UseJobFeedParams {
   user?: User | null;

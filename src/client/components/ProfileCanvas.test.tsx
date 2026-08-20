@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { ProfileCanvas } from './ProfileCanvas';
-import { UserProfile } from '../agents/onboardingWorkflow';
+import { UserProfile } from '../types';
 
 describe('ProfileCanvas', () => {
   it('renders "Waiting for resume upload..." when status is PENDING', () => {

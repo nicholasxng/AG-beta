@@ -1,7 +1,7 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
-import { adminDb, adminStorage } from '../src/api/lib/firestore-admin.ts';
+import { adminDb, adminStorage } from '../src/server/api/lib/firestore-admin.ts';
 
 async function deleteUserData(uid: string) {
   console.log(`[Reset] Starting full data wipe for user: ${uid}`);

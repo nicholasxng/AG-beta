@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Lock, FileText, Code } from 'lucide-react';
 import { SearchBrief, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
-import { serializeBriefToMarkdown } from '../lib/serializeBriefToMarkdown';
-import { resolveSectionNarrative } from '../lib/searchBriefNarrative';
+import { serializeBriefToMarkdown } from '@/shared/lib/serializeBriefToMarkdown';
+import { resolveSectionNarrative } from '@/shared/lib/searchBriefNarrative';
 
 interface SearchBriefPaneProps {
   brief?: SearchBrief;

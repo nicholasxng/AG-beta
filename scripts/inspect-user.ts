@@ -1,7 +1,7 @@
 import 'dotenv/config';
 
-import { adminDb } from '../src/api/lib/firestore-admin.ts';
-import { createOnboardingWorkflow } from '../src/agents/onboardingWorkflow.ts';
+import { adminDb } from '../src/server/api/lib/firestore-admin.ts';
+import { createOnboardingWorkflow } from '../src/server/agents/onboardingWorkflow.ts';
 
 async function inspectUser(uid: string) {
   console.log(`\n========================================`);

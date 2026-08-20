@@ -4,7 +4,7 @@ import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
 import { SuggestionList } from './chat/SuggestionList';
 import { LoadingAnimation } from './LoadingAnimation';
-import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '../lib/mergeSearchBrief';
+import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '@/shared/lib/mergeSearchBrief';
 import { Message, Profile, UserProfile } from '../types';
 import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';

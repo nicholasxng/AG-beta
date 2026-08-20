@@ -14,8 +14,8 @@ import {
   SearchBriefSignal,
   UserProfile,
 } from '../../types';
-import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '../../lib/mergeSearchBrief';
-import { computeSectionHash } from '../../lib/searchBriefNarrative';
+import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
+import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
 import { isMockEnv } from '../../config/env';
 
 // AGY-28: Model Configuration

@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { SearchBriefView } from './SearchBriefView';
 import { SearchBrief } from '../types';
-import { createEmptySearchBrief } from '../lib/mergeSearchBrief';
+import { createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 
 const mockBrief: SearchBrief = {
   schemaVersion: 2,

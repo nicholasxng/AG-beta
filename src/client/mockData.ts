@@ -1,5 +1,5 @@
 import { Profile, Message } from './types';
-import { createEmptySearchBrief } from './lib/mergeSearchBrief';
+import { createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 
 export const MOCK_USER_ID = 'mock-user-123';
 

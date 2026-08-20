@@ -1,5 +1,5 @@
 import React from 'react';
-import { UserProfile } from '../agents/onboardingWorkflow';
+import { UserProfile } from '../types';
 
 interface ProfileCanvasProps {
   profile: UserProfile;

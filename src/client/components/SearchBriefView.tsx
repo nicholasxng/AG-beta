@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, X, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { SearchBrief, SearchBriefSignal, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
-import { createEmptySearchBrief, normalize } from '../lib/mergeSearchBrief';
+import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
 
 interface SearchBriefViewProps {
   searchBrief?: SearchBrief;

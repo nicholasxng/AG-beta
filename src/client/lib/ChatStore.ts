@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Message } from '../types';
-import { PendingOverride } from './mergeSearchBrief';
+import { PendingOverride } from '@/shared/lib/mergeSearchBrief';
 
 export interface ChatState {
   messages: Message[];
