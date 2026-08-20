@@ -193,7 +193,7 @@ rm -f /tmp/cleanup-policy.json
 ### Step 5: Execute Deployment (Choose Option A or Option B)
 
 #### Option A: Set Up Automated GitHub Push Trigger (Recommended)
-Automatically builds and deploys every time you push to the `main` branch:
+Automatically builds and deploys every time you push to the `main` branch (tags images with real Git `$COMMIT_SHA`):
 
 ```bash
 gcloud beta builds triggers create developer-connect \
@@ -206,10 +206,10 @@ gcloud beta builds triggers create developer-connect \
 ```
 
 #### Option B: On-Demand Manual Deployment via CLI
-Deploys immediately from your local terminal without waiting for a git push:
+Deploys immediately from your local terminal with your local Git SHA substitution:
 
 ```bash
-gcloud builds submit --config=cloudbuild.yaml .
+gcloud builds submit --config=cloudbuild.yaml --substitutions=COMMIT_SHA=$(git rev-parse HEAD) .
 ```
 
 ---
@@ -240,7 +240,7 @@ gcloud run services describe ag-beta-service \
 
 ### Step 8: Rollback Procedure
 
-Because each build produces both a unique `$COMMIT_SHA` tag and a `latest` tag, you can immediately roll back to any previous working container revision in the Artifact Registry without rebuilding:
+Because each build produces both a unique `$COMMIT_SHA` tag and a `latest` tag in Artifact Registry, you can immediately roll back to any previous working container revision without rebuilding:
 
 ```bash
 export PREVIOUS_SHA="<PREVIOUS_GIT_COMMIT_SHA>"
@@ -310,11 +310,13 @@ GEMINI_FALLBACK_MODEL=gemini-3.6-flash
 1. **State Persistence vs. In-Process `MemorySaver`**:
    - The assessment workflow (`workflow.ts:278`) currently uses an in-process `MemorySaver`. With `--max-instances 3` and scale-to-zero, an interrupted assessment cannot resume across container restarts or if a request routes to a different instance.
    - *Mitigation*: Setting `--max-instances 1` is an immediate zero-cost fix for single-user scenarios; migrating the assessment graph checkpointing to `FirestoreSaver` will provide full multi-instance resilience.
-2. **Authentication Bypass Hardening**:
+2. **Dedicated Service Accounts (Least-Privilege Hardening)**:
+   - The trigger and runtime currently run under the default Compute Service Account (`${PROJECT_NUMBER}-compute@developer.gserviceaccount.com`). For stricter production isolation, creating dedicated user-managed SAs (e.g. `ag-beta-cloudbuild-sa` and `ag-beta-runtime-sa`) strips unnecessary project-level `roles/editor` rights.
+3. **Authentication Bypass Hardening**:
    - In development/testing, `src/api/onboarding.ts` permits mock tokens (`mock-*`). For production defense-in-depth, ensure `verifyThreadOwnership` only permits `mock-*` tokens when `process.env.NODE_ENV !== 'production'`.
-3. **Cron Triggers (`CRON_SECRET`)**:
+4. **Cron Triggers (`CRON_SECRET`)**:
    - `/api/cron/trigger` returns `401 Unauthorized` by design when `CRON_SECRET` is unset. When scheduling recurring Cloud Scheduler jobs, add `CRON_SECRET` to Secret Manager and mount it into Cloud Run.
-4. **Hermetic CI Execution**:
+5. **Hermetic CI Execution**:
    - Step 0 runs `npm ci --legacy-peer-deps && npm run lint && npm test` fully hermetically (MSW + in-memory mocks), ensuring zero reliance on live cloud APIs during build gating.
 
 ---
@@ -387,9 +389,6 @@ steps:
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest'
-
-substitutions:
-  COMMIT_SHA: 'manual'
 
 options:
   logging: CLOUD_LOGGING_ONLY
