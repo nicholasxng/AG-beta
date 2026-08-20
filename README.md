@@ -61,7 +61,7 @@ Create a `.env` file in the root directory:
 GEMINI_API_KEY="your-gemini-api-key"
 GEMINI_PRIMARY_MODEL="gemini-3.7-flash"
 GEMINI_FALLBACK_MODEL="gemini-3.6-flash"
-# Optional: MEM0_ATLAS_API_KEY="your-mem0-key"
+MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
 ```
 
 ### 3. Development Server
