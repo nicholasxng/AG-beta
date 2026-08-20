@@ -231,10 +231,10 @@ gcloud run services describe ag-beta-service \
 > [!WARNING]
 > **Required for User Sign-In**: Firebase Authentication will reject Google Sign-In popups (`signInWithPopup`) with `auth/unauthorized-domain` until the exact Cloud Run hostname is authorized.
 
-1. Copy your live Cloud Run domain hostname (e.g., `ag-beta-service-xyz123-uc.a.run.app`).
+1. Copy your live Cloud Run domain hostname (e.g., `ag-beta-service-5vkdjl2f2a-uc.a.run.app`).
 2. Open the [Firebase Console](https://console.firebase.google.com/) $\rightarrow$ Select project **`ai-career-agency-dev-2026`**.
 3. Navigate to **Authentication** $\rightarrow$ **Settings** $\rightarrow$ **Authorized domains**.
-4. Click **Add domain** and paste your exact Cloud Run hostname (`ag-beta-service-xyz123-uc.a.run.app`).
+4. Click **Add domain** and paste your exact Cloud Run hostname (`ag-beta-service-5vkdjl2f2a-uc.a.run.app`).
 
 ---
 
@@ -252,6 +252,36 @@ gcloud run deploy ag-beta-service \
 
 ---
 
+## 🛠️ Operations & Monitoring Cheat Sheet
+
+### 1. View Live Container Logs
+Stream real-time server logs directly in your terminal:
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" resource.labels.service_name="ag-beta-service"' \
+    --limit=25 \
+    --format="table(timestamp,textPayload)"
+```
+
+### 2. Updating / Rotating Secrets
+When you add a new version of `GEMINI_API_KEY` or `MEM0_ATLAS_API_KEY`, force Cloud Run to immediately bind to the latest version:
+```bash
+# Add new version
+echo -n "<NEW_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
+
+# Reload on Cloud Run
+gcloud run services update ag-beta-service \
+    --region=$REGION \
+    --update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest
+```
+
+### 3. Write-Path Verification Checklist
+When testing authenticated write operations on the live URL:
+* **Resume PDF Upload**: Uses `adminStorage` $\rightarrow$ writes to `ai-career-agency-dev-2026.firebasestorage.app` via `roles/storage.objectAdmin`.
+* **Chat & Onboarding Turns**: Uses `adminDb` $\rightarrow$ persists chat history and merges search briefs in Firestore via `roles/datastore.user`.
+* **Semantic Long-Term Memory**: Communicates with Mem0 SaaS Atlas project via `MEM0_ATLAS_API_KEY`.
+
+---
+
 ## 🔒 Reliability & Security Posture (Follow-up Items)
 
 1. **State Persistence vs. In-Process `MemorySaver`**:
@@ -262,7 +292,7 @@ gcloud run deploy ag-beta-service \
 3. **Cron Triggers (`CRON_SECRET`)**:
    - `/api/cron/trigger` returns `401 Unauthorized` by design when `CRON_SECRET` is unset. When scheduling recurring Cloud Scheduler jobs, add `CRON_SECRET` to Secret Manager and mount it into Cloud Run.
 4. **Hermetic CI Execution**:
-   - Step 0 runs `npm ci && npm run lint && npm test` fully hermetically (MSW + in-memory mocks), ensuring zero reliance on live cloud APIs during build gating.
+   - Step 0 runs `npm ci --legacy-peer-deps && npm run lint && npm test` fully hermetically (MSW + in-memory mocks), ensuring zero reliance on live cloud APIs during build gating.
 
 ---
 
@@ -275,10 +305,14 @@ steps:
   # Step 0: Run Linting and Unit Tests before building container
   - name: 'node:22-alpine'
     entrypoint: 'sh'
+    env:
+      - 'GEMINI_PRIMARY_MODEL=gemini-3.7-flash'
+      - 'GEMINI_FALLBACK_MODEL=gemini-3.6-flash'
+      - 'NODE_ENV=test'
     args:
       - '-c'
       - |
-        npm ci
+        npm ci --legacy-peer-deps
         npm run lint
         npm test
 
@@ -330,6 +364,9 @@ steps:
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest'
+
+substitutions:
+  COMMIT_SHA: 'manual'
 
 options:
   logging: CLOUD_LOGGING_ONLY
