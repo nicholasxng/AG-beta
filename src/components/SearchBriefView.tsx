@@ -10,8 +10,10 @@ interface SearchBriefViewProps {
   isReadOnly?: boolean;
 }
 
+const EMPTY_BRIEF = createEmptySearchBrief();
+
 export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
-  searchBrief = createEmptySearchBrief(),
+  searchBrief = EMPTY_BRIEF,
   onUpdateSearchBrief,
   isReadOnly = false,
 }) => {

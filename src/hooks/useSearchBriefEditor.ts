@@ -7,8 +7,10 @@ import { useState, useCallback } from 'react';
 import { SearchBrief, SearchBriefSignal } from '../types';
 import { createEmptySearchBrief, normalize } from '../lib/mergeSearchBrief';
 
+const EMPTY_BRIEF = createEmptySearchBrief();
+
 export function useSearchBriefEditor(
-  searchBrief: SearchBrief = createEmptySearchBrief(),
+  searchBrief: SearchBrief = EMPTY_BRIEF,
   onUpdateSearchBrief: (updated: SearchBrief) => void
 ) {
   const [activeInput, setActiveInput] = useState<{ section: string; subField: string } | null>(null);
