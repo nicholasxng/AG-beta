@@ -61,6 +61,10 @@
 
 **Learning:** Extracted the `ScoreGauge` circular progress indicator from `Recruiters.tsx` into its own separate file `ScoreGauge.tsx`. This improves single responsibility by separating the SVG rendering code from the main UI layout and makes the component easier to manage.
 **Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
+## 2026-08-19 - Extract SearchBriefView logic into a custom hook
+**Learning:** Extracted state management and update handlers from `SearchBriefView.tsx` into `useSearchBriefEditor.ts` to improve modularity and testability. Need to ensure extracted modules always contain a comment at the top explaining their purpose, as required by the docs.
+**Action:** Remember to add an explanatory comment at the top of extracted modules.
+
 ## 2026-08-20 - Extract FitCalibration from SearchBriefView
 
 **Learning:** Extracted modules must carry a purpose comment *at the top of the file*, not mid-file above the component declaration, to comply with `AGENTS.md`. Additionally, when prop-drilling a large number of handlers, consider grouping them into an `actions` object or using a hook directly within the extracted component.

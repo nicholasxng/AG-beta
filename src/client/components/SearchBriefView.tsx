@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Plus, X, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { SearchBrief, SearchBriefSignal, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
-import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
+import { createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
+import { useSearchBriefEditor } from '../hooks/useSearchBriefEditor';
 import { FitCalibration } from './FitCalibration';
 
 interface SearchBriefViewProps {
@@ -10,81 +11,23 @@ interface SearchBriefViewProps {
   isReadOnly?: boolean;
 }
 
+const EMPTY_BRIEF = createEmptySearchBrief();
+
 export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
-  searchBrief = createEmptySearchBrief(),
+  searchBrief = EMPTY_BRIEF,
   onUpdateSearchBrief,
   isReadOnly = false,
 }) => {
-  const [activeInput, setActiveInput] = useState<{ section: string; subField: string } | null>(null);
-  const [inputValue, setInputValue] = useState('');
-
-  const handleOverviewChange = (newText: string) => {
-    onUpdateSearchBrief({
-      ...searchBrief,
-      overview: {
-        text: newText,
-        provenance: 'user',
-        updatedAt: new Date().toISOString(),
-      },
-    });
-  };
-
-  const handleScalarChange = (section: 'targetJobs' | 'compensation', field: 'levelFloor' | 'minimum', value: string) => {
-    onUpdateSearchBrief({
-      ...searchBrief,
-      [section]: {
-        ...searchBrief[section],
-        [field]: {
-          value,
-          provenance: 'user',
-          updatedAt: new Date().toISOString(),
-        },
-      },
-    });
-  };
-
-  const handleAddSignal = (section: keyof SearchBrief, subField: string) => {
-    if (!inputValue.trim()) return;
-    const sectionObj = (searchBrief as any)[section] || {};
-    const currentList: SearchBriefSignal[] = sectionObj[subField] || [];
-
-    if (currentList.some((s) => normalize(s.text) === normalize(inputValue))) {
-      setActiveInput(null);
-      setInputValue('');
-      return;
-    }
-
-    const updatedBrief = {
-      ...searchBrief,
-      [section]: {
-        ...sectionObj,
-        [subField]: [
-          ...currentList,
-          { text: inputValue.trim(), provenance: 'user' as const, evidence: 'Manual entry' },
-        ],
-      },
-    };
-
-    onUpdateSearchBrief(updatedBrief);
-    setActiveInput(null);
-    setInputValue('');
-  };
-
-  const handleRemoveSignal = (section: keyof SearchBrief, subField: string, index: number) => {
-    const sectionObj = (searchBrief as any)[section];
-    if (!sectionObj || !Array.isArray(sectionObj[subField])) return;
-
-    const updatedList = sectionObj[subField].filter((_: any, i: number) => i !== index);
-    const updatedBrief = {
-      ...searchBrief,
-      [section]: {
-        ...sectionObj,
-        [subField]: updatedList,
-      },
-    };
-
-    onUpdateSearchBrief(updatedBrief);
-  };
+  const {
+    activeInput,
+    setActiveInput,
+    inputValue,
+    setInputValue,
+    handleOverviewChange,
+    handleScalarChange,
+    handleAddSignal,
+    handleRemoveSignal,
+  } = useSearchBriefEditor(searchBrief, onUpdateSearchBrief);
 
   const isHardStop = (field: string) => field === 'exclusions' || field === 'notAFit' || field === 'minimum' || field === 'levelFloor';
 
