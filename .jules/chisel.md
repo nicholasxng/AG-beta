@@ -61,7 +61,7 @@
 
 **Learning:** Extracted the `ScoreGauge` circular progress indicator from `Recruiters.tsx` into its own separate file `ScoreGauge.tsx`. This improves single responsibility by separating the SVG rendering code from the main UI layout and makes the component easier to manage.
 **Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
-## 2026-08-17 - Extract Auto-scroll side effect from ChatInterface
+## 2026-08-18 - Extract AppSidebar from AppShell
 
-**Learning:** `ChatInterface.tsx` had a `useRef` directly coupled to an inline `useEffect` for auto-scrolling to the bottom of the chat list. Extracting this DOM manipulation logic into a dedicated hook `useAutoScroll` separates the side effects and DOM interactions from the component's rendering logic.
-**Action:** When refactoring to decouple UI from side effects, extract raw DOM manipulations (e.g., auto-scrolling with `ref.current.scrollIntoView`) into dedicated custom hooks, ensuring the component pure rendering logic is isolated from browser APIs.
+**Learning:** `AppShell.tsx` contained ~80 lines of static sidebar UI rendering. Since the sidebar mainly needs props from the parent and has its own isolated sub-components (`NavItem`, `RecentJobItem`), extracting it into `src/components/layout/AppSidebar.tsx` slims down the orchestrator component. During code review, learned to always add the single explanation comment at the top of extracted modules as per the AGENTS.md rules, and also not to forget to remove unused imports from the source component.
+**Action:** When extracting components, explicitly follow the "Add a single comment at the top of extracted modules explaining their purpose" boundary. Ensure unused imports are scrubbed from the original file to satisfy linting.

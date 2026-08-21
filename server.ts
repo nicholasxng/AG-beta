@@ -1,27 +1,11 @@
 import 'dotenv/config';
-import './src/server/config/env.ts';
 import express from 'express';
 import path from 'path';
-import apiRoutes from './src/server/api/routes.ts';
+import { createServer as createViteServer } from 'vite';
+import apiRoutes from './src/api/routes.ts';
 import morgan from 'morgan';
 
-import logger from './src/server/lib/logger.ts';
-import { setupEventListeners } from './src/server/api/events.ts';
-
-// Process-level safety net for unhandled asynchronous rejections (e.g. dropped upstream LLM sockets)
-process.on('unhandledRejection', (reason: any) => {
-  logger.error('[Process] Unhandled Promise Rejection (caught by safety net):', {
-    reason: reason?.message || reason,
-    stack: reason?.stack,
-  });
-});
-
-process.on('uncaughtException', (error: Error) => {
-  logger.error('[Process] Uncaught Exception (caught by safety net):', {
-    error: error.message,
-    stack: error.stack,
-  });
-});
+import { setupEventListeners } from './src/api/events.ts';
 
 export async function createApp() {
   const app = express();
@@ -38,7 +22,6 @@ export async function createApp() {
   // Vite middleware for development
   if (process.env.NODE_ENV !== 'test') {
     if (process.env.NODE_ENV !== 'production') {
-      const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
         server: { middlewareMode: true },
         appType: 'spa',

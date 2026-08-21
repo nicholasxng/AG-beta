@@ -1,0 +1,254 @@
+/**
+ * AppShell — Main application layout shell.
+ * Renamed from JackAndJillLayout.tsx per AGY-60.
+ *
+ * This file now serves purely as a composition layer:
+ * - Sidebar navigation (using extracted NavItem, RecentJobItem)
+ * - Center chat column (using extracted SuggestionChip)
+ * - Right context panel (routing to extracted view components)
+ * - Drag-to-resize panel handle (via usePanelResize hook)
+ *
+ * All inline subcomponents and view definitions have been extracted
+ * into feature-grouped files per AGY-59 and AGY-60.
+ */
+import React, { useState, useEffect, useRef, useContext, useCallback } from 'react';
+import { usePanelResize } from '../hooks/usePanelResize';
+import { useAuth } from '../hooks/useAuth';
+import { useOnboarding } from '../hooks/useOnboarding';
+import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
+import { OnboardingModal } from './OnboardingModal';
+import { LoginScreen } from './LoginScreen';
+import { LoadingAnimation } from './LoadingAnimation';
+import { AnimatePresence } from 'framer-motion';
+
+// AGY-59: Extracted subcomponents
+import { AppSidebar } from './layout/AppSidebar';
+import { ChatInterface } from './ChatInterface';
+
+// AGY-60: Extracted views
+import { InboxView } from './views/InboxView';
+import { ProfileView } from './views/ProfileView';
+import { JobsView } from './views/JobsView';
+import { DocumentsView } from './views/DocumentsView';
+import { PartnerView } from './views/PartnerView';
+
+import { Profile } from '../types';
+import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
+import { syncLangGraphProfileApi } from '../lib/apiClient';
+import { saveUserProfile } from '../lib/firestore';
+import { chatStore } from '../lib/ChatStore';
+import { useProfileSync } from '../hooks/useProfileSync';
+
+// AGY-60: Renamed 'coaching' → 'partner' in ViewState
+type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
+
+export default function AppShell() {
+  const { user, isAuthLoading, handleLogin, handleLogout } = useAuth();
+  const workflowState = useContext(WorkflowStateContext);
+  const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
+
+  const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+
+  const handleSaveProfile = useCallback(
+    async (newProfile: Profile) => {
+      try {
+        if (user?.uid && user.uid !== MOCK_USER_ID) {
+          await saveUserProfile(user.uid, newProfile);
+        }
+        if (workflowThreadId) {
+          await syncLangGraphProfileApi(workflowThreadId, newProfile);
+        }
+        setProfile(newProfile);
+      } catch (err: any) {
+        console.error('Error saving profile:', err);
+        throw err;
+      }
+    },
+    [user?.uid, workflowThreadId],
+  );
+
+  const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(
+    user,
+    workflowThreadId || null,
+  );
+
+  // Delegate LangGraph profile-sync + history fetch to the dedicated hook.
+  const { isHistoryLoading } = useProfileSync({
+    user,
+    fetchedProfile,
+    profile,
+    setProfile,
+    workflowThreadId: workflowThreadId || null,
+    setWorkflowThreadId
+  });
+
+  const [activeView, setActiveView] = useState<ViewState>('inbox');
+  // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
+  const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
+
+  const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
+    if (setWorkflowThreadId) setWorkflowThreadId(threadId);
+    if (userProfile && setProfile) {
+      setProfile((prev: any) => {
+        const newProfile = {
+          ...prev,
+          name: userProfile.name || prev.name,
+          extractedSummary: typeof userProfile.experience === 'string' ? userProfile.experience : (userProfile.intangibles || prev.extractedSummary),
+          skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
+          experience: Array.isArray(userProfile.experience) && userProfile.experience.length > 0 
+            ? userProfile.experience 
+            : [
+                {
+                  id: '1',
+                  role: userProfile.nextRole || 'Extracted Experience',
+                  company: 'Analyzed from Resume',
+                  period: 'Past - Present',
+                  aiNote: userProfile.intangibles || 'Successfully analyzed by Agent.',
+                  active: true,
+                  completed: true,
+                },
+              ],
+          readinessScore: 85,
+        };
+        // Persist to Firestore so hot reloads don't drop the user back to the start screen
+        handleSaveProfile(newProfile).catch(err => console.error("Failed to persist onboarding profile", err));
+        return newProfile;
+      });
+
+      // Clear the chat store so ChatInterface's useEffect triggers the true AI greeting
+      chatStore.setState({ messages: [] });
+    }
+    setShowOnboarding(false);
+  };
+
+  const handleResetProfile = async () => {
+    if (user && user.uid !== MOCK_USER_ID) {
+      const confirmed = window.confirm("Are you sure you want to reset your profile? All data will be lost.");
+      if (!confirmed) return;
+
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/onboarding/reset', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ threadId: user.uid }),
+        });
+
+        if (!res.ok) {
+          throw new Error('Failed to reset profile on backend');
+        }
+
+        // Clear per-UID local storage keys
+        localStorage.removeItem(`recruiter_seen_jobs_${user.uid}`);
+
+        // Reset in-memory states
+        chatStore.reset();
+        setProfile(INITIAL_PROFILE);
+        if (workflowState?.clearWorkflowState) {
+          workflowState.clearWorkflowState();
+        }
+
+        // Hard reload to re-fetch useOnboarding and show onboarding flow
+        window.location.reload();
+        return;
+      } catch (err) {
+        console.error('Failed to reset profile:', err);
+        alert('Failed to reset profile. Please try again.');
+        return;
+      }
+    }
+    
+    // Fallback for mock user
+    if (handleLogout) {
+      await handleLogout();
+      setProfile(INITIAL_PROFILE);
+      chatStore.reset();
+      if (workflowState?.clearWorkflowState) {
+        workflowState.clearWorkflowState();
+      }
+    }
+  };
+
+  const handleProfileUpdate = useCallback((updatedProfile: any) => {
+    setProfile((prev) => ({
+      ...prev,
+      ...updatedProfile,
+    }));
+  }, []);
+
+  const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
+
+  // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
+  const handleNavClick = useCallback((view: string) => setActiveView(view as ViewState), []);
+
+  // AGY-61: Drag resize logic moved to usePanelResize hook
+
+  if (!user) {
+    return <LoginScreen handleLogin={handleLogin} isAuthLoading={isAuthLoading} />;
+  }
+
+  if (isChecking && !showOnboarding) {
+    return (
+      <div className="flex h-screen w-full bg-brand-surface items-center justify-center flex-col gap-4">
+        <LoadingAnimation size="lg" />
+        <p className="text-gray-500 dark:text-brand-on-surface-variant text-sm font-medium">Checking profile status...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen w-full bg-brand-surface text-[#111111] dark:text-brand-on-surface font-sans antialiased relative">
+      {/* Onboarding Overlay */}
+      <AnimatePresence>
+        {showOnboarding && (
+          <OnboardingModal onClose={() => setShowOnboarding(false)} onComplete={handleOnboardingComplete} />
+        )}
+      </AnimatePresence>
+
+      {/* 1. LEFT COLUMN: Sidebar (Width ~260px) */}
+      <AppSidebar
+        user={user}
+        activeView={activeView}
+        handleNavClick={handleNavClick}
+        handleLogout={handleLogout}
+        handleResetProfile={handleResetProfile}
+      />
+
+      {/* 2. CENTER COLUMN: Chat Interface */}
+      <ChatInterface
+        workflowThreadId={workflowThreadId || null}
+        onProfileUpdate={handleProfileUpdate}
+        onViewJobs={handleViewJobs}
+        isHistoryLoading={isHistoryLoading}
+      />
+
+      {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
+      <div
+        className="w-1.5 cursor-col-resize hover:bg-blue-400 dark:hover:bg-brand-primary active:bg-blue-500 dark:active:bg-brand-primary transition-colors z-10 shrink-0"
+        onMouseDown={handleDragStart}
+      />
+
+      {/* 3. RIGHT COLUMN: Context Panel — AGY-60: uses extracted view components */}
+      <div className="bg-brand-surface-low h-full overflow-y-auto shrink-0" style={{ width: rightPanelWidth }}>
+        <div className="h-full">
+          {activeView === 'inbox' && <InboxView />}
+          {activeView === 'profile' && (
+            <ProfileView
+              profile={profile}
+              user={user}
+              onSaveProfile={handleSaveProfile}
+              isChatActive={false}
+              threadId={workflowThreadId}
+            />
+          )}
+          {activeView === 'jobs' && <JobsView />}
+          {activeView === 'documents' && <DocumentsView />}
+          {activeView === 'partner' && <PartnerView />}
+        </div>
+      </div>
+    </div>
+  );
+}
