@@ -1,11 +1,12 @@
 import 'dotenv/config';
+import './src/server/config/env.ts';
 import express from 'express';
 import path from 'path';
-import apiRoutes from './src/api/routes.ts';
+import apiRoutes from './src/server/api/routes.ts';
 import morgan from 'morgan';
 
-import logger from './src/lib/logger.ts';
-import { setupEventListeners } from './src/api/events.ts';
+import logger from './src/server/lib/logger.ts';
+import { setupEventListeners } from './src/server/api/events.ts';
 
 // Process-level safety net for unhandled asynchronous rejections (e.g. dropped upstream LLM sockets)
 process.on('unhandledRejection', (reason: any) => {

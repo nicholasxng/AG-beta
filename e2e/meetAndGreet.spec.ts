@@ -10,6 +10,58 @@ test.describe('Meet & Greet Flow (User Story 2)', () => {
       window.localStorage.setItem('E2E_MOCK_USER', 'true');
     });
 
+    // Mock Firebase Storage upload
+    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST' || request.method() === 'PUT') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+          },
+          body: JSON.stringify({
+            name: 'mock-resume.pdf',
+            bucket: 'mock-bucket',
+            generation: '1612345678901234',
+            metageneration: '1',
+            contentType: 'application/pdf',
+            timeCreated: '2021-02-03T12:34:56.789Z',
+            updated: '2021-02-03T12:34:56.789Z',
+            storageClass: 'STANDARD',
+            size: '12345',
+            md5Hash: 'mock-md5',
+            contentEncoding: 'identity',
+            contentDisposition: "inline; filename*=utf-8''mock-resume.pdf",
+            crc32c: 'mock-crc',
+            etag: 'mock-etag',
+            downloadTokens: 'mock-token',
+          }),
+        });
+      } else if (request.method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+          },
+          body: JSON.stringify({
+            downloadTokens: 'mock-token',
+          }),
+        });
+      } else if (request.method() === 'OPTIONS') {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers': '*',
+          },
+        });
+      }
+    });
+
     // 2. Mock the SSE stream endpoint
     await page.route('**/api/onboarding/stream/*', async (route) => {
       await route.fulfill({
