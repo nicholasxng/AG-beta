@@ -37,13 +37,6 @@ service cloud.firestore {
 
     // --- Entity Validations ---
 
-    function isValidUserSettings(data) {
-      return data.keys().hasAll(['updatedAt']) &&
-             data.updatedAt == request.time &&
-             (data.sheetId == null || data.sheetId is string) &&
-             (data.docId == null || data.docId is string);
-    }
-
     function isValidSeenJob(data) {
       return data.keys().hasAll(['jobId', 'userId', 'processedAt']) &&
              data.keys().size() <= 5 &&
@@ -57,12 +50,6 @@ service cloud.firestore {
 
     match /_health_check/connection {
       allow read: if isSignedIn();
-    }
-
-    match /user_settings/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
-      allow create: if isOwner(userId) && isValidId(userId) && isValidUserSettings(incoming());
-      allow update: if isOwner(userId) && isValidId(userId) && isValidUserSettings(incoming());
     }
 
     match /user_profiles/{userId} {

@@ -1,6 +1,7 @@
 node_modules
 dist
 .env
+.env.*
 .git
 .gitignore
 .npmrc
@@ -15,3 +16,6 @@ test-results
 playwright-report
 venv
 *.log
+.DS_Store
+docs
+e2e

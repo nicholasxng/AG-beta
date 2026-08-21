@@ -12,7 +12,7 @@ AI-AG is a full-stack web application that automates the job application process
 | Backend | Express (`server.ts`), Google GenAI SDK, LangChain |
 | Orchestration | LangGraph — `StateGraph` + `FirestoreSaver` — HITL via `interruptBefore` |
 | Memory | Firestore (thread/short-term state) + Mem0 SaaS (long-term semantic memory) |
-| User Data | Firestore (user configs), Firebase Storage (master resumes), Google Sheets (jobs), Google Docs (resumes) |
+| User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
 | QA | Vitest (unit/integration) + Playwright (E2E) |
 
 ## Commands
