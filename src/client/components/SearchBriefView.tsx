@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Plus, X, Lock, ShieldAlert, Sparkles } from 'lucide-react';
+import React from 'react';
+import { Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { SearchBrief, SearchBriefSignal, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
+import { SearchBriefSignalGroup } from './SearchBriefSignalGroup';
 import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
 
 interface SearchBriefViewProps {
@@ -14,9 +15,6 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
   onUpdateSearchBrief,
   isReadOnly = false,
 }) => {
-  const [activeInput, setActiveInput] = useState<{ section: string; subField: string } | null>(null);
-  const [inputValue, setInputValue] = useState('');
-
   const handleOverviewChange = (newText: string) => {
     onUpdateSearchBrief({
       ...searchBrief,
@@ -42,14 +40,12 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
     });
   };
 
-  const handleAddSignal = (section: keyof SearchBrief, subField: string) => {
-    if (!inputValue.trim()) return;
+  const handleAddSignal = (section: keyof SearchBrief, subField: string, text: string) => {
+    if (!text.trim()) return;
     const sectionObj = (searchBrief as any)[section] || {};
     const currentList: SearchBriefSignal[] = sectionObj[subField] || [];
 
-    if (currentList.some((s) => normalize(s.text) === normalize(inputValue))) {
-      setActiveInput(null);
-      setInputValue('');
+    if (currentList.some((s) => normalize(s.text) === normalize(text))) {
       return;
     }
 
@@ -59,14 +55,12 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         ...sectionObj,
         [subField]: [
           ...currentList,
-          { text: inputValue.trim(), provenance: 'user' as const, evidence: 'Manual entry' },
+          { text: text.trim(), provenance: 'user' as const, evidence: 'Manual entry' },
         ],
       },
     };
 
     onUpdateSearchBrief(updatedBrief);
-    setActiveInput(null);
-    setInputValue('');
   };
 
   const handleRemoveSignal = (section: keyof SearchBrief, subField: string, index: number) => {
@@ -184,51 +178,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
           <h4 className="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Target Sectors</h4>
           {(['ideal', 'openTo', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    onClick={() => { setActiveInput({ section: 'targetSectors', subField: sub }); setInputValue(''); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
-                  >
-                    <Plus size={12} /> Add
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(searchBrief?.targetSectors?.[sub] || []).map((sig, idx) => (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetSectors', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              {activeInput?.section === 'targetSectors' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('targetSectors', sub)}
-                    placeholder="Enter industry or sector..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('targetSectors', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
-              )}
+              <SearchBriefSignalGroup
+                label={formatSubFieldLabel(sub)}
+                badgeClass={getSubFieldBadge(sub)}
+                signals={(searchBrief?.targetSectors)?.[sub] || []}
+                isReadOnly={isReadOnly}
+                isHardStop={isHardStop(sub)}
+                onAdd={(text) => handleAddSignal('targetSectors', sub, text)}
+                onRemove={(idx) => handleRemoveSignal('targetSectors', sub, idx)}
+              />
             </div>
           ))}
         </div>
@@ -238,51 +196,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
           <h4 className="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Target Companies</h4>
           {(['similarTo', 'wouldLike', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    onClick={() => { setActiveInput({ section: 'targetCompanies', subField: sub }); setInputValue(''); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
-                  >
-                    <Plus size={12} /> Add
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(searchBrief?.targetCompanies?.[sub] || []).map((sig, idx) => (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetCompanies', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              {activeInput?.section === 'targetCompanies' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('targetCompanies', sub)}
-                    placeholder="Enter company or stage..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('targetCompanies', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
-              )}
+              <SearchBriefSignalGroup
+                label={formatSubFieldLabel(sub)}
+                badgeClass={getSubFieldBadge(sub)}
+                signals={(searchBrief?.targetCompanies)?.[sub] || []}
+                isReadOnly={isReadOnly}
+                isHardStop={isHardStop(sub)}
+                onAdd={(text) => handleAddSignal('targetCompanies', sub, text)}
+                onRemove={(idx) => handleRemoveSignal('targetCompanies', sub, idx)}
+              />
             </div>
           ))}
         </div>
@@ -308,51 +230,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
 
           {(['exampleRoleTitles', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    onClick={() => { setActiveInput({ section: 'targetJobs', subField: sub }); setInputValue(''); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
-                  >
-                    <Plus size={12} /> Add
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(searchBrief?.targetJobs?.[sub] || []).map((sig, idx) => (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetJobs', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              {activeInput?.section === 'targetJobs' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('targetJobs', sub)}
-                    placeholder="Enter role title or exclusion..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('targetJobs', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
-              )}
+              <SearchBriefSignalGroup
+                label={formatSubFieldLabel(sub)}
+                badgeClass={getSubFieldBadge(sub)}
+                signals={(searchBrief?.targetJobs)?.[sub] || []}
+                isReadOnly={isReadOnly}
+                isHardStop={isHardStop(sub)}
+                onAdd={(text) => handleAddSignal('targetJobs', sub, text)}
+                onRemove={(idx) => handleRemoveSignal('targetJobs', sub, idx)}
+              />
             </div>
           ))}
         </div>
@@ -362,51 +248,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
           <h4 className="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Location</h4>
           {(['mustHave', 'wouldLike', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    onClick={() => { setActiveInput({ section: 'location', subField: sub }); setInputValue(''); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
-                  >
-                    <Plus size={12} /> Add
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(searchBrief?.location?.[sub] || []).map((sig, idx) => (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('location', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              {activeInput?.section === 'location' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('location', sub)}
-                    placeholder="Enter location criteria..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('location', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
-              )}
+              <SearchBriefSignalGroup
+                label={formatSubFieldLabel(sub)}
+                badgeClass={getSubFieldBadge(sub)}
+                signals={(searchBrief?.location)?.[sub] || []}
+                isReadOnly={isReadOnly}
+                isHardStop={isHardStop(sub)}
+                onAdd={(text) => handleAddSignal('location', sub, text)}
+                onRemove={(idx) => handleRemoveSignal('location', sub, idx)}
+              />
             </div>
           ))}
         </div>
@@ -431,49 +281,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge('expected')}`}>
-                Expected Total Comp
-              </span>
-              {!isReadOnly && (
-                <button
-                  onClick={() => { setActiveInput({ section: 'compensation', subField: 'expected' }); setInputValue(''); }}
-                  className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
-                >
-                  <Plus size={12} /> Add
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(searchBrief?.compensation?.expected || []).map((sig, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border bg-neutral-50 border-neutral-200 text-neutral-800"
-                >
-                  {sig.text}
-                  {!isReadOnly && (
-                    <button onClick={() => handleRemoveSignal('compensation', 'expected', idx)} className="hover:text-rose-600">
-                      <X size={12} />
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-            {activeInput?.section === 'compensation' && activeInput?.subField === 'expected' && (
-              <div className="flex items-center gap-2 mt-2">
-                <input
-                  type="text"
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('compensation', 'expected')}
-                  placeholder="e.g. $200,000 base + equity"
-                  className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                  autoFocus
-                />
-                <button onClick={() => handleAddSignal('compensation', 'expected')} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-              </div>
-            )}
+            <SearchBriefSignalGroup
+              label="Expected Total Comp"
+              badgeClass={getSubFieldBadge('expected')}
+              signals={searchBrief?.compensation?.expected || []}
+              isReadOnly={isReadOnly}
+              isHardStop={false}
+              onAdd={(text) => handleAddSignal('compensation', 'expected', text)}
+              onRemove={(idx) => handleRemoveSignal('compensation', 'expected', idx)}
+            />
           </div>
         </div>
 
@@ -482,51 +298,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
           <h4 className="text-sm font-bold text-neutral-900 border-b border-neutral-100 pb-2">Skills & Tools</h4>
           {(['wantsToWorkWith', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    onClick={() => { setActiveInput({ section: 'skillsAndTools', subField: sub }); setInputValue(''); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
-                  >
-                    <Plus size={12} /> Add
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(searchBrief?.skillsAndTools?.[sub] || []).map((sig, idx) => (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('skillsAndTools', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              {activeInput?.section === 'skillsAndTools' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('skillsAndTools', sub)}
-                    placeholder="Enter tool or technology..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('skillsAndTools', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
-              )}
+              <SearchBriefSignalGroup
+                label={formatSubFieldLabel(sub)}
+                badgeClass={getSubFieldBadge(sub)}
+                signals={(searchBrief?.skillsAndTools)?.[sub] || []}
+                isReadOnly={isReadOnly}
+                isHardStop={isHardStop(sub)}
+                onAdd={(text) => handleAddSignal('skillsAndTools', sub, text)}
+                onRemove={(idx) => handleRemoveSignal('skillsAndTools', sub, idx)}
+              />
             </div>
           ))}
         </div>
@@ -538,50 +318,16 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {(['excellent', 'good', 'borderline', 'notAFit'] as const).map((sub) => (
             <div key={sub} className="p-3 rounded-lg bg-neutral-50/50 border border-neutral-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    onClick={() => { setActiveInput({ section: 'fitCalibration', subField: sub }); setInputValue(''); }}
-                    className="text-xs text-blue-600 hover:text-blue-800 font-medium"
-                  >
-                    <Plus size={12} />
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {(searchBrief?.fitCalibration?.[sub] || []).map((sig, idx) => (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border ${
-                      sub === 'notAFit' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-white border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('fitCalibration', sub, idx)} className="hover:text-rose-600">
-                        <X size={10} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-              {activeInput?.section === 'fitCalibration' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-1 mt-1">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('fitCalibration', sub)}
-                    placeholder="Criteria..."
-                    className="text-xs p-1 rounded border border-neutral-300 flex-1"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('fitCalibration', sub)} className="px-1.5 py-1 text-xs bg-blue-600 text-white rounded">OK</button>
-                </div>
-              )}
+              <SearchBriefSignalGroup
+                label={formatSubFieldLabel(sub)}
+                badgeClass={getSubFieldBadge(sub)}
+                signals={(searchBrief?.fitCalibration)?.[sub] || []}
+                isReadOnly={isReadOnly}
+                isHardStop={sub === 'notAFit'}
+                isCompact={true}
+                onAdd={(text) => handleAddSignal('fitCalibration', sub, text)}
+                onRemove={(idx) => handleRemoveSignal('fitCalibration', sub, idx)}
+              />
             </div>
           ))}
         </div>

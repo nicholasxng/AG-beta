@@ -65,3 +65,8 @@
 
 **Learning:** `ChatInterface.tsx` had a `useRef` directly coupled to an inline `useEffect` for auto-scrolling to the bottom of the chat list. Extracting this DOM manipulation logic into a dedicated hook `useAutoScroll` separates the side effects and DOM interactions from the component's rendering logic.
 **Action:** When refactoring to decouple UI from side effects, extract raw DOM manipulations (e.g., auto-scrolling with `ref.current.scrollIntoView`) into dedicated custom hooks, ensuring the component pure rendering logic is isolated from browser APIs.
+
+## 2026-08-21 - Extract SearchBriefSignalGroup from SearchBriefView
+
+**Learning:** `SearchBriefView.tsx` contained significant structural repetition rendering lists of pills, "Add" buttons, and inline text inputs for managing array-based fields (e.g., target jobs, location). This caused the main component to exceed 500 lines and manage complex inline state (`activeInput`, `inputValue`) for all sections simultaneously.
+**Action:** Extracting this pattern into a highly reusable `SearchBriefSignalGroup.tsx` component eliminated over 200 lines of duplication, decoupled inline state from the parent, and cleanly enforced single responsibility, while preserving all behavior (verified via tests). Always extract highly repetitive UI structures that share identical interactive logic.
