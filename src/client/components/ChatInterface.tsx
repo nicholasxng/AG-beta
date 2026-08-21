@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
@@ -9,6 +9,7 @@ import { Message, Profile, UserProfile } from '../types';
 import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 import { ChatMessageItem } from './chat/ChatMessageItem';
+import { useAutoScroll } from '../hooks/useAutoScroll';
 
 interface ChatInterfaceProps {
   workflowThreadId: string | null;
@@ -29,17 +30,12 @@ export const ChatInterface = React.memo(function ChatInterface({
   const [inputText, setInputText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const { messages, isStreaming, streamError, pendingOverrides } = useChatStore();
-  const chatEndRef = useRef<HTMLDivElement>(null);
 
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
   const { startStream, handleSend: handleSendManager } = useChatManager(workflowThreadId, onProfileUpdate, setIsComplete);
 
-
-
-  // Auto-scroll to bottom when messages update
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isStreaming]);
+  // 🪨 Chisel: Extracted auto-scroll logic into custom hook
+  const chatEndRef = useAutoScroll<HTMLDivElement>([messages, isStreaming]);
 
   // Trigger AI stream if conversation is empty (initial greet) OR if the last message was from the user (unfinished turn)
   useEffect(() => {

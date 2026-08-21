@@ -6,14 +6,17 @@
  * layout simplifies the main application shell.
  */
 import React from 'react';
-import { Layout, Inbox, User, Users, Briefcase, FileText } from 'lucide-react';
-import type { User as FirebaseUser } from 'firebase/auth';
+import { Layout, Inbox, User as UserIcon, Users, Briefcase, FileText } from 'lucide-react';
 import { NavItem } from '../sidebar/NavItem';
 import { RecentJobItem } from '../sidebar/RecentJobItem';
+import type { User } from 'firebase/auth';
+
+// Using the same ViewState union as AppShell to keep navigation type-safe
+export type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
 
 interface AppSidebarProps {
-  user: FirebaseUser | null;
-  activeView: string;
+  user: User | null;
+  activeView: ViewState;
   handleNavClick: (view: string) => void;
   handleLogout: () => void;
   handleResetProfile: () => void;
@@ -49,7 +52,7 @@ export function AppSidebar({
         />
         <NavItem
           id="profile"
-          icon={User}
+          icon={UserIcon}
           label="Profile"
           active={activeView === 'profile'}
           onClick={handleNavClick}
