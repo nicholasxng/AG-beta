@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
