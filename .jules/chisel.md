@@ -63,5 +63,5 @@
 **Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
 ## 2026-08-20 - Extract FitCalibration from SearchBriefView
 
-**Learning:** When extracting components, avoid creating unrequested lockfiles or tracking temporary files (like `.diff`). Also ensure that when testing requires new dependencies they are installed via `--no-save` or `git reset/checkout` is used to restore the unrequested modifications to `package.json` and lockfiles before requesting code review.
-**Action:** Always run `git status` and revert `package.json`, `package-lock.json`, and remove `pnpm-lock.yaml` if it was generated during temporary `pnpm install` commands to ensure boundary rules against modifying dependencies are strictly observed.
+**Learning:** Extracted modules must carry a purpose comment *at the top of the file*, not mid-file above the component declaration, to comply with `AGENTS.md`. Additionally, when prop-drilling a large number of handlers, consider grouping them into an `actions` object or using a hook directly within the extracted component.
+**Action:** When extracting a component, always place the module's descriptive comment at the very top of the file (before imports).

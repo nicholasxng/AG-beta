@@ -1,3 +1,7 @@
+/**
+ * Renders the Fit Calibration matrix for candidate preferences.
+ * Extracted from SearchBriefView to enforce single responsibility.
+ */
 import React from 'react';
 import { Plus, X } from 'lucide-react';
 import { SearchBrief } from '../types';
@@ -15,10 +19,6 @@ interface FitCalibrationProps {
   formatSubFieldLabel: (field: string) => string;
 }
 
-/**
- * Renders the Fit Calibration matrix for candidate preferences.
- * Extracted from SearchBriefView to enforce single responsibility.
- */
 export const FitCalibration: React.FC<FitCalibrationProps> = ({
   searchBrief,
   isReadOnly,
