@@ -61,6 +61,11 @@
 
 **Learning:** Extracted the `ScoreGauge` circular progress indicator from `Recruiters.tsx` into its own separate file `ScoreGauge.tsx`. This improves single responsibility by separating the SVG rendering code from the main UI layout and makes the component easier to manage.
 **Action:** When working on large components, look for visually distinct internal components with their own memoization boundary to extract and simplify the parent.
+## 2026-08-17 - Extract Auto-scroll side effect from ChatInterface
+
+**Learning:** `ChatInterface.tsx` had a `useRef` directly coupled to an inline `useEffect` for auto-scrolling to the bottom of the chat list. Extracting this DOM manipulation logic into a dedicated hook `useAutoScroll` separates the side effects and DOM interactions from the component's rendering logic.
+**Action:** When refactoring to decouple UI from side effects, extract raw DOM manipulations (e.g., auto-scrolling with `ref.current.scrollIntoView`) into dedicated custom hooks, ensuring the component pure rendering logic is isolated from browser APIs.
+
 ## 2026-08-19 - Extract SearchBriefView logic into a custom hook
 **Learning:** Extracted state management and update handlers from `SearchBriefView.tsx` into `useSearchBriefEditor.ts` to improve modularity and testability. Need to ensure extracted modules always contain a comment at the top explaining their purpose, as required by the docs.
 **Action:** Remember to add an explanatory comment at the top of extracted modules.
