@@ -1,8 +1,8 @@
 import 'dotenv/config';
-import { adminDb } from '../src/api/lib/firestore-admin.ts';
-import { createOnboardingWorkflow } from '../src/agents/onboardingWorkflow.ts';
+import { adminDb } from '../src/server/api/lib/firestore-admin.ts';
+import { createOnboardingWorkflow } from '../src/server/agents/onboardingWorkflow.ts';
 import { GoogleGenAI, Type } from '@google/genai';
-import { computeSectionHash } from '../src/lib/searchBriefNarrative.ts';
+import { computeSectionHash } from '../src/shared/lib/searchBriefNarrative.ts';
 
 async function runSynthesis(uid: string) {
   const workflow = createOnboardingWorkflow();
