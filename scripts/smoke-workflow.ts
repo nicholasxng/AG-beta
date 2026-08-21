@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createOnboardingWorkflow } from '../src/agents/onboardingWorkflow.js';
+import { createOnboardingWorkflow } from '../src/server/agents/onboardingWorkflow.ts';
 
 async function runWorkflowSmokeTest(): Promise<void> {
   console.log('⚙️  Initializing Onboarding Workflow...');

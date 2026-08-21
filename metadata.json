@@ -1,6 +1,6 @@
 {
-  "name": "CareerAgent",
-  "description": "An AI-powered career coach, recruiter matching engine, and resume tailoring lab to supercharge your job search narrative.",
+  "name": "Atlas",
+  "description": "A Human-in-the-Loop AI Account Partner that diagnostically profiles your career history, synthesizes your 1:1 Search Brief, and aligns high-impact career opportunities.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
