@@ -213,14 +213,14 @@ export function createOnboardingWorkflow() {
     model: MODEL_CONFIG.primary,
     temperature: 0,
     maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
   });
 
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
     maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
   });
 
   const llm = primaryLlm.withFallbacks({ fallbacks: [fallbackLlm] });
@@ -1301,13 +1301,13 @@ export async function performSmartMerge(existingProfile: UserProfile, newResumeT
     model: MODEL_CONFIG.primary,
     temperature: 0,
     maxRetries: 0,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
   });
   const fallbackLlm = new ChatGoogleGenerativeAI({
     model: MODEL_CONFIG.fallback,
     temperature: 0,
     maxRetries: 1,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
   });
 
   const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);

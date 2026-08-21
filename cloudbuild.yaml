@@ -5,6 +5,9 @@ steps:
     env:
       - 'GEMINI_PRIMARY_MODEL=gemini-3.7-flash'
       - 'GEMINI_FALLBACK_MODEL=gemini-3.6-flash'
+      - 'GEMINI_API_KEY=test-key'
+      - 'GOOGLE_API_KEY=test-key'
+      - 'MEM0_ATLAS_API_KEY=test-key'
       - 'NODE_ENV=test'
     args:
       - '-c'
