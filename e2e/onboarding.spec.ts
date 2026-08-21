@@ -187,6 +187,6 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // Should go straight to dashboard/chat since there's no LLM extraction time
     await expect(page.getByPlaceholder(/Ask Atlas anything.../i)).toBeVisible({ timeout: 15000 });
     // Wait for the AI's first message bubble to appear (either loading or text)
-    await expect(page.locator('.markdown-body, .whitespace-pre-wrap')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.markdown-body, .whitespace-pre-wrap')).toBeVisible();
   });
 });

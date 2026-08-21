@@ -9,9 +9,6 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
-        '@/client': path.resolve(__dirname, './src/client'),
-        '@/server': path.resolve(__dirname, './src/server'),
-        '@/shared': path.resolve(__dirname, './src/shared'),
         '@': path.resolve(__dirname, '.'),
       },
     },
