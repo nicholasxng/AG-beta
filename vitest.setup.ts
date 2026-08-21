@@ -1,9 +1,16 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+// Ensure test environment variables are available before any test module is imported
+process.env.NODE_ENV = 'test';
+process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'test-key';
+process.env.GOOGLE_API_KEY = process.env.GOOGLE_API_KEY || 'test-key';
+process.env.GEMINI_PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'test-primary-model';
+process.env.GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'test-fallback-model';
+
 import '@testing-library/jest-dom';
 import { beforeAll, afterEach, afterAll, vi } from 'vitest';
-import { server } from './src/mocks/server';
+import { server } from './src/client/mocks/server';
 
 beforeAll(() => {
   // Mock localStorage for jsdom with backing store
@@ -22,13 +29,8 @@ beforeAll(() => {
   };
   global.localStorage = localStorageMock as any;
 
-  process.env.GEMINI_API_KEY = 'test-key';
-  process.env.GOOGLE_API_KEY = 'test-key';
-  process.env.GEMINI_PRIMARY_MODEL = 'test-primary-model';
-  process.env.GEMINI_FALLBACK_MODEL = 'test-fallback-model';
-
   server.listen({
-    onUnhandledRequest: (request, print) => {
+    onUnhandledRequest: (request: any, print: any) => {
       // Ignore supertest localhost requests
       const url = new URL(request.url);
       if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
