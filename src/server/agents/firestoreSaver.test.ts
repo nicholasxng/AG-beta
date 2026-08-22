@@ -95,4 +95,61 @@ describe('FirestoreSaver', () => {
     await saver.deleteThread('thread-test-1');
     expect(adminDb.recursiveDelete).toHaveBeenCalled();
   });
+
+  // Tests: deleteThread fallback logic when recursiveDelete is not available
+  it('deletes thread using batch delete fallback', async () => {
+    // Save the original mock
+    const originalRecursiveDelete = adminDb.recursiveDelete;
+    // @ts-ignore: Intentionally making it undefined to test fallback branch
+    adminDb.recursiveDelete = undefined;
+
+    const docMock = vi.mocked(adminDb.collection('checkpoints').doc);
+    const subColMock = docMock().collection;
+    const batchMock = vi.mocked(adminDb.batch());
+
+    // Mock writes subcollection get to return some docs
+    vi.mocked(subColMock('writes').get).mockResolvedValueOnce({
+      empty: false,
+      docs: [{ ref: 'doc1' }, { ref: 'doc2' }],
+    } as any);
+
+    await saver.deleteThread('thread-test-batch');
+
+    expect(batchMock.delete).toHaveBeenCalledWith('doc1');
+    expect(batchMock.delete).toHaveBeenCalledWith('doc2');
+    expect(batchMock.commit).toHaveBeenCalled();
+    expect(docMock().delete).toHaveBeenCalled();
+
+    // Restore the mock
+    adminDb.recursiveDelete = originalRecursiveDelete;
+  });
+
+  // Tests: async generator list method fallback logic for older JSON.stringify checkpoints
+  it('lists checkpoint tuples using generator', async () => {
+    const config = { configurable: { thread_id: 'thread-test-list' } };
+    const checkpoint: any = { id: 'chk-list' };
+    const metadata: any = { source: 'list' };
+
+    const serialized = JSON.stringify(checkpoint);
+    const serializedMeta = JSON.stringify(metadata);
+
+    const docMock = vi.mocked(adminDb.collection('checkpoints').doc);
+    const getMock = docMock().get;
+    vi.mocked(getMock).mockResolvedValueOnce({
+      exists: true,
+      data: () => ({
+        checkpointData: serialized,
+        metadataData: serializedMeta,
+      }),
+    } as any);
+
+    const results = [];
+    for await (const tuple of saver.list(config)) {
+      results.push(tuple);
+    }
+
+    expect(results).toHaveLength(1);
+    expect(results[0].checkpoint.id).toBe('chk-list');
+    expect(results[0]?.metadata?.source).toBe('list');
+  });
 });
