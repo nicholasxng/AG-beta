@@ -65,3 +65,8 @@
 
 **Learning:** `ChatInterface.tsx` had a `useRef` directly coupled to an inline `useEffect` for auto-scrolling to the bottom of the chat list. Extracting this DOM manipulation logic into a dedicated hook `useAutoScroll` separates the side effects and DOM interactions from the component's rendering logic.
 **Action:** When refactoring to decouple UI from side effects, extract raw DOM manipulations (e.g., auto-scrolling with `ref.current.scrollIntoView`) into dedicated custom hooks, ensuring the component pure rendering logic is isolated from browser APIs.
+
+## 2026-08-22 - Extract SignalPill from SearchBriefView
+
+**Learning:** `SearchBriefView.tsx` contained significant JSX duplication for rendering signal criteria tags (pills) across its 7 different categorical blocks. Extracting this inline markup into a reusable `SignalPill` component dramatically reduces file size and clarifies the rendering loop.
+**Action:** When a large component maps over multiple similar arrays and renders visually identical generic UI elements (like tags, pills, or cards), always extract that inline markup into a generic, reusable component to enforce single responsibility and DRY principles.
