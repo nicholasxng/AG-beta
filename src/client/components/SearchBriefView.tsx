@@ -207,7 +207,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                   >
                     {sig.text}
                     {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetSectors', sub, idx)} className="hover:text-rose-600">
+                      <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('targetSectors', sub, idx)} className="hover:text-rose-600">
                         <X size={12} />
                       </button>
                     )}
@@ -261,7 +261,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                   >
                     {sig.text}
                     {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetCompanies', sub, idx)} className="hover:text-rose-600">
+                      <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('targetCompanies', sub, idx)} className="hover:text-rose-600">
                         <X size={12} />
                       </button>
                     )}
@@ -331,7 +331,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                   >
                     {sig.text}
                     {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetJobs', sub, idx)} className="hover:text-rose-600">
+                      <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('targetJobs', sub, idx)} className="hover:text-rose-600">
                         <X size={12} />
                       </button>
                     )}
@@ -385,7 +385,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                   >
                     {sig.text}
                     {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('location', sub, idx)} className="hover:text-rose-600">
+                      <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('location', sub, idx)} className="hover:text-rose-600">
                         <X size={12} />
                       </button>
                     )}
@@ -452,7 +452,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 >
                   {sig.text}
                   {!isReadOnly && (
-                    <button onClick={() => handleRemoveSignal('compensation', 'expected', idx)} className="hover:text-rose-600">
+                    <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('compensation', 'expected', idx)} className="hover:text-rose-600">
                       <X size={12} />
                     </button>
                   )}
@@ -505,7 +505,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                   >
                     {sig.text}
                     {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('skillsAndTools', sub, idx)} className="hover:text-rose-600">
+                      <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('skillsAndTools', sub, idx)} className="hover:text-rose-600">
                         <X size={12} />
                       </button>
                     )}
@@ -544,6 +544,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
+                    aria-label={`Add ${formatSubFieldLabel(sub)}`}
                     onClick={() => { setActiveInput({ section: 'fitCalibration', subField: sub }); setInputValue(''); }}
                     className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                   >
@@ -561,7 +562,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                   >
                     {sig.text}
                     {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('fitCalibration', sub, idx)} className="hover:text-rose-600">
+                      <button aria-label={`Remove ${sig.text}`} onClick={() => handleRemoveSignal('fitCalibration', sub, idx)} className="hover:text-rose-600">
                         <X size={10} />
                       </button>
                     )}
