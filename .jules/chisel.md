@@ -65,3 +65,8 @@
 
 **Learning:** `ChatInterface.tsx` had a `useRef` directly coupled to an inline `useEffect` for auto-scrolling to the bottom of the chat list. Extracting this DOM manipulation logic into a dedicated hook `useAutoScroll` separates the side effects and DOM interactions from the component's rendering logic.
 **Action:** When refactoring to decouple UI from side effects, extract raw DOM manipulations (e.g., auto-scrolling with `ref.current.scrollIntoView`) into dedicated custom hooks, ensuring the component pure rendering logic is isolated from browser APIs.
+
+## 2026-08-23 - Extract Reset Profile Side-Effect out of AppShell
+
+**Learning:** `AppShell.tsx` had a large inline `handleResetProfile` function handling browser confirmations, local storage clearing, multiple state resets (chatStore, profile, workflowState), API fetching, and full page reloads. This directly coupled component UI logic with application lifecycle management and side effects.
+**Action:** Extracting complex inline functions containing side-effects into dedicated custom hooks (like `useProfileReset`) vastly reduces component size and centralizes business logic, making the top-level layout purely a composition and dependency-wiring layer.
