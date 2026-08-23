@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ListingCandidate",
+  "description": "Normalized candidate job listing ingested from direct ATS endpoints or Search-Grounded Discovery",
+  "type": "object",
+  "required": [
+    "company",
+    "title",
+    "location",
+    "applicationUrl",
+    "sourcePlatform"
+  ],
+  "properties": {
+    "company": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "location": {
+      "type": "string"
+    },
+    "applicationUrl": {
+      "type": "string",
+      "format": "uri"
+    },
+    "reqId": {
+      "type": ["string", "null"]
+    },
+    "sourcePlatform": {
+      "type": "string",
+      "enum": ["greenhouse", "lever", "ashby", "google_search", "other"]
+    },
+    "publishedSalary": {
+      "type": ["object", "null"],
+      "properties": {
+        "raw": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "currency": { "type": "string" },
+        "period": { "type": "string", "enum": ["year", "month", "hour"] }
+      }
+    },
+    "publishedAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "sourceModifiedAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "descriptionText": {
+      "type": "string"
+    }
+  }
+}

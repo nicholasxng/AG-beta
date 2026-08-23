@@ -1,0 +1,321 @@
+# Tasks: Atlas Background Job Finder Agent (Feature 008)
+
+**Jira Epic**: [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132)  
+**Input**: Design documents from [`specs/008-job-search-agent/`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/specs/008-job-search-agent/)  
+**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/api.md](./contracts/api.md), [quickstart.md](./quickstart.md)  
+**Tests**: Automated Vitest suites (unit, MSW golden fixtures, and 7 architectural drift pins) are included per Constitution V and plan.md.  
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure) — `AGY-133` / `AGY-140`
+
+**Purpose**: Project types, environment configuration, and test fixtures initialization.
+
+- [ ] T001 [P] Define `DiscoveredJobListing`, `DimensionScore`, `RenormalizationEntry`, and `DiscoveredJobListingSchema` Zod contract in `src/shared/types.ts`
+- [ ] T002 [P] Add job discovery, ATS, and `SCHEDULER_SECRET` / `ADMIN_UID` configuration knobs in `src/server/config/env.ts`
+- [ ] T003 [P] Create MSW golden fixture for Greenhouse ATS JSON API in `src/server/agents/job-finder/fixtures/greenhouse.json`
+- [ ] T004 [P] Create MSW golden fixture for Lever ATS JSON API in `src/server/agents/job-finder/fixtures/lever.json`
+- [ ] T005 [P] Create MSW golden fixture for Ashby ATS JSON API in `src/server/agents/job-finder/fixtures/ashby.json`
+- [ ] T006 [P] Create MSW golden fixture for Google Search Grounding in `src/server/agents/job-finder/fixtures/search-grounding.json`
+
+---
+
+## Phase 2: Foundational (Agent Kit & Core Infrastructure) — `AGY-133` / `AGY-141`, `AGY-142`
+
+**Purpose**: Core infrastructure that MUST be complete before ANY user story can be implemented.
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete.
+
+- [ ] T007 [P] Create reusable agent framework interfaces (`ContextSource`, `AgentRunner`, `KnowledgeReturn`, `BaseAgentConfig`) in `src/server/agents/_agent-kit/types.ts`
+- [ ] T008 [P] Implement base agent factory in `src/server/agents/_agent-kit/agentFactory.ts`
+- [ ] T009 [P] Create server-only domain types (`ListingCandidate`, `CandidateContextSnapshot`, `ExecutionRecord`, `ExecutionAttempt`, `LeaseLock`) in `src/server/agents/job-finder/types.ts`
+- [ ] T010 Implement 30-minute auto-expiring distributed lease lock manager in `src/server/agents/_agent-kit/leaseLock.ts`
+- [ ] T011 Create unit and TTL self-healing recovery tests for lease lock in `src/server/agents/_agent-kit/leaseLock.test.ts`
+- [ ] T012 Implement additive execution record logger with multi-attempt audit retention in `src/server/agents/_agent-kit/executionRecordWriter.ts`
+- [ ] T013 Create unit and same-day retry audit tests for execution record writer in `src/server/agents/_agent-kit/executionRecordWriter.test.ts`
+- [ ] T014 Extend `src/server/lib/link_checker.ts` with closed taxonomy (`DEAD_ENDPOINT`, `CHALLENGE_PAGE`, `RATE_LIMITED`, `TRANSIENT`, `REDIRECTED_OR_STALE`)
+- [ ] T015 Add unit tests for extended link checker taxonomy and Cloudflare challenge detection in `src/server/lib/link_checker.test.ts`
+
+**Checkpoint**: Foundation ready — user story implementation can now begin.
+
+---
+
+## Phase 3: User Story 1 - Autonomous Scheduled Discovery & Core Runner (Priority: P1) 🎯 MVP — `AGY-134` / `AGY-143`, `AGY-144`, `AGY-145`
+
+**Goal**: Execute background job discovery autonomously on a schedule or via HTTP trigger, persist up to 5 qualifying listings with `presentationStatus: 'PENDING_PRESENTATION'`, and record run telemetry silently without user interruptions.
+
+**Independent Test**: Trigger discovery runner with candidate context snapshot and stub ingestion; verify discovery lifecycle completes, hydrated snapshot matches candidate profile, mock candidate listings persist in Firestore under `user_profiles/{uid}/job_listings/` with status `PENDING_PRESENTATION`, `ExecutionRecord` is written with `status: 'SUCCESS'`, and zero user-facing chat messages are emitted (`jobFinderRunner.test.ts`).
+
+### Tests for User Story 1 ⚠️
+
+- [ ] T016 [P] [US1] Create integration test suite for full discovery cycle and candidate context snapshot ingestion in `src/server/agents/job-finder/jobFinderRunner.test.ts`
+- [ ] T017 [P] [US1] Create route contract tests for `POST /api/jobs/discover` with dual auth (`Bearer <ID_TOKEN>` and `X-Scheduler-Secret`) and `forceRun` 24h-guard bypass in `src/server/api/routes.test.ts`
+
+### Implementation for User Story 1
+
+- [ ] T018 [P] [US1] Implement candidate context snapshot hydration (SearchBrief, Mem0 memories, stored resume) in `src/server/agents/job-finder/contextSource.ts`
+- [ ] T019 [US1] Implement core discovery agentic loop runner (`generate query → fetch → evaluate → refine → yield top 5`) in `src/server/agents/job-finder/jobFinderRunner.ts`
+- [ ] T020 [US1] Register `POST /api/jobs/discover` route with dual auth (`requireAuth` or `X-Scheduler-Secret`) and `forceRun` parameter handling in `src/server/api/routes.ts`
+- [ ] T021 [US1] Register in-process daily interval and on-boot catch-up timer in `server.ts` under test/vitest environment guards
+
+**Checkpoint**: User Story 1 (MVP) fully functional and testable independently (full end-to-end multi-stage pipeline validated incrementally in Phases 4–7).
+
+---
+
+## Phase 4: User Story 2 - Deterministic Canonical Identity & Deduplication (Priority: P1) — `AGY-135` / `AGY-146`, `AGY-147`
+
+**Goal**: Derive deterministic SHA-256 canonical identity combining normalized company, title abbreviation expansion, seniority level (`level`), location, and requisition ID/URL to ensure 0% duplicate listings across all historical lifecycle states (`PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, `APPLIED`).
+
+**Independent Test**: Run discovery with duplicate candidate listings across different lifecycle states and varying title abbreviations (e.g. `Sr. SWE` vs `Senior Software Engineer`); verify 100% of persisted listings represent unreturned canonical identities with zero false-positive discards of distinct requisitions.
+
+### Tests for User Story 2 ⚠️
+
+- [ ] T022 [P] [US2] Create unit test suite for lexical normalization, abbreviation expansion, and seniority level enum mapping in `src/server/agents/job-finder/canonicalIdentity.test.ts`
+- [ ] T023 [P] [US2] Create integration test asserting cross-state deduplication against historical job records in `src/server/agents/job-finder/deduplication.test.ts`
+
+### Implementation for User Story 2
+
+- [ ] T024 [P] [US2] Implement deterministic canonical identity hashing (`identityHash = sha256(...)`) with abbreviation expansion and seniority `level` mapping in `src/server/agents/job-finder/canonicalIdentity.ts`
+- [ ] T025 [US2] Implement Firestore cross-lifecycle existence check and batch deduplication filter in `src/server/agents/job-finder/deduplication.ts`
+- [ ] T026 [US2] Integrate canonical identity hashing and historical deduplication stage into `src/server/agents/job-finder/jobFinderRunner.ts`
+
+**Checkpoint**: User Stories 1 AND 2 work together with strict 0% duplicate guarantee.
+
+---
+
+## Phase 5: User Story 3 - Evidentiary Match Rationale & Metadata Capture (Priority: P1) — `AGY-136` / `AGY-148`, `AGY-149`
+
+**Goal**: Evaluate surviving candidate listings in a single batched structured-output call (`temperature: 0`) across 5 equal-weight dimensions (Role, Technical, Location, Compensation, Culture), generating grounded rationales referencing snapshot evidence fields.
+
+**Independent Test**: Inspect persisted `DiscoveredJobListing` records post-run; verify all 5 scoring dimensions are populated with scores (0–20), weights, and rationales citing valid `evidenceFieldRefs`.
+
+### Tests for User Story 3 ⚠️
+
+- [ ] T027 [P] [US3] Create test suite for batched scoring prompt and structured JSON validation in `src/server/agents/job-finder/scoringEngine.test.ts`
+
+### Implementation for User Story 3
+
+- [ ] T028 [P] [US3] Create batched scoring prompt templates and Zod schema for structured output in `src/server/agents/job-finder/prompts.ts`
+- [ ] T029 [US3] Implement batched scoring engine executing exactly ONE model call at `temperature: 0` in `src/server/agents/job-finder/scoringEngine.ts`
+- [ ] T030 [US3] Integrate structured match rationale capture and evidentiary reference mapping into `src/server/agents/job-finder/jobFinderRunner.ts`
+
+**Checkpoint**: User Stories 1, 2, and 3 provide end-to-end curated, deduplicated, and explainable job matching.
+
+---
+
+## Phase 6: User Story 4 - Dual-Channel Discovery, Politeness & Link Validation (Priority: P2) — `AGY-137` / `AGY-150`, `AGY-151`
+
+**Goal**: Ingest listings via direct ATS JSON endpoints (Greenhouse, Lever, Ashby) and Google Search Grounding, enforce 30-day freshness and provenance timestamps (`publishedAt`, `sourceModifiedAt`), validate direct application URLs, and discard stale redirects (`REDIRECTED_OR_STALE`).
+
+**Independent Test**: Simulate external ATS feeds, search-grounded results, dead URLs (404/410), and generic careers page redirects; verify unreachable links and stale redirects are filtered out, undated postings are verified fresh, and direct ATS feeds parse into clean `ListingCandidate` records.
+
+### Tests for User Story 4 ⚠️
+
+- [ ] T031 [P] [US4] Create MSW contract tests for Greenhouse adapter in `src/server/agents/job-finder/adapters/greenhouseAdapter.test.ts`
+- [ ] T032 [P] [US4] Create MSW contract tests for Lever adapter in `src/server/agents/job-finder/adapters/leverAdapter.test.ts`
+- [ ] T033 [P] [US4] Create MSW contract tests for Ashby adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.test.ts`
+- [ ] T034 [P] [US4] Create contract tests for Google Search Grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.test.ts`
+- [ ] T035 [P] [US4] Create unit test for 30-day freshness filter and provenance tracking in `src/server/agents/job-finder/freshnessFilter.test.ts`
+
+### Implementation for User Story 4
+
+- [ ] T036 [P] [US4] Implement Greenhouse JSON API adapter (`updated_at` $\rightarrow$ `sourceModifiedAt`, `publishedAt: null`) in `src/server/agents/job-finder/adapters/greenhouseAdapter.ts`
+- [ ] T037 [P] [US4] Implement Lever JSON API adapter in `src/server/agents/job-finder/adapters/leverAdapter.ts`
+- [ ] T038 [P] [US4] Implement Ashby JSON API adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.ts`
+- [ ] T039 [P] [US4] Implement `@google/genai` search grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.ts`
+- [ ] T040 [P] [US4] Implement 30-day freshness filter and provenance timestamp validator in `src/server/agents/job-finder/freshnessFilter.ts`
+- [ ] T041 [US4] Integrate dual-channel adapters, freshness gate, and link pre-validation with circuit breakers into `src/server/agents/job-finder/jobFinderRunner.ts`
+
+**Checkpoint**: Discovery operates reliably across all external direct ATS feeds and live search grounding with link pre-validation.
+
+---
+
+## Phase 7: User Story 5 - Adaptive Profile Context Hydration, Proportional Scoring & PII Protection (Priority: P2) — `AGY-138` / `AGY-152`, `AGY-153`, `AGY-154`
+
+**Goal**: Enforce deterministic zero-LLM dealbreaker filtering, protect candidate privacy by asserting zero PII in outbound search queries, and adapt scoring proportionally when candidate context or employer salary data is omitted.
+
+**Independent Test**: Execute discovery for a candidate with no resume and missing memories evaluating listings without published salary; verify outbound search queries contain no PII, missing scoring dimensions are dropped and renormalized ($\ge 70/100$ threshold), and dealbreaker violations drop immediately with zero LLM invocations.
+
+### Tests for User Story 5 ⚠️
+
+- [ ] T042 [P] [US5] Create unit test suite for deterministic zero-LLM dealbreaker filter in `src/server/agents/job-finder/dealbreakerFilter.test.ts`
+- [ ] T043 [P] [US5] Create unit test for proportional score renormalization with missing context in `src/server/agents/job-finder/scoringEngine.test.ts`
+- [ ] T044 [P] [US5] Create unit test suite for outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.test.ts`
+
+### Implementation for User Story 5
+
+- [ ] T045 [P] [US5] Implement deterministic zero-LLM dealbreaker pre-filter in `src/server/agents/job-finder/dealbreakerFilter.ts`
+- [ ] T046 [P] [US5] Implement outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.ts`
+- [ ] T047 [US5] Implement proportional renormalization algorithm in `src/server/agents/job-finder/scoringEngine.ts`
+- [ ] T048 [US5] Integrate dealbreaker gate, PII assertion filter, and proportional scoring engine into `src/server/agents/job-finder/jobFinderRunner.ts`
+
+**Checkpoint**: Full candidate privacy protection, dealbreaker enforcement, and graceful scoring degradation under partial data.
+
+---
+
+## Phase 8: Polish, Verification & Drift Pins — `AGY-139` / `AGY-155`, `AGY-156`, `AGY-157`
+
+**Purpose**: Automated drift pinning, end-to-end smoke testing, type checks, and Constitution IX synchronization.
+
+- [ ] T049 [P] Create standalone developer smoke verification script in `scripts/smoke-job-finder.ts`
+- [ ] T050 [P] Implement Dealbreaker Zero-LLM Pin (Drift Pin 1) extending `src/server/agents/job-finder/dealbreakerFilter.test.ts`
+- [ ] T051 [P] Implement Single Batched Eval Pin (Drift Pin 2) extending `src/server/agents/job-finder/scoringEngine.test.ts`
+- [ ] T052 [P] Implement Rationale Evidence Reference Pin (Drift Pin 3) extending `src/server/agents/job-finder/scoringEngine.test.ts`
+- [ ] T053 [P] Implement Renormalization Persistence Pin (Drift Pin 4) extending `src/server/agents/job-finder/scoringEngine.test.ts`
+- [ ] T054 [P] Implement Lock Crash Self-Healing & Additive Audit Pin (Drift Pin 5) extending `src/server/agents/_agent-kit/leaseLock.test.ts`
+- [ ] T055 [P] Implement Read-Path Deduplication Pin (Drift Pin 6) extending `src/server/agents/job-finder/jobFinderRunner.test.ts`
+- [ ] T056 [P] Implement Stale Search-Grounded Link Pin (Drift Pin 7) extending `src/server/lib/link_checker.test.ts`
+- [ ] T057 Execute full lint check (`npm run lint`) and complete test suite (`npm test`)
+- [ ] T058 Execute manual smoke validation (`npx tsx scripts/smoke-job-finder.ts --mock`) per `quickstart.md`
+
+---
+
+## Phase Retrospective & Ticket Synchronization (Constitution IX)
+
+<!--
+As mandated by Constitution Rule IX, the phase engineer MUST complete this section and push these notes to the relevant Jira tickets via Atlassian integration upon phase completion.
+-->
+
+### Retrospective Notes
+- **Key Accomplishments**: [To be filled upon phase completion]
+- **Gaps & Deviations Identified**: [To be filled upon phase completion]
+- **Fixes Applied**: [To be filled upon phase completion]
+
+### Jira Ticket Synchronization Log
+
+> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Sub-task completion notes and commit hashes are logged upon task completion and rolled up to the parent story retrospective.
+
+| Ticket Key | Summary / Scope | Synced At | Comment Summary | Status |
+|---|---|---|---|---|
+| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-23 | Epic created & linked to 7 stories | IN PROGRESS |
+| [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | - | Subtasks AGY-140, AGY-141, AGY-142 pending | TO DO |
+| ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | - | Pending execution | TO DO |
+| ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | - | Pending execution | TO DO |
+| ↳ `AGY-142` | Link Checker Taxonomy & Challenge Detection (T014–T015) | - | Pending execution | TO DO |
+| [`AGY-134`](https://nicholas-ng.atlassian.net/browse/AGY-134) | **Story: US1 Autonomous Scheduled Discovery & Core Runner (MVP)** | - | Subtasks AGY-143, AGY-144, AGY-145 pending | TO DO |
+| ↳ `AGY-143` | Context Snapshot Hydration & Integration Test Suite (T016–T018) | - | Pending execution | TO DO |
+| ↳ `AGY-144` | Core Discovery Agentic Loop Runner Implementation (T019) | - | Pending execution | TO DO |
+| ↳ `AGY-145` | HTTP Discovery Route (Dual Auth) & Interval Triggers (T020–T021) | - | Pending execution | TO DO |
+| [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | - | Subtasks AGY-146, AGY-147 pending | TO DO |
+| ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | - | Pending execution | TO DO |
+| ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | - | Pending execution | TO DO |
+| [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | - | Subtasks AGY-148, AGY-149 pending | TO DO |
+| ↳ `AGY-148` | Batched Scoring Prompts & Structured Zod Output Schemas (T027–T028) | - | Pending execution | TO DO |
+| ↳ `AGY-149` | Single-Call LLM Scoring Engine & Evidence Linking (T029–T030) | - | Pending execution | TO DO |
+| [`AGY-137`](https://nicholas-ng.atlassian.net/browse/AGY-137) | **Story: US4 Dual-Channel Discovery, Link Validation & Freshness** | - | Subtasks AGY-150, AGY-151 pending | TO DO |
+| ↳ `AGY-150` | Direct ATS & Google Search Grounding Adapters (T031–T034, T036–T039) | - | Pending execution | TO DO |
+| ↳ `AGY-151` | 30-Day Freshness Filter & Link Pre-Validation (T035, T040–T041) | - | Pending execution | TO DO |
+| [`AGY-138`](https://nicholas-ng.atlassian.net/browse/AGY-138) | **Story: US5 Adaptive Scoring, Dealbreakers & PII Protection** | - | Subtasks AGY-152, AGY-153, AGY-154 pending | TO DO |
+| ↳ `AGY-152` | Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045) | - | Pending execution | TO DO |
+| ↳ `AGY-153` | Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046) | - | Pending execution | TO DO |
+| ↳ `AGY-154` | Proportional Renormalization Engine & Runner Integration (T043, T047–T048) | - | Pending execution | TO DO |
+| [`AGY-139`](https://nicholas-ng.atlassian.net/browse/AGY-139) | **Story: Automated Drift Pins, Smoke Runner & Full Verification** | - | Subtasks AGY-155, AGY-156, AGY-157 pending | TO DO |
+| ↳ `AGY-155` | Developer CLI Smoke Verification Script (T049, T058) | - | Pending execution | TO DO |
+| ↳ `AGY-156` | Automated Architectural Drift Pins 1–7 (T050–T056) | - | Pending execution | TO DO |
+| ↳ `AGY-157` | Full Lint & Test Quality Gate Verification (T057) | - | Pending execution | TO DO |
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Phase 1 (Setup)**: No dependencies — start immediately.
+- **Phase 2 (Foundational)**: Depends on Phase 1 completion — BLOCKS all user stories.
+- **Phase 3 (User Story 1 - MVP)**: Depends on Phase 2 completion — foundational runner and persistence.
+- **Phase 4 (User Story 2 - Deduplication)**: Depends on Phase 3 completion — extends runner with canonical hash & deduplication.
+- **Phase 5 (User Story 3 - Rationale & Scoring)**: Depends on Phase 4 completion — replaces placeholder scoring with batched LLM evaluation.
+- **Phase 6 (User Story 4 - Dual-Channel & Link Validation)**: Depends on Phase 5 completion — hooks external adapters, freshness, and link pre-validation into runner.
+- **Phase 7 (User Story 5 - Dealbreakers & Proportional Renormalization)**: Depends on Phase 6 completion — adds zero-LLM dealbreaker pre-filtering and PII assertion.
+- **Phase 8 (Polish & Drift Pins)**: Depends on Phases 1–7 — final quality verification and automated drift pins.
+
+```text
++-----------------------------------------------------------------------------+
+|                          PHASE 1: SETUP (AGY-133)                           |
+|  [T001: Shared Types] [T002: Config Knobs] [T003-T006: MSW Golden Fixtures] |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|                       PHASE 2: FOUNDATIONAL (AGY-133)                       |
+|  [T007-T009: Agent Kit Types/Factory] ---> [T010-T011: Lease Lock Manager]  |
+|  [T012-T013: Additive Execution Writer]    [T014-T015: Extended Link Check]|
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|             PHASE 3: USER STORY 1 - DISCOVERY RUNNER (MVP, AGY-134)         |
+|  [T016-T018: Context Hydration & Tests] -> [T019: Agentic Loop Discovery]   |
+|  [T020: Dual-Auth HTTP Route]              [T021: In-Process Interval Timer]|
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|          PHASE 4: USER STORY 2 - CANONICAL DEDUPLICATION (AGY-135)          |
+|  [T022, T024: Lexical/Level Identity Hash] -> [T023, T025-T026: Dedup Gate] |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|             PHASE 5: USER STORY 3 - MATCH RATIONALE (AGY-136)               |
+|  [T027-T028: Batched Prompt/Schema] -> [T029-T030: Single-Call 5D Scoring]  |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|        PHASE 6: USER STORY 4 - DUAL-CHANNEL & LINK VALIDATION (AGY-137)     |
+|  [T031-T034, T036-T039: ATS & Search] -> [T035, T040: 30d Freshness Gate]   |
+|                                       -> [T041: Pre-Validation Integration]|
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|        PHASE 7: USER STORY 5 - DEALBREAKERS & PII PROTECTION (AGY-138)      |
+|  [T042, T045: Zero-LLM Dealbreaker Gate]  [T044, T046: Outbound PII Guard]  |
+|  [T043, T047-T048: Proportional Renormalization Engine]                     |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|               PHASE 8: POLISH, DRIFT PINS & VERIFICATION (AGY-139)          |
+|  [T049, T058: CLI Smoke Runner]     [T050-T056: Architectural Pins 1-7]     |
+|  [T057: Full Lint & Test Gate]                                              |
++-----------------------------------------------------------------------------+
+```
+
+```mermaid
+flowchart TD
+    P1[Phase 1: Setup] --> P2[Phase 2: Foundational]
+    P2 --> P3[Phase 3: User Story 1 - MVP]
+    P3 --> P4[Phase 4: User Story 2 - Deduplication]
+    P4 --> P5[Phase 5: User Story 3 - Scoring & Rationale]
+    P5 --> P6[Phase 6: User Story 4 - Dual-Channel & Links]
+    P6 --> P7[Phase 7: User Story 5 - Dealbreakers & PII]
+    P7 --> P8[Phase 8: Polish & Drift Pins]
+```
+
+### Parallel Execution Opportunities
+
+- **Phase 1 Setup**: `T001`, `T002`, `T003`, `T004`, `T005`, `T006` can all execute in parallel.
+- **Phase 2 Foundational**: `T007`, `T008`, `T009`, `T014` can run in parallel.
+- **Phase 4 Deduplication**: `T022`, `T023`, `T024` can run in parallel.
+- **Phase 6 Adapters**: `T031`–`T035` tests and `T036`–`T040` adapter implementations can run in parallel.
+- **Phase 7 Dealbreakers & PII**: `T042`, `T043`, `T044`, `T045`, `T046` can run in parallel.
+- **Phase 8 Drift Pins**: `T050`–`T056` can run in parallel.
+
+---
+
+## Implementation Strategy
+
+### MVP First (Phases 1, 2 & 3)
+1. Complete Phase 1 (Setup) and Phase 2 (Foundational Agent Kit & Link Checker).
+2. Complete Phase 3 (User Story 1): Full discovery lifecycle with snapshot context hydration, persistence to Firestore, and scheduled triggers.
+3. **STOP and VALIDATE**: Verify end-to-end background execution using `jobFinderRunner.test.ts`.
+
+### Incremental Feature Expansion
+1. Deliver Phase 4 (US2): Canonical identity hashing and cross-lifecycle deduplication (0% repeats).
+2. Deliver Phase 5 (US3): Batched structured scoring (`temperature: 0`) and multi-dimensional evidentiary rationales.
+3. Deliver Phase 6 (US4): Greenhouse, Lever, Ashby, and Google Search Grounding adapters with link pre-validation and 30-day freshness gate.
+4. Deliver Phase 7 (US5): Zero-LLM dealbreaker pre-filtering, proportional score renormalization, and PII pre-flight assertion.
+5. Deliver Phase 8 (Polish): Validate all 7 architectural drift pins, run lint/type check, and execute smoke validation script.
