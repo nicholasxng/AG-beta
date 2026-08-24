@@ -92,13 +92,13 @@
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T027 [AGY-148] [P] [US3] Create test suite for batched scoring prompt and structured JSON validation in `src/server/agents/job-finder/scoringEngine.test.ts`
+- [X] T027 [AGY-148] [P] [US3] Create test suite for batched scoring prompt and structured JSON validation in `src/server/agents/job-finder/scoringEngine.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T028 [AGY-148] [P] [US3] Create batched scoring prompt templates and Zod schema for structured output in `src/server/agents/job-finder/prompts.ts`
-- [ ] T029 [AGY-149] [US3] Implement batched scoring engine executing exactly ONE model call at `temperature: 0` in `src/server/agents/job-finder/scoringEngine.ts`
-- [ ] T030 [AGY-149] [US3] Integrate structured match rationale capture and evidentiary reference mapping into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 `candidateToListing` stub scoring with `scoringEngine.ts`, mapping citations to canonical `SearchBrief` paths `targetJobs.exampleRoleTitles`, `skillsAndTools.wantsToWorkWith`, etc.)*
+- [X] T028 [AGY-148] [P] [US3] Create batched scoring prompt templates and Zod schema for structured output in `src/server/agents/job-finder/prompts.ts`
+- [X] T029 [AGY-149] [US3] Implement batched scoring engine executing exactly ONE model call at `temperature: 0` in `src/server/agents/job-finder/scoringEngine.ts`
+- [X] T030 [AGY-149] [US3] Integrate structured match rationale capture and evidentiary reference mapping into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 `candidateToListing` stub scoring with `scoringEngine.ts`, mapping citations to canonical `SearchBrief` paths `targetJobs.exampleRoleTitles`, `skillsAndTools.wantsToWorkWith`, etc.)*
 
 **Checkpoint**: User Stories 1, 2, and 3 provide end-to-end curated, deduplicated, and explainable job matching.
 
@@ -197,15 +197,16 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
   - Implemented `canonicalIdentity.ts` (`normalizeCompany`, `normalizeTitle`, `normalizeLocation`, `normalizeReqOrUrl`, `computeCanonicalIdentityHash`) ensuring universal candidate-independent SHA-256 identity hashing per A6 / FR-015.
   - Implemented `deduplication.ts` (`filterUnreturnedCandidates`, `isJobAlreadyReturned`) enforcing intra-batch deduplication and cross-lifecycle Firestore existence filtering across all 4 states (`PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, `APPLIED`).
   - Integrated canonical identity hashing and deduplication filter into `jobFinderRunner.ts`, replacing Phase 3 stub hashing and updating integration test assertions.
-  - Full test suite passing 100% (51 test files, 366 tests).
-- **Gaps & Deviations Identified**:
-  - `MockCollectionReference.get()` in `firestore-mock.ts` omitted `ref: d` on document snapshots in `docs[]`.
-- **Fixes Applied**:
-  - Added `ref: d` to `MockCollectionReference.get()` to support standard `batch.delete(doc.ref)` across tests.
+- **Key Accomplishments (Phase 5 — US3 Evidentiary Match Rationale & Metadata Capture)**:
+  - Implemented `prompts.ts` (`T028`) defining `buildBatchedScoringPrompt`, `ScoredDimensionZodSchema`, `ListingEvaluationZodSchema`, and `BatchedEvaluationResponseZodSchema`.
+  - Implemented `scoringEngine.ts` (`T029`) executing exactly ONE batched structured-output LLM call at `temperature: 0` evaluating surviving listings across 5 equal-weight dimensions (`roleAlignment`, `technicalCompetencies`, `locationArrangement`, `compensationFit`, `culturalFit`).
+  - Implemented proportional renormalization (FR-012 / A8) logging `RenormalizationEntry` for omitted salaries (`MISSING_SALARY`) and missing memories (`MISSING_MEMORIES`), preventing unfair scoring penalties.
+  - Integrated `evaluateListingCandidatesBatched` into `jobFinderRunner.ts` (`T030`), replacing stub scoring and preserving single-pass identity hashes.
+  - Implemented comprehensive unit & contract tests in `scoringEngine.test.ts` (`T027`). Full test suite passing 100% (52 test files, 371 tests).
 
 ### Jira Ticket Synchronization Log
 
-> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Commits and branches are tracked across [AGY-132], [AGY-133], [AGY-134], [AGY-135], [AGY-140], [AGY-141], [AGY-142], [AGY-143], [AGY-144], [AGY-145], [AGY-146], [AGY-147].
+> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Commits and branches are tracked across [AGY-132], [AGY-133], [AGY-134], [AGY-135], [AGY-136], [AGY-140], [AGY-141], [AGY-142], [AGY-143], [AGY-144], [AGY-145], [AGY-146], [AGY-147], [AGY-148], [AGY-149].
 
 | Ticket Key | Summary / Scope | Synced At | Comment & Commit Summary | Status |
 |---|---|---|---|---|
@@ -221,9 +222,9 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
-| [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | - | Subtasks AGY-148, AGY-149 pending | TO DO |
-| ↳ `AGY-148` | Batched Scoring Prompts & Structured Zod Output Schemas (T027–T028) | - | Pending execution | TO DO |
-| ↳ `AGY-149` | Single-Call LLM Scoring Engine & Evidence Linking (T029–T030) | - | Pending execution | TO DO |
+| [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | 2026-08-24 | Phase 5 fully implemented and tested (T027–T030) | DONE |
+| ↳ `AGY-148` | Batched Scoring Prompts & Structured Zod Output Schemas (T027–T028) | 2026-08-24 | Completed T027–T028; prompt templates & Zod schemas verified | DONE |
+| ↳ `AGY-149` | Single-Call LLM Scoring Engine & Evidence Linking (T029–T030) | 2026-08-24 | Completed T029–T030; single-call scoring engine and runner integrated | DONE |
 | [`AGY-137`](https://nicholas-ng.atlassian.net/browse/AGY-137) | **Story: US4 Dual-Channel Discovery, Link Validation & Freshness** | - | Subtasks AGY-150, AGY-151 pending | TO DO |
 | ↳ `AGY-150` | Direct ATS & Google Search Grounding Adapters (T031–T034, T036–T039) | - | Pending execution | TO DO |
 | ↳ `AGY-151` | 30-Day Freshness Filter & Link Pre-Validation (T035, T040–T041) | - | Pending execution | TO DO |

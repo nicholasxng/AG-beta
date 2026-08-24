@@ -30,9 +30,9 @@
                  │
                  ▼
 [ Phase 5: User Story 3 (Evidentiary Match Rationale & Scoring) — AGY-136 ]
-   [ ] AGY-148: Batched Scoring Prompts & Structured Zod Output Schemas (T027-T028)
+   [X] AGY-148: Batched Scoring Prompts & Structured Zod Output Schemas (T027-T028)
           │
-          └─► [ ] AGY-149: Single-Call Batched LLM Scoring Engine & Evidence Linking (T029-T030)
+          └─► [X] AGY-149: Single-Call Batched LLM Scoring Engine & Evidence Linking (T029-T030)
                  │
                  ▼
 [ Phase 6: User Story 4 (Dual-Channel Discovery & Link Validation) — AGY-137 ]

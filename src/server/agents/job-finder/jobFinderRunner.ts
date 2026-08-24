@@ -8,6 +8,7 @@ import {
 import { jobFinderContextSource } from './contextSource.js';
 import { computeCanonicalIdentityHash } from './canonicalIdentity.js';
 import { filterUnreturnedCandidates } from './deduplication.js';
+import { evaluateListingCandidatesBatched } from './scoringEngine.js';
 import {
   CandidateContextSnapshot,
   ExecutionAttempt,
@@ -226,12 +227,14 @@ export async function runJobDiscovery(
     // 5. Cross-Lifecycle Deduplication Stage (US2 / AGY-135)
     const unreturnedCandidates = await filterUnreturnedCandidates(candidateId, rawCandidates);
 
-    // 6. Evaluate and Select Top Qualifying Listings (up to max yield)
-    const qualifyingListings = unreturnedCandidates
-      .slice(0, DEFAULT_MAX_YIELD)
-      .map(({ candidate, identityHash }) =>
-        candidateToListing(candidateId, candidate, identityHash)
-      );
+    // 6. Batched Evidentiary Scoring Stage (US3 / AGY-136)
+    const candidateList = unreturnedCandidates.map((u) => u.candidate);
+    const evaluatedListings = await evaluateListingCandidatesBatched(context, candidateList);
+
+    // Select top qualifying listings up to maximum daily yield
+    const qualifyingListings = evaluatedListings
+      .filter((l) => l.scoringDetails.isQualified)
+      .slice(0, DEFAULT_MAX_YIELD);
 
     // 7. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
     const batch = adminDb.batch();
