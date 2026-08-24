@@ -29,18 +29,19 @@ async function runJobFinderSmoke(): Promise<void> {
     }
   }
 
-  console.log(`🚀 Starting Job Finder Agent Smoke Test...`);
+  console.log(`🚀 Starting Job Finder Agent UAT / Smoke Runner...`);
   console.log(`   Candidate ID: ${candidateId}`);
   console.log(`   Mock Mode:    ${isMock}`);
   console.log(`   Force Run:    ${forceRun}`);
   console.log('----------------------------------------------------');
 
-  // If in mock or test mode, ensure candidate profile exists in Firestore
+  // If candidate profile does not exist in Firestore, create a provisional snapshot
   const profileRef = adminDb.doc(`user_profiles/${candidateId}`);
   const profileSnap = await profileRef.get();
 
   if (!profileSnap.exists) {
-    console.log('📝 Creating provisional Candidate Profile snapshot for smoke testing...');
+    console.log('📝 Creating candidate profile snapshot in Firestore:');
+    console.log(`   Path: user_profiles/${candidateId}`);
     await profileRef.set({
       uid: candidateId,
       status: 'COMPLETE',
@@ -69,8 +70,15 @@ async function runJobFinderSmoke(): Promise<void> {
           minimum: { value: '$180,000', provenance: 'user' },
           expected: [],
         },
-        targetSectors: { ideal: [], openTo: [], exclusions: [] },
-        targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+        targetSectors: { ideal: ['Developer Tools', 'SaaS'], openTo: [], exclusions: [] },
+        targetCompanies: {
+          wouldLike: [
+            { text: 'Stripe', provenance: 'user' },
+            { text: 'Linear', provenance: 'user' },
+          ],
+          similarTo: [],
+          exclusions: [],
+        },
         fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
       },
       careerMemories: [
@@ -96,7 +104,7 @@ async function runJobFinderSmoke(): Promise<void> {
     const result = await runJobDiscovery(candidateId, { forceRun });
     const duration = ((Date.now() - startTime) / 1000).toFixed(2);
 
-    console.log('\n================ Discovery Run Results ================');
+    console.log('\n================ 1. Discovery Execution Summary ================');
     console.log(`Status:              ${result.status}`);
     console.log(`Discovered Count:    ${result.jobsDiscoveredCount}`);
     console.log(`Qualifying Count:    ${result.jobsQualifyingCount}`);
@@ -104,41 +112,59 @@ async function runJobFinderSmoke(): Promise<void> {
     console.log(`Execution Duration:  ${duration}s`);
     console.log(`Sources Queried:     ${result.sourcesQueried.join(', ') || 'Direct ATS / Stubs'}`);
 
+    if (result.diagnostics?.loopTrace) {
+      console.log('\n================ 2. Multi-Step Agentic Loop Trace (FR-021) ================');
+      const trace = result.diagnostics.loopTrace as any[];
+      trace.forEach((step, idx) => {
+        console.log(`[Iteration ${step.iteration}]`);
+        console.log(`   Query Target:         ${step.queryTarget}`);
+        console.log(`   Type:                 ${step.queryType}`);
+        console.log(`   Fetched / Fresh:      ${step.candidatesFetchedCount} fetched -> ${step.freshCandidatesCount} fresh`);
+        console.log(`   Unreturned / Qualified: ${step.unreturnedCandidatesCount} unreturned -> ${step.qualifyingCandidatesCount} qualifying`);
+        console.log(`   Accumulated Yield:    ${step.accumulatedYield}/5`);
+        if (step.terminationReason) {
+          console.log(`   Termination Reason:   🏁 ${step.terminationReason}`);
+        }
+      });
+    }
+
     if (result.persistedListings && result.persistedListings.length > 0) {
-      console.log('\n--- Persisted Listings ---');
+      console.log('\n================ 3. Persisted Job Listings in Firestore ================');
+      console.log(`Firestore Collection: user_profiles/${candidateId}/job_listings/\n`);
       result.persistedListings.forEach((job, idx) => {
-        console.log(
-          `\n[${idx + 1}] ${job.title} @ ${job.company}`
-        );
+        console.log(`[${idx + 1}] ${job.title} @ ${job.company}`);
+        console.log(`    Firestore Doc:   user_profiles/${candidateId}/job_listings/${job.identityHash}`);
         console.log(`    Location:        ${job.location.city || ''} ${job.location.state || ''} (${job.location.arrangement})`);
-        console.log(`    Composite Score: ${job.scoringDetails.compositeScore}/100 (Floor: >=70)`);
-        console.log(`    Status:          ${job.presentationStatus}`);
-        console.log(`    URL:             ${job.applicationUrl}`);
+        console.log(`    Composite Score: ${job.scoringDetails.compositeScore}/100 (Threshold: >=70)`);
+        console.log(`    Status:          ${job.presentationStatus} (Ready for Atlas presentation)`);
+        console.log(`    Apply URL:       ${job.applicationUrl}`);
         console.log(`    Identity Hash:   ${job.identityHash}`);
-        console.log(`    Verified At:     ${job.verifiedAt}`);
-        console.log(`    Dimensions:`);
-        console.log(`      - Role Alignment:     ${job.scoringDetails.dimensions.roleAlignment.score}/20`);
-        console.log(`      - Tech Competencies:  ${job.scoringDetails.dimensions.technicalCompetencies.score}/20`);
-        console.log(`      - Location/Arrang.:   ${job.scoringDetails.dimensions.locationArrangement.score}/20`);
+        console.log(`    Link Verified:   ${job.verifiedAt}`);
+        console.log(`    Scored Dimensions:`);
+        console.log(`      - Role Alignment:     ${job.scoringDetails.dimensions.roleAlignment.score}/20 (Evidence: ${job.scoringDetails.dimensions.roleAlignment.evidenceFieldRefs.join(', ') || 'N/A'})`);
+        console.log(`      - Tech Competencies:  ${job.scoringDetails.dimensions.technicalCompetencies.score}/20 (Evidence: ${job.scoringDetails.dimensions.technicalCompetencies.evidenceFieldRefs.join(', ') || 'N/A'})`);
+        console.log(`      - Location/Arrang.:   ${job.scoringDetails.dimensions.locationArrangement.score}/20 (Evidence: ${job.scoringDetails.dimensions.locationArrangement.evidenceFieldRefs.join(', ') || 'N/A'})`);
         console.log(`      - Compensation:       ${job.scoringDetails.dimensions.compensationFit.score}/${job.scoringDetails.dimensions.compensationFit.weightUsed}`);
         console.log(`      - Cultural Fit:       ${job.scoringDetails.dimensions.culturalFit.score}/${job.scoringDetails.dimensions.culturalFit.weightUsed}`);
+        console.log(`    Dealbreaker Vector:   [${job.scoringDetails.dealbreakerVectorApplied?.join(', ') || 'none'}]`);
       });
     }
 
     const today = getTodayDateStringUTC();
     const execRecord = await getExecutionRecord(candidateId, today);
     if (execRecord) {
-      console.log('\n--- Additive Execution Record Telemetry ---');
+      console.log('\n================ 4. Additive Execution Record Telemetry ================');
+      console.log(`Firestore Doc:   user_profiles/${candidateId}/executions/${today}`);
       console.log(`Agent ID:        ${execRecord.agentId} (v${execRecord.agentVersion})`);
       console.log(`Total Attempts:  ${execRecord.attempts.length}`);
       console.log(`PII Passed:      ${execRecord.piiAssertionPassed}`);
       console.log(`Context Flags:   ${JSON.stringify(execRecord.contextSourceFlags)}`);
     }
 
-    console.log('\n🎉 Job Finder smoke verification completed successfully!');
+    console.log('\n🎉 UAT / Smoke Verification Run Completed Successfully!');
     process.exit(0);
   } catch (error: any) {
-    console.error('\n❌ Job Finder smoke test failed:', error.message);
+    console.error('\n❌ Job Finder UAT test failed:', error.message);
     process.exit(1);
   }
 }
