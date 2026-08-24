@@ -58,6 +58,7 @@ import { syncLangGraphProfileApi } from '../lib/apiClient';
 import { saveUserProfile } from '../lib/firestore';
 import { chatStore } from '../lib/ChatStore';
 import { useProfileSync } from '../hooks/useProfileSync';
+import { useProfileReset } from '../hooks/useProfileReset';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
 type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
@@ -119,6 +120,14 @@ export default function AppShell() {
     setWorkflowThreadId
   });
 
+  // Extract the large reset function into a custom hook
+  const { handleResetProfile } = useProfileReset({
+    user,
+    handleLogout,
+    setProfile,
+    workflowState: workflowState as any,
+  });
+
   const [activeView, setActiveView] = useState<ViewState>('inbox');
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
@@ -156,57 +165,6 @@ export default function AppShell() {
       chatStore.setState({ messages: [] });
     }
     setShowOnboarding(false);
-  };
-
-  const handleResetProfile = async () => {
-    if (user && user.uid !== MOCK_USER_ID) {
-      const confirmed = window.confirm("Are you sure you want to reset your profile? All data will be lost.");
-      if (!confirmed) return;
-
-      try {
-        const token = await user.getIdToken();
-        const res = await fetch('/api/onboarding/reset', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ threadId: user.uid }),
-        });
-
-        if (!res.ok) {
-          throw new Error('Failed to reset profile on backend');
-        }
-
-        // Clear per-UID local storage keys
-        localStorage.removeItem(`recruiter_seen_jobs_${user.uid}`);
-
-        // Reset in-memory states
-        chatStore.reset();
-        setProfile(INITIAL_PROFILE);
-        if (workflowState?.clearWorkflowState) {
-          workflowState.clearWorkflowState();
-        }
-
-        // Hard reload to re-fetch useOnboarding and show onboarding flow
-        window.location.reload();
-        return;
-      } catch (err) {
-        console.error('Failed to reset profile:', err);
-        alert('Failed to reset profile. Please try again.');
-        return;
-      }
-    }
-    
-    // Fallback for mock user
-    if (handleLogout) {
-      await handleLogout();
-      setProfile(INITIAL_PROFILE);
-      chatStore.reset();
-      if (workflowState?.clearWorkflowState) {
-        workflowState.clearWorkflowState();
-      }
-    }
   };
 
   const handleProfileUpdate = useCallback((updatedProfile: any) => {

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Plus, X, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { SearchBrief, SearchBriefSignal, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
 import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
+import { SignalPill } from './SignalPill';
 
 interface SearchBriefViewProps {
   searchBrief?: SearchBrief;
@@ -16,6 +17,12 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
 }) => {
   const [activeInput, setActiveInput] = useState<{ section: string; subField: string } | null>(null);
   const [inputValue, setInputValue] = useState('');
+
+  // Use ref to keep latest searchBrief to prevent stale closures in handleRemoveSignal without triggering re-renders
+  const latestBrief = useRef(searchBrief);
+  useEffect(() => {
+    latestBrief.current = searchBrief;
+  }, [searchBrief]);
 
   const handleOverviewChange = (newText: string) => {
     onUpdateSearchBrief({
@@ -69,13 +76,14 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
     setInputValue('');
   };
 
-  const handleRemoveSignal = (section: keyof SearchBrief, subField: string, index: number) => {
-    const sectionObj = (searchBrief as any)[section];
+  const handleRemoveSignal = useCallback((section: keyof SearchBrief, subField: string, index: number) => {
+    const currentBrief = latestBrief.current;
+    const sectionObj = (currentBrief as any)[section];
     if (!sectionObj || !Array.isArray(sectionObj[subField])) return;
 
     const updatedList = sectionObj[subField].filter((_: any, i: number) => i !== index);
     const updatedBrief = {
-      ...searchBrief,
+      ...currentBrief,
       [section]: {
         ...sectionObj,
         [subField]: updatedList,
@@ -83,7 +91,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
     };
 
     onUpdateSearchBrief(updatedBrief);
-  };
+  }, [onUpdateSearchBrief]);
 
   const isHardStop = (field: string) => field === 'exclusions' || field === 'notAFit' || field === 'minimum' || field === 'levelFloor';
 
@@ -199,19 +207,13 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(searchBrief?.targetSectors?.[sub] || []).map((sig, idx) => (
-                  <span
+                  <SignalPill
                     key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetSectors', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
+                    text={sig.text}
+                    isHardStop={isHardStop(sub)}
+                    isReadOnly={isReadOnly}
+                    section="targetSectors" subField={sub} index={idx} onRemove={handleRemoveSignal}
+                  />
                 ))}
               </div>
               {activeInput?.section === 'targetSectors' && activeInput?.subField === sub && (
@@ -253,19 +255,13 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(searchBrief?.targetCompanies?.[sub] || []).map((sig, idx) => (
-                  <span
+                  <SignalPill
                     key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetCompanies', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
+                    text={sig.text}
+                    isHardStop={isHardStop(sub)}
+                    isReadOnly={isReadOnly}
+                    section="targetCompanies" subField={sub} index={idx} onRemove={handleRemoveSignal}
+                  />
                 ))}
               </div>
               {activeInput?.section === 'targetCompanies' && activeInput?.subField === sub && (
@@ -323,19 +319,13 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(searchBrief?.targetJobs?.[sub] || []).map((sig, idx) => (
-                  <span
+                  <SignalPill
                     key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('targetJobs', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
+                    text={sig.text}
+                    isHardStop={isHardStop(sub)}
+                    isReadOnly={isReadOnly}
+                    section="targetJobs" subField={sub} index={idx} onRemove={handleRemoveSignal}
+                  />
                 ))}
               </div>
               {activeInput?.section === 'targetJobs' && activeInput?.subField === sub && (
@@ -377,19 +367,13 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(searchBrief?.location?.[sub] || []).map((sig, idx) => (
-                  <span
+                  <SignalPill
                     key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('location', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
+                    text={sig.text}
+                    isHardStop={isHardStop(sub)}
+                    isReadOnly={isReadOnly}
+                    section="location" subField={sub} index={idx} onRemove={handleRemoveSignal}
+                  />
                 ))}
               </div>
               {activeInput?.section === 'location' && activeInput?.subField === sub && (
@@ -446,17 +430,14 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
             </div>
             <div className="flex flex-wrap gap-1.5">
               {(searchBrief?.compensation?.expected || []).map((sig, idx) => (
-                <span
+                <SignalPill
                   key={idx}
-                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border bg-neutral-50 border-neutral-200 text-neutral-800"
-                >
-                  {sig.text}
-                  {!isReadOnly && (
-                    <button onClick={() => handleRemoveSignal('compensation', 'expected', idx)} className="hover:text-rose-600">
-                      <X size={12} />
-                    </button>
-                  )}
-                </span>
+                  text={sig.text}
+                  isHardStop={false}
+                  isReadOnly={isReadOnly}
+                  section="compensation" subField="expected" index={idx} onRemove={handleRemoveSignal}
+                  customClasses="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border bg-neutral-50 border-neutral-200 text-neutral-800"
+                />
               ))}
             </div>
             {activeInput?.section === 'compensation' && activeInput?.subField === 'expected' && (
@@ -497,19 +478,13 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(searchBrief?.skillsAndTools?.[sub] || []).map((sig, idx) => (
-                  <span
+                  <SignalPill
                     key={idx}
-                    className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
-                      isHardStop(sub) ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-neutral-50 border-neutral-200 text-neutral-800'
-                    }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('skillsAndTools', sub, idx)} className="hover:text-rose-600">
-                        <X size={12} />
-                      </button>
-                    )}
-                  </span>
+                    text={sig.text}
+                    isHardStop={isHardStop(sub)}
+                    isReadOnly={isReadOnly}
+                    section="skillsAndTools" subField={sub} index={idx} onRemove={handleRemoveSignal}
+                  />
                 ))}
               </div>
               {activeInput?.section === 'skillsAndTools' && activeInput?.subField === sub && (
@@ -553,19 +528,17 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </div>
               <div className="flex flex-wrap gap-1">
                 {(searchBrief?.fitCalibration?.[sub] || []).map((sig, idx) => (
-                  <span
+                  <SignalPill
                     key={idx}
-                    className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border ${
+                    text={sig.text}
+                    isHardStop={sub === 'notAFit'}
+                    isReadOnly={isReadOnly}
+                    section="fitCalibration" subField={sub} index={idx} onRemove={handleRemoveSignal}
+                    removeIconSize={10}
+                    customClasses={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded border ${
                       sub === 'notAFit' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-white border-neutral-200 text-neutral-800'
                     }`}
-                  >
-                    {sig.text}
-                    {!isReadOnly && (
-                      <button onClick={() => handleRemoveSignal('fitCalibration', sub, idx)} className="hover:text-rose-600">
-                        <X size={10} />
-                      </button>
-                    )}
-                  </span>
+                  />
                 ))}
               </div>
               {activeInput?.section === 'fitCalibration' && activeInput?.subField === sub && (
