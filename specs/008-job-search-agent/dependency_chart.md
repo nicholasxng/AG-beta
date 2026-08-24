@@ -42,10 +42,10 @@
                  │
                  ▼
 [ Phase 7: User Story 5 (Adaptive Context, Dealbreakers & PII) — AGY-138 ]
-   [ ] AGY-152: Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045)
-   [ ] AGY-153: Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046)
+   [X] AGY-152: Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045)
+   [X] AGY-153: Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046)
           │
-          └─► [ ] AGY-154: Proportional Renormalization Engine & Runner Integration (T043, T047-T048)
+          └─► [X] AGY-154: Proportional Renormalization Engine & Runner Integration (T043, T047-T048)
                  │
                  ▼
 [ Phase 8: Polish, Automated Drift Pins & E2E Validation — AGY-139 ]

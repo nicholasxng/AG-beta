@@ -136,4 +136,29 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     expect(execRecord?.contextSourceFlags.resume).toBe('missing');
     expect(execRecord?.contextSourceFlags.memories).toBe('missing');
   });
+
+  it('drops listings violating candidate dealbreaker exclusions (zero-LLM gate)', async () => {
+    const dealbreakerCandidateId = 'cand-dealbreaker-303';
+    await adminDb.doc(`user_profiles/${dealbreakerCandidateId}`).set({
+      uid: dealbreakerCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { exclusions: [{ text: 'Stripe', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      careerMemories: [],
+      resume: null,
+    });
+
+    const result = await runJobDiscovery(dealbreakerCandidateId);
+    expect(result.status).toBe('SUCCESS');
+
+    // Ensure none of the persisted listings are from Stripe
+    for (const listing of result.persistedListings) {
+      expect(listing.company).not.toBe('Stripe');
+      expect(listing.scoringDetails.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
+    }
+  });
 });

@@ -139,16 +139,16 @@
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T042 [AGY-152] [P] [US5] Create unit test suite for deterministic zero-LLM dealbreaker filter in `src/server/agents/job-finder/dealbreakerFilter.test.ts`
-- [ ] T043 [AGY-154] [P] [US5] Create unit test for proportional score renormalization with missing context in `src/server/agents/job-finder/scoringEngine.test.ts`
-- [ ] T044 [AGY-153] [P] [US5] Create unit test suite for outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.test.ts`
+- [x] T042 [AGY-152] [P] [US5] Create unit test suite for deterministic zero-LLM dealbreaker filter in `src/server/agents/job-finder/dealbreakerFilter.test.ts`
+- [x] T043 [AGY-154] [P] [US5] Create unit test for proportional score renormalization with missing context in `src/server/agents/job-finder/scoringEngine.test.ts`
+- [x] T044 [AGY-153] [P] [US5] Create unit test suite for outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T045 [AGY-152] [P] [US5] Implement deterministic zero-LLM dealbreaker pre-filter in `src/server/agents/job-finder/dealbreakerFilter.ts`
-- [ ] T046 [AGY-153] [P] [US5] Implement outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.ts`
-- [ ] T047 [AGY-154] [US5] Implement proportional renormalization algorithm in `src/server/agents/job-finder/scoringEngine.ts`
-- [ ] T048 [AGY-154] [US5] Integrate dealbreaker gate, PII assertion filter, and proportional scoring engine into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 hardcoded `piiAssertionPassed: true` with real validator result from `assertNoPII(query)`, and replaces scaffolding `dealbreakerVectorApplied: []` with the actual dealbreaker vector evaluated by `dealbreakerFilter.ts`)*
+- [x] T045 [AGY-152] [P] [US5] Implement deterministic zero-LLM dealbreaker pre-filter in `src/server/agents/job-finder/dealbreakerFilter.ts`
+- [x] T046 [AGY-153] [P] [US5] Implement outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.ts`
+- [x] T047 [AGY-154] [US5] Implement proportional renormalization algorithm in `src/server/agents/job-finder/scoringEngine.ts`
+- [x] T048 [AGY-154] [US5] Integrate dealbreaker gate, PII assertion filter, and proportional scoring engine into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 hardcoded `piiAssertionPassed: true` with real validator result from `assertNoPII(query)`, and replaces scaffolding `dealbreakerVectorApplied: []` with the actual dealbreaker vector evaluated by `dealbreakerFilter.ts`)*
 
 **Checkpoint**: Full candidate privacy protection, dealbreaker enforcement, and graceful scoring degradation under partial data.
 
@@ -203,14 +203,24 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
   - Implemented proportional renormalization (FR-012 / A8) logging `RenormalizationEntry` for omitted salaries (`MISSING_SALARY`) and missing memories (`MISSING_MEMORIES`), preventing unfair scoring penalties.
   - Integrated `evaluateListingCandidatesBatched` into `jobFinderRunner.ts` (`T030`), replacing stub scoring and preserving single-pass identity hashes.
   - Implemented comprehensive unit & contract tests in `scoringEngine.test.ts` (`T027`). Full test suite passing 100% (52 test files, 371 tests).
+- **Key Accomplishments (Phase 6 — US4 Dual-Channel Discovery, Link Validation & Freshness)**:
+  - Implemented ATS adapters (`greenhouseAdapter.ts`, `leverAdapter.ts`, `ashbyAdapter.ts`) and Google Search Grounding provider (`googleSearchProvider.ts`).
+  - Implemented 30-day freshness gate (`freshnessFilter.ts`) distinguishing explicitly dated vs undated/modified postings per FR-009.
+  - Strict 3-layer location normalization and country/arrangement parsing (`parseLocationString`, `COUNTRY_LOOKUP`, `US_STATES`, `CA_PROVINCES`).
+- **Key Accomplishments (Phase 7 — US5 Adaptive Context, Proportional Scoring & PII Protection)**:
+  - Implemented deterministic zero-LLM dealbreaker pre-filter (`dealbreakerFilter.ts`) evaluating Search Brief company exclusions, role exclusions, location dealbreakers, compensation floors, and Mem0 negative Dealbreaker memories.
+  - Implemented outbound search query PII pre-flight assertion validator (`piiAssertion.ts`) asserting zero candidate PII (names, emails, phones, current employers, verbatim private notes) per FR-008 & Decision A5.
+  - Implemented proportional renormalization unit test suite and engine (`scoringEngine.ts`, `scoringEngine.test.ts`) covering missing salary (`MISSING_SALARY`), missing memories (`MISSING_MEMORIES`), dual omissions (weight 60), and threshold validation ($\ge 70$).
+  - Integrated dealbreaker filtering and real `piiAssertionPassed` telemetry tracking into `jobFinderRunner.ts`.
+  - 59 test files passing (405 tests passing, 1 skipped), 0 lint errors.
 
 ### Jira Ticket Synchronization Log
 
-> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Commits and branches are tracked across [AGY-132], [AGY-133], [AGY-134], [AGY-135], [AGY-136], [AGY-140], [AGY-141], [AGY-142], [AGY-143], [AGY-144], [AGY-145], [AGY-146], [AGY-147], [AGY-148], [AGY-149].
+> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Commits and branches are tracked across [AGY-132], [AGY-133], [AGY-134], [AGY-135], [AGY-136], [AGY-137], [AGY-138], [AGY-140]–[AGY-154].
 
 | Ticket Key | Summary / Scope | Synced At | Comment & Commit Summary | Status |
 |---|---|---|---|---|
-| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `7912db8`, `f8a6f50`, `2faca59`, `afebf5c` | IN PROGRESS |
+| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `7912db8`, `f8a6f50`, `2faca59`, `afebf5c`, `506c5a0`, `9b380a7`, `25804fd` | IN PROGRESS |
 | [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
 | ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
 | ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
@@ -222,16 +232,16 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
-| [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | 2026-08-24 | Phase 5 fully implemented and tested (T027–T030) | DONE |
+| [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | 2026-08-24 | Branch `008-job-search-agent`, Commit: `506c5a0` (T027–T030) | DONE |
 | ↳ `AGY-148` | Batched Scoring Prompts & Structured Zod Output Schemas (T027–T028) | 2026-08-24 | Completed T027–T028; prompt templates & Zod schemas verified | DONE |
 | ↳ `AGY-149` | Single-Call LLM Scoring Engine & Evidence Linking (T029–T030) | 2026-08-24 | Completed T029–T030; single-call scoring engine and runner integrated | DONE |
-| [`AGY-137`](https://nicholas-ng.atlassian.net/browse/AGY-137) | **Story: US4 Dual-Channel Discovery, Link Validation & Freshness** | - | Subtasks AGY-150, AGY-151 pending | TO DO |
-| ↳ `AGY-150` | Direct ATS & Google Search Grounding Adapters (T031–T034, T036–T039) | - | Pending execution | TO DO |
-| ↳ `AGY-151` | 30-Day Freshness Filter & Link Pre-Validation (T035, T040–T041) | - | Pending execution | TO DO |
-| [`AGY-138`](https://nicholas-ng.atlassian.net/browse/AGY-138) | **Story: US5 Adaptive Scoring, Dealbreakers & PII Protection** | - | Subtasks AGY-152, AGY-153, AGY-154 pending | TO DO |
-| ↳ `AGY-152` | Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045) | - | Pending execution | TO DO |
-| ↳ `AGY-153` | Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046) | - | Pending execution | TO DO |
-| ↳ `AGY-154` | Proportional Renormalization Engine & Runner Integration (T043, T047–T048) | - | Pending execution | TO DO |
+| [`AGY-137`](https://nicholas-ng.atlassian.net/browse/AGY-137) | **Story: US4 Dual-Channel Discovery, Link Validation & Freshness** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `9b380a7`, `25804fd` | DONE |
+| ↳ `AGY-150` | Direct ATS & Google Search Grounding Adapters (T031–T034, T036–T039) | 2026-08-24 | Completed T031–T034, T036–T039; adapters verified | DONE |
+| ↳ `AGY-151` | 30-Day Freshness Filter & Link Pre-Validation (T035, T040–T041) | 2026-08-24 | Completed T035, T040–T041; freshness and link taxonomy verified | DONE |
+| [`AGY-138`](https://nicholas-ng.atlassian.net/browse/AGY-138) | **Story: US5 Adaptive Scoring, Dealbreakers & PII Protection** | 2026-08-24 | Phase 7 fully implemented and verified (T042–T048) | DONE |
+| ↳ `AGY-152` | Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045) | 2026-08-24 | Completed T042, T045; zero-LLM dealbreaker filter verified | DONE |
+| ↳ `AGY-153` | Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046) | 2026-08-24 | Completed T044, T046; PII pre-flight assertion validator verified | DONE |
+| ↳ `AGY-154` | Proportional Renormalization Engine & Runner Integration (T043, T047–T048) | 2026-08-24 | Completed T043, T047–T048; proportional scoring & runner integrated | DONE |
 | [`AGY-139`](https://nicholas-ng.atlassian.net/browse/AGY-139) | **Story: Automated Drift Pins, Smoke Runner & Full Verification** | - | Subtasks AGY-155, AGY-156, AGY-157 pending | TO DO |
 | ↳ `AGY-155` | Developer CLI Smoke Verification Script (T049, T058) | - | Pending execution | TO DO |
 | ↳ `AGY-156` | Automated Architectural Drift Pins 1–7 (T050–T056) | - | Pending execution | TO DO |

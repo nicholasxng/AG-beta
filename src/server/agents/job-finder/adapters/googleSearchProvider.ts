@@ -1,6 +1,7 @@
 import { callLLM } from '../../../lib/llm.js';
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
-import { ListingCandidate } from '../types.js';
+import { assertNoPIIOrThrow } from '../piiAssertion.js';
+import { CandidateContextSnapshot, ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
 export interface GroundingChunk {
@@ -16,7 +17,8 @@ export interface GroundingChunk {
 export async function executeSearchGroundingDiscovery(
   targetRoleTitles: string[],
   locations: string[],
-  llmCaller: (prompt: string | any[], config: any) => Promise<string> = callLLM
+  llmCaller: (prompt: string | any[], config: any) => Promise<string> = callLLM,
+  context?: CandidateContextSnapshot
 ): Promise<ListingCandidate[]> {
   const roles = targetRoleTitles.length > 0 ? targetRoleTitles.slice(0, 2) : ['Software Engineer'];
   const loc = locations.length > 0 ? locations[0] : 'Remote';
@@ -27,6 +29,10 @@ export async function executeSearchGroundingDiscovery(
 Query: ${searchQuery}
 
 Return the live job listings found with verified application URLs, company names, titles, and location.`;
+
+  if (context) {
+    assertNoPIIOrThrow(prompt, context);
+  }
 
   try {
     const responseText = await llmCaller(prompt, {

@@ -235,5 +235,85 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       expect(listing.scoringDetails.rawSumWeight).toBe(80); // 4 dimensions available
       expect(listing.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
     });
+
+    it('proportionally renormalizes when BOTH salary and memories are omitted (weight 60)', async () => {
+      const degradedContext: CandidateContextSnapshot = {
+        ...mockContext,
+        careerMemories: [],
+        resume: null,
+        statusFlags: {
+          searchBrief: 'present',
+          memories: 'missing',
+          resume: 'missing',
+        },
+        isDegraded: true,
+      };
+
+      // Candidate 1 has no published salary
+      const candidateNoSalary = mockCandidates[1];
+
+      const mockLLMResponse = JSON.stringify({
+        evaluations: [
+          {
+            listingIndex: 0,
+            dimensions: {
+              roleAlignment: { score: 18, rationale: 'Backend match.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+              technicalCompetencies: { score: 18, rationale: 'Skill match.', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+              locationArrangement: { score: 18, rationale: 'Remote match.', evidenceFieldRefs: ['location.mustHave'] },
+              compensationFit: { score: 0, rationale: 'Omitted salary.', evidenceFieldRefs: [] },
+              culturalFit: { score: 0, rationale: 'Omitted memories.', evidenceFieldRefs: [] },
+            },
+          },
+        ],
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+
+      const scoredListings = await evaluateListingCandidatesBatched(
+        degradedContext,
+        [candidateNoSalary],
+        mockCallLLM
+      );
+
+      expect(scoredListings).toHaveLength(1);
+      const listing = scoredListings[0];
+
+      expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
+      expect(listing.scoringDetails.rawSumWeight).toBe(60); // 3 dimensions * 20
+      // rawSumScore = 18 + 18 + 18 = 54. 54 / 60 * 100 = 90
+      expect(listing.scoringDetails.compositeScore).toBe(90);
+      expect(listing.scoringDetails.isQualified).toBe(true);
+    });
+
+    it('marks listings scoring below 70 composite threshold as isQualified: false', async () => {
+      const mockLLMResponse = JSON.stringify({
+        evaluations: [
+          {
+            listingIndex: 0,
+            dimensions: {
+              roleAlignment: { score: 10, rationale: 'Weak title match.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+              technicalCompetencies: { score: 10, rationale: 'Minimal stack overlap.', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+              locationArrangement: { score: 10, rationale: 'Suboptimal location.', evidenceFieldRefs: ['location.mustHave'] },
+              compensationFit: { score: 10, rationale: 'Below target expectations.', evidenceFieldRefs: ['compensation.minimum'] },
+              culturalFit: { score: 10, rationale: 'Cultural divergence.', evidenceFieldRefs: ['careerMemories'] },
+            },
+          },
+        ],
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+
+      const scoredListings = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM
+      );
+
+      expect(scoredListings).toHaveLength(1);
+      const listing = scoredListings[0];
+      // Total score = 50 / 100
+      expect(listing.scoringDetails.compositeScore).toBe(50);
+      expect(listing.scoringDetails.isQualified).toBe(false);
+    });
   });
 });

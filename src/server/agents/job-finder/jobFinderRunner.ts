@@ -8,6 +8,8 @@ import {
 import { jobFinderContextSource } from './contextSource.js';
 import { filterUnreturnedCandidates } from './deduplication.js';
 import { evaluateListingCandidatesBatched } from './scoringEngine.js';
+import { evaluateDealbreakers } from './dealbreakerFilter.js';
+import { assertNoPII } from './piiAssertion.js';
 import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter.js';
 import { fetchLeverJobs } from './adapters/leverAdapter.js';
 import { fetchAshbyJobs } from './adapters/ashbyAdapter.js';
@@ -102,9 +104,11 @@ export function generateStubListingCandidates(
 export async function ingestCandidateListings(
   candidateId: string,
   context: CandidateContextSnapshot
-): Promise<ListingCandidate[]> {
+): Promise<{ candidates: ListingCandidate[]; piiAssertionPassed: boolean; piiViolations: string[] }> {
   const candidates: ListingCandidate[] = [];
   const brief = context.searchBrief || {};
+  let piiAssertionPassed = true;
+  const piiViolations: string[] = [];
 
   // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
   const targetCompanies = [
@@ -141,25 +145,41 @@ export async function ingestCandidateListings(
   );
 
   if (targetRoleTitles.length > 0) {
-    try {
-      const grounded = await executeSearchGroundingDiscovery(
-        targetRoleTitles,
-        targetLocations
-      );
-      candidates.push(...grounded);
-    } catch (err: any) {
-      logger.warn('[JobFinderRunner] Search Grounding fetch error', {
-        error: err.message,
+    const rawQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com) ("${targetRoleTitles.slice(0, 2).join('" OR "')}") ("${targetLocations[0] || 'Remote'}")`;
+    const piiCheck = assertNoPII(rawQuery, context);
+    if (!piiCheck.passed) {
+      piiAssertionPassed = false;
+      piiViolations.push(...piiCheck.violations);
+      logger.warn('[JobFinderRunner] Outbound search query failed PII pre-flight check', {
+        violations: piiCheck.violations,
       });
+    } else {
+      try {
+        const grounded = await executeSearchGroundingDiscovery(
+          targetRoleTitles,
+          targetLocations,
+          undefined,
+          context
+        );
+        candidates.push(...grounded);
+      } catch (err: any) {
+        logger.warn('[JobFinderRunner] Search Grounding fetch error', {
+          error: err.message,
+        });
+      }
     }
   }
 
   // Fallback to stub generator in mock/test environment if no external candidates found
   if (candidates.length === 0) {
-    return generateStubListingCandidates(candidateId, context);
+    return {
+      candidates: generateStubListingCandidates(candidateId, context),
+      piiAssertionPassed,
+      piiViolations,
+    };
   }
 
-  return candidates;
+  return { candidates, piiAssertionPassed, piiViolations };
 }
 
 /**
@@ -208,8 +228,9 @@ export async function runJobDiscovery(
     // 3. Hydrate Candidate Context Snapshot
     const context = await jobFinderContextSource.hydrate(candidateId);
 
-    // 4. Ingest Listings (Dual Channel: Direct ATS + Search Grounding)
-    const rawCandidates = await ingestCandidateListings(candidateId, context);
+    // 4. Ingest Listings (Dual Channel: Direct ATS + Search Grounding with PII Assertion)
+    const { candidates: rawCandidates, piiAssertionPassed, piiViolations } =
+      await ingestCandidateListings(candidateId, context);
 
     // 5. 30-Day Freshness Gate (Decision A4 / FR-008)
     const freshCandidates = filterFreshCandidates(rawCandidates);
@@ -217,9 +238,37 @@ export async function runJobDiscovery(
     // 6. Cross-Lifecycle Deduplication Stage (US2 / AGY-135)
     const unreturnedCandidates = await filterUnreturnedCandidates(candidateId, freshCandidates);
 
-    // 7. Batched Evidentiary Scoring Stage (US3 / AGY-136)
-    const candidateList = unreturnedCandidates.map((u) => u.candidate);
-    const evaluatedListings = await evaluateListingCandidatesBatched(context, candidateList);
+    // 7. Deterministic Zero-LLM Dealbreaker Pre-Filter (US5 / AGY-152)
+    const dealbreakerFilteredCandidates: ListingCandidate[] = [];
+    let allAppliedDealbreakerVectors: string[] = [];
+
+    for (const { candidate } of unreturnedCandidates) {
+      const dbResult = evaluateDealbreakers(candidate, context);
+      allAppliedDealbreakerVectors = Array.from(
+        new Set([...allAppliedDealbreakerVectors, ...dbResult.dealbreakerVectorApplied])
+      );
+
+      if (dbResult.isViolated) {
+        logger.info('[JobFinderRunner] Dropping listing violating dealbreakers (Zero LLM)', {
+          company: candidate.company,
+          title: candidate.title,
+          violations: dbResult.violations,
+        });
+        continue;
+      }
+
+      dealbreakerFilteredCandidates.push(candidate);
+    }
+
+    // 8. Batched Evidentiary Scoring Stage (US3 / US5 / AGY-136, AGY-154)
+    const evaluatedListings = await evaluateListingCandidatesBatched(
+      context,
+      dealbreakerFilteredCandidates
+    );
+
+    for (const listing of evaluatedListings) {
+      listing.scoringDetails.dealbreakerVectorApplied = allAppliedDealbreakerVectors;
+    }
 
     // Select top qualifying listings
     const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails.isQualified);
@@ -285,6 +334,11 @@ export async function runJobDiscovery(
     const sourcesQueried = Array.from(new Set(rawCandidates.map((c) => c.source.sourcePlatform)));
 
     // 10. Record Execution Attempt Telemetry
+    const stageFailureReasons: string[] = [];
+    if (!piiAssertionPassed) {
+      stageFailureReasons.push(...piiViolations);
+    }
+
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
       completedAt: endTime,
@@ -293,16 +347,17 @@ export async function runJobDiscovery(
       jobsQualifyingCount: qualifyingCandidates.length,
       jobsPersistedCount: validatedListings.length,
       sourcesQueried,
-      stageFailureReasons: [],
+      stageFailureReasons,
       diagnostics: {
         isDegraded: context.isDegraded,
         degradedReasons: context.degradedReasons,
+        dealbreakerCountApplied: allAppliedDealbreakerVectors.length,
       },
     };
 
     await recordExecutionAttempt(candidateId, AGENT_ID, AGENT_VERSION, attemptData, date, {
       contextSourceFlags: context.statusFlags,
-      piiAssertionPassed: true,
+      piiAssertionPassed,
     });
 
     return {
