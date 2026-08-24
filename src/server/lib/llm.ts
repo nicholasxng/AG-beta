@@ -11,6 +11,8 @@ export interface LLMConfig {
   onChunk?: (chunk: string) => void;
   responseMimeType?: string;
   responseSchema?: any;
+  tools?: any[];
+  toolConfig?: any;
 }
 
 export async function callLLM(prompt: string | any[], config: LLMConfig): Promise<string> {
@@ -136,6 +138,12 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
   }
   if (config.responseSchema !== undefined) {
     genConfig.responseSchema = config.responseSchema;
+  }
+  if (config.tools !== undefined) {
+    genConfig.tools = config.tools;
+  }
+  if (config.toolConfig !== undefined) {
+    genConfig.toolConfig = config.toolConfig;
   }
   if (config.thinkingLevel && targetModel.includes('thinking')) {
     let level: ThinkingLevel = ThinkingLevel.HIGH;

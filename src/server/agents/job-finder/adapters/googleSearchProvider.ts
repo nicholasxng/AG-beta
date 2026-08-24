@@ -39,6 +39,7 @@ Return the live job listings found with verified application URLs, company names
       geminiApiKey: process.env.GEMINI_API_KEY || 'mock-api-key',
       primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash',
       temperature: 0,
+      tools: [{ type: 'google_search' }],
     });
 
     const retrievedAt = new Date().toISOString();

@@ -13,6 +13,12 @@ describe('Google Search Grounding Provider (T034 / US4 / AGY-150)', () => {
     );
 
     expect(mockLLMCaller).toHaveBeenCalledTimes(1);
+    expect(mockLLMCaller).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        tools: [{ type: 'google_search' }],
+      })
+    );
     expect(candidates).toHaveLength(1);
 
     const first = candidates[0];

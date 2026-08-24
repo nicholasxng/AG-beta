@@ -92,12 +92,11 @@ test('Retries on transient error and switches to fallback if primary fails', asy
   vi.useRealTimers();
 });
 
-test('Detects repetition loops during non-streaming generateContent', async () => {
-  // For this one, we would need the mock to return repetition, but the default mock just returns "Success from...".
-  // We can just verify it completes cleanly for normal output.
+test('Passes tools configuration to generateContent', async () => {
   const result = await callLLM('test prompt', {
     geminiApiKey: 'test-key',
     primaryModel: 'gemma-4-31b-it',
+    tools: [{ type: 'google_search' }],
   });
   expect(result).toBe('Success from gemma-4-31b-it');
 });

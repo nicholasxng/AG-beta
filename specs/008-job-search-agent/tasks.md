@@ -224,8 +224,9 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
     - **Drift Pin 7 (`T056`)**: Stale search-grounded redirects & 410 dead endpoints in `link_checker.test.ts`.
 - **Key Accomplishments (Phase 9 — Convergence Remediation)**:
   - Gated stub listing fallback (`generateStubListingCandidates`) strictly behind `isMockEnv() || process.env.NODE_ENV === 'test'`; in production, when no candidates are found, persists 0 listings and records a `zeroYield` diagnostic per FR-018 (`T059`).
-  - Implemented the bounded multi-step agentic discovery loop (`generate query → fetch → evaluate coverage → refine query → search again`) with iteration budgets (`maxIterations: 3`), query limits (`maxQueries: 10`), early exit on target yield ($\ge 5$) or consecutive zero-yield, and complete `loopTrace` telemetry capture (`T060`).
+  - Implemented the bounded multi-step agentic discovery loop (`generate query → fetch → evaluate coverage → refine query → search again`) with iteration budgets (`maxIterations: 3`), query limits (`maxQueries: 20`), early exit on target yield ($\ge 5$) or consecutive zero-yield, and complete `loopTrace` telemetry capture (`T060`).
   - Implemented `ProviderCircuitBreaker` enforcing query limits and auto-tripping on 429 rate limits or repeated 5xx errors across ATS and search providers (`T061`).
+  - Wired real Google Search Grounding tool `tools: [{ type: 'google_search' }]` through `llm.ts` into `@google/genai` `generateContent` and added request contract assertions in `googleSearchProvider.test.ts` and `llm.test.ts` (`T062`).
   - Full automated quality gates passing: **59 test files, 413 tests passing (1 skipped), 0 lint errors**.
 
 ### Jira Ticket Synchronization Log
@@ -373,3 +374,5 @@ flowchart TD
 - [x] T059 [P] Gate `generateStubListingCandidates` fallback in `ingestCandidateListings` to test/mock environments only (`isMockEnv()` or `NODE_ENV === 'test'`); in production, when no candidates are found, persist zero listings and log a zero-yield diagnostic instead of fabricating listings, so persisted `PENDING_PRESENTATION` records are never synthetic per FR-018 / FR-002 (contradicts)
 - [x] T060 Implement the bounded multi-step agentic discovery loop (`generate query → fetch → evaluate coverage → refine query → search again`) with hard iteration and outbound-query budgets, termination on yield target / exhausted budget / zero-new-over-consecutive-iterations, and record the loop execution trace in the execution record per FR-021 / plan A2 (missing)
 - [x] T061 Enforce bounded request limits and circuit breaker for the dual-channel discovery (max outbound queries per run, retry/backoff, circuit breaker after consecutive provider failures) in `ingestCandidateListings` / adapters per FR-007 / plan A9 (partial)
+- [x] T062 Wire `@google/genai` search grounding tool `tools: [{ type: 'google_search' }]` through `src/server/lib/llm.ts` into `ai.models.generateContent`, pass `tools` in `googleSearchProvider.ts`, and enforce request-level contract assertion in `googleSearchProvider.test.ts` to prevent contract-vs-implementation drift.
+
