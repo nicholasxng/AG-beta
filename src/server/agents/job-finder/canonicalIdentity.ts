@@ -84,34 +84,146 @@ export function normalizeTitle(title: string): { normalizedTitle: string; level:
   };
 }
 
+export interface ParsedLocation {
+  name?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  isRemote: boolean;
+  arrangement: 'remote' | 'hybrid' | 'onsite';
+}
+
+/**
+ * Decomposes a raw ATS location string into structured city/state/country components.
+ */
+export function parseLocationString(
+  rawLocation?: string,
+  explicitArrangement?: string
+): ParsedLocation {
+  if (!rawLocation || typeof rawLocation !== 'string' || !rawLocation.trim()) {
+    const isRemote = explicitArrangement === 'remote';
+    const arrangement = isRemote
+      ? 'remote'
+      : explicitArrangement === 'hybrid'
+        ? 'hybrid'
+        : 'onsite';
+    return { isRemote, arrangement };
+  }
+
+  const raw = rawLocation.trim();
+  const lower = raw.toLowerCase();
+  const hasRemoteToken = /\bremote\b/i.test(lower) || explicitArrangement === 'remote';
+  const hasHybridToken = /\bhybrid\b/i.test(lower) || explicitArrangement === 'hybrid';
+
+  const arrangement: 'remote' | 'hybrid' | 'onsite' = hasRemoteToken
+    ? 'remote'
+    : hasHybridToken
+      ? 'hybrid'
+      : 'onsite';
+
+  // Strip parenthesized annotations like "(Remote)" or "(Hybrid)"
+  const cleaned = raw
+    .replace(/\s*\([^)]*remote[^)]*\)/gi, '')
+    .replace(/\s*\([^)]*hybrid[^)]*\)/gi, '')
+    .replace(/\s*-\s*remote/gi, '')
+    .replace(/\s*-\s*hybrid/gi, '')
+    .trim();
+
+  // Split on commas or slashes
+  const segments = cleaned
+    .split(/[,/]/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && !/\bremote\b/i.test(s) && !/\bhybrid\b/i.test(s));
+
+  let city: string | undefined;
+  let state: string | undefined;
+  let country: string | undefined;
+
+  if (segments.length === 1) {
+    city = segments[0];
+  } else if (segments.length === 2) {
+    city = segments[0];
+    state = segments[1];
+  } else if (segments.length >= 3) {
+    city = segments[0];
+    state = segments[1];
+    country = segments[2];
+  }
+
+  return {
+    name: raw,
+    city,
+    state,
+    country,
+    isRemote: arrangement === 'remote',
+    arrangement,
+  };
+}
+
 /**
  * Normalizes location strings or objects.
  */
 export function normalizeLocation(
-  location?: string | { city?: string; state?: string; country?: string; isRemote?: boolean; arrangement?: string }
+  location?:
+    | string
+    | {
+        name?: string;
+        city?: string;
+        state?: string;
+        country?: string;
+        isRemote?: boolean;
+        arrangement?: string;
+      }
 ): string {
   if (!location) return 'unspecified';
 
   if (typeof location === 'object') {
-    if (location.isRemote || location.arrangement === 'remote') {
-      return 'remote';
+    const isRemote = Boolean(location.isRemote || location.arrangement === 'remote');
+
+    // Collect discrete components
+    const parts = [location.city, location.state, location.country].filter(Boolean) as string[];
+
+    // If city/state/country are missing but name is provided, parse the name
+    if (parts.length === 0 && location.name) {
+      const parsed = parseLocationString(location.name, location.arrangement);
+      const parsedParts = [parsed.city, parsed.state, parsed.country].filter(Boolean) as string[];
+      if (parsedParts.length > 0) {
+        const norm = normalizeLocation(parsedParts.join(' '));
+        return isRemote && !norm.includes('remote') ? `${norm} remote` : norm;
+      }
     }
-    const parts = [location.city, location.state, location.country].filter(Boolean);
-    if (parts.length === 0) {
-      return location.isRemote ? 'remote' : 'unspecified';
+
+    if (parts.length > 0) {
+      const normParts = normalizeLocation(parts.join(' '));
+      if (isRemote && !normParts.includes('remote')) {
+        return `${normParts} remote`;
+      }
+      return normParts;
     }
-    return normalizeLocation(parts.join(' '));
+
+    return isRemote ? 'remote' : 'unspecified';
   }
 
   let norm = location.trim().toLowerCase();
-  if (/\bremote\b/i.test(norm)) {
-    return 'remote';
-  }
+  const hasRemote = /\bremote\b/i.test(norm);
 
+  // Clean punctuation and collapse spaces
   norm = norm.replace(/[^\w\s]/g, ' ');
   norm = norm.replace(/\s+/g, ' ').trim();
 
-  return norm || 'unspecified';
+  if (!norm) {
+    return 'unspecified';
+  }
+
+  if (hasRemote) {
+    const withoutRemote = norm.replace(/\bremote\b/gi, '').replace(/\s+/g, ' ').trim();
+    if (!withoutRemote) {
+      return 'remote';
+    }
+    return `${withoutRemote} remote`;
+  }
+
+  return norm;
 }
 
 /**

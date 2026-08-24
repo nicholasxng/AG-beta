@@ -1,5 +1,5 @@
 import { callLLM } from '../../../lib/llm.js';
-import { normalizeTitle } from '../canonicalIdentity.js';
+import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -55,6 +55,7 @@ Return the live job listings found with verified application URLs, company names
               const title = parts[0] || roles[0];
               const company = parts[1]?.replace(/Careers|Jobs/gi, '').trim() || 'Direct Employer';
               const { normalizedTitle, level } = normalizeTitle(title);
+              const location = parseLocationString(loc);
 
               candidates.push({
                 company,
@@ -63,10 +64,7 @@ Return the live job listings found with verified application URLs, company names
                 level,
                 url,
                 canonicalUrl: url,
-                location: {
-                  isRemote: loc.toLowerCase().includes('remote') || text.toLowerCase().includes('remote'),
-                  arrangement: loc.toLowerCase().includes('remote') ? 'remote' : 'onsite',
-                },
+                location,
                 descriptionText: text,
                 publishedAt: null, // Search grounding does not guarantee creation date
                 retrievedAt,
@@ -90,6 +88,8 @@ Return the live job listings found with verified application URLs, company names
 
         if (url.includes('greenhouse.io') || url.includes('lever.co') || url.includes('ashbyhq.com')) {
           const { normalizedTitle, level } = normalizeTitle(titleText);
+          const location = parseLocationString(loc);
+
           candidates.push({
             company: 'Direct Employer',
             title: titleText,
@@ -97,10 +97,7 @@ Return the live job listings found with verified application URLs, company names
             level,
             url,
             canonicalUrl: url,
-            location: {
-              isRemote: loc.toLowerCase().includes('remote'),
-              arrangement: loc.toLowerCase().includes('remote') ? 'remote' : 'onsite',
-            },
+            location,
             descriptionText: responseText,
             publishedAt: null,
             retrievedAt,

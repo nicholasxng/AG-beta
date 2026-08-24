@@ -33,6 +33,8 @@ describe('Ashby ATS Adapter (T033 / US4 / AGY-150)', () => {
     expect(first.reqId).toBe('ashby-job-3001');
     expect(first.url).toBe('https://jobs.ashbyhq.com/initech/ashby-job-3001');
     expect(first.publishedAt).toBe('2026-08-15T10:00:00.000Z');
+    expect(first.location.city).toBe('New York');
+    expect(first.location.state).toBe('NY');
     expect(first.location.isRemote).toBe(true);
     expect(first.publishedSalary).toBeDefined();
     expect(first.publishedSalary?.min).toBe(210000);
@@ -40,6 +42,13 @@ describe('Ashby ATS Adapter (T033 / US4 / AGY-150)', () => {
     expect(first.source.type).toBe('DIRECT_ATS');
     expect(first.source.atsProvider).toBe('ashby');
     expect(first.source.sourcePlatform).toBe('ashby');
+
+    const second = candidates[1];
+    expect(second.company).toBe('Initech Systems');
+    expect(second.title).toBe('Senior Frontend Engineer');
+    expect(second.location.city).toBe('Seattle');
+    expect(second.location.state).toBe('WA');
+    expect(second.location.isRemote).toBe(false);
   });
 
   it('gracefully returns empty array on HTTP error without crashing', async () => {

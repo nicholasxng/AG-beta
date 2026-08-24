@@ -1,4 +1,4 @@
-import { normalizeTitle } from '../canonicalIdentity.js';
+import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -55,15 +55,13 @@ export async function fetchGreenhouseJobs(
     const retrievedAt = new Date().toISOString();
 
     return data.jobs.map((job) => {
-      const isRemote =
-        job.location?.name?.toLowerCase().includes('remote') || false;
-
       // Strip HTML tags from content
       const descriptionText = job.content
         ? job.content.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
         : '';
 
       const { normalizedTitle, level } = normalizeTitle(job.title);
+      const location = parseLocationString(job.location?.name);
 
       return {
         company: companyName,
@@ -73,11 +71,7 @@ export async function fetchGreenhouseJobs(
         url: job.absolute_url,
         canonicalUrl: job.absolute_url,
         reqId: job.requisition_id ? String(job.requisition_id) : String(job.id),
-        location: {
-          name: job.location?.name,
-          isRemote,
-          arrangement: isRemote ? 'remote' : 'onsite',
-        },
+        location,
         descriptionText,
         publishedAt: null, // Greenhouse only exposes updated_at (A4 / FR-008)
         sourceModifiedAt: new Date(job.updated_at).toISOString(),

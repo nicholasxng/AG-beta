@@ -339,6 +339,7 @@ export const DiscoveredJobListingSchema = z.object({
   normalizedTitle: z.string(),
   company: z.string(),
   location: z.object({
+    name: z.string().optional(),
     city: z.string().optional(),
     state: z.string().optional(),
     country: z.string().optional(),

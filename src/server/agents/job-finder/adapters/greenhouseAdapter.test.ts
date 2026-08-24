@@ -32,12 +32,18 @@ describe('Greenhouse ATS Adapter (T031 / US4 / AGY-150)', () => {
     expect(first.level).toBe('senior');
     expect(first.reqId).toBe('REQ-GH-1001');
     expect(first.url).toBe('https://boards.greenhouse.io/acmecorp/jobs/1001');
+    expect(first.location.city).toBe('San Francisco');
+    expect(first.location.state).toBe('CA');
+    expect(first.location.isRemote).toBe(false);
     expect(first.publishedAt).toBeNull(); // Greenhouse only provides updated_at (A4 / FR-008)
     expect(first.sourceModifiedAt).toBe('2026-08-20T14:32:00.000Z');
     expect(first.source.type).toBe('DIRECT_ATS');
     expect(first.source.atsProvider).toBe('greenhouse');
     expect(first.source.sourcePlatform).toBe('greenhouse');
     expect(first.descriptionText).toContain('experienced Senior Software Engineer');
+
+    const second = candidates[1];
+    expect(second.location.isRemote).toBe(true);
   });
 
   it('gracefully returns empty array on 404/429/500 HTTP errors without crashing', async () => {

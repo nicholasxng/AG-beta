@@ -1,4 +1,4 @@
-import { normalizeTitle } from '../canonicalIdentity.js';
+import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -57,10 +57,7 @@ export async function fetchLeverJobs(
 
     return data.map((job) => {
       const workplaceType = job.categories?.workplaceType?.toLowerCase();
-      const isRemote =
-        workplaceType === 'remote' ||
-        job.categories?.location?.toLowerCase().includes('remote') ||
-        false;
+      const location = parseLocationString(job.categories?.location, workplaceType);
 
       const descriptionText = (job.descriptionPlain || job.description || '')
         .replace(/<[^>]+>/g, ' ')
@@ -73,12 +70,6 @@ export async function fetchLeverJobs(
 
       const { normalizedTitle, level } = normalizeTitle(job.text);
 
-      const arrangement: 'remote' | 'hybrid' | 'onsite' = isRemote
-        ? 'remote'
-        : workplaceType === 'hybrid' || workplaceType === 'onsite'
-          ? workplaceType
-          : 'onsite';
-
       return {
         company: companyName,
         title: job.text,
@@ -87,11 +78,7 @@ export async function fetchLeverJobs(
         url: job.hostedUrl || job.applyUrl,
         canonicalUrl: job.hostedUrl || job.applyUrl,
         reqId: job.id,
-        location: {
-          name: job.categories?.location,
-          isRemote,
-          arrangement,
-        },
+        location,
         descriptionText,
         publishedAt,
         sourceModifiedAt: publishedAt || undefined,

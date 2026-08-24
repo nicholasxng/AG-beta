@@ -1,4 +1,4 @@
-import { normalizeTitle } from '../canonicalIdentity.js';
+import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -84,7 +84,11 @@ export async function fetchAshbyJobs(
     const resolvedCompany = companyName || data.organization?.name || jobBoardName;
 
     return data.jobs.map((job) => {
-      const isRemote = Boolean(job.isRemote);
+      const location = parseLocationString(
+        job.location,
+        job.isRemote ? 'remote' : undefined
+      );
+
       const descriptionText = (job.descriptionPlain || job.descriptionHtml || '')
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
@@ -108,11 +112,7 @@ export async function fetchAshbyJobs(
         url: job.jobUrl,
         canonicalUrl: job.jobUrl,
         reqId: job.id,
-        location: {
-          name: job.location,
-          isRemote,
-          arrangement: isRemote ? 'remote' : 'onsite',
-        },
+        location,
         publishedSalary,
         descriptionText,
         publishedAt,

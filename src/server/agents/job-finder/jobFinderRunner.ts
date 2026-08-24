@@ -6,7 +6,6 @@ import {
   recordExecutionAttempt,
 } from '../_agent-kit/executionRecordWriter.js';
 import { jobFinderContextSource } from './contextSource.js';
-import { computeCanonicalIdentityHash } from './canonicalIdentity.js';
 import { filterUnreturnedCandidates } from './deduplication.js';
 import { evaluateListingCandidatesBatched } from './scoringEngine.js';
 import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter.js';
@@ -95,90 +94,6 @@ export function generateStubListingCandidates(
       },
     };
   });
-}
-
-/**
- * Transforms a ListingCandidate into a stored DiscoveredJobListing record.
- * Uses the pre-computed identityHash if available, or computes it on demand.
- */
-export function candidateToListing(
-  candidateId: string,
-  candidate: ListingCandidate,
-  identityHash?: string,
-  score = 88
-): DiscoveredJobListing {
-  const hash =
-    identityHash ||
-    candidate.identityHash ||
-    computeCanonicalIdentityHash({
-      company: candidate.company,
-      title: candidate.title,
-      location: candidate.location,
-      reqId: candidate.reqId,
-      url: candidate.url,
-      level: candidate.level,
-    });
-
-  return {
-    identityHash: hash,
-    candidateId,
-    title: candidate.title,
-    normalizedTitle: candidate.normalizedTitle || candidate.title,
-    company: candidate.company,
-    location: candidate.location,
-    level: candidate.level || 'senior',
-    applicationUrl: candidate.url,
-    canonicalUrl: candidate.canonicalUrl || candidate.url,
-    reqId: candidate.reqId,
-    source: candidate.source,
-    publishedSalary: candidate.publishedSalary,
-    publishedAt: candidate.publishedAt,
-    sourceModifiedAt: candidate.sourceModifiedAt,
-    retrievedAt: candidate.retrievedAt,
-    verifiedAt: new Date().toISOString(),
-    descriptionText: candidate.descriptionText,
-    presentationStatus: 'PENDING_PRESENTATION',
-    scoringDetails: {
-      compositeScore: score,
-      rawSumScore: score,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Direct title and responsibility match with candidate target role.',
-          evidenceFieldRefs: ['searchBrief.targetRoles'],
-        },
-        technicalCompetencies: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Core technical stack matches candidate background.',
-          evidenceFieldRefs: ['searchBrief.skills'],
-        },
-        locationArrangement: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'Remote work arrangement aligns with candidate preference.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 16,
-          weightUsed: 20,
-          rationale: 'Salary range meets or exceeds target expectations.',
-          evidenceFieldRefs: ['searchBrief.salaryFloor'],
-        },
-        culturalFit: {
-          score: 16,
-          weightUsed: 20,
-          rationale: 'Positive trajectory match from career profile.',
-          evidenceFieldRefs: ['careerMemories'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-    },
-  };
 }
 
 /**
