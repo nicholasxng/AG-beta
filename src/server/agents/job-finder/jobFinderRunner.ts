@@ -92,23 +92,28 @@ export function generateStubListingCandidates(
 
 /**
  * Transforms a ListingCandidate into a stored DiscoveredJobListing record.
+ * Uses the pre-computed identityHash if available, or computes it on demand.
  */
 export function candidateToListing(
   candidateId: string,
   candidate: ListingCandidate,
+  identityHash?: string,
   score = 88
 ): DiscoveredJobListing {
-  const identityHash = computeCanonicalIdentityHash({
-    company: candidate.company,
-    title: candidate.title,
-    location: candidate.location,
-    reqId: candidate.reqId,
-    url: candidate.url,
-    level: candidate.level,
-  });
+  const hash =
+    identityHash ||
+    candidate.identityHash ||
+    computeCanonicalIdentityHash({
+      company: candidate.company,
+      title: candidate.title,
+      location: candidate.location,
+      reqId: candidate.reqId,
+      url: candidate.url,
+      level: candidate.level,
+    });
 
   return {
-    identityHash,
+    identityHash: hash,
     candidateId,
     title: candidate.title,
     normalizedTitle: candidate.normalizedTitle || candidate.title,
@@ -224,7 +229,9 @@ export async function runJobDiscovery(
     // 6. Evaluate and Select Top Qualifying Listings (up to max yield)
     const qualifyingListings = unreturnedCandidates
       .slice(0, DEFAULT_MAX_YIELD)
-      .map((c) => candidateToListing(candidateId, c));
+      .map(({ candidate, identityHash }) =>
+        candidateToListing(candidateId, candidate, identityHash)
+      );
 
     // 7. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
     const batch = adminDb.batch();

@@ -127,8 +127,10 @@ describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 
     const unreturned = await filterUnreturnedCandidates(candidateId, incomingCandidates);
 
     expect(unreturned).toHaveLength(1);
-    expect(unreturned[0].company).toBe('Retool');
-    expect(unreturned[0].title).toBe('Senior Backend Engineer');
+    expect(unreturned[0].candidate.company).toBe('Retool');
+    expect(unreturned[0].candidate.title).toBe('Senior Backend Engineer');
+    expect(unreturned[0].identityHash).toHaveLength(64);
+    expect(unreturned[0].candidate.identityHash).toBe(unreturned[0].identityHash);
   });
 
   it('deduplicates intra-batch candidate collisions', async () => {
@@ -156,6 +158,7 @@ describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 
 
     const unreturned = await filterUnreturnedCandidates(candidateId, [candidateA, candidateB]);
     expect(unreturned).toHaveLength(1);
-    expect(unreturned[0].company).toBe('Datadog');
+    expect(unreturned[0].candidate.company).toBe('Datadog');
+    expect(unreturned[0].identityHash).toHaveLength(64);
   });
 });

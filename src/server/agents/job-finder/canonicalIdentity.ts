@@ -57,7 +57,7 @@ export function normalizeTitle(title: string): { normalizedTitle: string; level:
     norm = norm.replace(regex, replacement);
   }
 
-  // Extract seniority level
+  // Extract seniority level based on ratified table (data-model.md §2.1 & research.md A6)
   let level: SeniorityLevel = 'unspecified';
 
   if (/\b(principal|distinguished|fellow)\b/i.test(norm)) {
@@ -66,11 +66,11 @@ export function normalizeTitle(title: string): { normalizedTitle: string; level:
     level = 'staff';
   } else if (/\b(lead|tech lead|team lead)\b/i.test(norm)) {
     level = 'lead';
-  } else if (/\b(senior|l[3-6]|level [3-6]|iii|iv)\b/i.test(norm)) {
+  } else if (/\b(senior|iv|level [4-6]|l[4-6])\b/i.test(norm)) {
     level = 'senior';
-  } else if (/\b(mid|intermediate|l2|level 2|ii)\b/i.test(norm)) {
+  } else if (/\b(mid|intermediate|ii|iii|level [2-3]|l[2-3])\b/i.test(norm)) {
     level = 'mid';
-  } else if (/\b(junior|entry|associate|intern|internship|l1|level 1)\b/i.test(norm)) {
+  } else if (/\b(junior|entry|i|associate|intern|internship|level 1|l1)\b/i.test(norm)) {
     level = 'junior';
   }
 

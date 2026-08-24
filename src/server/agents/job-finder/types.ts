@@ -1,6 +1,7 @@
 import { DiscoveredJobListing, SeniorityLevel, SearchBrief, ResumeData } from '../../../shared/types.js';
 
 export interface ListingCandidate {
+  identityHash?: string;
   title: string;
   normalizedTitle?: string;
   company: string;

@@ -25,22 +25,28 @@ export async function isJobAlreadyReturned(
 /**
  * Takes a raw list of candidate listings, deduplicates intra-batch collisions,
  * and checks Firestore to filter out any listings already returned or persisted
- * for this candidate.
+ * for this candidate. Returns unreturned candidate results carrying the computed identityHash.
  */
 export async function filterUnreturnedCandidates(
   candidateId: string,
   candidates: ListingCandidate[],
   db = adminDb
-): Promise<ListingCandidate[]> {
+): Promise<UnreturnedCandidateResult[]> {
   if (!candidates || candidates.length === 0) {
     return [];
   }
 
-  // 1. Intra-batch deduplication
+  // 1. Intra-batch deduplication & single-pass canonical normalization
   const seenHashesInBatch = new Set<string>();
-  const uniqueBatchCandidates: Array<{ candidate: ListingCandidate; identityHash: string }> = [];
+  const uniqueBatchCandidates: UnreturnedCandidateResult[] = [];
 
   for (const candidate of candidates) {
+    const { normalizedTitle, level: extractedLevel } = normalizeTitle(candidate.title);
+    candidate.normalizedTitle = normalizedTitle;
+    if (!candidate.level || candidate.level === 'unspecified') {
+      candidate.level = extractedLevel;
+    }
+
     const identityHash = computeCanonicalIdentityHash({
       company: candidate.company,
       title: candidate.title,
@@ -50,31 +56,28 @@ export async function filterUnreturnedCandidates(
       level: candidate.level,
     });
 
+    candidate.identityHash = identityHash;
+
     if (!seenHashesInBatch.has(identityHash)) {
       seenHashesInBatch.add(identityHash);
-      const { normalizedTitle, level: extractedLevel } = normalizeTitle(candidate.title);
-      candidate.normalizedTitle = normalizedTitle;
-      if (!candidate.level || candidate.level === 'unspecified') {
-        candidate.level = extractedLevel;
-      }
       uniqueBatchCandidates.push({ candidate, identityHash });
     }
   }
 
   // 2. Cross-lifecycle Firestore existence check
-  const unreturned: ListingCandidate[] = [];
+  const unreturned: UnreturnedCandidateResult[] = [];
 
   // Parallel doc gets for performance
-  const checkPromises = uniqueBatchCandidates.map(async ({ candidate, identityHash }) => {
-    const exists = await isJobAlreadyReturned(candidateId, identityHash, db);
+  const checkPromises = uniqueBatchCandidates.map(async (item) => {
+    const exists = await isJobAlreadyReturned(candidateId, item.identityHash, db);
     if (!exists) {
-      return candidate;
+      return item;
     }
     logger.debug('[Deduplication] Filtered out duplicate historical listing', {
       candidateId,
-      identityHash,
-      company: candidate.company,
-      title: candidate.title,
+      identityHash: item.identityHash,
+      company: item.candidate.company,
+      title: item.candidate.title,
     });
     return null;
   });

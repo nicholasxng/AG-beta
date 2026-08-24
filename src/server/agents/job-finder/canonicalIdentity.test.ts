@@ -49,12 +49,31 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       expect(res5.level).toBe('lead');
     });
 
-    it('extracts seniority levels correctly across titles', () => {
+    it('extracts seniority levels correctly across titles matching ratified mapping table', () => {
+      // Roman numerals and ladders
+      expect(normalizeTitle('Software Engineer I').level).toBe('junior');
       expect(normalizeTitle('Software Engineer II').level).toBe('mid');
+      expect(normalizeTitle('Software Engineer III').level).toBe('mid');
+      expect(normalizeTitle('Software Engineer IV').level).toBe('senior');
+
+      // Junior tokens
+      expect(normalizeTitle('Junior SWE').level).toBe('junior');
+      expect(normalizeTitle('Entry Level Backend Dev').level).toBe('junior');
+      expect(normalizeTitle('Associate Software Engineer').level).toBe('junior');
+      expect(normalizeTitle('Software Engineering Intern').level).toBe('junior');
+
+      // Mid tokens
+      expect(normalizeTitle('Mid-Level Developer').level).toBe('mid');
+      expect(normalizeTitle('Intermediate Frontend Engineer').level).toBe('mid');
+
+      // Senior, Staff, Principal, Lead tokens
       expect(normalizeTitle('Senior Frontend Engineer').level).toBe('senior');
+      expect(normalizeTitle('Sr. Data Engineer').level).toBe('senior');
       expect(normalizeTitle('Staff Infrastructure Engineer').level).toBe('staff');
       expect(normalizeTitle('Principal Distributed Systems Engineer').level).toBe('principal');
-      expect(normalizeTitle('Associate Software Engineer').level).toBe('junior');
+      expect(normalizeTitle('Tech Lead').level).toBe('lead');
+
+      // Fallback
       expect(normalizeTitle('Software Engineer').level).toBe('unspecified');
     });
   });
