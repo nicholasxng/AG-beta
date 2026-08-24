@@ -41,5 +41,24 @@ export function validateEnv(): Env | null {
   return result.data;
 }
 
+export function getJobDiscoveryConfig() {
+  const dailyHourUtc = process.env.JOB_DISCOVERY_DAILY_HOUR_UTC
+    ? parseInt(process.env.JOB_DISCOVERY_DAILY_HOUR_UTC, 10)
+    : 10;
+  const maxYield = process.env.JOB_DISCOVERY_MAX_YIELD
+    ? parseInt(process.env.JOB_DISCOVERY_MAX_YIELD, 10)
+    : 5;
+  const scoreThreshold = process.env.JOB_DISCOVERY_SCORE_THRESHOLD
+    ? parseInt(process.env.JOB_DISCOVERY_SCORE_THRESHOLD, 10)
+    : 70;
+  return {
+    dailyHourUtc: isNaN(dailyHourUtc) ? 10 : dailyHourUtc,
+    maxYield: isNaN(maxYield) ? 5 : maxYield,
+    scoreThreshold: isNaN(scoreThreshold) ? 70 : scoreThreshold,
+    schedulerSecret: process.env.SCHEDULER_SECRET,
+    adminUid: process.env.ADMIN_UID || 'default-candidate',
+  };
+}
+
 // Automatically validate on module import in non-test envs
 validateEnv();

@@ -291,4 +291,52 @@ describe('Express API Routes', () => {
       expect(res.body.error).toBe('State Error');
     });
   });
+
+  describe('POST /api/jobs/discover (T017 / US1 / AGY-145)', () => {
+    const candidateId = 'test-discover-cand-123';
+
+    it('returns 200 with executionRecord on successful discovery run', async () => {
+      const res = await request(app)
+        .post('/api/jobs/discover')
+        .send({ candidateId, forceRun: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.executionRecord).toBeDefined();
+      expect(res.body.executionRecord.status).toBe('SUCCESS');
+      expect(res.body.executionRecord.jobsPersistedCount).toBeGreaterThan(0);
+    });
+
+    it('authenticates with valid X-Scheduler-Secret header', async () => {
+      process.env.SCHEDULER_SECRET = 'super-secret-scheduler-key';
+      process.env.ADMIN_UID = 'admin-user-test';
+
+      const res = await request(app)
+        .post('/api/jobs/discover')
+        .set('x-scheduler-secret', 'super-secret-scheduler-key')
+        .send({ forceRun: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.executionRecord.status).toBe('SUCCESS');
+
+      delete process.env.SCHEDULER_SECRET;
+      delete process.env.ADMIN_UID;
+    });
+
+    it('rejects with 401 Unauthorized when invalid X-Scheduler-Secret is provided', async () => {
+      process.env.SCHEDULER_SECRET = 'correct-secret';
+
+      const res = await request(app)
+        .post('/api/jobs/discover')
+        .set('x-scheduler-secret', 'wrong-secret')
+        .send({});
+
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(res.body.error).toContain('Invalid scheduler secret');
+
+      delete process.env.SCHEDULER_SECRET;
+    });
+  });
 });

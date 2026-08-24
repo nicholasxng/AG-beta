@@ -1,0 +1,91 @@
+import { runJobDiscovery } from './jobFinderRunner.js';
+import { getJobDiscoveryConfig } from '../../config/env.js';
+import logger from '../../lib/logger.js';
+
+let intervalHandle: NodeJS.Timeout | null = null;
+
+/**
+ * Checks and triggers daily discovery run if the schedule criteria match.
+ */
+export async function checkAndTriggerDiscovery(targetCandidateId?: string): Promise<void> {
+  const config = getJobDiscoveryConfig();
+  const candidateId = targetCandidateId || config.adminUid || 'admin-user';
+  const now = new Date();
+  const currentHourUTC = now.getUTCHours();
+  const targetHourUTC = config.dailyHourUtc;
+
+  logger.debug('[DiscoveryScheduler] Checking scheduled run criteria', {
+    candidateId,
+    currentHourUTC,
+    targetHourUTC,
+  });
+
+  try {
+    const result = await runJobDiscovery(candidateId, { forceRun: false });
+    if (result.diagnostics?.skippedReason === 'ALREADY_EXECUTED_TODAY') {
+      logger.debug('[DiscoveryScheduler] Run skipped: already executed today', { candidateId });
+    } else {
+      logger.info('[DiscoveryScheduler] Scheduled discovery completed', {
+        candidateId,
+        status: result.status,
+        jobsPersisted: result.jobsPersistedCount,
+      });
+    }
+  } catch (error: any) {
+    if (error.message && error.message.includes('ACTIVE_LOCK_HELD')) {
+      logger.warn('[DiscoveryScheduler] Lock already held by active run', { candidateId });
+    } else {
+      logger.error('[DiscoveryScheduler] Scheduled discovery failed', {
+        candidateId,
+        error: error.message,
+      });
+    }
+  }
+}
+
+/**
+ * Initializes the in-process daily scheduler loop and executes an on-boot catch-up check.
+ */
+export function initDailyJobDiscoveryScheduler(candidateId?: string): NodeJS.Timeout | null {
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true') {
+    return null;
+  }
+
+  const config = getJobDiscoveryConfig();
+  const targetUid = candidateId || config.adminUid || 'admin-user';
+  logger.info('[DiscoveryScheduler] Initializing in-process daily discovery scheduler', {
+    targetUid,
+    targetHourUTC: config.dailyHourUtc,
+  });
+
+  // 1. On-boot catch-up run (non-blocking)
+  checkAndTriggerDiscovery(targetUid).catch((err) => {
+    logger.error('[DiscoveryScheduler] On-boot catchup trigger error', { error: err?.message });
+  });
+
+  // 2. Periodic interval check every 30 minutes
+  if (intervalHandle) {
+    clearInterval(intervalHandle);
+  }
+
+  intervalHandle = setInterval(() => {
+    const now = new Date();
+    if (now.getUTCHours() === config.dailyHourUtc) {
+      checkAndTriggerDiscovery(targetUid).catch((err) => {
+        logger.error('[DiscoveryScheduler] Interval trigger error', { error: err?.message });
+      });
+    }
+  }, 30 * 60 * 1000);
+
+  return intervalHandle;
+}
+
+/**
+ * Stops the scheduler (for graceful shutdown or test teardown).
+ */
+export function stopDailyJobDiscoveryScheduler(): void {
+  if (intervalHandle) {
+    clearInterval(intervalHandle);
+    intervalHandle = null;
+  }
+}

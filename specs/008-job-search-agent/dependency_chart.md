@@ -16,11 +16,11 @@
           ├─────────────────────────────────────────┐
           ▼                                         ▼
 [ Phase 3: User Story 1 (Discovery Runner MVP) — AGY-134 ]
-   [ ] AGY-143: Candidate Context Snapshot Hydration & Integration Test Suite (T016-T018)
+   [X] AGY-143: Candidate Context Snapshot Hydration & Integration Test Suite (T016-T018)
           │
-          └─► [ ] AGY-144: Core Discovery Agentic Loop Runner Implementation (T019)
+          └─► [X] AGY-144: Core Discovery Agentic Loop Runner Implementation (T019)
                  │
-                 └─► [ ] AGY-145: HTTP Discovery Route & In-Process Triggers (T020-T021)
+                 └─► [X] AGY-145: HTTP Discovery Route & In-Process Triggers (T020-T021)
                         │
                         ▼
 [ Phase 4: User Story 2 (Canonical Identity & Deduplication) — AGY-135 ]
