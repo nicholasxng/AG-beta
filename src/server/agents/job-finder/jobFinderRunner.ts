@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { adminDb } from '../../api/lib/firestore-admin.js';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock.js';
 import {
@@ -7,6 +6,8 @@ import {
   recordExecutionAttempt,
 } from '../_agent-kit/executionRecordWriter.js';
 import { jobFinderContextSource } from './contextSource.js';
+import { computeCanonicalIdentityHash } from './canonicalIdentity.js';
+import { filterUnreturnedCandidates } from './deduplication.js';
 import {
   CandidateContextSnapshot,
   ExecutionAttempt,
@@ -22,25 +23,7 @@ export const AGENT_VERSION = '1.0.0';
 export const DEFAULT_MAX_YIELD = 5;
 
 /**
- * Generates a deterministic identity hash for a job listing.
- */
-export function generateStubIdentityHash(
-  candidateId: string,
-  company: string,
-  title: string,
-  url: string
-): string {
-  const normCompany = company.trim().toLowerCase();
-  const normTitle = title.trim().toLowerCase();
-  const normUrl = url.trim().toLowerCase();
-  return crypto
-    .createHash('sha256')
-    .update(`${candidateId}:${normCompany}:${normTitle}:${normUrl}`)
-    .digest('hex');
-}
-
-/**
- * Creates candidate mock listings for Phase 3 execution based on candidate context.
+ * Creates candidate mock listings for execution based on candidate context.
  */
 export function generateStubListingCandidates(
   candidateId: string,
@@ -115,12 +98,14 @@ export function candidateToListing(
   candidate: ListingCandidate,
   score = 88
 ): DiscoveredJobListing {
-  const identityHash = generateStubIdentityHash(
-    candidateId,
-    candidate.company,
-    candidate.title,
-    candidate.url
-  );
+  const identityHash = computeCanonicalIdentityHash({
+    company: candidate.company,
+    title: candidate.title,
+    location: candidate.location,
+    reqId: candidate.reqId,
+    url: candidate.url,
+    level: candidate.level,
+  });
 
   return {
     identityHash,
@@ -230,13 +215,18 @@ export async function runJobDiscovery(
     // 3. Hydrate Candidate Context Snapshot
     const context = await jobFinderContextSource.hydrate(candidateId);
 
-    // 4. Ingest and Evaluate Listings (Stub / Mock Ingestion for US1 MVP)
+    // 4. Ingest Listings
     const rawCandidates = generateStubListingCandidates(candidateId, context);
-    const qualifyingListings = rawCandidates
+
+    // 5. Cross-Lifecycle Deduplication Stage (US2 / AGY-135)
+    const unreturnedCandidates = await filterUnreturnedCandidates(candidateId, rawCandidates);
+
+    // 6. Evaluate and Select Top Qualifying Listings (up to max yield)
+    const qualifyingListings = unreturnedCandidates
       .slice(0, DEFAULT_MAX_YIELD)
       .map((c) => candidateToListing(candidateId, c));
 
-    // 5. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
+    // 7. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
     const batch = adminDb.batch();
     for (const listing of qualifyingListings) {
       const listingRef = adminDb.doc(

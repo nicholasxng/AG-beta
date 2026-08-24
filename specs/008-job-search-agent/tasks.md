@@ -71,14 +71,14 @@
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T022 [AGY-146] [P] [US2] Create unit test suite for lexical normalization, abbreviation expansion, and seniority level enum mapping in `src/server/agents/job-finder/canonicalIdentity.test.ts`
-- [ ] T023 [AGY-147] [P] [US2] Create integration test asserting cross-state deduplication against historical job records in `src/server/agents/job-finder/deduplication.test.ts`
+- [X] T022 [AGY-146] [P] [US2] Create unit test suite for lexical normalization, abbreviation expansion, and seniority level enum mapping in `src/server/agents/job-finder/canonicalIdentity.test.ts`
+- [X] T023 [AGY-147] [P] [US2] Create integration test asserting cross-state deduplication against historical job records in `src/server/agents/job-finder/deduplication.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T024 [AGY-146] [P] [US2] Implement deterministic canonical identity hashing (`identityHash = sha256(...)`) with abbreviation expansion and seniority `level` mapping (dropping `candidateId` from the hash tuple per A6/FR-015) in `src/server/agents/job-finder/canonicalIdentity.ts`
-- [ ] T025 [AGY-147] [US2] Implement Firestore cross-lifecycle existence check and batch deduplication filter in `src/server/agents/job-finder/deduplication.ts`
-- [ ] T026 [AGY-147] [US2] Integrate canonical identity hashing and historical deduplication stage into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 `generateStubIdentityHash` with `computeCanonicalIdentityHash` and updates `jobFinderRunner.test.ts` to assert on canonical hashes without `candidateId`)*
+- [X] T024 [AGY-146] [P] [US2] Implement deterministic canonical identity hashing (`identityHash = sha256(...)`) with abbreviation expansion and seniority `level` mapping (dropping `candidateId` from the hash tuple per A6/FR-015) in `src/server/agents/job-finder/canonicalIdentity.ts`
+- [X] T025 [AGY-147] [US2] Implement Firestore cross-lifecycle existence check and batch deduplication filter in `src/server/agents/job-finder/deduplication.ts`
+- [X] T026 [AGY-147] [US2] Integrate canonical identity hashing and historical deduplication stage into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 `generateStubIdentityHash` with `computeCanonicalIdentityHash` and updates `jobFinderRunner.test.ts` to assert on canonical hashes without `candidateId`)*
 
 **Checkpoint**: User Stories 1 AND 2 work together with strict 0% duplicate guarantee.
 
@@ -193,10 +193,15 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
   - Implemented `POST /api/jobs/discover` route in `routes.ts` supporting dual auth (`requireAuth` or `X-Scheduler-Secret`), `forceRun` 24h bypass, and `409 Conflict` lock handling.
   - Implemented in-process daily interval and on-boot catch-up scheduler in `scheduler.ts` and initialized in `server.ts`.
   - Full test suite passing 100% (49 test files, 354 tests).
+- **Key Accomplishments (Phase 4 — US2 Canonical Identity & Deduplication)**:
+  - Implemented `canonicalIdentity.ts` (`normalizeCompany`, `normalizeTitle`, `normalizeLocation`, `normalizeReqOrUrl`, `computeCanonicalIdentityHash`) ensuring universal candidate-independent SHA-256 identity hashing per A6 / FR-015.
+  - Implemented `deduplication.ts` (`filterUnreturnedCandidates`, `isJobAlreadyReturned`) enforcing intra-batch deduplication and cross-lifecycle Firestore existence filtering across all 4 states (`PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, `APPLIED`).
+  - Integrated canonical identity hashing and deduplication filter into `jobFinderRunner.ts`, replacing Phase 3 stub hashing and updating integration test assertions.
+  - Full test suite passing 100% (51 test files, 366 tests).
 - **Gaps & Deviations Identified**:
-  - None.
+  - `MockCollectionReference.get()` in `firestore-mock.ts` omitted `ref: d` on document snapshots in `docs[]`.
 - **Fixes Applied**:
-  - Added `getJobDiscoveryConfig()` helper in `env.ts` for type-safe parameter fallback in test and non-test environments.
+  - Added `ref: d` to `MockCollectionReference.get()` to support standard `batch.delete(doc.ref)` across tests.
 
 ### Jira Ticket Synchronization Log
 
@@ -204,7 +209,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 
 | Ticket Key | Summary / Scope | Synced At | Comment Summary | Status |
 |---|---|---|---|---|
-| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-23 | Epic in progress; Phases 1–3 completed | IN PROGRESS |
+| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-23 | Epic in progress; Phases 1–4 completed | IN PROGRESS |
 | [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | 2026-08-23 | Phases 1 & 2 fully implemented and tested (T001–T015) | DONE |
 | ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | 2026-08-23 | Completed T001–T006; Zod schemas and MSW fixtures in place | DONE |
 | ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | 2026-08-23 | Completed T007–T013; leaseLock and executionRecordWriter verified | DONE |
@@ -213,9 +218,9 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | ↳ `AGY-143` | Context Snapshot Hydration & Integration Test Suite (T016–T018) | 2026-08-23 | Completed T016–T018; contextSource & runner integration tests passing | DONE |
 | ↳ `AGY-144` | Core Discovery Agentic Loop Runner Implementation (T019) | 2026-08-23 | Completed T019; jobFinderRunner executing full lifecycle | DONE |
 | ↳ `AGY-145` | HTTP Discovery Route (Dual Auth) & Interval Triggers (T020–T021) | 2026-08-23 | Completed T020–T021; POST /api/jobs/discover & daily scheduler active | DONE |
-| [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | - | Subtasks AGY-146, AGY-147 pending | TO DO |
-| ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | - | Pending execution | TO DO |
-| ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | - | Pending execution | TO DO |
+| [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | 2026-08-23 | Phase 4 fully implemented and tested (T022–T026) | DONE |
+| ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | 2026-08-23 | Completed T022, T024; canonicalIdentity normalization and hashing active | DONE |
+| ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | 2026-08-23 | Completed T023, T025, T026; deduplication filter and runner integrated | DONE |
 | [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | - | Subtasks AGY-148, AGY-149 pending | TO DO |
 | ↳ `AGY-148` | Batched Scoring Prompts & Structured Zod Output Schemas (T027–T028) | - | Pending execution | TO DO |
 | ↳ `AGY-149` | Single-Call LLM Scoring Engine & Evidence Linking (T029–T030) | - | Pending execution | TO DO |

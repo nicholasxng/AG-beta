@@ -64,6 +64,7 @@ class MockCollectionReference {
       empty: this.docs.size === 0,
       docs: Array.from(this.docs.values()).map((d) => ({
         id: d.id,
+        ref: d,
         data: () => d.data,
       })),
     };

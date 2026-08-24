@@ -16,6 +16,13 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     const execRef = adminDb.doc(`user_profiles/${candidateId}/executions/${today}`);
     await execRef.delete();
 
+    const existingListings = await adminDb
+      .collection(`user_profiles/${candidateId}/job_listings`)
+      .get();
+    const cleanBatch = adminDb.batch();
+    existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+    await cleanBatch.commit();
+
     // Set up a mock candidate profile
     const profileRef = adminDb.doc(`user_profiles/${candidateId}`);
     await profileRef.set({
@@ -89,18 +96,20 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     expect(secondResult.persistedListings).toHaveLength(0);
   });
 
-  it('bypasses 24-hour execution guard when forceRun is true', async () => {
-    // First run
-    await runJobDiscovery(candidateId);
+  it('bypasses 24-hour execution guard when forceRun is true and deduplicates previously persisted listings', async () => {
+    // First run (persists 5 new listings)
+    const firstResult = await runJobDiscovery(candidateId);
+    expect(firstResult.jobsPersistedCount).toBe(5);
 
-    // Second run with forceRun: true
+    // Second run with forceRun: true (attempts run, but all 5 are duplicates, so 0 new listings are persisted)
     const forceResult = await runJobDiscovery(candidateId, { forceRun: true });
     expect(forceResult.status).toBe('SUCCESS');
-    expect(forceResult.jobsPersistedCount).toBeGreaterThan(0);
-    expect(forceResult.persistedListings.length).toBeGreaterThan(0);
+    expect(forceResult.jobsPersistedCount).toBe(0);
+    expect(forceResult.persistedListings).toHaveLength(0);
 
     const execRecord = await getExecutionRecord(candidateId, today);
     expect(execRecord?.attempts).toHaveLength(2);
+    expect(execRecord?.attempts[1].jobsPersistedCount).toBe(0);
   });
 
   it('rejects execution when an active unexpired lease lock is held', async () => {

@@ -24,9 +24,9 @@
                         │
                         ▼
 [ Phase 4: User Story 2 (Canonical Identity & Deduplication) — AGY-135 ]
-   [ ] AGY-146: Lexical Normalization, Abbreviation Expansion & Seniority Hashing (T022, T024)
+   [X] AGY-146: Lexical Normalization, Abbreviation Expansion & Seniority Hashing (T022, T024)
           │
-          └─► [ ] AGY-147: Firestore Cross-Lifecycle Deduplication & Runner Integration (T023, T025-T026)
+          └─► [X] AGY-147: Firestore Cross-Lifecycle Deduplication & Runner Integration (T023, T025-T026)
                  │
                  ▼
 [ Phase 5: User Story 3 (Evidentiary Match Rationale & Scoring) — AGY-136 ]
