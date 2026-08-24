@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
 
 // Provide mock environment defaults if running with --mock
 if (process.argv.includes('--mock') || !process.env.GEMINI_API_KEY) {
@@ -193,6 +195,11 @@ async function runJobFinderSmoke(): Promise<void> {
         console.log(`      - Cultural Fit:       ${job.scoringDetails.dimensions.culturalFit.score}/${job.scoringDetails.dimensions.culturalFit.weightUsed}`);
         console.log(`    Dealbreaker Vector:   [${job.scoringDetails.dealbreakerVectorApplied?.join(', ') || 'none'}]`);
       });
+
+      // Export JSON to local file for direct inspection
+      const outputPath = path.resolve(process.cwd(), 'discovered-jobs.json');
+      fs.writeFileSync(outputPath, JSON.stringify(result.persistedListings, null, 2), 'utf-8');
+      console.log(`\n💾 Saved full JSON leads to: discovered-jobs.json`);
     }
 
     const today = getTodayDateStringUTC();
