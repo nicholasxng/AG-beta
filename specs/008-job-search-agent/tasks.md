@@ -222,7 +222,11 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
     - **Drift Pin 5 (`T054`)**: Lock crash self-healing under TTL expiration in `leaseLock.test.ts`.
     - **Drift Pin 6 (`T055`)**: Cross-lifecycle deduplication across all 4 presentation states in `jobFinderRunner.test.ts`.
     - **Drift Pin 7 (`T056`)**: Stale search-grounded redirects & 410 dead endpoints in `link_checker.test.ts`.
-  - Full automated quality gates passing: **59 test files, 410 tests passing (1 skipped), 0 lint errors** (`T057`).
+- **Key Accomplishments (Phase 9 — Convergence Remediation)**:
+  - Gated stub listing fallback (`generateStubListingCandidates`) strictly behind `isMockEnv() || process.env.NODE_ENV === 'test'`; in production, when no candidates are found, persists 0 listings and records a `zeroYield` diagnostic per FR-018 (`T059`).
+  - Implemented the bounded multi-step agentic discovery loop (`generate query → fetch → evaluate coverage → refine query → search again`) with iteration budgets (`maxIterations: 3`), query limits (`maxQueries: 10`), early exit on target yield ($\ge 5$) or consecutive zero-yield, and complete `loopTrace` telemetry capture (`T060`).
+  - Implemented `ProviderCircuitBreaker` enforcing query limits and auto-tripping on 429 rate limits or repeated 5xx errors across ATS and search providers (`T061`).
+  - Full automated quality gates passing: **59 test files, 413 tests passing (1 skipped), 0 lint errors**.
 
 ### Jira Ticket Synchronization Log
 
@@ -230,7 +234,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 
 | Ticket Key | Summary / Scope | Synced At | Comment & Commit Summary | Status |
 |---|---|---|---|---|
-| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `7912db8`, `f8a6f50`, `2faca59`, `afebf5c`, `506c5a0`, `9b380a7`, `25804fd`, `1e39e14`, `52eb25d` | DONE |
+| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `7912db8`, `f8a6f50`, `2faca59`, `afebf5c`, `506c5a0`, `9b380a7`, `25804fd`, `1e39e14`, `52eb25d`, `0c83123` | DONE |
 | [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
 | ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
 | ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
@@ -361,3 +365,11 @@ flowchart TD
 3. Deliver Phase 6 (US4): Greenhouse, Lever, Ashby, and Google Search Grounding adapters with link pre-validation and 30-day freshness gate.
 4. Deliver Phase 7 (US5): Zero-LLM dealbreaker pre-filtering, proportional score renormalization, and PII pre-flight assertion.
 5. Deliver Phase 8 (Polish): Validate all 7 architectural drift pins, run lint/type check, and execute smoke validation script.
+
+---
+
+## Phase 9: Convergence
+
+- [x] T059 [P] Gate `generateStubListingCandidates` fallback in `ingestCandidateListings` to test/mock environments only (`isMockEnv()` or `NODE_ENV === 'test'`); in production, when no candidates are found, persist zero listings and log a zero-yield diagnostic instead of fabricating listings, so persisted `PENDING_PRESENTATION` records are never synthetic per FR-018 / FR-002 (contradicts)
+- [x] T060 Implement the bounded multi-step agentic discovery loop (`generate query → fetch → evaluate coverage → refine query → search again`) with hard iteration and outbound-query budgets, termination on yield target / exhausted budget / zero-new-over-consecutive-iterations, and record the loop execution trace in the execution record per FR-021 / plan A2 (missing)
+- [x] T061 Enforce bounded request limits and circuit breaker for the dual-channel discovery (max outbound queries per run, retry/backoff, circuit breaker after consecutive provider failures) in `ingestCandidateListings` / adapters per FR-007 / plan A9 (partial)

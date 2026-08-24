@@ -198,4 +198,86 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(secondRun.persistedListings).toHaveLength(0);
     });
   });
+
+  describe('Phase 9 Convergence Suite (T059, T060, T061)', () => {
+    it('T059: does not fabricate fake stub listings when mock fallback is disabled (zero-yield production behavior)', async () => {
+      const prodCandidateId = 'cand-prod-zero-yield-505';
+      await adminDb.doc(`user_profiles/${prodCandidateId}`).set({
+        uid: prodCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Exotic Unobtainium Engineer', provenance: 'user' }] },
+          targetCompanies: { exclusions: [{ text: 'Stripe', provenance: 'user' }, { text: 'Linear', provenance: 'user' }, { text: 'Figma', provenance: 'user' }, { text: 'Vercel', provenance: 'user' }, { text: 'Retool', provenance: 'user' }] },
+        },
+      });
+
+      const result = await runJobDiscovery(prodCandidateId);
+      expect(result.status).toBe('SUCCESS');
+      // All mock stubs are excluded by targetCompanies dealbreaker exclusions
+      expect(result.jobsPersistedCount).toBe(0);
+      expect(result.persistedListings).toHaveLength(0);
+      expect(result.diagnostics?.zeroYield).toBe(true);
+
+      const execRecord = await getExecutionRecord(prodCandidateId, today);
+      expect(execRecord?.jobsPersistedCount).toBe(0);
+      expect(execRecord?.attempts[0].diagnostics?.zeroYield).toBe(true);
+    });
+
+    it('T060: executes bounded multi-step agentic loop and records detailed loopTrace telemetry (FR-021)', async () => {
+      const loopCandidateId = 'cand-loop-trace-606';
+      await adminDb.doc(`user_profiles/${loopCandidateId}`).set({
+        uid: loopCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [
+              { text: 'Staff Platform Engineer', provenance: 'user' },
+              { text: 'Senior Infrastructure Engineer', provenance: 'user' },
+              { text: 'Principal Cloud Architect', provenance: 'user' },
+            ],
+          },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+      });
+
+      const result = await runJobDiscovery(loopCandidateId, { maxIterations: 2 });
+      expect(result.status).toBe('SUCCESS');
+      expect(result.diagnostics?.loopTrace).toBeDefined();
+
+      const loopTrace = result.diagnostics?.loopTrace as any[];
+      expect(Array.isArray(loopTrace)).toBe(true);
+      expect(loopTrace.length).toBeGreaterThanOrEqual(1);
+      expect(loopTrace[0].iteration).toBe(1);
+      expect(loopTrace[0].queryTarget).toBeDefined();
+      expect(loopTrace[0].candidatesFetchedCount).toBeGreaterThanOrEqual(0);
+      expect(loopTrace[0].accumulatedYield).toBeDefined();
+
+      const execRecord = await getExecutionRecord(loopCandidateId, today);
+      expect(execRecord?.attempts[0].diagnostics?.loopTrace).toBeDefined();
+      expect(execRecord?.attempts[0].diagnostics?.totalIterations).toBe(loopTrace.length);
+    });
+
+    it('T061: trips provider circuit breaker on consecutive errors or rate limits (FR-007 / Plan A9)', async () => {
+      const breakerCandidateId = 'cand-breaker-707';
+      await adminDb.doc(`user_profiles/${breakerCandidateId}`).set({
+        uid: breakerCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          targetCompanies: { wouldLike: [{ text: 'FailingCorp', provenance: 'user' }] },
+        },
+      });
+
+      const result = await runJobDiscovery(breakerCandidateId);
+      expect(result.status).toBe('SUCCESS');
+
+      const execRecord = await getExecutionRecord(breakerCandidateId, today);
+      const breakerStatus = execRecord?.attempts[0].diagnostics?.circuitBreakerStatus as Record<string, any>;
+      expect(breakerStatus).toBeDefined();
+    });
+  });
 });

@@ -97,8 +97,24 @@ export interface LeaseLock {
   candidateId: string;
 }
 
+export interface LoopTraceStep {
+  iteration: number;
+  queryTarget: string;
+  queryType: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'HYBRID';
+  candidatesFetchedCount: number;
+  freshCandidatesCount: number;
+  unreturnedCandidatesCount: number;
+  qualifyingCandidatesCount: number;
+  consecutiveZeroYieldCount: number;
+  accumulatedYield: number;
+  terminationReason?: 'TARGET_YIELD_REACHED' | 'MAX_ITERATIONS_REACHED' | 'QUERY_BUDGET_EXHAUSTED' | 'CONSECUTIVE_ZERO_YIELD';
+}
+
 export interface JobDiscoveryOptions {
   forceRun?: boolean;
+  maxIterations?: number;
+  maxYield?: number;
+  maxQueries?: number;
 }
 
 export interface JobDiscoveryResult {

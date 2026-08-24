@@ -16,12 +16,14 @@ import { fetchAshbyJobs } from './adapters/ashbyAdapter.js';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider.js';
 import { filterFreshCandidates } from './freshnessFilter.js';
 import { checkLinkDisposition } from '../../lib/link_checker.js';
+import { isMockEnv, getJobDiscoveryConfig } from '../../config/env.js';
 import {
   CandidateContextSnapshot,
   ExecutionAttempt,
   JobDiscoveryOptions,
   JobDiscoveryResult,
   ListingCandidate,
+  LoopTraceStep,
 } from './types.js';
 import { DiscoveredJobListing } from '../../../shared/types.js';
 import logger from '../../lib/logger.js';
@@ -29,9 +31,57 @@ import logger from '../../lib/logger.js';
 export const AGENT_ID = 'job-finder';
 export const AGENT_VERSION = '1.0.0';
 export const DEFAULT_MAX_YIELD = 5;
+export const DEFAULT_MAX_ITERATIONS = 3;
+export const DEFAULT_MAX_QUERIES = 10;
+export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
 
 /**
- * Creates candidate mock listings for execution based on candidate context.
+ * Provider Circuit Breaker for resilience against rate limits and repeated provider failures (FR-007 / Plan A9).
+ */
+export class ProviderCircuitBreaker {
+  private failures = new Map<string, number>();
+  private tripped = new Set<string>();
+  private readonly threshold: number;
+
+  constructor(threshold = 2) {
+    this.threshold = threshold;
+  }
+
+  isAvailable(provider: string): boolean {
+    return !this.tripped.has(provider);
+  }
+
+  recordSuccess(provider: string): void {
+    this.failures.set(provider, 0);
+  }
+
+  recordFailure(provider: string, status?: number): void {
+    const count = (this.failures.get(provider) || 0) + 1;
+    this.failures.set(provider, count);
+    if (status === 429 || count >= this.threshold) {
+      this.tripped.add(provider);
+      logger.warn(`[CircuitBreaker] Tripped for provider: ${provider}`, {
+        failureCount: count,
+        status,
+      });
+    }
+  }
+
+  getStatus(): Record<string, { available: boolean; failureCount: number }> {
+    const status: Record<string, { available: boolean; failureCount: number }> = {};
+    const allProviders = new Set([...this.failures.keys(), ...this.tripped.keys()]);
+    for (const p of allProviders) {
+      status[p] = {
+        available: this.isAvailable(p),
+        failureCount: this.failures.get(p) || 0,
+      };
+    }
+    return status;
+  }
+}
+
+/**
+ * Creates candidate mock listings for test/mock execution based on candidate context.
  */
 export function generateStubListingCandidates(
   candidateId: string,
@@ -99,18 +149,26 @@ export function generateStubListingCandidates(
 }
 
 /**
- * Discovers candidate listings using Direct ATS endpoints and Google Search Grounding with fallback.
+ * Discovers candidate listings using Direct ATS endpoints and Google Search Grounding for a specific iteration.
  */
 export async function ingestCandidateListings(
   candidateId: string,
-  context: CandidateContextSnapshot
-): Promise<{ candidates: ListingCandidate[]; piiAssertionPassed: boolean; piiViolations: string[] }> {
+  context: CandidateContextSnapshot,
+  iteration = 1,
+  circuitBreaker?: ProviderCircuitBreaker
+): Promise<{
+  candidates: ListingCandidate[];
+  piiAssertionPassed: boolean;
+  piiViolations: string[];
+  queriesExecuted: number;
+  queryTarget: string;
+}> {
   const candidates: ListingCandidate[] = [];
   const brief = context.searchBrief || {};
   let piiAssertionPassed = true;
   const piiViolations: string[] = [];
+  let queriesExecuted = 0;
 
-  // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
   const targetCompanies = [
     ...(brief.targetCompanies?.wouldLike || []).map((s: any) =>
       typeof s === 'string' ? s : s.text
@@ -120,33 +178,94 @@ export async function ingestCandidateListings(
     ),
   ];
 
-  for (const company of targetCompanies.slice(0, 3)) {
-    try {
-      const gh = await fetchGreenhouseJobs(company, company);
-      candidates.push(...gh);
-      const lev = await fetchLeverJobs(company, company);
-      candidates.push(...lev);
-      const ash = await fetchAshbyJobs(company, company);
-      candidates.push(...ash);
-    } catch (err: any) {
-      logger.warn('[JobFinderRunner] ATS fetch error for company', {
-        company,
-        error: err.message,
-      });
-    }
-  }
-
-  // 2. Google Search Grounding Channel
   const targetRoleTitles = (brief.targetJobs?.exampleRoleTitles || []).map((s: any) =>
     typeof s === 'string' ? s : s.text
   );
   const targetLocations = (brief.location?.mustHave || []).map((s: any) =>
     typeof s === 'string' ? s : s.text
   );
+  const targetSkills = (brief.skillsAndTools?.wantsToWorkWith || []).map((s: any) =>
+    typeof s === 'string' ? s : s.text
+  );
 
-  if (targetRoleTitles.length > 0) {
-    const rawQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com) ("${targetRoleTitles.slice(0, 2).join('" OR "')}") ("${targetLocations[0] || 'Remote'}")`;
+  // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
+  // Partition target companies across iterations (batch of 2-3 per iteration)
+  const batchStart = (iteration - 1) * 3;
+  const iterationCompanies = targetCompanies.slice(batchStart, batchStart + 3);
+
+  for (const company of iterationCompanies) {
+    if (circuitBreaker && !circuitBreaker.isAvailable('greenhouse') && !circuitBreaker.isAvailable('lever') && !circuitBreaker.isAvailable('ashby')) {
+      logger.warn('[JobFinderRunner] All ATS providers circuit-broken, skipping direct ATS queries');
+      break;
+    }
+
+    if (!circuitBreaker || circuitBreaker.isAvailable('greenhouse')) {
+      try {
+        const gh = await fetchGreenhouseJobs(company, company);
+        candidates.push(...gh);
+        queriesExecuted++;
+        circuitBreaker?.recordSuccess('greenhouse');
+      } catch (err: any) {
+        circuitBreaker?.recordFailure('greenhouse', err.status);
+        logger.warn('[JobFinderRunner] Greenhouse fetch error for company', { company, error: err.message });
+      }
+    }
+
+    if (!circuitBreaker || circuitBreaker.isAvailable('lever')) {
+      try {
+        const lev = await fetchLeverJobs(company, company);
+        candidates.push(...lev);
+        queriesExecuted++;
+        circuitBreaker?.recordSuccess('lever');
+      } catch (err: any) {
+        circuitBreaker?.recordFailure('lever', err.status);
+        logger.warn('[JobFinderRunner] Lever fetch error for company', { company, error: err.message });
+      }
+    }
+
+    if (!circuitBreaker || circuitBreaker.isAvailable('ashby')) {
+      try {
+        const ash = await fetchAshbyJobs(company, company);
+        candidates.push(...ash);
+        queriesExecuted++;
+        circuitBreaker?.recordSuccess('ashby');
+      } catch (err: any) {
+        circuitBreaker?.recordFailure('ashby', err.status);
+        logger.warn('[JobFinderRunner] Ashby fetch error for company', { company, error: err.message });
+      }
+    }
+  }
+
+  // 2. Google Search Grounding Channel with progressive query refinement
+  let selectedRoles: string[] = [];
+  let locationClause = targetLocations[0] || 'Remote';
+  let queryTargetDesc = '';
+
+  if (iteration === 1) {
+    // Iteration 1: Primary role titles
+    selectedRoles = targetRoleTitles.slice(0, 2);
+    queryTargetDesc = `Primary roles: ${selectedRoles.join(', ')} | Loc: ${locationClause}`;
+  } else if (iteration === 2) {
+    // Iteration 2: Secondary role titles or primary role + top skills
+    selectedRoles = targetRoleTitles.slice(2, 4);
+    if (selectedRoles.length === 0 && targetRoleTitles.length > 0) {
+      selectedRoles = targetRoleTitles.slice(0, 1);
+    }
+    const skillKeyword = targetSkills[0] ? ` + skill:${targetSkills[0]}` : '';
+    queryTargetDesc = `Refined roles: ${selectedRoles.join(', ')}${skillKeyword} | Loc: ${locationClause}`;
+  } else {
+    // Iteration 3: Broadened search with sector or secondary location
+    selectedRoles = targetRoleTitles.slice(0, 2);
+    if (targetLocations.length > 1) {
+      locationClause = targetLocations[1];
+    }
+    queryTargetDesc = `Broadened roles: ${selectedRoles.join(', ')} | Loc: ${locationClause}`;
+  }
+
+  if (selectedRoles.length > 0 && (!circuitBreaker || circuitBreaker.isAvailable('googleSearch'))) {
+    const rawQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com) ("${selectedRoles.join('" OR "')}") ("${locationClause}")`;
     const piiCheck = assertNoPII(rawQuery, context);
+
     if (!piiCheck.passed) {
       piiAssertionPassed = false;
       piiViolations.push(...piiCheck.violations);
@@ -156,41 +275,55 @@ export async function ingestCandidateListings(
     } else {
       try {
         const grounded = await executeSearchGroundingDiscovery(
-          targetRoleTitles,
-          targetLocations,
+          selectedRoles,
+          [locationClause],
           undefined,
           context
         );
         candidates.push(...grounded);
+        queriesExecuted++;
+        circuitBreaker?.recordSuccess('googleSearch');
       } catch (err: any) {
-        logger.warn('[JobFinderRunner] Search Grounding fetch error', {
-          error: err.message,
-        });
+        circuitBreaker?.recordFailure('googleSearch', err.status);
+        logger.warn('[JobFinderRunner] Search Grounding fetch error', { error: err.message });
       }
     }
   }
 
-  // Fallback to stub generator in mock/test environment if no external candidates found
-  if (candidates.length === 0) {
+  // T059: Fallback to stub generator ONLY in mock/test environments
+  if (candidates.length === 0 && (isMockEnv() || process.env.NODE_ENV === 'test')) {
     return {
       candidates: generateStubListingCandidates(candidateId, context),
       piiAssertionPassed,
       piiViolations,
+      queriesExecuted,
+      queryTarget: queryTargetDesc || 'Mock Stub Provider',
     };
   }
 
-  return { candidates, piiAssertionPassed, piiViolations };
+  return {
+    candidates,
+    piiAssertionPassed,
+    piiViolations,
+    queriesExecuted,
+    queryTarget: queryTargetDesc || 'Direct ATS / Search Grounding',
+  };
 }
 
 /**
- * Core discovery agentic loop runner.
+ * Core discovery bounded agentic loop runner (FR-001, FR-021 / Plan A2).
  */
 export async function runJobDiscovery(
   candidateId: string,
   options?: JobDiscoveryOptions & { linkChecker?: typeof checkLinkDisposition }
 ): Promise<JobDiscoveryResult> {
+  const config = getJobDiscoveryConfig();
   const date = getTodayDateStringUTC();
   const startTime = new Date().toISOString();
+
+  const maxYield = options?.maxYield ?? config.maxYield;
+  const maxIterations = options?.maxIterations ?? DEFAULT_MAX_ITERATIONS;
+  const maxQueries = options?.maxQueries ?? DEFAULT_MAX_QUERIES;
 
   // 1. Check 24-hour guard if forceRun is false
   if (!options?.forceRun) {
@@ -228,59 +361,7 @@ export async function runJobDiscovery(
     // 3. Hydrate Candidate Context Snapshot
     const context = await jobFinderContextSource.hydrate(candidateId);
 
-    // 4. Ingest Listings (Dual Channel: Direct ATS + Search Grounding with PII Assertion)
-    const { candidates: rawCandidates, piiAssertionPassed, piiViolations } =
-      await ingestCandidateListings(candidateId, context);
-
-    // 5. 30-Day Freshness Gate (Decision A4 / FR-008)
-    const freshCandidates = filterFreshCandidates(rawCandidates);
-
-    // 6. Cross-Lifecycle Deduplication Stage (US2 / AGY-135)
-    const unreturnedCandidates = await filterUnreturnedCandidates(candidateId, freshCandidates);
-
-    // 7. Deterministic Zero-LLM Dealbreaker Pre-Filter (US5 / AGY-152)
-    const dealbreakerFilteredCandidates: ListingCandidate[] = [];
-    const candidateDealbreakerMap = new Map<string, string[]>();
-    const allRunEvaluatedDealbreakers = new Set<string>();
-
-    for (const { candidate } of unreturnedCandidates) {
-      const dbResult = evaluateDealbreakers(candidate, context);
-      dbResult.dealbreakerVectorApplied.forEach((rule) => allRunEvaluatedDealbreakers.add(rule));
-
-      if (dbResult.isViolated) {
-        logger.info('[JobFinderRunner] Dropping listing violating dealbreakers (Zero LLM)', {
-          company: candidate.company,
-          title: candidate.title,
-          violations: dbResult.violations,
-        });
-        continue;
-      }
-
-      dealbreakerFilteredCandidates.push(candidate);
-      // Map candidate identityHash & URL to its specific evaluated dealbreaker vector
-      if (candidate.identityHash) {
-        candidateDealbreakerMap.set(candidate.identityHash, dbResult.dealbreakerVectorApplied);
-      }
-      candidateDealbreakerMap.set(candidate.url, dbResult.dealbreakerVectorApplied);
-    }
-
-    // 8. Batched Evidentiary Scoring Stage (US3 / US5 / AGY-136, AGY-154)
-    const evaluatedListings = await evaluateListingCandidatesBatched(
-      context,
-      dealbreakerFilteredCandidates
-    );
-
-    for (const listing of evaluatedListings) {
-      listing.scoringDetails.dealbreakerVectorApplied =
-        candidateDealbreakerMap.get(listing.identityHash) ||
-        candidateDealbreakerMap.get(listing.applicationUrl) ||
-        [];
-    }
-
-    // Select top qualifying listings
-    const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails.isQualified);
-
-    // 8. Link Pre-Validation & Provenance Stamping (Decision A9 / US4 / T041)
+    const circuitBreaker = new ProviderCircuitBreaker();
     const linkChecker =
       options?.linkChecker ||
       (process.env.NODE_ENV === 'test'
@@ -296,88 +377,243 @@ export async function runJobDiscovery(
           })
         : checkLinkDisposition);
 
-    const validatedListings: DiscoveredJobListing[] = [];
-    for (const listing of qualifyingCandidates) {
-      let linkCheck: any;
-      try {
-        linkCheck = await linkChecker(listing.applicationUrl);
-      } catch (err: any) {
-        linkCheck = { active: false, disposition: 'DEAD_ENDPOINT', error: err.message };
+    // Multi-Step Agentic Discovery Loop (FR-021)
+    const accumulatedValidatedListings: DiscoveredJobListing[] = [];
+    const seenIdentityHashesInRun = new Set<string>();
+    const allDiscoveredRawCandidates: ListingCandidate[] = [];
+    const allRunEvaluatedDealbreakers = new Set<string>();
+    const loopTrace: LoopTraceStep[] = [];
+    let overallPiiAssertionPassed = true;
+    const stageFailureReasons: string[] = [];
+    let totalQueriesExecuted = 0;
+    let consecutiveZeroYieldCount = 0;
+
+    for (let iteration = 1; iteration <= maxIterations; iteration++) {
+      // Loop Guard 1: Yield target reached
+      if (accumulatedValidatedListings.length >= maxYield) {
+        if (loopTrace.length > 0) {
+          loopTrace[loopTrace.length - 1].terminationReason = 'TARGET_YIELD_REACHED';
+        }
+        break;
       }
 
-      if (!linkCheck.active || linkCheck.disposition === 'REDIRECTED_OR_STALE') {
-        logger.info('[JobFinderRunner] Discarding inactive or stale redirect listing', {
-          title: listing.title,
-          company: listing.company,
-          url: listing.applicationUrl,
-          disposition: linkCheck.disposition,
-        });
-        continue;
+      // Loop Guard 2: Query budget exhausted
+      if (totalQueriesExecuted >= maxQueries) {
+        if (loopTrace.length > 0) {
+          loopTrace[loopTrace.length - 1].terminationReason = 'QUERY_BUDGET_EXHAUSTED';
+        }
+        break;
       }
 
-      // Stamp real verifiedAt timestamp and canonical URL if redirected to valid application form
-      listing.verifiedAt = new Date().toISOString();
-      if (linkCheck.finalUrl) {
-        listing.canonicalUrl = linkCheck.finalUrl;
+      // Loop Guard 3: Consecutive zero-yield termination
+      if (consecutiveZeroYieldCount >= MAX_CONSECUTIVE_ZERO_YIELD) {
+        if (loopTrace.length > 0) {
+          loopTrace[loopTrace.length - 1].terminationReason = 'CONSECUTIVE_ZERO_YIELD';
+        }
+        break;
       }
-      validatedListings.push(listing);
 
-      if (validatedListings.length >= DEFAULT_MAX_YIELD) {
+      // 4. Ingest candidate listings for this iteration
+      const {
+        candidates: iterationCandidates,
+        piiAssertionPassed,
+        piiViolations,
+        queriesExecuted,
+        queryTarget,
+      } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker);
+
+      totalQueriesExecuted += queriesExecuted;
+      if (!piiAssertionPassed) {
+        overallPiiAssertionPassed = false;
+        stageFailureReasons.push(...piiViolations);
+      }
+
+      allDiscoveredRawCandidates.push(...iterationCandidates);
+
+      // 5. 30-Day Freshness Gate (Decision A4 / FR-008)
+      const freshCandidates = filterFreshCandidates(iterationCandidates);
+
+      // 6. Cross-Lifecycle Deduplication (checks historical Firestore + intra-run uniqueness)
+      const unreturnedFromDb = await filterUnreturnedCandidates(candidateId, freshCandidates);
+      const unreturnedCandidates = unreturnedFromDb.filter(
+        (c) => !seenIdentityHashesInRun.has(c.identityHash)
+      );
+
+      // 7. Deterministic Zero-LLM Dealbreaker Pre-Filter (US5 / AGY-152)
+      const dealbreakerFilteredCandidates: ListingCandidate[] = [];
+      const candidateDealbreakerMap = new Map<string, string[]>();
+
+      for (const { candidate, identityHash } of unreturnedCandidates) {
+        const dbResult = evaluateDealbreakers(candidate, context);
+        dbResult.dealbreakerVectorApplied.forEach((rule) => allRunEvaluatedDealbreakers.add(rule));
+
+        if (dbResult.isViolated) {
+          logger.info('[JobFinderRunner] Dropping listing violating dealbreakers (Zero LLM)', {
+            company: candidate.company,
+            title: candidate.title,
+            violations: dbResult.violations,
+          });
+          continue;
+        }
+
+        dealbreakerFilteredCandidates.push(candidate);
+        candidateDealbreakerMap.set(identityHash, dbResult.dealbreakerVectorApplied);
+        candidateDealbreakerMap.set(candidate.url, dbResult.dealbreakerVectorApplied);
+      }
+
+      // 8. Batched Evidentiary Scoring Stage (US3 / US5 / AGY-136, AGY-154)
+      let newlyQualifiedThisIteration = 0;
+      if (dealbreakerFilteredCandidates.length > 0) {
+        const evaluatedListings = await evaluateListingCandidatesBatched(
+          context,
+          dealbreakerFilteredCandidates
+        );
+
+        for (const listing of evaluatedListings) {
+          listing.scoringDetails.dealbreakerVectorApplied =
+            candidateDealbreakerMap.get(listing.identityHash) ||
+            candidateDealbreakerMap.get(listing.applicationUrl) ||
+            [];
+        }
+
+        const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails.isQualified);
+
+        // 9. Link Pre-Validation & Reachability Check
+        for (const listing of qualifyingCandidates) {
+          if (accumulatedValidatedListings.length >= maxYield) {
+            break;
+          }
+
+          let linkCheck: any;
+          try {
+            linkCheck = await linkChecker(listing.applicationUrl);
+          } catch (err: any) {
+            linkCheck = { active: false, disposition: 'DEAD_ENDPOINT', error: err.message };
+          }
+
+          if (!linkCheck.active || linkCheck.disposition === 'REDIRECTED_OR_STALE') {
+            logger.info('[JobFinderRunner] Discarding inactive or stale redirect listing', {
+              title: listing.title,
+              company: listing.company,
+              url: listing.applicationUrl,
+              disposition: linkCheck.disposition,
+            });
+            continue;
+          }
+
+          listing.verifiedAt = new Date().toISOString();
+          if (linkCheck.finalUrl) {
+            listing.canonicalUrl = linkCheck.finalUrl;
+          }
+
+          seenIdentityHashesInRun.add(listing.identityHash);
+          accumulatedValidatedListings.push(listing);
+          newlyQualifiedThisIteration++;
+        }
+      }
+
+      // Update zero-yield streak tracking
+      if (newlyQualifiedThisIteration === 0) {
+        consecutiveZeroYieldCount++;
+      } else {
+        consecutiveZeroYieldCount = 0;
+      }
+
+      // Record iteration telemetry step
+      const isLastIteration =
+        iteration === maxIterations ||
+        accumulatedValidatedListings.length >= maxYield ||
+        totalQueriesExecuted >= maxQueries ||
+        consecutiveZeroYieldCount >= MAX_CONSECUTIVE_ZERO_YIELD;
+
+      const terminationReason =
+        accumulatedValidatedListings.length >= maxYield
+          ? 'TARGET_YIELD_REACHED'
+          : totalQueriesExecuted >= maxQueries
+            ? 'QUERY_BUDGET_EXHAUSTED'
+            : consecutiveZeroYieldCount >= MAX_CONSECUTIVE_ZERO_YIELD
+              ? 'CONSECUTIVE_ZERO_YIELD'
+              : iteration === maxIterations
+                ? 'MAX_ITERATIONS_REACHED'
+                : undefined;
+
+      loopTrace.push({
+        iteration,
+        queryTarget,
+        queryType: iteration === 1 ? 'HYBRID' : 'SEARCH_GROUNDED',
+        candidatesFetchedCount: iterationCandidates.length,
+        freshCandidatesCount: freshCandidates.length,
+        unreturnedCandidatesCount: unreturnedCandidates.length,
+        qualifyingCandidatesCount: newlyQualifiedThisIteration,
+        consecutiveZeroYieldCount,
+        accumulatedYield: accumulatedValidatedListings.length,
+        terminationReason: isLastIteration ? terminationReason : undefined,
+      });
+
+      // Break if reached target yield or termination condition
+      if (isLastIteration) {
         break;
       }
     }
 
-    // 9. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
-    const batch = adminDb.batch();
-    for (const listing of validatedListings) {
-      const listingRef = adminDb.doc(
-        `user_profiles/${candidateId}/job_listings/${listing.identityHash}`
-      );
-      batch.set(listingRef, listing);
+    // 10. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
+    if (accumulatedValidatedListings.length > 0) {
+      const batch = adminDb.batch();
+      for (const listing of accumulatedValidatedListings) {
+        const listingRef = adminDb.doc(
+          `user_profiles/${candidateId}/job_listings/${listing.identityHash}`
+        );
+        batch.set(listingRef, listing);
+      }
+      await batch.commit();
     }
-    await batch.commit();
 
     const endTime = new Date().toISOString();
-    const sourcesQueried = Array.from(new Set(rawCandidates.map((c) => c.source.sourcePlatform)));
+    const sourcesQueried = Array.from(
+      new Set(allDiscoveredRawCandidates.map((c) => c.source.sourcePlatform))
+    );
 
-    // 10. Record Execution Attempt Telemetry
-    const stageFailureReasons: string[] = [];
-    if (!piiAssertionPassed) {
-      stageFailureReasons.push(...piiViolations);
-    }
-
+    // 11. Record Execution Attempt Telemetry
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
       completedAt: endTime,
       status: 'SUCCESS',
-      jobsDiscoveredCount: rawCandidates.length,
-      jobsQualifyingCount: qualifyingCandidates.length,
-      jobsPersistedCount: validatedListings.length,
+      jobsDiscoveredCount: allDiscoveredRawCandidates.length,
+      jobsQualifyingCount: accumulatedValidatedListings.length,
+      jobsPersistedCount: accumulatedValidatedListings.length,
       sourcesQueried,
       stageFailureReasons,
       diagnostics: {
         isDegraded: context.isDegraded,
         degradedReasons: context.degradedReasons,
         dealbreakerCountApplied: allRunEvaluatedDealbreakers.size,
+        totalIterations: loopTrace.length,
+        loopTrace,
+        circuitBreakerStatus: circuitBreaker.getStatus(),
+        zeroYield: accumulatedValidatedListings.length === 0,
+        zeroYieldReason: accumulatedValidatedListings.length === 0 ? 'NO_QUALIFYING_CANDIDATES' : undefined,
       },
     };
 
     await recordExecutionAttempt(candidateId, AGENT_ID, AGENT_VERSION, attemptData, date, {
       contextSourceFlags: context.statusFlags,
-      piiAssertionPassed,
+      piiAssertionPassed: overallPiiAssertionPassed,
     });
 
     return {
       candidateId,
       date,
       status: 'SUCCESS',
-      jobsDiscoveredCount: rawCandidates.length,
-      jobsQualifyingCount: qualifyingCandidates.length,
-      jobsPersistedCount: validatedListings.length,
-      persistedListings: validatedListings,
+      jobsDiscoveredCount: allDiscoveredRawCandidates.length,
+      jobsQualifyingCount: accumulatedValidatedListings.length,
+      jobsPersistedCount: accumulatedValidatedListings.length,
+      persistedListings: accumulatedValidatedListings,
       sourcesQueried,
       diagnostics: {
         isDegraded: context.isDegraded,
+        totalIterations: loopTrace.length,
+        loopTrace,
+        zeroYield: accumulatedValidatedListings.length === 0,
       },
     };
   } finally {
