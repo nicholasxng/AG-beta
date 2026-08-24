@@ -112,20 +112,20 @@
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T031 [AGY-150] [P] [US4] Create MSW contract tests for Greenhouse adapter in `src/server/agents/job-finder/adapters/greenhouseAdapter.test.ts`
-- [ ] T032 [AGY-150] [P] [US4] Create MSW contract tests for Lever adapter in `src/server/agents/job-finder/adapters/leverAdapter.test.ts`
-- [ ] T033 [AGY-150] [P] [US4] Create MSW contract tests for Ashby adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.test.ts`
-- [ ] T034 [AGY-150] [P] [US4] Create contract tests for Google Search Grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.test.ts`
-- [ ] T035 [AGY-151] [P] [US4] Create unit test for 30-day freshness filter and provenance tracking in `src/server/agents/job-finder/freshnessFilter.test.ts`
+- [x] T031 [AGY-150] [P] [US4] Create MSW contract tests for Greenhouse adapter in `src/server/agents/job-finder/adapters/greenhouseAdapter.test.ts`
+- [x] T032 [AGY-150] [P] [US4] Create MSW contract tests for Lever adapter in `src/server/agents/job-finder/adapters/leverAdapter.test.ts`
+- [x] T033 [AGY-150] [P] [US4] Create MSW contract tests for Ashby adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.test.ts`
+- [x] T034 [AGY-150] [P] [US4] Create contract tests for Google Search Grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.test.ts`
+- [x] T035 [AGY-151] [P] [US4] Create unit test for 30-day freshness filter and provenance tracking in `src/server/agents/job-finder/freshnessFilter.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T036 [AGY-150] [P] [US4] Implement Greenhouse JSON API adapter (`updated_at` $\rightarrow$ `sourceModifiedAt`, `publishedAt: null`) in `src/server/agents/job-finder/adapters/greenhouseAdapter.ts`
-- [ ] T037 [AGY-150] [P] [US4] Implement Lever JSON API adapter in `src/server/agents/job-finder/adapters/leverAdapter.ts`
-- [ ] T038 [AGY-150] [P] [US4] Implement Ashby JSON API adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.ts`
-- [ ] T039 [AGY-150] [P] [US4] Implement `@google/genai` search grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.ts`
-- [ ] T040 [AGY-151] [P] [US4] Implement 30-day freshness filter and provenance timestamp validator in `src/server/agents/job-finder/freshnessFilter.ts`
-- [ ] T041 [AGY-151] [US4] Integrate dual-channel adapters, freshness gate, and link pre-validation with circuit breakers into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Ensure `verifiedAt` is stamped with the real timestamp from `checkLinkStatus` when direct application links are validated, replacing any initial scoring placeholder)*
+- [x] T036 [AGY-150] [P] [US4] Implement Greenhouse JSON API adapter (`updated_at` $\rightarrow$ `sourceModifiedAt`, `publishedAt: null`) in `src/server/agents/job-finder/adapters/greenhouseAdapter.ts`
+- [x] T037 [AGY-150] [P] [US4] Implement Lever JSON API adapter in `src/server/agents/job-finder/adapters/leverAdapter.ts`
+- [x] T038 [AGY-150] [P] [US4] Implement Ashby JSON API adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.ts`
+- [x] T039 [AGY-150] [P] [US4] Implement `@google/genai` search grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.ts`
+- [x] T040 [AGY-151] [P] [US4] Implement 30-day freshness filter and provenance timestamp validator in `src/server/agents/job-finder/freshnessFilter.ts`
+- [x] T041 [AGY-151] [US4] Integrate dual-channel adapters, freshness gate, and link pre-validation with circuit breakers into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Ensure `verifiedAt` is stamped with the real timestamp from `checkLinkStatus` when direct application links are validated, replacing any initial scoring placeholder)*
 
 **Checkpoint**: Discovery operates reliably across all external direct ATS feeds and live search grounding with link pre-validation.
 

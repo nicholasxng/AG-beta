@@ -36,9 +36,9 @@
                  │
                  ▼
 [ Phase 6: User Story 4 (Dual-Channel Discovery & Link Validation) — AGY-137 ]
-   [ ] AGY-150: Direct ATS (Greenhouse/Lever/Ashby) & Google Search Adapters (T031-T034, T036-T039)
+   [X] AGY-150: Direct ATS (Greenhouse/Lever/Ashby) & Google Search Adapters (T031-T034, T036-T039)
           │
-          └─► [ ] AGY-151: 30-Day Freshness Filter, Provenance & Link Pre-Validation (T035, T040-T041)
+          └─► [X] AGY-151: 30-Day Freshness Filter, Provenance & Link Pre-Validation (T035, T040-T041)
                  │
                  ▼
 [ Phase 7: User Story 5 (Adaptive Context, Dealbreakers & PII) — AGY-138 ]

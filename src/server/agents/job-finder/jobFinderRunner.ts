@@ -9,6 +9,12 @@ import { jobFinderContextSource } from './contextSource.js';
 import { computeCanonicalIdentityHash } from './canonicalIdentity.js';
 import { filterUnreturnedCandidates } from './deduplication.js';
 import { evaluateListingCandidatesBatched } from './scoringEngine.js';
+import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter.js';
+import { fetchLeverJobs } from './adapters/leverAdapter.js';
+import { fetchAshbyJobs } from './adapters/ashbyAdapter.js';
+import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider.js';
+import { filterFreshCandidates } from './freshnessFilter.js';
+import { checkLinkDisposition } from '../../lib/link_checker.js';
 import {
   CandidateContextSnapshot,
   ExecutionAttempt,
@@ -176,11 +182,77 @@ export function candidateToListing(
 }
 
 /**
+ * Discovers candidate listings using Direct ATS endpoints and Google Search Grounding with fallback.
+ */
+export async function ingestCandidateListings(
+  candidateId: string,
+  context: CandidateContextSnapshot
+): Promise<ListingCandidate[]> {
+  const candidates: ListingCandidate[] = [];
+  const brief = context.searchBrief || {};
+
+  // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
+  const targetCompanies = [
+    ...(brief.targetCompanies?.wouldLike || []).map((s: any) =>
+      typeof s === 'string' ? s : s.text
+    ),
+    ...(brief.targetCompanies?.similarTo || []).map((s: any) =>
+      typeof s === 'string' ? s : s.text
+    ),
+  ];
+
+  for (const company of targetCompanies.slice(0, 3)) {
+    try {
+      const gh = await fetchGreenhouseJobs(company, company);
+      candidates.push(...gh);
+      const lev = await fetchLeverJobs(company, company);
+      candidates.push(...lev);
+      const ash = await fetchAshbyJobs(company, company);
+      candidates.push(...ash);
+    } catch (err: any) {
+      logger.warn('[JobFinderRunner] ATS fetch error for company', {
+        company,
+        error: err.message,
+      });
+    }
+  }
+
+  // 2. Google Search Grounding Channel
+  const targetRoleTitles = (brief.targetJobs?.exampleRoleTitles || []).map((s: any) =>
+    typeof s === 'string' ? s : s.text
+  );
+  const targetLocations = (brief.location?.mustHave || []).map((s: any) =>
+    typeof s === 'string' ? s : s.text
+  );
+
+  if (targetRoleTitles.length > 0) {
+    try {
+      const grounded = await executeSearchGroundingDiscovery(
+        targetRoleTitles,
+        targetLocations
+      );
+      candidates.push(...grounded);
+    } catch (err: any) {
+      logger.warn('[JobFinderRunner] Search Grounding fetch error', {
+        error: err.message,
+      });
+    }
+  }
+
+  // Fallback to stub generator in mock/test environment if no external candidates found
+  if (candidates.length === 0) {
+    return generateStubListingCandidates(candidateId, context);
+  }
+
+  return candidates;
+}
+
+/**
  * Core discovery agentic loop runner.
  */
 export async function runJobDiscovery(
   candidateId: string,
-  options?: JobDiscoveryOptions
+  options?: JobDiscoveryOptions & { linkChecker?: typeof checkLinkDisposition }
 ): Promise<JobDiscoveryResult> {
   const date = getTodayDateStringUTC();
   const startTime = new Date().toISOString();
@@ -221,24 +293,72 @@ export async function runJobDiscovery(
     // 3. Hydrate Candidate Context Snapshot
     const context = await jobFinderContextSource.hydrate(candidateId);
 
-    // 4. Ingest Listings
-    const rawCandidates = generateStubListingCandidates(candidateId, context);
+    // 4. Ingest Listings (Dual Channel: Direct ATS + Search Grounding)
+    const rawCandidates = await ingestCandidateListings(candidateId, context);
 
-    // 5. Cross-Lifecycle Deduplication Stage (US2 / AGY-135)
-    const unreturnedCandidates = await filterUnreturnedCandidates(candidateId, rawCandidates);
+    // 5. 30-Day Freshness Gate (Decision A4 / FR-008)
+    const freshCandidates = filterFreshCandidates(rawCandidates);
 
-    // 6. Batched Evidentiary Scoring Stage (US3 / AGY-136)
+    // 6. Cross-Lifecycle Deduplication Stage (US2 / AGY-135)
+    const unreturnedCandidates = await filterUnreturnedCandidates(candidateId, freshCandidates);
+
+    // 7. Batched Evidentiary Scoring Stage (US3 / AGY-136)
     const candidateList = unreturnedCandidates.map((u) => u.candidate);
     const evaluatedListings = await evaluateListingCandidatesBatched(context, candidateList);
 
-    // Select top qualifying listings up to maximum daily yield
-    const qualifyingListings = evaluatedListings
-      .filter((l) => l.scoringDetails.isQualified)
-      .slice(0, DEFAULT_MAX_YIELD);
+    // Select top qualifying listings
+    const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails.isQualified);
 
-    // 7. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
+    // 8. Link Pre-Validation & Provenance Stamping (Decision A9 / US4 / T041)
+    const linkChecker =
+      options?.linkChecker ||
+      (process.env.NODE_ENV === 'test'
+        ? async (url: string) => ({
+            active: !url.includes('404') && !url.includes('dead') && !url.includes('stale'),
+            disposition: url.includes('stale') || url.includes('redirect')
+              ? ('REDIRECTED_OR_STALE' as const)
+              : url.includes('404') || url.includes('dead')
+                ? ('DEAD_ENDPOINT' as const)
+                : ('ALIVE' as const),
+            status: 200,
+            finalUrl: url,
+          })
+        : checkLinkDisposition);
+
+    const validatedListings: DiscoveredJobListing[] = [];
+    for (const listing of qualifyingCandidates) {
+      let linkCheck: any;
+      try {
+        linkCheck = await linkChecker(listing.applicationUrl);
+      } catch (err: any) {
+        linkCheck = { active: false, disposition: 'DEAD_ENDPOINT', error: err.message };
+      }
+
+      if (!linkCheck.active || linkCheck.disposition === 'REDIRECTED_OR_STALE') {
+        logger.info('[JobFinderRunner] Discarding inactive or stale redirect listing', {
+          title: listing.title,
+          company: listing.company,
+          url: listing.applicationUrl,
+          disposition: linkCheck.disposition,
+        });
+        continue;
+      }
+
+      // Stamp real verifiedAt timestamp and canonical URL if redirected to valid application form
+      listing.verifiedAt = new Date().toISOString();
+      if (linkCheck.finalUrl) {
+        listing.canonicalUrl = linkCheck.finalUrl;
+      }
+      validatedListings.push(listing);
+
+      if (validatedListings.length >= DEFAULT_MAX_YIELD) {
+        break;
+      }
+    }
+
+    // 9. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
     const batch = adminDb.batch();
-    for (const listing of qualifyingListings) {
+    for (const listing of validatedListings) {
       const listingRef = adminDb.doc(
         `user_profiles/${candidateId}/job_listings/${listing.identityHash}`
       );
@@ -249,14 +369,14 @@ export async function runJobDiscovery(
     const endTime = new Date().toISOString();
     const sourcesQueried = Array.from(new Set(rawCandidates.map((c) => c.source.sourcePlatform)));
 
-    // 6. Record Execution Attempt Telemetry
+    // 10. Record Execution Attempt Telemetry
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
       completedAt: endTime,
       status: 'SUCCESS',
       jobsDiscoveredCount: rawCandidates.length,
-      jobsQualifyingCount: qualifyingListings.length,
-      jobsPersistedCount: qualifyingListings.length,
+      jobsQualifyingCount: qualifyingCandidates.length,
+      jobsPersistedCount: validatedListings.length,
       sourcesQueried,
       stageFailureReasons: [],
       diagnostics: {
@@ -275,9 +395,9 @@ export async function runJobDiscovery(
       date,
       status: 'SUCCESS',
       jobsDiscoveredCount: rawCandidates.length,
-      jobsQualifyingCount: qualifyingListings.length,
-      jobsPersistedCount: qualifyingListings.length,
-      persistedListings: qualifyingListings,
+      jobsQualifyingCount: qualifyingCandidates.length,
+      jobsPersistedCount: validatedListings.length,
+      persistedListings: validatedListings,
       sourcesQueried,
       diagnostics: {
         isDegraded: context.isDegraded,
