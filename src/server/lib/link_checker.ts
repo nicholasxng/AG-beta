@@ -124,13 +124,83 @@ export async function fetchWithRedirectGuard(
   return null;
 }
 
+export type LinkDisposition =
+  | 'ALIVE'
+  | 'DEAD_ENDPOINT'
+  | 'CHALLENGE_PAGE'
+  | 'RATE_LIMITED'
+  | 'TRANSIENT'
+  | 'REDIRECTED_OR_STALE';
+
+export interface DetailedLinkStatus {
+  active: boolean;
+  disposition: LinkDisposition;
+  status?: number;
+  error?: string;
+  finalUrl?: string;
+  isChallengePage?: boolean;
+}
+
 /**
- * Utility to check the status of job application links with redirect support.
+ * Detects whether a 403/503 response is a bot/Cloudflare challenge page rather than a dead link.
  */
-export async function checkLinkStatus(
+export function detectChallengePage(
+  status: number,
+  headers?: any,
+  bodyText = ''
+): boolean {
+  if (status !== 403 && status !== 503) {
+    return false;
+  }
+
+  if (headers) {
+    let server = '';
+    let hasCfRay = false;
+    let hasCfMitigated = false;
+
+    if (typeof headers.get === 'function') {
+      server = headers.get('server')?.toLowerCase() || '';
+      hasCfRay = headers.has('cf-ray') || headers.has('CF-Ray') || !!headers.get('cf-ray');
+      hasCfMitigated = headers.has('cf-mitigated') || !!headers.get('cf-mitigated');
+    } else if (typeof headers === 'object') {
+      server = String(headers['server'] || headers['Server'] || '').toLowerCase();
+      hasCfRay = 'cf-ray' in headers || 'CF-Ray' in headers || 'cf_ray' in headers;
+      hasCfMitigated = 'cf-mitigated' in headers;
+    }
+
+    if (server.includes('cloudflare') || hasCfRay || hasCfMitigated) {
+      return true;
+    }
+  }
+
+  const lowerText = (bodyText || '').toLowerCase();
+  const challengeIndicators = [
+    'just a moment...',
+    'attention required!',
+    'cloudflare',
+    'security check',
+    'verify you are human',
+    'hcaptcha',
+    'turnstile',
+    'ddos protection',
+  ];
+
+  return challengeIndicators.some((indicator) => lowerText.includes(indicator));
+}
+
+/**
+ * Checks the status and disposition of a job link against the closed taxonomy.
+ */
+export async function checkLinkDisposition(
   url: string,
-): Promise<{ active: boolean; status?: number; error?: string; finalUrl?: string }> {
-  if (!url) return { active: false, error: 'Empty URL' };
+  options?: {
+    expectedTitle?: string;
+    expectedCompany?: string;
+  }
+): Promise<DetailedLinkStatus> {
+  if (!url) {
+    return { active: false, disposition: 'DEAD_ENDPOINT', error: 'Empty URL' };
+  }
 
   try {
     const headResult = await fetchWithRedirectGuard(url, {
@@ -142,17 +212,17 @@ export async function checkLinkStatus(
     });
 
     if (!headResult) {
-      return { active: false, error: 'Invalid, restricted, or excessive redirect URL' };
+      return {
+        active: false,
+        disposition: 'DEAD_ENDPOINT',
+        error: 'Invalid, restricted, or excessive redirect URL',
+      };
     }
 
-    const { response, finalUrl } = headResult;
+    let { response, finalUrl } = headResult;
 
-    if (response.status === 404) {
-      return { active: false, status: 404, finalUrl };
-    }
-
-    // Some sites return 405 or 403 for HEAD, try GET fallback from final resolved URL
-    if (response.status === 405 || response.status === 403) {
+    // Handle 405/403/503 fallback to GET
+    if (response.status === 405 || response.status === 403 || response.status === 503) {
       const getResult = await fetchWithRedirectGuard(finalUrl, {
         method: 'GET',
         headers: {
@@ -161,22 +231,93 @@ export async function checkLinkStatus(
         },
       });
 
-      if (!getResult) {
-        return { active: false, error: 'Invalid or restricted redirect on GET fallback' };
+      if (getResult) {
+        response = getResult.response;
+        finalUrl = getResult.finalUrl;
       }
-
-      return {
-        active: getResult.response.ok,
-        status: getResult.response.status,
-        finalUrl: getResult.finalUrl,
-      };
     }
 
-    return { active: response.ok, status: response.status, finalUrl };
+    const status = response.status;
+
+    if (status === 404 || status === 410) {
+      return { active: false, disposition: 'DEAD_ENDPOINT', status, finalUrl };
+    }
+
+    if (status === 429) {
+      return { active: false, disposition: 'RATE_LIMITED', status, finalUrl };
+    }
+
+    if (status >= 500 && status !== 503) {
+      return { active: false, disposition: 'TRANSIENT', status, finalUrl };
+    }
+
+    // Check challenge page on 403 / 503
+    if (status === 403 || status === 503) {
+      let body = '';
+      try {
+        if (typeof response.text === 'function') {
+          body = await response.text();
+        }
+      } catch {
+        // ignore text read failure
+      }
+      if (detectChallengePage(status, response.headers, body)) {
+        return {
+          active: true,
+          disposition: 'CHALLENGE_PAGE',
+          status,
+          finalUrl,
+          isChallengePage: true,
+        };
+      }
+      return { active: false, disposition: 'DEAD_ENDPOINT', status, finalUrl };
+    }
+
+    if (response.ok) {
+      // Check for generic redirect landing page or soft-404
+      const normalizedFinal = finalUrl.toLowerCase().replace(/\/+$/, '');
+      const genericCareerEndpoints = ['/careers', '/jobs', '/join-us', '/working-at'];
+      const isGenericEndpoint = genericCareerEndpoints.some((ep) => normalizedFinal.endsWith(ep));
+
+      if (isGenericEndpoint && url.toLowerCase() !== finalUrl.toLowerCase()) {
+        return {
+          active: false,
+          disposition: 'REDIRECTED_OR_STALE',
+          status,
+          finalUrl,
+          error: 'Redirected to generic careers landing page',
+        };
+      }
+
+      return { active: true, disposition: 'ALIVE', status, finalUrl };
+    }
+
+    return { active: false, disposition: 'DEAD_ENDPOINT', status, finalUrl };
   } catch (error: any) {
     console.error(`Link check failed for ${url}:`, error.message);
-    return { active: false, error: error.message };
+    return {
+      active: false,
+      disposition: 'DEAD_ENDPOINT',
+      error: error.message,
+    };
   }
+}
+
+/**
+ * Utility to check the status of job application links with redirect support.
+ */
+export async function checkLinkStatus(
+  url: string,
+): Promise<{ active: boolean; status?: number; error?: string; finalUrl?: string }> {
+  if (!url) return { active: false, error: 'Empty URL' };
+
+  const detailed = await checkLinkDisposition(url);
+  return {
+    active: detailed.active,
+    status: detailed.status,
+    error: detailed.error,
+    finalUrl: detailed.finalUrl,
+  };
 }
 
 /**
@@ -232,3 +373,4 @@ export async function isLinkTrulyActive(
     return { active: false, reason: `Failed to verify content: ${e.message}` };
   }
 }
+

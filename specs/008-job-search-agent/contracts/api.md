@@ -85,9 +85,9 @@ export interface BatchedScoringRequest {
 export interface BatchedScoringResponse {
   evaluations: Array<{
     tempId: string;
-    roleFit: { score: number; rationale: string; evidenceFieldRefs: string[] };
-    technicalFit: { score: number; rationale: string; evidenceFieldRefs: string[] };
-    locationFit: { score: number; rationale: string; evidenceFieldRefs: string[] };
+    roleAlignment: { score: number; rationale: string; evidenceFieldRefs: string[] };
+    technicalCompetencies: { score: number; rationale: string; evidenceFieldRefs: string[] };
+    locationArrangement: { score: number; rationale: string; evidenceFieldRefs: string[] };
     compensationFit: { score: number; rationale: string; evidenceFieldRefs: string[] };
     culturalFit: { score: number; rationale: string; evidenceFieldRefs: string[] };
   }>;
@@ -172,10 +172,16 @@ Request Body:
 {
   "success": true,
   "executionRecord": {
-    "scheduledRunDateUTC": "2026-08-22",
+    "date": "2026-08-23",
     "status": "SUCCESS",
-    "listingsFound": 5,
-    "attemptCount": 1
+    "jobsDiscoveredCount": 12,
+    "jobsPersistedCount": 5,
+    "contextSourceFlags": {
+      "searchBrief": "present",
+      "memories": "present",
+      "resume": "present"
+    },
+    "piiAssertionPassed": true
   }
 }
 ```

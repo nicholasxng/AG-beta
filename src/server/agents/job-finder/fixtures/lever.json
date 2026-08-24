@@ -1,0 +1,32 @@
+[
+  {
+    "id": "lever-job-2001",
+    "text": "Lead Fullstack Developer",
+    "createdAt": 1724000000000,
+    "hostedUrl": "https://jobs.lever.co/globex/lever-job-2001",
+    "applyUrl": "https://jobs.lever.co/globex/lever-job-2001/apply",
+    "categories": {
+      "location": "Remote",
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "workplaceType": "remote"
+    },
+    "descriptionPlain": "We are seeking a Lead Fullstack Developer to drive full lifecycle development across our frontend and distributed services.",
+    "description": "<div>We are seeking a Lead Fullstack Developer to drive full lifecycle development across our frontend and distributed services.</div>"
+  },
+  {
+    "id": "lever-job-2002",
+    "text": "Backend Software Engineer",
+    "createdAt": 1723500000000,
+    "hostedUrl": "https://jobs.lever.co/globex/lever-job-2002",
+    "applyUrl": "https://jobs.lever.co/globex/lever-job-2002/apply",
+    "categories": {
+      "location": "Austin, TX",
+      "commitment": "Full-time",
+      "department": "Core Platform",
+      "workplaceType": "hybrid"
+    },
+    "descriptionPlain": "Join our Core Platform team building high throughput event streams with Go and TypeScript.",
+    "description": "<div>Join our Core Platform team building high throughput event streams with Go and TypeScript.</div>"
+  }
+]

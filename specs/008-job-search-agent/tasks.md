@@ -12,12 +12,12 @@
 
 **Purpose**: Project types, environment configuration, and test fixtures initialization.
 
-- [ ] T001 [P] Define `DiscoveredJobListing`, `DimensionScore`, `RenormalizationEntry`, and `DiscoveredJobListingSchema` Zod contract in `src/shared/types.ts`
-- [ ] T002 [P] Add job discovery, ATS, and `SCHEDULER_SECRET` / `ADMIN_UID` configuration knobs in `src/server/config/env.ts`
-- [ ] T003 [P] Create MSW golden fixture for Greenhouse ATS JSON API in `src/server/agents/job-finder/fixtures/greenhouse.json`
-- [ ] T004 [P] Create MSW golden fixture for Lever ATS JSON API in `src/server/agents/job-finder/fixtures/lever.json`
-- [ ] T005 [P] Create MSW golden fixture for Ashby ATS JSON API in `src/server/agents/job-finder/fixtures/ashby.json`
-- [ ] T006 [P] Create MSW golden fixture for Google Search Grounding in `src/server/agents/job-finder/fixtures/search-grounding.json`
+- [X] T001 [P] Define `DiscoveredJobListing`, `DimensionScore`, `RenormalizationEntry`, and `DiscoveredJobListingSchema` Zod contract in `src/shared/types.ts`
+- [X] T002 [P] Add job discovery, ATS, and `SCHEDULER_SECRET` / `ADMIN_UID` configuration knobs in `src/server/config/env.ts`
+- [X] T003 [P] Create MSW golden fixture for Greenhouse ATS JSON API in `src/server/agents/job-finder/fixtures/greenhouse.json`
+- [X] T004 [P] Create MSW golden fixture for Lever ATS JSON API in `src/server/agents/job-finder/fixtures/lever.json`
+- [X] T005 [P] Create MSW golden fixture for Ashby ATS JSON API in `src/server/agents/job-finder/fixtures/ashby.json`
+- [X] T006 [P] Create MSW golden fixture for Google Search Grounding in `src/server/agents/job-finder/fixtures/search-grounding.json`
 
 ---
 
@@ -27,15 +27,15 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T007 [P] Create reusable agent framework interfaces (`ContextSource`, `AgentRunner`, `KnowledgeReturn`, `BaseAgentConfig`) in `src/server/agents/_agent-kit/types.ts`
-- [ ] T008 [P] Implement base agent factory in `src/server/agents/_agent-kit/agentFactory.ts`
-- [ ] T009 [P] Create server-only domain types (`ListingCandidate`, `CandidateContextSnapshot`, `ExecutionRecord`, `ExecutionAttempt`, `LeaseLock`) in `src/server/agents/job-finder/types.ts`
-- [ ] T010 Implement 30-minute auto-expiring distributed lease lock manager in `src/server/agents/_agent-kit/leaseLock.ts`
-- [ ] T011 Create unit and TTL self-healing recovery tests for lease lock in `src/server/agents/_agent-kit/leaseLock.test.ts`
-- [ ] T012 Implement additive execution record logger with multi-attempt audit retention in `src/server/agents/_agent-kit/executionRecordWriter.ts`
-- [ ] T013 Create unit and same-day retry audit tests for execution record writer in `src/server/agents/_agent-kit/executionRecordWriter.test.ts`
-- [ ] T014 Extend `src/server/lib/link_checker.ts` with closed taxonomy (`DEAD_ENDPOINT`, `CHALLENGE_PAGE`, `RATE_LIMITED`, `TRANSIENT`, `REDIRECTED_OR_STALE`)
-- [ ] T015 Add unit tests for extended link checker taxonomy and Cloudflare challenge detection in `src/server/lib/link_checker.test.ts`
+- [X] T007 [P] Create reusable agent framework interfaces (`ContextSource`, `AgentRunner`, `KnowledgeReturn`, `BaseAgentConfig`) in `src/server/agents/_agent-kit/types.ts`
+- [X] T008 [P] Implement base agent factory in `src/server/agents/_agent-kit/agentFactory.ts`
+- [X] T009 [P] Create server-only domain types (`ListingCandidate`, `CandidateContextSnapshot`, `ExecutionRecord`, `ExecutionAttempt`, `LeaseLock`) in `src/server/agents/job-finder/types.ts`
+- [X] T010 Implement 30-minute auto-expiring distributed lease lock manager in `src/server/agents/_agent-kit/leaseLock.ts`
+- [X] T011 Create unit and TTL self-healing recovery tests for lease lock in `src/server/agents/_agent-kit/leaseLock.test.ts`
+- [X] T012 Implement additive execution record logger with multi-attempt audit retention in `src/server/agents/_agent-kit/executionRecordWriter.ts`
+- [X] T013 Create unit and same-day retry audit tests for execution record writer in `src/server/agents/_agent-kit/executionRecordWriter.test.ts`
+- [X] T014 Extend `src/server/lib/link_checker.ts` with closed taxonomy (`DEAD_ENDPOINT`, `CHALLENGE_PAGE`, `RATE_LIMITED`, `TRANSIENT`, `REDIRECTED_OR_STALE`)
+- [X] T015 Add unit tests for extended link checker taxonomy and Cloudflare challenge detection in `src/server/lib/link_checker.test.ts`
 
 **Checkpoint**: Foundation ready — user story implementation can now begin.
 
@@ -178,9 +178,19 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 -->
 
 ### Retrospective Notes
-- **Key Accomplishments**: [To be filled upon phase completion]
-- **Gaps & Deviations Identified**: [To be filled upon phase completion]
-- **Fixes Applied**: [To be filled upon phase completion]
+- **Key Accomplishments (Phases 1 & 2)**:
+  - Defined full Zod and TypeScript contract schemas (`DiscoveredJobListing`, `DimensionScore`, `RenormalizationEntry`, `DiscoveredJobListingSchema`) in `src/shared/types.ts`.
+  - Added discovery knobs (`JOB_DISCOVERY_*`, `SCHEDULER_SECRET`, `ADMIN_UID`) to `src/server/config/env.ts`.
+  - Created 4 MSW golden fixtures (`greenhouse.json`, `lever.json`, `ashby.json`, `search-grounding.json`).
+  - Built reusable `_agent-kit` interfaces and `createAgentRunner` factory in `src/server/agents/_agent-kit/`.
+  - Implemented 30-min distributed `leaseLock.ts` with verified TTL recovery and self-healing.
+  - Implemented additive `executionRecordWriter.ts` with multi-attempt audit retention.
+  - Extended `link_checker.ts` with closed taxonomy and Cloudflare/bot challenge detection.
+  - All 45 test files (330 tests) passing 100% green.
+- **Gaps & Deviations Identified**:
+  - `firestore-admin.ts` previously checked `process.env.E2E_MOCK_FIRESTORE === 'true'` instead of unified `isMockEnv()`, which caused unit test worker threads to attempt Google Cloud authentication when `NODE_ENV === 'test'`.
+- **Fixes Applied**:
+  - Updated `firestore-admin.ts` to use `isMockEnv()`, ensuring deterministic fast in-memory Firestore emulation across all unit test runs.
 
 ### Jira Ticket Synchronization Log
 
@@ -188,11 +198,11 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 
 | Ticket Key | Summary / Scope | Synced At | Comment Summary | Status |
 |---|---|---|---|---|
-| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-23 | Epic created & linked to 7 stories | IN PROGRESS |
-| [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | - | Subtasks AGY-140, AGY-141, AGY-142 pending | TO DO |
-| ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | - | Pending execution | TO DO |
-| ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | - | Pending execution | TO DO |
-| ↳ `AGY-142` | Link Checker Taxonomy & Challenge Detection (T014–T015) | - | Pending execution | TO DO |
+| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-23 | Epic in progress; Phases 1 & 2 completed | IN PROGRESS |
+| [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | 2026-08-23 | Phases 1 & 2 fully implemented and tested (T001–T015) | DONE |
+| ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | 2026-08-23 | Completed T001–T006; Zod schemas and MSW fixtures in place | DONE |
+| ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | 2026-08-23 | Completed T007–T013; leaseLock and executionRecordWriter verified | DONE |
+| ↳ `AGY-142` | Link Checker Taxonomy & Challenge Detection (T014–T015) | 2026-08-23 | Completed T014–T015; closed taxonomy and challenge heuristics active | DONE |
 | [`AGY-134`](https://nicholas-ng.atlassian.net/browse/AGY-134) | **Story: US1 Autonomous Scheduled Discovery & Core Runner (MVP)** | - | Subtasks AGY-143, AGY-144, AGY-145 pending | TO DO |
 | ↳ `AGY-143` | Context Snapshot Hydration & Integration Test Suite (T016–T018) | - | Pending execution | TO DO |
 | ↳ `AGY-144` | Core Discovery Agentic Loop Runner Implementation (T019) | - | Pending execution | TO DO |

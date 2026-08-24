@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { checkLinkStatus, isLinkTrulyActive } from './link_checker';
+import { checkLinkStatus, isLinkTrulyActive, checkLinkDisposition, detectChallengePage } from './link_checker';
 
 describe('Link Checker', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('should identify a 404 status correctly', async () => {
@@ -177,6 +178,108 @@ describe('Link Checker', () => {
       const result = await checkLinkStatus('https://1.1.1.1/apply');
       expect(result.active).toBe(false);
       expect(result.error).toContain('Invalid, restricted, or excessive redirect URL');
+    });
+  });
+
+  describe('Extended Link Checker Taxonomy & Challenge Detection (T014 / T015 / AGY-142)', () => {
+    it('returns ALIVE for reachable 200 URLs', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        headers: new Headers(),
+      });
+
+      const res = await checkLinkDisposition('https://boards.greenhouse.io/acme/jobs/101');
+      expect(res.active).toBe(true);
+      expect(res.disposition).toBe('ALIVE');
+      expect(res.status).toBe(200);
+    });
+
+    it('returns DEAD_ENDPOINT for 404 and 410 responses', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 404,
+        ok: false,
+        headers: new Headers(),
+      });
+
+      const res = await checkLinkDisposition('https://example.com/job-404');
+      expect(res.active).toBe(false);
+      expect(res.disposition).toBe('DEAD_ENDPOINT');
+      expect(res.status).toBe(404);
+    });
+
+    it('returns RATE_LIMITED for 429 responses', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 429,
+        ok: false,
+        headers: new Headers(),
+      });
+
+      const res = await checkLinkDisposition('https://example.com/job-429');
+      expect(res.active).toBe(false);
+      expect(res.disposition).toBe('RATE_LIMITED');
+      expect(res.status).toBe(429);
+    });
+
+    it('returns TRANSIENT for 500/502/504 errors', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 502,
+        ok: false,
+        headers: new Headers(),
+      });
+
+      const res = await checkLinkDisposition('https://example.com/job-502');
+      expect(res.active).toBe(false);
+      expect(res.disposition).toBe('TRANSIENT');
+      expect(res.status).toBe(502);
+    });
+
+    it('returns CHALLENGE_PAGE (active: true) when Cloudflare headers or challenge title is detected on 403', async () => {
+      const cfHeaders = new Headers({
+        'server': 'cloudflare',
+        'cf-ray': '8123456789abcdef-SJC',
+      });
+
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 403,
+        ok: false,
+        headers: cfHeaders,
+        text: () => Promise.resolve('<html><head><title>Just a moment...</title></head><body>Verify you are human</body></html>'),
+      });
+
+      const res = await checkLinkDisposition('https://protected.company.com/apply/123');
+      expect(res.active).toBe(true);
+      expect(res.disposition).toBe('CHALLENGE_PAGE');
+      expect(res.isChallengePage).toBe(true);
+      expect(res.status).toBe(403);
+    });
+
+    it('detects challenge page heuristics accurately', () => {
+      expect(detectChallengePage(403, new Headers({ 'server': 'cloudflare' }))).toBe(true);
+      expect(detectChallengePage(403, new Headers({ 'cf-ray': 'abc' }))).toBe(true);
+      expect(detectChallengePage(503, new Headers(), 'Attention Required! Cloudflare security check')).toBe(true);
+      expect(detectChallengePage(404, new Headers({ 'server': 'cloudflare' }))).toBe(false);
+      expect(detectChallengePage(403, new Headers(), 'Regular forbidden error')).toBe(false);
+    });
+
+    it('returns REDIRECTED_OR_STALE when URL redirects to generic /careers endpoint', async () => {
+      global.fetch = vi.fn()
+        .mockResolvedValueOnce({
+          status: 301,
+          ok: false,
+          headers: new Headers({ location: 'https://example.com/careers' }),
+        })
+        .mockResolvedValueOnce({
+          status: 200,
+          ok: true,
+          headers: new Headers(),
+          text: () => Promise.resolve('<html><body><h1>Careers at Example</h1></body></html>'),
+        });
+
+      const res = await checkLinkDisposition('https://example.com/jobs/old-listing-999');
+      expect(res.active).toBe(false);
+      expect(res.disposition).toBe('REDIRECTED_OR_STALE');
+      expect(res.finalUrl).toBe('https://example.com/careers');
     });
   });
 });

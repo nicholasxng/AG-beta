@@ -1,0 +1,34 @@
+{
+  "apiVersion": "1",
+  "organization": {
+    "name": "Initech Systems"
+  },
+  "jobs": [
+    {
+      "id": "ashby-job-3001",
+      "title": "Principal Distributed Systems Engineer",
+      "publishedAt": "2026-08-15T10:00:00Z",
+      "location": "New York, NY",
+      "isRemote": true,
+      "jobUrl": "https://jobs.ashbyhq.com/initech/ashby-job-3001",
+      "descriptionHtml": "<p>Initech is seeking a Principal Distributed Systems Engineer to scale our multi-region data platform.</p>",
+      "descriptionPlain": "Initech is seeking a Principal Distributed Systems Engineer to scale our multi-region data platform.",
+      "compensation": {
+        "compensationTierSummary": "$210,000 - $250,000 / year"
+      }
+    },
+    {
+      "id": "ashby-job-3002",
+      "title": "Senior Frontend Engineer",
+      "publishedAt": "2026-08-12T08:30:00Z",
+      "location": "Seattle, WA",
+      "isRemote": false,
+      "jobUrl": "https://jobs.ashbyhq.com/initech/ashby-job-3002",
+      "descriptionHtml": "<p>Senior Frontend Engineer to craft high performance user interfaces using modern web standards.</p>",
+      "descriptionPlain": "Senior Frontend Engineer to craft high performance user interfaces using modern web standards.",
+      "compensation": {
+        "compensationTierSummary": "$160,000 - $190,000 / year"
+      }
+    }
+  ]
+}

@@ -32,59 +32,70 @@ user_profiles/
 - **Purpose**: Represents a curated job discovery stored for presentation by Atlas.
 
 ```typescript
+export interface DimensionScore {
+  score: number; // 0-20
+  weightUsed: number; // 20 when active, 0 when dropped
+  rationale: string; // Evidentiary explanation
+  evidenceFieldRefs: string[]; // Specific snapshot fields cited (e.g. 'candidate.resume.bullets[2]')
+}
+
+export interface RenormalizationEntry {
+  dimension: string;
+  reason: 'MISSING_SALARY' | 'MISSING_RESUME' | 'MISSING_MEMORIES' | 'UNSCOREABLE';
+  priorSumWeight: number;
+  newSumWeight: number;
+}
+
 export interface DiscoveredJobListing {
   identityHash: string; // SHA-256 hex of canonical identity
   candidateId: string;
-  company: string;
   title: string;
   normalizedTitle: string;
+  company: string;
+  location: {
+    city?: string;
+    state?: string;
+    country?: string;
+    isRemote: boolean;
+    arrangement?: 'remote' | 'hybrid' | 'onsite';
+  };
   level: 'senior' | 'staff' | 'principal' | 'lead' | 'junior' | 'mid' | 'unspecified';
-  location: string;
-  city: string;
-  isRemote: boolean;
-  workArrangement: 'remote' | 'hybrid' | 'onsite';
   applicationUrl: string; // Cleaned direct URL (stripped of utm_*, ref, gh_src)
-  reqId: string | null;
-  sourcePlatform: 'greenhouse' | 'lever' | 'ashby' | 'google_search' | 'other';
-  publishedSalary: {
-    raw?: string;
+  canonicalUrl: string;
+  reqId?: string;
+  source: {
+    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED';
+    atsProvider?: 'greenhouse' | 'lever' | 'ashby';
+    sourcePlatform: string;
+  };
+  publishedSalary?: {
+    raw: string;
     min?: number;
     max?: number;
     currency?: string;
     period?: 'year' | 'month' | 'hour';
-  } | null;
+  };
   publishedAt: string | null; // ISO 8601 string if extractable, null if omitted
   sourceModifiedAt?: string | null; // ISO 8601 string if source provides update/modification date (e.g. Greenhouse updated_at)
   verifiedAt: string; // ISO 8601 string when link liveness passed
   retrievedAt: string; // ISO 8601 string when discovery executed
   presentationStatus: 'PENDING_PRESENTATION' | 'PRESENTED' | 'DISMISSED' | 'APPLIED';
-  matchScore: number; // 0–100 Composite Score
+  descriptionText: string; // Captured text snippet persisted for presentation context
   scoringDetails: {
-    perDimension: {
-      roleFit: DimensionScore;
-      technicalFit: DimensionScore;
-      locationFit: DimensionScore;
+    compositeScore: number; // 0–100 Normalized Composite Score
+    rawSumScore: number;
+    rawSumWeight: number;
+    dimensions: {
+      roleAlignment: DimensionScore;
+      technicalCompetencies: DimensionScore;
+      locationArrangement: DimensionScore;
       compensationFit: DimensionScore;
       culturalFit: DimensionScore;
     };
     dealbreakerVectorApplied: string[];
+    isQualified: boolean;
     renormalizationLog: RenormalizationEntry[];
   };
-  descriptionText?: string; // Captured text snippet persisted for presentation context
-}
-
-export interface DimensionScore {
-  score: number; // 0-20
-  weightUsed: number; // 20 when active, 0 when dropped
-  rationale: string; // Evidentiary explanation
-  evidenceFieldRefs: string[]; // Specific snapshot fields cited
-}
-
-export interface RenormalizationEntry {
-  droppedDimension: 'roleFit' | 'technicalFit' | 'locationFit' | 'compensationFit' | 'culturalFit';
-  reason: 'MISSING_SALARY' | 'MISSING_RESUME' | 'MISSING_MEMORIES' | 'UNSCOREABLE';
-  priorSumWeight: number;
-  newSumWeight: number;
 }
 ```
 
@@ -110,63 +121,63 @@ The canonical identity normalizer extracts lexical tokens from the title and map
 export interface CandidateContextSnapshot {
   candidateId: string;
   snapshotTimestamp: string; // ISO 8601
-  searchBrief: SearchBrief;
-  careerMemories: string[]; // High-confidence Memory Graph facts / user preferences
+  searchBrief: SearchBrief; // Full canonical 8-block SearchBrief type from src/shared/types.ts
+  careerMemories: Array<{
+    id: string;
+    memory: string;
+    category?: string; // e.g. 'Dealbreaker'
+    sentiment?: 'positive' | 'negative' | 'neutral';
+    confidence?: number; // A8: dealbreakers require sentiment=negative && confidence>=0.7
+  }>;
   resume: ResumeData | null;
   statusFlags: {
     searchBrief: 'present' | 'missing' | 'failed';
     memories: 'present' | 'missing' | 'failed';
     resume: 'present' | 'missing' | 'failed';
   };
+  isDegraded?: boolean;
+  degradedReasons?: string[];
 }
 ```
 
 ### 2.3. `ExecutionRecord` (Server-Only Diagnostics & Telemetry)
-- **Path**: `user_profiles/{candidateId}/executions/{scheduledRunDateUTC}`
+- **Path**: `user_profiles/{candidateId}/executions/{date}`
 - **Purpose**: Single audit doc per day tracking discovery yield, adapters queried, PII assertions, attempt history, and failures.
-- **Rollup Semantics**: Top-level fields (`status`, `startedAt`, `completedAt`, `listingsFound`, `sourcesQueried`, `diagnostics`, `stageFailureReasons`) reflect the **latest attempt's** state for direct querying. The `attempts: Array<ExecutionAttempt>` field retains the complete chronological history of every attempt on that date to prevent FAILED-record drift.
+- **Rollup Semantics**: Top-level fields (`status`, `lastExecutedAt`, `jobsDiscoveredCount`, `jobsQualifyingCount`, `jobsPersistedCount`, `sourcesQueried`, `contextSourceFlags`, `piiAssertionPassed`, `diagnostics`) reflect the **latest attempt's** state for direct querying. The `attempts: Array<ExecutionAttempt>` field retains the complete chronological history of every attempt on that date to prevent FAILED-record drift.
 
 ```typescript
-export interface ExecutionRecord {
-  scheduledRunDateUTC: string; // e.g. "2026-08-22"
-  candidateId: string;
+export interface ExecutionAttempt {
+  attemptNumber: number;
   startedAt: string;
   completedAt: string;
-  attemptCount: number;
   status: 'SUCCESS' | 'PARTIAL' | 'FAILED';
-  listingsFound: number; // 0 to 5
-  sourcesQueried: Array<SourceQueryResult>;
+  jobsDiscoveredCount: number;
+  jobsQualifyingCount: number;
+  jobsPersistedCount: number;
+  sourcesQueried: string[];
+  stageFailureReasons: string[];
+  diagnostics?: Record<string, unknown>;
+}
+
+export interface ExecutionRecord {
+  date: string; // e.g. "2026-08-23" (UTC)
+  candidateId: string;
+  agentId: string;
+  agentVersion: string;
+  lastExecutedAt: string;
+  status: 'SUCCESS' | 'PARTIAL' | 'FAILED';
+  jobsDiscoveredCount: number;
+  jobsQualifyingCount: number;
+  jobsPersistedCount: number;
+  sourcesQueried: string[];
   contextSourceFlags: {
     searchBrief: 'present' | 'missing' | 'failed';
     memories: 'present' | 'missing' | 'failed';
     resume: 'present' | 'missing' | 'failed';
   };
   piiAssertionPassed: boolean;
-  diagnostics: string[];
-  stageFailureReasons: string[];
-  attempts: Array<ExecutionAttempt>; // Additive attempt history: prevents FAILED-record drift upon retry
-  agentVersion: string;
-}
-
-export interface SourceQueryResult {
-  provider: 'greenhouse' | 'lever' | 'ashby' | 'google_search';
-  sourceIdentifier: string;
-  queryCount: number;
-  candidateCount: number;
-  status: 'SUCCESS' | 'RATE_LIMITED' | 'ERROR';
-  errorMessage?: string;
-}
-
-export interface ExecutionAttempt {
-  attemptNumber: number;
-  startedAt: string;
-  completedAt: string;
-  status: 'SUCCESS' | 'PARTIAL' | 'FAILED';
-  listingsFound: number;
-  sourcesQueried: Array<SourceQueryResult>;
-  stageFailureReasons: string[];
-  diagnostics: string[];
-  loopIterationsExecuted?: number;
+  attempts: ExecutionAttempt[]; // Additive attempt history: prevents FAILED-record drift upon retry
+  diagnostics?: Record<string, unknown>;
 }
 ```
 
@@ -176,9 +187,11 @@ export interface ExecutionAttempt {
 
 ```typescript
 export interface LeaseLock {
-  lockedBy: string; // Node process ID or container hostname
+  lockedBy: string; // Run instance ID (e.g. run-uuid)
   acquiredAt: string; // ISO 8601
   expiresAt: string; // ISO 8601 (acquiredAt + 30 minutes)
+  agentId: string;
+  candidateId: string;
 }
 ```
 
@@ -188,22 +201,36 @@ export interface LeaseLock {
 
 ```typescript
 export interface ListingCandidate {
-  company: string;
   title: string;
-  location: string;
-  applicationUrl: string;
-  reqId?: string | null;
-  sourcePlatform: 'greenhouse' | 'lever' | 'ashby' | 'google_search';
+  normalizedTitle?: string;
+  company: string;
+  url: string;
+  canonicalUrl?: string;
+  reqId?: string;
+  location: {
+    city?: string;
+    state?: string;
+    country?: string;
+    isRemote: boolean;
+    arrangement?: 'remote' | 'hybrid' | 'onsite';
+  };
+  level?: SeniorityLevel;
+  publishedAt: string | null;
+  sourceModifiedAt?: string | null;
+  retrievedAt: string;
+  descriptionText: string;
   publishedSalary?: {
-    raw?: string;
+    raw: string;
     min?: number;
     max?: number;
     currency?: string;
     period?: 'year' | 'month' | 'hour';
-  } | null;
-  publishedAt?: string | null;
-  sourceModifiedAt?: string | null;
-  descriptionText?: string;
+  };
+  source: {
+    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED';
+    atsProvider?: 'greenhouse' | 'lever' | 'ashby';
+    sourcePlatform: string;
+  };
 }
 ```
 

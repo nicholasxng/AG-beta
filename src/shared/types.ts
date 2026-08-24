@@ -297,3 +297,96 @@ export interface AgentConfig {
   thinkingLevel?: string | number;
   [key: string]: any;
 }
+
+// ---------------------------------------------------------------------------
+// Discovered Job Listing & Scoring Schemas (Feature 008 / Artemis)
+// ---------------------------------------------------------------------------
+
+export const DimensionScoreSchema = z.object({
+  score: z.number().min(0).max(20),
+  weightUsed: z.number().min(0).max(20),
+  rationale: z.string(),
+  evidenceFieldRefs: z.array(z.string()),
+});
+
+export type DimensionScore = z.infer<typeof DimensionScoreSchema>;
+
+export const RenormalizationEntrySchema = z.object({
+  dimension: z.string(),
+  reason: z.enum(['MISSING_SALARY', 'MISSING_RESUME', 'MISSING_MEMORIES', 'UNSCOREABLE']),
+  priorSumWeight: z.number(),
+  newSumWeight: z.number(),
+});
+
+export type RenormalizationEntry = z.infer<typeof RenormalizationEntrySchema>;
+
+export const SeniorityLevelSchema = z.enum([
+  'senior',
+  'staff',
+  'principal',
+  'lead',
+  'junior',
+  'mid',
+  'unspecified',
+]);
+
+export type SeniorityLevel = z.infer<typeof SeniorityLevelSchema>;
+
+export const DiscoveredJobListingSchema = z.object({
+  identityHash: z.string(),
+  candidateId: z.string(),
+  title: z.string(),
+  normalizedTitle: z.string(),
+  company: z.string(),
+  location: z.object({
+    city: z.string().optional(),
+    state: z.string().optional(),
+    country: z.string().optional(),
+    isRemote: z.boolean(),
+    arrangement: z.enum(['remote', 'hybrid', 'onsite']).optional(),
+  }),
+  level: SeniorityLevelSchema,
+  applicationUrl: z.string().url(),
+  canonicalUrl: z.string().url(),
+  reqId: z.string().optional(),
+  source: z.object({
+    type: z.enum(['DIRECT_ATS', 'SEARCH_GROUNDED']),
+    atsProvider: z.enum(['greenhouse', 'lever', 'ashby']).optional(),
+    sourcePlatform: z.string(),
+  }),
+  publishedAt: z.string().nullable(),
+  sourceModifiedAt: z.string().nullable().optional(),
+  retrievedAt: z.string(),
+  verifiedAt: z.string(),
+  descriptionText: z.string(),
+  publishedSalary: z.object({
+    raw: z.string(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    currency: z.string().optional(),
+    period: z.enum(['year', 'month', 'hour']).optional(),
+  }).optional(),
+  scoringDetails: z.object({
+    compositeScore: z.number().min(0).max(100),
+    rawSumScore: z.number(),
+    rawSumWeight: z.number(),
+    dimensions: z.object({
+      roleAlignment: DimensionScoreSchema,
+      technicalCompetencies: DimensionScoreSchema,
+      locationArrangement: DimensionScoreSchema,
+      compensationFit: DimensionScoreSchema,
+      culturalFit: DimensionScoreSchema,
+    }),
+    dealbreakerVectorApplied: z.array(z.string()).default([]),
+    isQualified: z.boolean(),
+    renormalizationLog: z.array(RenormalizationEntrySchema),
+  }),
+  presentationStatus: z.enum([
+    'PENDING_PRESENTATION',
+    'PRESENTED',
+    'DISMISSED',
+    'APPLIED',
+  ]),
+});
+
+export type DiscoveredJobListing = z.infer<typeof DiscoveredJobListingSchema>;

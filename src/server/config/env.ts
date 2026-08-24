@@ -16,6 +16,12 @@ const envSchema = z.object({
   HOST: z.string().optional().default('0.0.0.0'),
   GOOGLE_CLOUD_PROJECT: z.string().optional(),
   E2E_MOCK_FIRESTORE: z.string().optional(),
+  // Job Discovery & Trigger Knobs
+  JOB_DISCOVERY_DAILY_HOUR_UTC: z.coerce.number().min(0).max(23).default(10),
+  JOB_DISCOVERY_MAX_YIELD: z.coerce.number().min(1).max(20).default(5),
+  JOB_DISCOVERY_SCORE_THRESHOLD: z.coerce.number().min(0).max(100).default(70),
+  SCHEDULER_SECRET: z.string().optional(),
+  ADMIN_UID: z.string().optional().default('default-candidate'),
 });
 
 export type Env = z.infer<typeof envSchema>;

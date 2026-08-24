@@ -6,12 +6,12 @@
 ========================================================================================
 
 [ Phase 1: Setup (Shared Infrastructure) — AGY-133 ]
-   [ ] AGY-140: Define Shared Types, Config Knobs & MSW Golden Fixtures (T001-T006)
+   [X] AGY-140: Define Shared Types, Config Knobs & MSW Golden Fixtures (T001-T006)
           │
           ▼
 [ Phase 2: Foundational (Agent Kit & Link Checker) — AGY-133 ]
-   [ ] AGY-141: Implement Reusable Agent Kit, Lease Lock & Additive Logger (T007-T013)
-   [ ] AGY-142: Extend Link Checker Taxonomy & Challenge Detection (T014-T015)
+   [X] AGY-141: Implement Reusable Agent Kit, Lease Lock & Additive Logger (T007-T013)
+   [X] AGY-142: Extend Link Checker Taxonomy & Challenge Detection (T014-T015)
           │
           ├─────────────────────────────────────────┐
           ▼                                         ▼

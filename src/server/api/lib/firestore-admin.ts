@@ -2,9 +2,12 @@ import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import logger from '../../lib/logger.ts';
+import { isMockEnv } from '../../config/env.ts';
 import { mockAdminDb, mockAdminAuth } from './firestore-mock.ts';
 
-if (getApps().length === 0 && process.env.E2E_MOCK_FIRESTORE !== 'true') {
+const useMock = isMockEnv();
+
+if (getApps().length === 0 && !useMock) {
   initializeApp({
     credential: applicationDefault(),
     projectId: process.env.GOOGLE_CLOUD_PROJECT || 'ai-career-agency-dev-2026',
@@ -12,18 +15,18 @@ if (getApps().length === 0 && process.env.E2E_MOCK_FIRESTORE !== 'true') {
   logger.info('[FirestoreAdmin] Initialized with applicationDefault()');
 }
 
-export const adminDb = process.env.E2E_MOCK_FIRESTORE === 'true' ? mockAdminDb : getFirestore();
-if (process.env.E2E_MOCK_FIRESTORE !== 'true') {
+export const adminDb = useMock ? mockAdminDb : getFirestore();
+if (!useMock) {
   try {
     adminDb.settings({ ignoreUndefinedProperties: true });
   } catch (_) {}
 }
 
-export const adminAuth = process.env.E2E_MOCK_FIRESTORE === 'true' ? mockAdminAuth : getAuth();
+export const adminAuth = useMock ? mockAdminAuth : getAuth();
 
 import { getStorage } from 'firebase-admin/storage';
 // In E2E tests, we won't call this or we mock it in the route
-export const adminStorage = process.env.E2E_MOCK_FIRESTORE === 'true' ? null : getStorage();
+export const adminStorage = useMock ? null : getStorage();
 
 export interface ChatLogMessage {
   id?: string;
