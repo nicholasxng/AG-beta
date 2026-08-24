@@ -29,10 +29,12 @@ export async function callLLM(prompt: string | any[], config: LLMConfig): Promis
         errorMessage.includes('429') || errorMessage.includes('quota') || errorMessage.includes('RESOURCE_EXHAUSTED');
 
       const isTimeout = errorMessage.includes('timed out');
+      const isToolError = errorMessage.includes('Tool execution error') || errorMessage.includes('MALFORMED_FUNCTION_CALL');
 
       const isTransient =
         isRateLimit ||
         isTimeout ||
+        isToolError ||
         errorMessage.includes('500') ||
         errorMessage.includes('502') ||
         errorMessage.includes('503') ||
@@ -214,8 +216,25 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
         contents: prompt,
         config: Object.keys(genConfig).length > 0 ? genConfig : undefined,
       });
-      const text = response.text || '';
+
+      const candidate = response.candidates?.[0];
+      const finishReason = candidate?.finishReason;
+      const text =
+        response.text ||
+        candidate?.content?.parts
+          ?.map((p: any) => p.text)
+          .filter(Boolean)
+          .join('') ||
+        '';
+
       console.log(`[LLM] Content generated in ${Date.now() - startTime}ms | Length: ${text.length}`);
+
+      // Check for malformed tool executions or empty text returned when tools are active
+      if (config.tools && config.tools.length > 0) {
+        if (finishReason === 'MALFORMED_FUNCTION_CALL' || (text.trim() === '' && finishReason !== 'STOP')) {
+          throw new Error(`Tool execution error: finishReason=${finishReason || 'UNKNOWN'}, empty text`);
+        }
+      }
 
       // Log a preview of structured output for debugging
       if (isStructuredOutput) {

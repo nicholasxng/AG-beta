@@ -52,8 +52,18 @@
    [X] AGY-155: Developer CLI Smoke Verification Script (T049, T058)
    [X] AGY-156: Automated Architectural Drift Pins 1-7 (T050-T056)
    [X] AGY-157: Full Lint & Test Quality Gate Verification (T057)
+          │
+          ▼
+[ Phase 9: Convergence Remediation & Live Search Grounding — AGY-132 / AGY-150 ]
+   [X] T059: Environment-Gated Stub Elimination (Zero Synthetic Records in Prod)
+   [X] T060: Bounded Multi-Step Agentic Discovery Loop & Telemetry Trace
+   [X] T061: Dual-Channel Request Budgets & Provider Circuit Breaker
+   [X] T062: SDK Wire Plumbing: tools: [{ type: 'google_search' }] Request Contract
+   [X] T063: Part A: Robust Grounded Markdown & Plain-URL Prose Extractor
+   [X] T064: Part B: MALFORMED_FUNCTION_CALL & Empty-Text Tool Execution Retry
 
 ========================================================================================
                                ▼ ALL PHASES COMPLETE ▼
 ========================================================================================
 ```
+

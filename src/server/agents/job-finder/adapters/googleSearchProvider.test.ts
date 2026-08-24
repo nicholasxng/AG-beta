@@ -29,6 +29,64 @@ describe('Google Search Grounding Provider (T034 / US4 / AGY-150)', () => {
     expect(first.source.sourcePlatform).toBe('google_search_grounding');
   });
 
+  it('extracts real job listings from grounded markdown text with numbered plain URLs', async () => {
+    const liveMarkdownSample = `Here are active job openings matching your query:
+1. Datadog – Senior Technical Program Manager, Infrastructure
+   https://boards.greenhouse.io/datadog/jobs/5760824
+2. Linear – Staff Platform Engineer (Remote)
+   https://jobs.ashbyhq.com/linear/421450008
+3. Figma – Engineering Manager, Systems
+   https://jobs.lever.co/figma/5391376008`;
+
+    const mockLLMCaller = vi.fn().mockResolvedValue(liveMarkdownSample);
+
+    const candidates = await executeSearchGroundingDiscovery(
+      ['Staff Technical Program Manager'],
+      ['Remote'],
+      mockLLMCaller
+    );
+
+    expect(mockLLMCaller).toHaveBeenCalledTimes(1);
+    expect(candidates).toHaveLength(3);
+
+    expect(candidates[0].company).toBe('Datadog');
+    expect(candidates[0].title).toBe('Senior Technical Program Manager, Infrastructure');
+    expect(candidates[0].level).toBe('senior');
+    expect(candidates[0].url).toBe('https://boards.greenhouse.io/datadog/jobs/5760824');
+
+    expect(candidates[1].company).toBe('Linear');
+    expect(candidates[1].title).toBe('Staff Platform Engineer (Remote)');
+    expect(candidates[1].level).toBe('staff');
+    expect(candidates[1].url).toBe('https://jobs.ashbyhq.com/linear/421450008');
+
+    expect(candidates[2].company).toBe('Figma');
+    expect(candidates[2].url).toBe('https://jobs.lever.co/figma/5391376008');
+  });
+
+  it('extracts listings from markdown formatted links [Title](url)', async () => {
+    const markdownLinksSample = `Found the following positions:
+- [Stripe - Staff Platform Engineer](https://jobs.stripe.com/positions/staff-platform-100)
+- [Anthropic - Technical Program Manager](https://job-boards.greenhouse.io/anthropic/jobs/4461450008)`;
+
+    const mockLLMCaller = vi.fn().mockResolvedValue(markdownLinksSample);
+
+    const candidates = await executeSearchGroundingDiscovery(
+      ['Staff Platform Engineer'],
+      ['San Francisco, CA'],
+      mockLLMCaller
+    );
+
+    expect(candidates).toHaveLength(2);
+    expect(candidates[0].company).toBe('Stripe');
+    expect(candidates[0].title).toBe('Staff Platform Engineer');
+    expect(candidates[0].level).toBe('staff');
+    expect(candidates[0].url).toBe('https://jobs.stripe.com/positions/staff-platform-100');
+
+    expect(candidates[1].company).toBe('Anthropic');
+    expect(candidates[1].title).toBe('Technical Program Manager');
+    expect(candidates[1].url).toBe('https://job-boards.greenhouse.io/anthropic/jobs/4461450008');
+  });
+
   it('handles empty search results or LLM parse failures gracefully', async () => {
     const mockLLMCaller = vi.fn().mockResolvedValue('No jobs found today');
 

@@ -4,15 +4,25 @@ import { callLLM } from './llm';
 // Mock the global process
 vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key' } });
 
+let toolCallAttempt = 0;
+
 // Mock @google/genai module
 vi.mock('@google/genai', () => {
   class MockGoogleGenAI {
     models: any;
     constructor() {
       this.models = {
-        generateContent: vi.fn().mockImplementation(async ({ model }) => {
+        generateContent: vi.fn().mockImplementation(async ({ model, config }) => {
           if (model === 'busy-model') {
             throw new Error('500 Internal Server Error');
+          }
+          if (model === 'malformed-tool-model') {
+            toolCallAttempt++;
+            if (toolCallAttempt === 1) {
+              // Return empty text with MALFORMED_FUNCTION_CALL
+              return { text: '', candidates: [{ finishReason: 'MALFORMED_FUNCTION_CALL' }] };
+            }
+            return { text: 'Recovered after retry from Google Search tool' };
           }
           return { text: `Success from ${model}` };
         }),
@@ -99,4 +109,14 @@ test('Passes tools configuration to generateContent', async () => {
     tools: [{ type: 'google_search' }],
   });
   expect(result).toBe('Success from gemma-4-31b-it');
+});
+
+test('Retries when tool execution returns empty text or MALFORMED_FUNCTION_CALL', async () => {
+  const result = await callLLM('test prompt with tool', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'malformed-tool-model',
+    tools: [{ type: 'google_search' }],
+  });
+
+  expect(result).toBe('Recovered after retry from Google Search tool');
 });
