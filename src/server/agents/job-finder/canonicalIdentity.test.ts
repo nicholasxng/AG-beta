@@ -84,7 +84,9 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       const parsed1 = parseLocationString('San Francisco, CA');
       expect(parsed1.city).toBe('San Francisco');
       expect(parsed1.state).toBe('CA');
+      expect(parsed1.country).toBe('US');
       expect(parsed1.isRemote).toBe(false);
+      expect(parsed1.arrangement).toBe('onsite');
 
       const parsed2 = parseLocationString('Austin, TX, US');
       expect(parsed2.city).toBe('Austin');
@@ -95,29 +97,49 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       const parsed3 = parseLocationString('New York, NY (Remote)');
       expect(parsed3.city).toBe('New York');
       expect(parsed3.state).toBe('NY');
+      expect(parsed3.country).toBe('US');
       expect(parsed3.isRemote).toBe(true);
+      expect(parsed3.arrangement).toBe('remote');
 
       const parsed4 = parseLocationString('Remote');
       expect(parsed4.isRemote).toBe(true);
+      expect(parsed4.arrangement).toBe('remote');
+
+      // Country and region edge cases
+      const parsedRemoteUS = parseLocationString('Remote, US');
+      expect(parsedRemoteUS.country).toBe('US');
+      expect(parsedRemoteUS.city).toBeUndefined();
+      expect(parsedRemoteUS.state).toBeUndefined();
+      expect(parsedRemoteUS.isRemote).toBe(true);
+      expect(parsedRemoteUS.arrangement).toBe('remote');
+
+      const parsedLondonUK = parseLocationString('London, UK');
+      expect(parsedLondonUK.city).toBe('London');
+      expect(parsedLondonUK.country).toBe('UK');
+      expect(parsedLondonUK.state).toBeUndefined();
+
+      const parsedSFUSA = parseLocationString('San Francisco, CA, USA');
+      expect(parsedSFUSA.city).toBe('San Francisco');
+      expect(parsedSFUSA.state).toBe('CA');
+      expect(parsedSFUSA.country).toBe('US');
     });
 
-    it('normalizes locations and detects remote variants without destroying city/state', () => {
+    it('normalizes locations and detects remote/hybrid variants without destroying city/state', () => {
       expect(normalizeLocation('Remote')).toBe('remote');
       expect(normalizeLocation('San Francisco, CA')).toBe('san francisco ca');
       expect(normalizeLocation('Austin, TX')).toBe('austin tx');
       expect(normalizeLocation('New York, NY (Remote)')).toBe('new york ny remote');
+      expect(normalizeLocation('New York, NY (Hybrid)')).toBe('new york ny hybrid');
+      expect(normalizeLocation('London, UK')).toBe('london uk');
       expect(normalizeLocation(undefined)).toBe('unspecified');
 
-      // Object inputs with name
-      expect(normalizeLocation({ name: 'Austin, TX', isRemote: false })).toBe('austin tx');
-      expect(normalizeLocation({ name: 'San Francisco, CA', isRemote: false })).toBe('san francisco ca');
-      expect(normalizeLocation({ name: 'New York, NY', isRemote: true })).toBe('new york ny remote');
-
-      // Object inputs with discrete city/state
-      expect(normalizeLocation({ city: 'Austin', state: 'TX', isRemote: false })).toBe('austin tx');
-      expect(normalizeLocation({ city: 'San Francisco', state: 'CA', isRemote: false })).toBe('san francisco ca');
-      expect(normalizeLocation({ city: 'New York', state: 'NY', isRemote: true })).toBe('new york ny remote');
+      // Object inputs with discrete city/state/country/arrangement
+      expect(normalizeLocation({ city: 'Austin', state: 'TX', isRemote: false, arrangement: 'onsite' })).toBe('austin tx');
+      expect(normalizeLocation({ city: 'San Francisco', state: 'CA', country: 'US', isRemote: false, arrangement: 'onsite' })).toBe('san francisco ca');
+      expect(normalizeLocation({ city: 'New York', state: 'NY', isRemote: true, arrangement: 'remote' })).toBe('new york ny remote');
+      expect(normalizeLocation({ city: 'New York', state: 'NY', isRemote: false, arrangement: 'hybrid' })).toBe('new york ny hybrid');
       expect(normalizeLocation({ isRemote: true })).toBe('remote');
+      expect(normalizeLocation({ arrangement: 'hybrid' })).toBe('hybrid');
     });
   });
 
@@ -137,14 +159,14 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       const listingA = {
         company: 'Stripe, Inc.',
         title: 'Sr. SWE (Backend)',
-        location: { name: 'San Francisco, CA', isRemote: false },
+        location: { city: 'San Francisco', state: 'CA', country: 'US', isRemote: false, arrangement: 'onsite' as const },
         url: 'https://jobs.stripe.com/positions/sr-swe-101?utm_source=aggregator&gh_src=xyz',
       };
 
       const listingB = {
         company: 'stripe',
         title: 'Senior Software Engineer - Backend',
-        location: { city: 'San Francisco', state: 'CA', isRemote: false },
+        location: { city: 'San Francisco', state: 'CA', isRemote: false, arrangement: 'onsite' as const },
         url: 'https://jobs.stripe.com/positions/sr-swe-101/',
       };
 
@@ -156,46 +178,74 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       expect(hashA).toBe(hashB);
     });
 
-    it('generates distinct hashes for different cities avoiding false-positive deduplication (US2-3)', () => {
-      const austinJob = {
-        company: 'Acme Corp',
+    it('generates identical hashes for "San Francisco, CA, USA" and "San Francisco, CA" (cross-source dedup)', () => {
+      const listingWithCountry = {
+        company: 'Stripe',
         title: 'Senior Software Engineer',
-        location: { name: 'Austin, TX', isRemote: false },
-        url: 'https://jobs.acme.com/pos/1',
+        url: 'https://jobs.stripe.com/pos/100',
+        location: parseLocationString('San Francisco, CA, USA'),
       };
 
-      const sfJob = {
-        company: 'Acme Corp',
+      const listingWithoutCountry = {
+        company: 'Stripe',
         title: 'Senior Software Engineer',
-        location: { name: 'San Francisco, CA', isRemote: false },
-        url: 'https://jobs.acme.com/pos/2',
+        url: 'https://jobs.stripe.com/pos/100',
+        location: parseLocationString('San Francisco, CA'),
       };
 
-      const hashAustin = computeCanonicalIdentityHash(austinJob);
-      const hashSF = computeCanonicalIdentityHash(sfJob);
+      const hash1 = computeCanonicalIdentityHash(listingWithCountry);
+      const hash2 = computeCanonicalIdentityHash(listingWithoutCountry);
+
+      expect(hash1).toBe(hash2);
+    });
+
+    it('generates distinct hashes for different cities with identical company/title/URL (mutation-sensitive)', () => {
+      const base = {
+        company: 'Acme Corp',
+        title: 'Senior Software Engineer',
+        url: 'https://jobs.acme.com/pos/100',
+        reqId: 'REQ-100',
+      };
+
+      const hashAustin = computeCanonicalIdentityHash({
+        ...base,
+        location: { city: 'Austin', state: 'TX', isRemote: false, arrangement: 'onsite' as const },
+      });
+
+      const hashSF = computeCanonicalIdentityHash({
+        ...base,
+        location: { city: 'San Francisco', state: 'CA', isRemote: false, arrangement: 'onsite' as const },
+      });
 
       expect(hashAustin).not.toBe(hashSF);
     });
 
-    it('generates distinct hashes for onsite vs remote listings in the same city', () => {
-      const onsiteJob = {
+    it('generates 3 distinct hashes for onsite vs hybrid vs remote in the same city with identical company/title/URL (mutation-sensitive)', () => {
+      const base = {
         company: 'Acme Corp',
         title: 'Senior Software Engineer',
-        location: { name: 'New York, NY', isRemote: false },
-        url: 'https://jobs.acme.com/pos/10',
+        url: 'https://jobs.acme.com/pos/100',
+        reqId: 'REQ-100',
       };
 
-      const remoteJob = {
-        company: 'Acme Corp',
-        title: 'Senior Software Engineer',
-        location: { name: 'New York, NY', isRemote: true },
-        url: 'https://jobs.acme.com/pos/11',
-      };
+      const hashOnsite = computeCanonicalIdentityHash({
+        ...base,
+        location: { city: 'New York', state: 'NY', isRemote: false, arrangement: 'onsite' as const },
+      });
 
-      const hashOnsite = computeCanonicalIdentityHash(onsiteJob);
-      const hashRemote = computeCanonicalIdentityHash(remoteJob);
+      const hashHybrid = computeCanonicalIdentityHash({
+        ...base,
+        location: { city: 'New York', state: 'NY', isRemote: false, arrangement: 'hybrid' as const },
+      });
 
+      const hashRemote = computeCanonicalIdentityHash({
+        ...base,
+        location: { city: 'New York', state: 'NY', isRemote: true, arrangement: 'remote' as const },
+      });
+
+      expect(hashOnsite).not.toBe(hashHybrid);
       expect(hashOnsite).not.toBe(hashRemote);
+      expect(hashHybrid).not.toBe(hashRemote);
     });
 
     it('generates distinct hashes for different job requisitions or companies', () => {

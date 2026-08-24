@@ -9,7 +9,6 @@ export interface ListingCandidate {
   canonicalUrl?: string;
   reqId?: string;
   location: {
-    name?: string;
     city?: string;
     state?: string;
     country?: string;
