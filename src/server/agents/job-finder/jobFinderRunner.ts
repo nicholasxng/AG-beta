@@ -32,7 +32,7 @@ export const AGENT_ID = 'job-finder';
 export const AGENT_VERSION = '1.0.0';
 export const DEFAULT_MAX_YIELD = 5;
 export const DEFAULT_MAX_ITERATIONS = 3;
-export const DEFAULT_MAX_QUERIES = 10;
+export const DEFAULT_MAX_QUERIES = 20;
 export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
 
 /**
@@ -189,9 +189,9 @@ export async function ingestCandidateListings(
   );
 
   // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
-  // Partition target companies across iterations (batch of 2-3 per iteration)
-  const batchStart = (iteration - 1) * 3;
-  const iterationCompanies = targetCompanies.slice(batchStart, batchStart + 3);
+  // Partition target companies across iterations (batch of 2 per iteration)
+  const batchStart = (iteration - 1) * 2;
+  const iterationCompanies = targetCompanies.slice(batchStart, batchStart + 2);
 
   for (const company of iterationCompanies) {
     if (circuitBreaker && !circuitBreaker.isAvailable('greenhouse') && !circuitBreaker.isAvailable('lever') && !circuitBreaker.isAvailable('ashby')) {
