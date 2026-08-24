@@ -205,7 +205,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 
 ### Jira Ticket Synchronization Log
 
-> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Sub-task completion notes and commit hashes are logged upon task completion and rolled up to the parent story retrospective.
+> **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Commits and branches are tracked across [AGY-132], [AGY-133], [AGY-134], [AGY-135], [AGY-140], [AGY-141], [AGY-142], [AGY-143], [AGY-144], [AGY-145], [AGY-146], [AGY-147].
 
 | Ticket Key | Summary / Scope | Synced At | Comment & Commit Summary | Status |
 |---|---|---|---|---|
