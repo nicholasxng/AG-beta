@@ -125,7 +125,7 @@
 - [ ] T038 [AGY-150] [P] [US4] Implement Ashby JSON API adapter in `src/server/agents/job-finder/adapters/ashbyAdapter.ts`
 - [ ] T039 [AGY-150] [P] [US4] Implement `@google/genai` search grounding provider in `src/server/agents/job-finder/adapters/googleSearchProvider.ts`
 - [ ] T040 [AGY-151] [P] [US4] Implement 30-day freshness filter and provenance timestamp validator in `src/server/agents/job-finder/freshnessFilter.ts`
-- [ ] T041 [AGY-151] [US4] Integrate dual-channel adapters, freshness gate, and link pre-validation with circuit breakers into `src/server/agents/job-finder/jobFinderRunner.ts`
+- [ ] T041 [AGY-151] [US4] Integrate dual-channel adapters, freshness gate, and link pre-validation with circuit breakers into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Ensure `verifiedAt` is stamped with the real timestamp from `checkLinkStatus` when direct application links are validated, replacing any initial scoring placeholder)*
 
 **Checkpoint**: Discovery operates reliably across all external direct ATS feeds and live search grounding with link pre-validation.
 
@@ -148,7 +148,7 @@
 - [ ] T045 [AGY-152] [P] [US5] Implement deterministic zero-LLM dealbreaker pre-filter in `src/server/agents/job-finder/dealbreakerFilter.ts`
 - [ ] T046 [AGY-153] [P] [US5] Implement outbound search query PII pre-flight assertion in `src/server/agents/job-finder/piiAssertion.ts`
 - [ ] T047 [AGY-154] [US5] Implement proportional renormalization algorithm in `src/server/agents/job-finder/scoringEngine.ts`
-- [ ] T048 [AGY-154] [US5] Integrate dealbreaker gate, PII assertion filter, and proportional scoring engine into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 hardcoded `piiAssertionPassed: true` with real validator result from `assertNoPII(query)`)*
+- [ ] T048 [AGY-154] [US5] Integrate dealbreaker gate, PII assertion filter, and proportional scoring engine into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 hardcoded `piiAssertionPassed: true` with real validator result from `assertNoPII(query)`, and replaces scaffolding `dealbreakerVectorApplied: []` with the actual dealbreaker vector evaluated by `dealbreakerFilter.ts`)*
 
 **Checkpoint**: Full candidate privacy protection, dealbreaker enforcement, and graceful scoring degradation under partial data.
 

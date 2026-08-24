@@ -106,16 +106,26 @@ export function buildBatchedScoringPrompt(
       : null,
   };
 
-  const serializedListings = candidates.map((c, idx) => ({
-    listingIndex: idx,
-    title: c.title,
-    normalizedTitle: c.normalizedTitle,
-    company: c.company,
-    level: c.level,
-    location: c.location,
-    publishedSalary: c.publishedSalary,
-    descriptionSnippet: c.descriptionText ? c.descriptionText.slice(0, 1000) : '',
-  }));
+  const serializedListings = candidates.map((c, idx) => {
+    const hasPublishedSalary = Boolean(
+      c.publishedSalary &&
+        (c.publishedSalary.min !== undefined ||
+          c.publishedSalary.max !== undefined ||
+          (c.publishedSalary.raw && c.publishedSalary.raw.trim().length > 0))
+    );
+
+    return {
+      listingIndex: idx,
+      title: c.title,
+      normalizedTitle: c.normalizedTitle,
+      company: c.company,
+      level: c.level,
+      location: c.location,
+      hasPublishedSalary,
+      publishedSalary: hasPublishedSalary ? c.publishedSalary : null,
+      descriptionSnippet: c.descriptionText ? c.descriptionText.slice(0, 1000) : '',
+    };
+  });
 
   return `You are the Atlas Job Evaluation Scoring Engine.
 Evaluate each of the following job listings against the candidate's profile context.
@@ -134,14 +144,15 @@ ${JSON.stringify(serializedListings, null, 2)}
 1. **roleAlignment** (0-20): Closeness of fit with target roles and seniority levels.
    - Reference field: \`targetJobs.exampleRoleTitles\` or \`targetJobs.levelFloor\`.
 2. **technicalCompetencies** (0-20): Overlap of required vs. demonstrated technical skills.
-   - Reference field: \`skillsAndTools.wantsToWorkWith\` or \`resume.skills\`.
+   - Reference field: \`skillsAndTools.wantsToWorkWith\` or \`resume.bullets\`.
 3. **locationArrangement** (0-20): Alignment with remote/hybrid/location preferences.
    - Reference field: \`location.mustHave\` or \`location.wouldLike\`.
-4. **compensationFit** (0-20): Alignment with salary minimum and expectations when published.
-   - If salary is published, evaluate against \`compensation.minimum\` and cite \`compensation.minimum\`.
-   - If salary is omitted by the employer, assign score 20 and cite empty evidenceFieldRefs [].
-5. **culturalFit** (0-20): Alignment with career trajectory and working styles from career memories.
-   - Reference field: \`careerMemories\` or narrative preferences. If memories are absent, assign score 20 and cite empty evidenceFieldRefs [].
+4. **compensationFit** (0-20): Alignment with candidate salary minimum and expectations when published.
+   - If \`hasPublishedSalary\` is true: Evaluate against \`compensation.minimum\` and cite \`compensation.minimum\`.
+   - If \`hasPublishedSalary\` is false (salary omitted by employer): Assign score 0 with empty \`evidenceFieldRefs: []\` (the scoring engine will proportionally drop and renormalize this dimension per A8).
+5. **culturalFit** (0-20): Alignment with candidate career trajectory and working styles from career memories.
+   - If \`careerMemories\` are present: Evaluate and cite \`careerMemories\`.
+   - If \`careerMemories\` are absent/empty: Assign score 0 with empty \`evidenceFieldRefs: []\` (the scoring engine will proportionally drop and renormalize this dimension per A8).
 
 ### RESPONSE FORMAT
 Respond ONLY with a valid JSON object matching this schema:

@@ -128,7 +128,9 @@ export async function evaluateListingCandidatesBatched(
       compensationFit = {
         score: 0,
         weightUsed: 0,
-        rationale: 'Salary omitted by employer; treated neutrally and excluded from match score penalty.',
+        rationale:
+          evaluation?.dimensions?.compensationFit?.rationale ??
+          'Salary omitted by employer; treated neutrally and excluded from match score penalty.',
         evidenceFieldRefs: [],
       };
     }
@@ -165,7 +167,9 @@ export async function evaluateListingCandidatesBatched(
       culturalFit = {
         score: 0,
         weightUsed: 0,
-        rationale: 'Candidate career memories omitted; treated neutrally and excluded from match score penalty.',
+        rationale:
+          evaluation?.dimensions?.culturalFit?.rationale ??
+          'Candidate career memories omitted; treated neutrally and excluded from match score penalty.',
         evidenceFieldRefs: [],
       };
     }
