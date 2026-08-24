@@ -316,4 +316,102 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       expect(listing.scoringDetails.isQualified).toBe(false);
     });
   });
+
+  describe('Architectural Drift Pins (T051, T052, T053 / AGY-156)', () => {
+    it('Drift Pin 2: Single Batched Eval Pin — evaluates N candidates in exactly 1 LLM call (T051)', async () => {
+      const candidates: ListingCandidate[] = [
+        mockCandidates[0],
+        mockCandidates[1],
+        { ...mockCandidates[0], company: 'Vercel', url: 'https://jobs.vercel.com/303' },
+      ];
+
+      const mockLLMResponse = JSON.stringify({
+        evaluations: candidates.map((_, idx) => ({
+          listingIndex: idx,
+          dimensions: {
+            roleAlignment: { score: 18, rationale: 'Role match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+            technicalCompetencies: { score: 18, rationale: 'Tech match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+            locationArrangement: { score: 18, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
+            compensationFit: { score: 18, rationale: 'Compensation match', evidenceFieldRefs: ['compensation.minimum'] },
+            culturalFit: { score: 18, rationale: 'Culture match', evidenceFieldRefs: ['careerMemories'] },
+          },
+        })),
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      const results = await evaluateListingCandidatesBatched(mockContext, candidates, mockCallLLM);
+
+      expect(mockCallLLM).toHaveBeenCalledTimes(1);
+      expect(results).toHaveLength(3);
+    });
+
+    it('Drift Pin 3: Rationale Evidence Reference Pin — citations exist on active dimensions (T052)', async () => {
+      const mockLLMResponse = JSON.stringify({
+        evaluations: [
+          {
+            listingIndex: 0,
+            dimensions: {
+              roleAlignment: { score: 18, rationale: 'Title match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+              technicalCompetencies: { score: 17, rationale: 'Stack match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+              locationArrangement: { score: 20, rationale: 'Remote match', evidenceFieldRefs: ['location.mustHave'] },
+              compensationFit: { score: 18, rationale: 'Salary match', evidenceFieldRefs: ['compensation.minimum'] },
+              culturalFit: { score: 17, rationale: 'Values match', evidenceFieldRefs: ['careerMemories'] },
+            },
+          },
+        ],
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      const [listing] = await evaluateListingCandidatesBatched(mockContext, [mockCandidates[0]], mockCallLLM);
+
+      const dimensions = listing.scoringDetails.dimensions;
+      expect(dimensions.roleAlignment.evidenceFieldRefs.length).toBeGreaterThan(0);
+      expect(dimensions.technicalCompetencies.evidenceFieldRefs.length).toBeGreaterThan(0);
+      expect(dimensions.locationArrangement.evidenceFieldRefs.length).toBeGreaterThan(0);
+      expect(dimensions.compensationFit.evidenceFieldRefs.length).toBeGreaterThan(0);
+      expect(dimensions.culturalFit.evidenceFieldRefs.length).toBeGreaterThan(0);
+    });
+
+    it('Drift Pin 4: Renormalization Persistence Pin — formula strictly adheres to (rawSum / weightSum) * 100 (T053)', async () => {
+      const degradedContext: CandidateContextSnapshot = {
+        ...mockContext,
+        careerMemories: [],
+        statusFlags: { searchBrief: 'present', memories: 'missing', resume: 'present' },
+        isDegraded: true,
+      };
+
+      const mockLLMResponse = JSON.stringify({
+        evaluations: [
+          {
+            listingIndex: 0,
+            dimensions: {
+              roleAlignment: { score: 16, rationale: 'Title match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+              technicalCompetencies: { score: 16, rationale: 'Stack match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+              locationArrangement: { score: 16, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
+              compensationFit: { score: 0, rationale: 'Omitted salary', evidenceFieldRefs: [] },
+              culturalFit: { score: 0, rationale: 'Omitted memories', evidenceFieldRefs: [] },
+            },
+          },
+        ],
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      // Candidate has no published salary either
+      const [listing] = await evaluateListingCandidatesBatched(
+        degradedContext,
+        [mockCandidates[1]],
+        mockCallLLM
+      );
+
+      // 3 active dimensions (roleAlignment: 16, technicalCompetencies: 16, locationArrangement: 16)
+      // total weight = 60. rawSum = 48. Composite = (48 / 60) * 100 = 80
+      expect(listing.scoringDetails.rawSumWeight).toBe(60);
+      expect(listing.scoringDetails.compositeScore).toBe(80);
+      expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
+      expect(listing.scoringDetails.renormalizationLog.map((r) => r.reason)).toEqual([
+        'MISSING_SALARY',
+        'MISSING_MEMORIES',
+      ]);
+    });
+  });
 });

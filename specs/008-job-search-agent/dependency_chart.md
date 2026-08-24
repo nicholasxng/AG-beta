@@ -49,11 +49,11 @@
                  │
                  ▼
 [ Phase 8: Polish, Automated Drift Pins & E2E Validation — AGY-139 ]
-   [ ] AGY-155: Developer CLI Smoke Verification Script (T049, T058)
-   [ ] AGY-156: Automated Architectural Drift Pins 1-7 (T050-T056)
-   [ ] AGY-157: Full Lint & Test Quality Gate Verification (T057)
+   [X] AGY-155: Developer CLI Smoke Verification Script (T049, T058)
+   [X] AGY-156: Automated Architectural Drift Pins 1-7 (T050-T056)
+   [X] AGY-157: Full Lint & Test Quality Gate Verification (T057)
 
 ========================================================================================
-                               ▼ READY FOR EXECUTION ▼
+                               ▼ ALL PHASES COMPLETE ▼
 ========================================================================================
 ```

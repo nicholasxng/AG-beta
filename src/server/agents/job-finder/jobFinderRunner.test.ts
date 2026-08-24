@@ -161,4 +161,41 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(listing.scoringDetails.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
     }
   });
+
+  describe('Drift Pin 6: Cross-Lifecycle Deduplication Pin (T055 / AGY-156)', () => {
+    it('discards duplicates across all 4 presentation states (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED)', async () => {
+      const dedupCandidateId = 'cand-dedup-404';
+      await adminDb.doc(`user_profiles/${dedupCandidateId}`).set({
+        uid: dedupCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+      });
+
+      // 1. Initial discovery run persists 5 listings
+      const firstRun = await runJobDiscovery(dedupCandidateId, { forceRun: true });
+      expect(firstRun.jobsPersistedCount).toBe(5);
+
+      // 2. Modify lifecycle states across the 4 valid states
+      const listings = firstRun.persistedListings;
+      const states = ['PENDING_PRESENTATION', 'PRESENTED', 'DISMISSED', 'APPLIED'] as const;
+
+      for (let i = 0; i < 4 && i < listings.length; i++) {
+        const item = listings[i];
+        await adminDb
+          .doc(`user_profiles/${dedupCandidateId}/job_listings/${item.identityHash}`)
+          .set({ ...item, presentationStatus: states[i] });
+      }
+
+      // 3. Second discovery run with forceRun: true must detect 100% deduplication and persist 0 duplicates
+      const secondRun = await runJobDiscovery(dedupCandidateId, { forceRun: true });
+      expect(secondRun.status).toBe('SUCCESS');
+      expect(secondRun.jobsPersistedCount).toBe(0);
+      expect(secondRun.persistedListings).toHaveLength(0);
+    });
+  });
 });

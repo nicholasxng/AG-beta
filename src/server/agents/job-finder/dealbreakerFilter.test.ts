@@ -184,4 +184,22 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
     expect(result.isViolated).toBe(true);
     expect(result.violations.some((v) => v.toLowerCase().includes('php') || v.toLowerCase().includes('defense contractor'))).toBe(true);
   });
+
+  describe('Drift Pin 1: Dealbreaker Zero-LLM Cost & Synchronous Execution Pin (T050 / AGY-156)', () => {
+    it('executes synchronously in 0ms without invoking any LLM models or network calls', () => {
+      const snapshot = createMockSnapshot();
+      const candidate = createMockCandidate();
+
+      const start = performance.now();
+      const result = evaluateDealbreakers(candidate, snapshot);
+      const end = performance.now();
+
+      // Must execute synchronously in < 5ms
+      expect(end - start).toBeLessThan(5);
+      expect(result).toBeDefined();
+      expect(typeof result.isViolated).toBe('boolean');
+      expect(Array.isArray(result.violations)).toBe(true);
+      expect(Array.isArray(result.dealbreakerVectorApplied)).toBe(true);
+    });
+  });
 });

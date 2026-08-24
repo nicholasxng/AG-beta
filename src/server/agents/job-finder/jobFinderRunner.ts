@@ -257,7 +257,10 @@ export async function runJobDiscovery(
       }
 
       dealbreakerFilteredCandidates.push(candidate);
-      // Map candidate URL to its specific evaluated dealbreaker vector
+      // Map candidate identityHash & URL to its specific evaluated dealbreaker vector
+      if (candidate.identityHash) {
+        candidateDealbreakerMap.set(candidate.identityHash, dbResult.dealbreakerVectorApplied);
+      }
       candidateDealbreakerMap.set(candidate.url, dbResult.dealbreakerVectorApplied);
     }
 
@@ -269,7 +272,9 @@ export async function runJobDiscovery(
 
     for (const listing of evaluatedListings) {
       listing.scoringDetails.dealbreakerVectorApplied =
-        candidateDealbreakerMap.get(listing.applicationUrl) || [];
+        candidateDealbreakerMap.get(listing.identityHash) ||
+        candidateDealbreakerMap.get(listing.applicationUrl) ||
+        [];
     }
 
     // Select top qualifying listings

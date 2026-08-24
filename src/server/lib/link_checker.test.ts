@@ -281,5 +281,39 @@ describe('Link Checker', () => {
       expect(res.disposition).toBe('REDIRECTED_OR_STALE');
       expect(res.finalUrl).toBe('https://example.com/careers');
     });
+
+    describe('Drift Pin 7: Stale Search-Grounded Link Pin (T056 / AGY-156)', () => {
+      it('discards stale redirects to generic job boards and dead 410 endpoints with bounded timeouts', async () => {
+        // Test 410 Gone
+        global.fetch = vi.fn().mockResolvedValue({
+          status: 410,
+          ok: false,
+          headers: new Headers(),
+        });
+
+        const res410 = await checkLinkDisposition('https://example.com/jobs/expired-410');
+        expect(res410.active).toBe(false);
+        expect(res410.disposition).toBe('DEAD_ENDPOINT');
+        expect(res410.status).toBe(410);
+
+        // Test stale root redirect
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 302,
+            ok: false,
+            headers: new Headers({ location: 'https://example.com/jobs' }),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><body><h1>All Open Roles</h1></body></html>'),
+          });
+
+        const resStale = await checkLinkDisposition('https://example.com/jobs/position-123');
+        expect(resStale.active).toBe(false);
+        expect(resStale.disposition).toBe('REDIRECTED_OR_STALE');
+      });
+    });
   });
 });

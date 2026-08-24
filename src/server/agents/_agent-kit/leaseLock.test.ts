@@ -71,4 +71,25 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
     const lockSnap = await adminDb.doc(`user_profiles/${candidateId}/runs/lock`).get();
     expect(lockSnap.exists).toBe(true);
   });
+
+  describe('Drift Pin 5: Lock Crash Self-Healing Pin (T054 / AGY-156)', () => {
+    it('automatically recovers and grants lock to next execution after mid-run crash when TTL expires', async () => {
+      // 1. Simulate process crash by acquiring lock and abandoning it without release
+      const crashedLock = await acquireLeaseLock(candidateId, agentId, 100); // 100ms TTL
+      expect(crashedLock.acquired).toBe(true);
+
+      // Immediate acquisition fails
+      const immediateAttempt = await acquireLeaseLock(candidateId, agentId, 30 * 60 * 1000);
+      expect(immediateAttempt.acquired).toBe(false);
+
+      // Wait 120ms for TTL expiration
+      await new Promise((resolve) => setTimeout(resolve, 120));
+
+      // Subsequent acquisition self-heals and succeeds
+      const recoveryAttempt = await acquireLeaseLock(candidateId, agentId, 30 * 60 * 1000);
+      expect(recoveryAttempt.acquired).toBe(true);
+      expect(recoveryAttempt.lockId).toBeDefined();
+      expect(recoveryAttempt.lockId).not.toBe(crashedLock.lockId);
+    });
+  });
 });
