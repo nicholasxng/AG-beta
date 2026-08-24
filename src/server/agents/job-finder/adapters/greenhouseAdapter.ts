@@ -1,4 +1,5 @@
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
+import { resolveAtsBoardToken } from './atsTokenResolver.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -26,7 +27,7 @@ export async function fetchGreenhouseJobs(
   companyName: string,
   fetchFn: typeof fetch = fetch
 ): Promise<ListingCandidate[]> {
-  const cleanToken = boardToken.trim().toLowerCase().replace(/\s+/g, '');
+  const cleanToken = resolveAtsBoardToken(boardToken);
   const url = `https://boards-api.greenhouse.io/v1/boards/${cleanToken}/jobs?content=true`;
 
   try {

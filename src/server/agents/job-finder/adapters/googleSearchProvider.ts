@@ -20,7 +20,18 @@ export async function executeSearchGroundingDiscovery(
   llmCaller: (prompt: string | any[], config: any) => Promise<string> = callLLM,
   context?: CandidateContextSnapshot
 ): Promise<ListingCandidate[]> {
-  const roles = targetRoleTitles.length > 0 ? targetRoleTitles.slice(0, 2) : ['Software Engineer'];
+  let roles = targetRoleTitles.filter(Boolean);
+  if (roles.length === 0 && context?.resume?.role) {
+    roles = [context.resume.role];
+  }
+  if (roles.length === 0 && context?.searchBrief?.targetJobs?.exampleRoleTitles?.length) {
+    roles = context.searchBrief.targetJobs.exampleRoleTitles.map((r: any) => r.text || r).filter(Boolean);
+  }
+  if (roles.length === 0) {
+    roles = ['Software Engineer'];
+  }
+  roles = roles.slice(0, 2);
+
   const loc = locations.length > 0 ? locations[0] : 'Remote';
 
   const searchQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com) ("${roles.join('" OR "')}") ("${loc}")`;

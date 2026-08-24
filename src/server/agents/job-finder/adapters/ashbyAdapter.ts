@@ -1,4 +1,5 @@
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
+import { resolveAtsBoardToken } from './atsTokenResolver.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -54,7 +55,7 @@ export async function fetchAshbyJobs(
   companyName: string,
   fetchFn: typeof fetch = fetch
 ): Promise<ListingCandidate[]> {
-  const cleanName = jobBoardName.trim().toLowerCase().replace(/\s+/g, '');
+  const cleanName = resolveAtsBoardToken(jobBoardName);
   const url = `https://api.ashbyhq.com/posting-api/job-board/${cleanName}`;
 
   try {

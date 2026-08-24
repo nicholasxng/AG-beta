@@ -1,4 +1,5 @@
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
+import { resolveAtsBoardToken } from './atsTokenResolver.js';
 import { ListingCandidate } from '../types.js';
 import logger from '../../../lib/logger.js';
 
@@ -27,7 +28,7 @@ export async function fetchLeverJobs(
   companyName: string,
   fetchFn: typeof fetch = fetch
 ): Promise<ListingCandidate[]> {
-  const cleanSite = siteToken.trim().toLowerCase().replace(/\s+/g, '');
+  const cleanSite = resolveAtsBoardToken(siteToken);
   const url = `https://api.lever.co/v0/postings/${cleanSite}`;
 
   try {

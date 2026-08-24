@@ -32,7 +32,7 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
 
         // 1. SearchBrief Hydration
         if (data.searchBrief && typeof data.searchBrief === 'object') {
-          searchBrief = data.searchBrief as SearchBrief;
+          searchBrief = { ...data.searchBrief } as SearchBrief;
           statusFlags.searchBrief = 'present';
         } else {
           statusFlags.searchBrief = 'missing';
@@ -46,6 +46,26 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
         } else {
           statusFlags.resume = 'missing';
           degradedReasons.push('MISSING_RESUME');
+        }
+
+        // Fallback: If searchBrief target role titles are empty, extract from resume or profile
+        const existingRoles = searchBrief.targetJobs?.exampleRoleTitles || [];
+        if (existingRoles.length === 0) {
+          const fallbackRole =
+            data.nextRole ||
+            data.profile?.nextRole ||
+            (resume as any)?.role ||
+            (resume as any)?.experience?.[0]?.role ||
+            (resume as any)?.title;
+
+          if (fallbackRole && typeof fallbackRole === 'string') {
+            if (!searchBrief.targetJobs) {
+              searchBrief.targetJobs = { exampleRoleTitles: [], exclusions: [] };
+            }
+            searchBrief.targetJobs.exampleRoleTitles = [
+              { text: fallbackRole.trim(), provenance: 'user' as const },
+            ];
+          }
         }
 
         // 3. Career Memories Hydration
