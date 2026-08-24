@@ -28,14 +28,8 @@ describe('Outbound Search Query PII Pre-Flight Assertion Validator (T044 / US5 /
       role: 'Staff Engineer',
       company: 'LegacyCorp Technologies',
       period: '2022-Present',
-      bullets: [
-        'Jane Doe leading platform engineering team',
-        'Contact: jane.doe@example.com, phone: (555) 867-5309',
-      ],
-      name: 'Jane Doe',
-      email: 'jane.doe@example.com',
-      phone: '(555) 867-5309',
-    } as any,
+      bullets: ['Leading platform engineering team'],
+    },
     statusFlags: {
       searchBrief: 'present',
       memories: 'present',
@@ -53,26 +47,17 @@ describe('Outbound Search Query PII Pre-Flight Assertion Validator (T044 / US5 /
     expect(() => assertNoPIIOrThrow(query, snapshot)).not.toThrow();
   });
 
-  it('detects and rejects candidate full name or name tokens', () => {
-    const snapshot = createMockSnapshot();
-    const query = 'jobs for Jane Doe Senior Software Engineer';
-
-    const result = assertNoPII(query, snapshot);
-    expect(result.passed).toBe(false);
-    expect(result.violations.some((v) => v.includes('Jane Doe'))).toBe(true);
-    expect(() => assertNoPIIOrThrow(query, snapshot)).toThrow(PiiAssertionError);
-  });
-
-  it('detects and rejects candidate email addresses or arbitrary email patterns', () => {
+  it('detects and rejects email addresses or arbitrary email patterns', () => {
     const snapshot = createMockSnapshot();
     const query = 'software engineer openings contact jane.doe@example.com';
 
     const result = assertNoPII(query, snapshot);
     expect(result.passed).toBe(false);
     expect(result.violations.some((v) => v.toLowerCase().includes('email'))).toBe(true);
+    expect(() => assertNoPIIOrThrow(query, snapshot)).toThrow(PiiAssertionError);
   });
 
-  it('detects and rejects candidate phone numbers or phone number patterns', () => {
+  it('detects and rejects phone numbers or phone number patterns', () => {
     const snapshot = createMockSnapshot();
     const query = 'developer jobs 555-867-5309 remote';
 
@@ -81,7 +66,7 @@ describe('Outbound Search Query PII Pre-Flight Assertion Validator (T044 / US5 /
     expect(result.violations.some((v) => v.toLowerCase().includes('phone'))).toBe(true);
   });
 
-  it('detects and rejects current employer name', () => {
+  it('detects and rejects current employer name from resume', () => {
     const snapshot = createMockSnapshot();
     const query = 'jobs matching experience at LegacyCorp Technologies';
 

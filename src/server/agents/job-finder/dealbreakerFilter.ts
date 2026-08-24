@@ -7,31 +7,9 @@ export interface DealbreakerEvaluationResult {
 }
 
 /**
- * Parses compensation string/number into numeric yearly floor (e.g. "$180,000" -> 180000, "$150k" -> 150000).
- */
-function parseSalaryFloor(rawFloor?: string): number | null {
-  if (!rawFloor || typeof rawFloor !== 'string') return null;
-  const clean = rawFloor.trim().toLowerCase();
-  if (!clean) return null;
-
-  // Match e.g. 180k
-  const kMatch = clean.match(/(\d+(?:\.\d+)?)\s*k/);
-  if (kMatch) {
-    return parseFloat(kMatch[1]) * 1000;
-  }
-
-  const numMatch = clean.match(/\$?([\d,]+)/);
-  if (numMatch) {
-    const parsed = parseInt(numMatch[1].replace(/,/g, ''), 10);
-    return isNaN(parsed) ? null : parsed;
-  }
-
-  return null;
-}
-
-/**
  * Deterministically evaluates a prospective job listing candidate against candidate
  * search brief exclusions and high-confidence negative career memories with ZERO LLM cost.
+ * Note: Salary is a soft signal evaluated in scoringEngine (compensationFit), not a hard dealbreaker.
  */
 export function evaluateDealbreakers(
   candidate: ListingCandidate,
@@ -93,19 +71,7 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 4. Compensation Floor Scalar
-  const minFloorRaw = searchBrief?.compensation?.minimum?.value;
-  const minFloor = parseSalaryFloor(minFloorRaw);
-  if (minFloor !== null) {
-    dealbreakerVectorApplied.push(`compensation.minimum: $${minFloor}`);
-    if (candidate.publishedSalary?.max && candidate.publishedSalary.max < minFloor) {
-      violations.push(
-        `Published max salary ($${candidate.publishedSalary.max}) is below required minimum ($${minFloor})`
-      );
-    }
-  }
-
-  // 5. Skills & Tools Exclusions
+  // 4. Skills & Tools Exclusions
   const skillExclusions = searchBrief?.skillsAndTools?.exclusions || [];
   for (const excl of skillExclusions) {
     if (!excl.text) continue;
@@ -117,7 +83,7 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 6. Fit Calibration Not A Fit Signals
+  // 5. Fit Calibration Not A Fit Signals
   const notAFitSignals = searchBrief?.fitCalibration?.notAFit || [];
   for (const naf of notAFitSignals) {
     if (!naf.text) continue;
@@ -128,7 +94,7 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 7. Mem0 Negative Dealbreaker Memories (Decision A8)
+  // 6. Mem0 Negative Dealbreaker Memories (Decision A8)
   const memories = snapshot.careerMemories || [];
   for (const mem of memories) {
     if (

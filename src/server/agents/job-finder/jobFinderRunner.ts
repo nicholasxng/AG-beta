@@ -240,13 +240,12 @@ export async function runJobDiscovery(
 
     // 7. Deterministic Zero-LLM Dealbreaker Pre-Filter (US5 / AGY-152)
     const dealbreakerFilteredCandidates: ListingCandidate[] = [];
-    let allAppliedDealbreakerVectors: string[] = [];
+    const candidateDealbreakerMap = new Map<string, string[]>();
+    const allRunEvaluatedDealbreakers = new Set<string>();
 
     for (const { candidate } of unreturnedCandidates) {
       const dbResult = evaluateDealbreakers(candidate, context);
-      allAppliedDealbreakerVectors = Array.from(
-        new Set([...allAppliedDealbreakerVectors, ...dbResult.dealbreakerVectorApplied])
-      );
+      dbResult.dealbreakerVectorApplied.forEach((rule) => allRunEvaluatedDealbreakers.add(rule));
 
       if (dbResult.isViolated) {
         logger.info('[JobFinderRunner] Dropping listing violating dealbreakers (Zero LLM)', {
@@ -258,6 +257,8 @@ export async function runJobDiscovery(
       }
 
       dealbreakerFilteredCandidates.push(candidate);
+      // Map candidate URL to its specific evaluated dealbreaker vector
+      candidateDealbreakerMap.set(candidate.url, dbResult.dealbreakerVectorApplied);
     }
 
     // 8. Batched Evidentiary Scoring Stage (US3 / US5 / AGY-136, AGY-154)
@@ -267,7 +268,8 @@ export async function runJobDiscovery(
     );
 
     for (const listing of evaluatedListings) {
-      listing.scoringDetails.dealbreakerVectorApplied = allAppliedDealbreakerVectors;
+      listing.scoringDetails.dealbreakerVectorApplied =
+        candidateDealbreakerMap.get(listing.applicationUrl) || [];
     }
 
     // Select top qualifying listings
@@ -351,7 +353,7 @@ export async function runJobDiscovery(
       diagnostics: {
         isDegraded: context.isDegraded,
         degradedReasons: context.degradedReasons,
-        dealbreakerCountApplied: allAppliedDealbreakerVectors.length,
+        dealbreakerCountApplied: allRunEvaluatedDealbreakers.size,
       },
     };
 

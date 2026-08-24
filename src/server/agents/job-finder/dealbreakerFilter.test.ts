@@ -139,9 +139,10 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
     expect(result.violations.some((v) => v.toLowerCase().includes('remote') || v.toLowerCase().includes('onsite'))).toBe(true);
   });
 
-  it('rejects listings with published salary below candidate compensation floor', () => {
+  it('does not reject listings based on salary (salary is soft-scored in scoringEngine, never binary rejected)', () => {
     const snapshot = createMockSnapshot();
-    const candidate = createMockCandidate({
+    // Candidate has minimum $180,000, but listing has $140,000 or missing salary
+    const candidateLowSalary = createMockCandidate({
       publishedSalary: {
         raw: '$140,000 - $160,000',
         min: 140000,
@@ -151,19 +152,14 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
       },
     });
 
-    const result = evaluateDealbreakers(candidate, snapshot);
-    expect(result.isViolated).toBe(true);
-    expect(result.violations.some((v) => v.includes('compensation') || v.includes('salary'))).toBe(true);
-  });
+    const resultLow = evaluateDealbreakers(candidateLowSalary, snapshot);
+    expect(resultLow.isViolated).toBe(false);
 
-  it('does not reject listings with omitted salary (neutral treatment per FR-012)', () => {
-    const snapshot = createMockSnapshot();
-    const candidate = createMockCandidate({
+    const candidateNoSalary = createMockCandidate({
       publishedSalary: undefined,
     });
-
-    const result = evaluateDealbreakers(candidate, snapshot);
-    expect(result.isViolated).toBe(false);
+    const resultNoSalary = evaluateDealbreakers(candidateNoSalary, snapshot);
+    expect(resultNoSalary.isViolated).toBe(false);
   });
 
   it('rejects listings violating high-confidence negative Dealbreaker memories', () => {
