@@ -207,20 +207,20 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 
 > **Note**: `AGY-140` through `AGY-157` are child sub-tasks linked under their respective parent stories below. Sub-task completion notes and commit hashes are logged upon task completion and rolled up to the parent story retrospective.
 
-| Ticket Key | Summary / Scope | Synced At | Comment Summary | Status |
+| Ticket Key | Summary / Scope | Synced At | Comment & Commit Summary | Status |
 |---|---|---|---|---|
-| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-23 | Epic in progress; Phases 1–4 completed | IN PROGRESS |
-| [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | 2026-08-23 | Phases 1 & 2 fully implemented and tested (T001–T015) | DONE |
-| ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | 2026-08-23 | Completed T001–T006; Zod schemas and MSW fixtures in place | DONE |
-| ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | 2026-08-23 | Completed T007–T013; leaseLock and executionRecordWriter verified | DONE |
-| ↳ `AGY-142` | Link Checker Taxonomy & Challenge Detection (T014–T015) | 2026-08-23 | Completed T014–T015; closed taxonomy and challenge heuristics active | DONE |
-| [`AGY-134`](https://nicholas-ng.atlassian.net/browse/AGY-134) | **Story: US1 Autonomous Scheduled Discovery & Core Runner (MVP)** | 2026-08-23 | Phase 3 (US1 MVP) fully implemented and tested (T016–T021) | DONE |
-| ↳ `AGY-143` | Context Snapshot Hydration & Integration Test Suite (T016–T018) | 2026-08-23 | Completed T016–T018; contextSource & runner integration tests passing | DONE |
-| ↳ `AGY-144` | Core Discovery Agentic Loop Runner Implementation (T019) | 2026-08-23 | Completed T019; jobFinderRunner executing full lifecycle | DONE |
-| ↳ `AGY-145` | HTTP Discovery Route (Dual Auth) & Interval Triggers (T020–T021) | 2026-08-23 | Completed T020–T021; POST /api/jobs/discover & daily scheduler active | DONE |
-| [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | 2026-08-23 | Phase 4 fully implemented and tested (T022–T026) | DONE |
-| ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | 2026-08-23 | Completed T022, T024; canonicalIdentity normalization and hashing active | DONE |
-| ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | 2026-08-23 | Completed T023, T025, T026; deduplication filter and runner integrated | DONE |
+| [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Epic: Atlas Background Job Finder Agent (Feature 008)** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `7912db8`, `f8a6f50`, `2faca59`, `afebf5c` | IN PROGRESS |
+| [`AGY-133`](https://nicholas-ng.atlassian.net/browse/AGY-133) | **Story: Setup Shared Types, Test Fixtures & Reusable Agent Kit** | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
+| ↳ `AGY-140` | Shared Types, Config Knobs & MSW Golden Fixtures (T001–T006) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
+| ↳ `AGY-141` | Reusable Agent Kit, Lease Lock & Additive Logger (T007–T013) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
+| ↳ `AGY-142` | Link Checker Taxonomy & Challenge Detection (T014–T015) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `7912db8` | DONE |
+| [`AGY-134`](https://nicholas-ng.atlassian.net/browse/AGY-134) | **Story: US1 Autonomous Scheduled Discovery & Core Runner (MVP)** | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
+| ↳ `AGY-143` | Context Snapshot Hydration & Integration Test Suite (T016–T018) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
+| ↳ `AGY-144` | Core Discovery Agentic Loop Runner Implementation (T019) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
+| ↳ `AGY-145` | HTTP Discovery Route (Dual Auth) & Interval Triggers (T020–T021) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
+| [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
+| ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
+| ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | [`AGY-136`](https://nicholas-ng.atlassian.net/browse/AGY-136) | **Story: US3 Evidentiary Match Rationale & Batched Scoring** | - | Subtasks AGY-148, AGY-149 pending | TO DO |
 | ↳ `AGY-148` | Batched Scoring Prompts & Structured Zod Output Schemas (T027–T028) | - | Pending execution | TO DO |
 | ↳ `AGY-149` | Single-Call LLM Scoring Engine & Evidence Linking (T029–T030) | - | Pending execution | TO DO |
