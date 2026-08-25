@@ -1,16 +1,15 @@
 import express, { Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
 import { AccountPartnerWorkflow } from '../agents/onboardingWorkflow';
 import { HumanMessage } from '@langchain/core/messages';
 
 import logger from '../lib/logger.ts';
 import { withSSE } from '../lib/sse.ts';
-import { callLLM } from '../lib/llm.ts';
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
 import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
+import { SUPPORTED_MIME_TYPES, extractResumeWithGemini } from './lib/resume.ts';
 
 export function formatProfileForClient(profile: any) {
   if (!profile) return null;
@@ -105,64 +104,6 @@ export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
 }
 
 const router = express.Router();
-
-// Supported MIME types for multimodal document ingestion (FR-003)
-const SUPPORTED_MIME_TYPES: Record<string, string> = {
-  'application/pdf': 'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'text/plain': 'text/plain',
-};
-
-/**
- * AGY-62: Extract resume text from a raw file buffer using Gemini's native
- * multimodal API (FR-003). Replaces pdf-parse local parsing entirely.
- *
- * Returns structured text extracted natively by Gemini — no local parsing.
- * Falls back gracefully to empty string on failure (AGY-30 hardening handles error propagation).
- */
-async function extractResumeWithGemini(fileBuffer: Buffer, mimeType: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey) {
-    throw new Error('No Gemini API key configured');
-  }
-
-  const base64Data = fileBuffer.toString('base64');
-
-  logger.info('[Gemini Multimodal] Sending document for text extraction', {
-    mimeType,
-    bytes: fileBuffer.length,
-  });
-
-  const parts = [
-    {
-      role: 'user',
-      parts: [
-        {
-          inlineData: {
-            mimeType,
-            data: base64Data,
-          },
-        },
-        {
-          text: 'Extract the full text content of this resume document. Preserve all sections, dates, titles, roles, company names, skills, and accomplishments. Output only the extracted text — no commentary, no formatting.',
-        },
-      ],
-    },
-  ];
-
-  const extractedText = await callLLM(parts, {
-    geminiApiKey: apiKey,
-    primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.7-flash',
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash',
-  });
-
-  logger.info('[Gemini Multimodal] Document extraction complete', {
-    extractedLength: extractedText.length,
-  });
-
-  return extractedText;
-}
 
 // AGY-5 / AGY-62 / AGY-67: Resume upload — Gemini multimodal extraction using Firebase Storage URL (Option A)
 router.post('/upload', express.json(), async (req, res) => {
