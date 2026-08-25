@@ -39,6 +39,13 @@ export const ATS_COMPANY_ALIASES: Record<string, string> = {
   'dropbox': 'dropbox',
   'reddit': 'reddit',
   'spotify': 'spotify',
+  'netflix': 'netflix',
+  'disney': 'disney',
+  'google': 'google',
+  'jp morgan': 'jpmorgan',
+  'jpmorgan': 'jpmorgan',
+  'united healthcare': 'unitedhealth',
+  'unitedhealth': 'unitedhealth',
 };
 
 /**

@@ -8,6 +8,11 @@ describe('ATS Board Token Resolver', () => {
     expect(resolveAtsBoardToken('Stripe, Inc.')).toBe('stripe');
     expect(resolveAtsBoardToken('Perplexity AI')).toBe('perplexity');
     expect(resolveAtsBoardToken('DataDog Inc.')).toBe('datadog');
+    expect(resolveAtsBoardToken('Netflix')).toBe('netflix');
+    expect(resolveAtsBoardToken('Disney')).toBe('disney');
+    expect(resolveAtsBoardToken('Google')).toBe('google');
+    expect(resolveAtsBoardToken('JP Morgan')).toBe('jpmorgan');
+    expect(resolveAtsBoardToken('United Healthcare')).toBe('unitedhealth');
   });
 
   it('normalizes arbitrary company names with punctuation and suffixes', () => {
