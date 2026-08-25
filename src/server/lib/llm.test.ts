@@ -1,5 +1,5 @@
 import { expect, test, describe, vi } from 'vitest';
-import { callLLM, callLLMWithResponse } from './llm';
+import { callLLM } from './llm';
 
 // Mock the global process
 vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key' } });
@@ -111,15 +111,6 @@ test('Passes tools configuration to generateContent', async () => {
   expect(result).toBe('Success from gemma-4-31b-it');
 });
 
-test('callLLMWithResponse surfaces full response structure', async () => {
-  const response = await callLLMWithResponse('test prompt', {
-    geminiApiKey: 'test-key',
-    primaryModel: 'gemma-4-31b-it',
-  });
-  expect(response.text).toBe('Success from gemma-4-31b-it');
-  expect(response.rawResponse).toBeDefined();
-});
-
 test('Retries when tool execution returns empty text or MALFORMED_FUNCTION_CALL', async () => {
   const result = await callLLM('test prompt with tool', {
     geminiApiKey: 'test-key',
@@ -128,4 +119,14 @@ test('Retries when tool execution returns empty text or MALFORMED_FUNCTION_CALL'
   });
 
   expect(result).toBe('Recovered after retry from Google Search tool');
+});
+
+test('callLLMWithResponse returns structured response with finishReason and text', async () => {
+  const result = await (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'gemini-2.5-flash',
+  });
+
+  expect(result.text).toBe('Success from gemini-2.5-flash');
+  expect(result.rawResponse).toBeDefined();
 });

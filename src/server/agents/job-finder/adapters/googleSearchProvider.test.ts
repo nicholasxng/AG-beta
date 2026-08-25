@@ -29,6 +29,54 @@ describe('Google Search Grounding Provider (T034 / US4 / AGY-150)', () => {
     expect(first.source.sourcePlatform).toBe('google_search_grounding');
   });
 
+  it('extracts listings directly from structured groundingChunks via callLLMWithResponse', async () => {
+    const mockResponseResult = {
+      text: 'Found direct employer opportunities at Google and Apple.',
+      groundingMetadata: {
+        groundingChunks: [
+          {
+            web: {
+              uri: 'https://careers.google.com/jobs/results/123456789-staff-technical-program-manager',
+              title: 'Google - Staff Technical Program Manager, Infrastructure',
+            },
+          },
+          {
+            web: {
+              uri: 'https://jobs.apple.com/en-us/details/200551234/principal-tpm-ai-systems',
+              title: 'Apple - Principal TPM, AI Systems',
+            },
+          },
+        ],
+      },
+    };
+
+    const mockLLMCaller = vi.fn().mockResolvedValue(mockResponseResult);
+
+    const candidates = await executeSearchGroundingDiscovery(
+      ['Staff Technical Program Manager'],
+      ['Mountain View, CA'],
+      mockLLMCaller
+    );
+
+    expect(mockLLMCaller).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        tools: [{ googleSearch: {} }],
+      })
+    );
+    expect(candidates).toHaveLength(2);
+
+    expect(candidates[0].company).toBe('Google');
+    expect(candidates[0].title).toBe('Staff Technical Program Manager, Infrastructure');
+    expect(candidates[0].level).toBe('staff');
+    expect(candidates[0].url).toBe('https://careers.google.com/jobs/results/123456789-staff-technical-program-manager');
+
+    expect(candidates[1].company).toBe('Apple');
+    expect(candidates[1].title).toBe('Principal TPM, AI Systems');
+    expect(candidates[1].level).toBe('principal');
+    expect(candidates[1].url).toBe('https://jobs.apple.com/en-us/details/200551234/principal-tpm-ai-systems');
+  });
+
   it('extracts real job listings from grounded markdown text with numbered plain URLs', async () => {
     const liveMarkdownSample = `Here are active job openings matching your query:
 1. Datadog – Senior Technical Program Manager, Infrastructure

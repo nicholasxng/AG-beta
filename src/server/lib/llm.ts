@@ -23,8 +23,8 @@ export interface LLMResponseResult {
 }
 
 export async function callLLM(prompt: string | any[], config: LLMConfig): Promise<string> {
-  const res = await callLLMWithResponse(prompt, config);
-  return res.text;
+  const result = await callLLMWithResponse(prompt, config);
+  return result.text;
 }
 
 export async function callLLMWithResponse(prompt: string | any[], config: LLMConfig): Promise<LLMResponseResult> {
@@ -33,7 +33,7 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      return await executeLLM(prompt, config, attempt);
+      return await executeLLMWithResponse(prompt, config, attempt);
     } catch (e: any) {
       lastError = e;
       const errorMessage = e.message || '';
@@ -117,7 +117,11 @@ function detectRepetition(text: string, windowSize = 50, maxRepeats = 3): boolea
   return count >= maxRepeats;
 }
 
-async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: number): Promise<LLMResponseResult> {
+async function executeLLMWithResponse(
+  prompt: string | any[],
+  config: LLMConfig,
+  attempt: number
+): Promise<LLMResponseResult> {
   const onChunk = config.onChunk;
   if (!config.geminiApiKey) {
     throw new Error('Gemini API key is required');
@@ -175,12 +179,14 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
 
   const startTime = Date.now();
   console.log(
-    `[LLM] Attempt ${attempt} | Model: ${targetModel} | (${config.useFallback ? 'FALLBACK' : 'PRIMARY'}) | Think: ${config.thinkingLevel || 'DEFAULT'} | Structured: ${isStructuredOutput} | Streaming: ${Boolean(useStreaming)}`,
+    `[LLM] Attempt ${attempt} | Model: ${targetModel} | ${config.useFallback ? '(FALLBACK)' : '(PRIMARY)'} | Think: ${config.thinkingLevel || 'DEFAULT'} | Structured: ${isStructuredOutput} | Streaming: ${!!useStreaming}`,
   );
+  if (isStructuredOutput) {
+    console.log(`[LLM] Structured JSON output requested — forcing non-streaming generateContent`);
+  }
 
-  const execute = async (): Promise<LLMResponseResult> => {
+  const execute = async () => {
     if (useStreaming) {
-      // Streaming path
       const responseStream = await ai.models.generateContentStream({
         model: targetModel,
         contents: prompt,
@@ -188,28 +194,41 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
       });
 
       let fullText = '';
+      let firstChunkReceived = false;
       let chunkCount = 0;
       try {
         for await (const chunk of responseStream) {
-          if (detectRepetition(fullText)) {
-            console.error(`[LLM] REPETITION DETECTED in stream (${fullText.length} chars). Terminating stream.`);
-            break;
+          if (!firstChunkReceived) {
+            console.log(`[LLM] First chunk received after ${Date.now() - startTime}ms`);
+            firstChunkReceived = true;
           }
           chunkCount++;
           if (chunk.text) {
             fullText += chunk.text;
             onChunk(chunk.text);
+
+            // Safety net: detect repetition loops during streaming
+            if (chunkCount % 20 === 0 && detectRepetition(fullText)) {
+              console.error(
+                `[LLM] REPETITION LOOP DETECTED at chunk ${chunkCount} (${fullText.length} chars). Aborting stream.`,
+              );
+              break;
+            }
           }
         }
       } catch (streamErr: any) {
         console.error('[LLM] Stream iteration error:', streamErr);
-        if (fullText) return { text: fullText };
+        if (fullText) return { text: fullText, rawResponse: null, finishReason: 'STOP' };
         throw streamErr;
       }
       console.log(
         `[LLM] Stream complete. Chunks: ${chunkCount} | Duration: ${Date.now() - startTime}ms | Length: ${fullText.length}`,
       );
-      return { text: fullText };
+      return {
+        text: fullText,
+        rawResponse: null,
+        finishReason: 'STOP',
+      };
     } else {
       // Non-streaming path (also used for structured JSON output)
       const response = await ai.models.generateContent({
@@ -220,7 +239,7 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
 
       const candidate = response.candidates?.[0];
       const finishReason = candidate?.finishReason;
-      const groundingMetadata = candidate?.groundingMetadata || (response as any).groundingMetadata;
+      const groundingMetadata = candidate?.groundingMetadata;
       const text =
         response.text ||
         candidate?.content?.parts
@@ -236,6 +255,11 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
         if (finishReason === 'MALFORMED_FUNCTION_CALL' || (text.trim() === '' && finishReason !== 'STOP')) {
           throw new Error(`Tool execution error: finishReason=${finishReason || 'UNKNOWN'}, empty text`);
         }
+      }
+
+      // Log a preview of structured output for debugging
+      if (isStructuredOutput) {
+        console.log(`[LLM] Structured output preview: ${text.substring(0, 300)}...`);
       }
 
       // Safety net: check for repetition in non-streaming output too
