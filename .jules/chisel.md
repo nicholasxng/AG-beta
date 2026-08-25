@@ -75,3 +75,7 @@
 
 **Learning:** When attempting to extract logic from a file, extracting *exported* functions often requires touching more than 3 files (the original file, the new file, and all consuming files/tests). If you try to bypass this by updating the test file but failing to re-export the function from the original file, it creates a breaking change and violates the "never move public APIs" rule.
 **Action:** To adhere to the strict 'max 3 files touched' limit and the 'no renaming exports/public APIs' constraint, prioritize extracting internal (unexported) logic into new modules. If you must extract exported logic, ensure you re-export it from the original file to avoid breaking consumers, and carefully count the number of files touched.
+## 2026-08-25 - Extract Reactive Highlighting from SearchBriefPane
+
+**Learning:** `SearchBriefPane.tsx` had complex inline state (`highlightedSections`) and an effects hook mixing DOM timing (`setTimeout`) and business logic to highlight sections reactively.
+**Action:** Always extract complex reactive side-effects out of large layout components into dedicated custom hooks (e.g. `useBriefHighlight.ts`). Ensure to include documentation comments inside newly created files.
