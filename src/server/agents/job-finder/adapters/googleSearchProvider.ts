@@ -1,4 +1,4 @@
-import { callLLM } from '../../../lib/llm.js';
+import { callLLM, callLLMWithResponse } from '../../../lib/llm.js';
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
 import { assertNoPIIOrThrow } from '../piiAssertion.js';
 import { CandidateContextSnapshot, ListingCandidate } from '../types.js';
@@ -244,7 +244,7 @@ export function parseGroundedMarkdownResponse(
 export async function executeSearchGroundingDiscovery(
   targetRoleTitles: string[],
   locations: string[],
-  llmCaller: (prompt: string | any[], config: any) => Promise<string> = callLLM,
+  llmCaller: (prompt: string | any[], config: any) => Promise<any> = callLLMWithResponse,
   context?: CandidateContextSnapshot
 ): Promise<ListingCandidate[]> {
   let roles = targetRoleTitles.filter(Boolean);
@@ -261,7 +261,19 @@ export async function executeSearchGroundingDiscovery(
 
   const loc = locations.length > 0 ? locations[0] : 'Remote';
 
-  const searchQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com) ("${roles.join('" OR "')}") ("${loc}")`;
+  // Extract target companies if specified in SearchBrief (wouldLike or similarTo)
+  const targetCompanies = [
+    ...(context?.searchBrief?.targetCompanies?.wouldLike || []),
+    ...(context?.searchBrief?.targetCompanies?.similarTo || []),
+  ]
+    .map((c: any) => c.text || c)
+    .filter(Boolean);
+  const companyQuery = targetCompanies.length > 0 ? `("${targetCompanies.slice(0, 4).join('" OR "')}")` : '';
+
+  // Broad natural language query targeting direct employer careers pages across open web
+  const searchQuery = companyQuery
+    ? `("${roles.join('" OR "')}") ${companyQuery} ("${loc}") (careers OR jobs OR "apply now" OR "job opening")`
+    : `("${roles.join('" OR "')}") ("${loc}") (careers OR jobs OR "apply now" OR "open positions")`;
 
   const prompt = `Search for active, direct employer job openings matching:
 Query: ${searchQuery}
@@ -273,15 +285,74 @@ Return the live job listings found with verified application URLs, company names
   }
 
   try {
-    const responseText = await llmCaller(prompt, {
+    const rawResult = await llmCaller(prompt, {
       geminiApiKey: process.env.GEMINI_API_KEY || 'mock-api-key',
       primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash',
       temperature: 0,
-      tools: [{ type: 'google_search' }],
+      tools: [{ googleSearch: {} }],
     });
 
+    const responseText = typeof rawResult === 'string' ? rawResult : rawResult?.text || '';
+    const groundingMetadata = rawResult?.groundingMetadata || rawResult?.rawResponse?.candidates?.[0]?.groundingMetadata;
     const retrievedAt = new Date().toISOString();
-    return parseGroundedMarkdownResponse(responseText, loc, retrievedAt);
+
+    const candidates: ListingCandidate[] = [];
+    const seenUrls = new Set<string>();
+
+    // 1. Path 1: Extract from structured Grounding Metadata chunks if populated by Gemini
+    if (groundingMetadata?.groundingChunks && Array.isArray(groundingMetadata.groundingChunks)) {
+      for (const chunk of groundingMetadata.groundingChunks) {
+        if (chunk.web?.uri && !seenUrls.has(chunk.web.uri)) {
+          const url = chunk.web.uri;
+          seenUrls.add(url);
+          const chunkTitle = chunk.web.title || '';
+          const parts = chunkTitle.split(/[-|–:]/).map((s: string) => s.trim());
+          let company = extractCompanyFromUrl(url);
+          let title = parts[0] || roles[0];
+
+          if (parts.length >= 2) {
+            if (parts[0].length < 25 && !parts[0].toLowerCase().includes('engineer') && !parts[0].toLowerCase().includes('manager')) {
+              company = parts[0];
+              title = parts.slice(1).join(' - ');
+            } else {
+              title = parts[0];
+              company = parts[1].replace(/Careers|Jobs/gi, '').trim() || extractCompanyFromUrl(url);
+            }
+          }
+
+          const { normalizedTitle, level } = normalizeTitle(title);
+          const location = parseLocationString(loc);
+
+          candidates.push({
+            company,
+            title,
+            normalizedTitle,
+            level,
+            url,
+            canonicalUrl: url,
+            location,
+            descriptionText: responseText || chunkTitle,
+            publishedAt: null,
+            retrievedAt,
+            source: {
+              type: 'SEARCH_GROUNDED',
+              sourcePlatform: 'google_search_grounding',
+            },
+          });
+        }
+      }
+    }
+
+    // 2. Path 2: Extract from markdown prose & plain URLs (T063 parser)
+    const proseCandidates = parseGroundedMarkdownResponse(responseText, loc, retrievedAt);
+    for (const pc of proseCandidates) {
+      if (!seenUrls.has(pc.url)) {
+        seenUrls.add(pc.url);
+        candidates.push(pc);
+      }
+    }
+
+    return candidates;
   } catch (err: any) {
     logger.warn('[GoogleSearchProvider] Discovery query error', {
       error: err.message,
