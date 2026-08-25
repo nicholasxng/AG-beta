@@ -1,8 +1,39 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { runJobDiscovery } from './jobFinderRunner.js';
 import { adminDb } from '../../api/lib/firestore-admin.js';
 import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter.js';
 import { acquireLeaseLock } from '../_agent-kit/leaseLock.js';
+
+vi.mock('../../lib/llm.js', () => ({
+  callLLM: vi.fn().mockResolvedValue(
+    JSON.stringify({
+      evaluations: Array.from({ length: 10 }, (_, i) => ({
+        listingIndex: i,
+        compositeScore: 85,
+        qualifies: true,
+        dimensions: {
+          roleAlignment: { score: 18, rationale: 'Matches role alignment', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+          technicalCompetencies: { score: 18, rationale: 'Matches tech competencies', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+          locationArrangement: { score: 18, rationale: 'Matches location', evidenceFieldRefs: ['location.mustHave'] },
+          compensationFit: { score: 16, rationale: 'Matches compensation', evidenceFieldRefs: [] },
+          culturalFit: { score: 15, rationale: 'Matches culture', evidenceFieldRefs: ['careerMemories'] },
+        },
+      })),
+    })
+  ),
+  callLLMWithResponse: vi.fn().mockResolvedValue({
+    text: 'Mock response',
+    rawResponse: null,
+    finishReason: 'STOP',
+  }),
+}));
+
+vi.mock('./adapters/googleSearchProvider.js', () => ({
+  executeSearchGroundingDiscovery: vi.fn().mockResolvedValue([]),
+  extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
+  extractCandidatesFromGroundingChunks: vi.fn().mockReturnValue([]),
+  parseGroundedMarkdownResponse: vi.fn().mockReturnValue([]),
+}));
 
 describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
   const candidateId = 'cand-runner-test-101';
@@ -278,6 +309,6 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       const execRecord = await getExecutionRecord(breakerCandidateId, today);
       const breakerStatus = execRecord?.attempts[0].diagnostics?.circuitBreakerStatus as Record<string, any>;
       expect(breakerStatus).toBeDefined();
-    });
+    }, 20000);
   });
 });

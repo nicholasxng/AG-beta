@@ -48,15 +48,40 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
           degradedReasons.push('MISSING_RESUME');
         }
 
-        // Fallback: If searchBrief target role titles are empty, extract from resume or profile
+        // Fallback: If searchBrief target role titles are empty, extract from profile, levelFloor, narrative, or experience
         const existingRoles = searchBrief.targetJobs?.exampleRoleTitles || [];
         if (existingRoles.length === 0) {
-          const fallbackRole =
-            data.nextRole ||
-            data.profile?.nextRole ||
+          let fallbackRole: string | undefined =
+            (typeof data.nextRole === 'string' && data.nextRole.trim() ? data.nextRole.trim() : undefined) ||
+            (typeof data.profile?.nextRole === 'string' && data.profile.nextRole.trim() ? data.profile.nextRole.trim() : undefined) ||
             (resume as any)?.role ||
             (resume as any)?.experience?.[0]?.role ||
             (resume as any)?.title;
+
+          if (!fallbackRole && searchBrief.targetJobs?.levelFloor?.value) {
+            const floor = searchBrief.targetJobs.levelFloor.value;
+            fallbackRole = floor.includes('TPM')
+              ? floor.replace(/TPM/i, 'Technical Program Manager')
+              : floor;
+          }
+
+          if (!fallbackRole && searchBrief.targetJobs?.narrative?.text) {
+            const match = searchBrief.targetJobs.narrative.text.match(
+              /(?:Senior|Principal|Staff|Lead)?\s*(?:Technical Program Manager|TPM|Program Manager|Engineering Manager)/i
+            );
+            if (match) {
+              fallbackRole = match[0];
+            }
+          }
+
+          if (!fallbackRole && typeof data.experience === 'string') {
+            const match = data.experience.match(
+              /(?:Senior|Principal|Staff|Lead)?\s*(?:Technical Program Manager|TPM|Program Manager|Engineering Manager)/i
+            );
+            if (match) {
+              fallbackRole = match[0];
+            }
+          }
 
           if (fallbackRole && typeof fallbackRole === 'string') {
             if (!searchBrief.targetJobs) {

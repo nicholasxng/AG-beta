@@ -152,12 +152,16 @@ async function runJobFinderSmoke(): Promise<void> {
     const duration = ((Date.now() - startTime) / 1000).toFixed(2);
 
     console.log('\n================ 1. Discovery Execution Summary ================');
+    console.log(`Cadence:             ONCE DAILY (Enforced via Firestore execution record)`);
     console.log(`Status:              ${result.status}`);
     console.log(`Discovered Count:    ${result.jobsDiscoveredCount}`);
     console.log(`Qualifying Count:    ${result.jobsQualifyingCount}`);
     console.log(`Persisted Count:     ${result.jobsPersistedCount}`);
     console.log(`Execution Duration:  ${duration}s`);
     console.log(`Sources Queried:     ${result.sourcesQueried.join(', ') || 'Direct ATS / Google Search'}`);
+    if (result.diagnostics?.queriesExecuted !== undefined) {
+      console.log(`Outbound Queries:    ${result.diagnostics.queriesExecuted} total API calls`);
+    }
 
     if (result.diagnostics?.loopTrace) {
       console.log('\n================ 2. Multi-Step Agentic Loop Trace (FR-021) ================');
