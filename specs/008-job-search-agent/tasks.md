@@ -377,4 +377,7 @@ flowchart TD
 - [x] T062 Wire `@google/genai` search grounding tool `tools: [{ type: 'google_search' }]` through `src/server/lib/llm.ts` into `ai.models.generateContent`, pass `tools` in `googleSearchProvider.ts`, and enforce request-level contract assertion in `googleSearchProvider.test.ts` to prevent contract-vs-implementation drift.
 - [x] T063 [Part A] Implement robust multi-format markdown and plain-URL prose extractor in `googleSearchProvider.ts` (handling numbered listings, plain URLs, and markdown links) with domain-based company fallback to extract verified direct employer opportunities from real Gemini `google_search` tool outputs.
 - [x] T064 [Part B] Implement `MALFORMED_FUNCTION_CALL` & empty-text tool execution error conversion in `llm.ts` (converting silent empty-text tool glitches into retryable errors) so `callLLM` automatically retries search tool execution with exponential backoff.
+- [x] T065 Wire `@google/genai` camelCase tool contract `tools: [{ googleSearch: {} }]`, additive `callLLMWithResponse` returning `groundingMetadata`, open-web query formulation across employer career sites, and `GEMINI_GROUNDING_API_KEY` dual-key support.
+- [x] T066 Implement candidate profile fallback hydration in `contextSource.ts` extracting target roles from `levelFloor`, `narrative`, or `experience` when `exampleRoleTitles` is empty, ensuring seamless discovery for conversational onboarding profiles.
+
 

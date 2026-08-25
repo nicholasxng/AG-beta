@@ -61,6 +61,8 @@
    [X] T062: SDK Wire Plumbing: tools: [{ type: 'google_search' }] Request Contract
    [X] T063: Part A: Robust Grounded Markdown & Plain-URL Prose Extractor
    [X] T064: Part B: MALFORMED_FUNCTION_CALL & Empty-Text Tool Execution Retry
+   [X] T065: { googleSearch: {} } Tool Contract, Additive callLLMWithResponse & Dual API Keys
+   [X] T066: Narrative & LevelFloor Fallback Role Extraction in Context Hydration
 
 ========================================================================================
                                ▼ ALL PHASES COMPLETE ▼
