@@ -1,11 +1,9 @@
 import express, { Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
 import { AccountPartnerWorkflow } from '../agents/onboardingWorkflow';
 import { HumanMessage } from '@langchain/core/messages';
 
 import logger from '../lib/logger.ts';
 import { withSSE } from '../lib/sse.ts';
-import { callLLM } from '../lib/llm.ts';
 import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
 import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
