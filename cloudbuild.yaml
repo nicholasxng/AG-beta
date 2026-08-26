@@ -5,7 +5,9 @@ steps:
     env:
       - 'GEMINI_PRIMARY_MODEL=gemini-3.7-flash'
       - 'GEMINI_FALLBACK_MODEL=gemini-3.6-flash'
+      - 'GEMINI_GROUNDING_MODEL=gemini-3.6-flash'
       - 'GEMINI_API_KEY=test-key'
+      - 'GEMINI_GROUNDING_API_KEY=test-key'
       - 'GOOGLE_API_KEY=test-key'
       - 'MEM0_ATLAS_API_KEY=test-key'
       - 'NODE_ENV=test'
@@ -58,8 +60,8 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest'
+      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GEMINI_GROUNDING_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest'
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
