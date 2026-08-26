@@ -147,6 +147,36 @@ const CA_PROVINCES = new Set([
   'on', 'bc', 'ab', 'qc', 'mb', 'sk', 'ns', 'nb', 'nl', 'pe', 'nt', 'yt', 'nu',
 ]);
 
+const KNOWN_US_CITY_STATES: Record<string, string> = {
+  'san francisco': 'CA',
+  'san jose': 'CA',
+  'los angeles': 'CA',
+  'san diego': 'CA',
+  'mountain view': 'CA',
+  'sunnyvale': 'CA',
+  'palo alto': 'CA',
+  'menlo park': 'CA',
+  'cupertino': 'CA',
+  'oakland': 'CA',
+  'seattle': 'WA',
+  'bellevue': 'WA',
+  'redmond': 'WA',
+  'new york': 'NY',
+  'new york city': 'NY',
+  'nyc': 'NY',
+  'brooklyn': 'NY',
+  'austin': 'TX',
+  'dallas': 'TX',
+  'houston': 'TX',
+  'chicago': 'IL',
+  'boston': 'MA',
+  'cambridge': 'MA',
+  'denver': 'CO',
+  'boulder': 'CO',
+  'atlanta': 'GA',
+  'washington': 'DC',
+};
+
 /**
  * Decomposes a raw ATS location string into structured city/state/country components.
  */
@@ -203,12 +233,18 @@ export function parseLocationString(
   } else if (segments.length === 2) {
     const seg0 = segments[0];
     const seg1 = segments[1];
+    const seg0Lower = seg0.toLowerCase();
     const seg1Lower = seg1.toLowerCase();
 
     city = seg0;
 
-    // Check if second segment is a recognized non-US country code (like 'UK', 'DE', 'FR', 'SG', 'AU')
-    if (COUNTRY_LOOKUP[seg1Lower] && !US_STATES.has(seg1Lower)) {
+    // Handle Country, City inversion (e.g., "US, San Francisco" or "UK, London")
+    if (COUNTRY_LOOKUP[seg0Lower] && !COUNTRY_LOOKUP[seg1Lower] && !US_STATES.has(seg1Lower)) {
+      country = COUNTRY_LOOKUP[seg0Lower];
+      city = seg1;
+      state = undefined;
+    } else if (COUNTRY_LOOKUP[seg1Lower] && !US_STATES.has(seg1Lower)) {
+      // Check if second segment is a recognized non-US country code (like 'UK', 'DE', 'FR', 'SG', 'AU')
       country = COUNTRY_LOOKUP[seg1Lower];
     } else if (US_STATES.has(seg1Lower)) {
       state = seg1.toUpperCase();
@@ -222,10 +258,25 @@ export function parseLocationString(
       state = seg1;
     }
   } else if (segments.length >= 3) {
-    city = segments[0];
-    state = segments[1];
-    const seg2Lower = segments[2].toLowerCase();
-    country = COUNTRY_LOOKUP[seg2Lower] || segments[2];
+    const seg0Lower = segments[0].toLowerCase();
+    if (COUNTRY_LOOKUP[seg0Lower]) {
+      country = COUNTRY_LOOKUP[seg0Lower];
+      city = segments[1];
+      state = segments[2];
+    } else {
+      city = segments[0];
+      state = segments[1];
+      const seg2Lower = segments[2].toLowerCase();
+      country = COUNTRY_LOOKUP[seg2Lower] || segments[2];
+    }
+  }
+
+  if (city && !state && (country === 'US' || !country)) {
+    const cityLower = city.toLowerCase();
+    if (KNOWN_US_CITY_STATES[cityLower]) {
+      state = KNOWN_US_CITY_STATES[cityLower];
+      country = 'US';
+    }
   }
 
   return {
@@ -309,7 +360,11 @@ export function normalizeLocation(
 
   // Clean punctuation and collapse spaces
   norm = norm.replace(/[^\w\s]/g, ' ');
-  norm = norm.replace(/\s+/g, ' ').trim();
+  norm = norm
+    .replace(/\b(true|false)\b/gi, '')
+    .replace(/^\s*us\s+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   if (!norm) {
     return 'unspecified';

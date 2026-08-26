@@ -310,5 +310,91 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       const breakerStatus = execRecord?.attempts[0].diagnostics?.circuitBreakerStatus as Record<string, any>;
       expect(breakerStatus).toBeDefined();
     }, 20000);
+
+    it('discards search-grounded results pointing at generic careers homepages or aggregators (jobs.netflix.com/, openai.com/careers/, ziprecruiter.com)', async () => {
+      const genericUrlCandidateId = 'cand-bad-url-808';
+      await adminDb.doc(`user_profiles/${genericUrlCandidateId}`).set({
+        uid: genericUrlCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Senior Technical Program Manager', provenance: 'user' }] },
+          targetCompanies: { wouldLike: [{ text: 'Netflix', provenance: 'user' }, { text: 'OpenAI', provenance: 'user' }] },
+        },
+      });
+
+      const { executeSearchGroundingDiscovery } = await import('./adapters/googleSearchProvider.js');
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'Netflix',
+          title: 'Technical Program Manager (Cloud Infrastructure)',
+          normalizedTitle: 'Technical Program Manager',
+          level: 'senior',
+          url: 'https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123',
+          canonicalUrl: 'https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123',
+          location: { city: 'Remote', state: 'Remote', isRemote: true },
+          descriptionText: 'Senior role leading infrastructure programs.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+        {
+          company: 'Netflix',
+          title: 'Technical Program Manager 5 - Engagement Intelligence',
+          normalizedTitle: 'Technical Program Manager',
+          level: 'senior',
+          url: 'https://jobs.netflix.com/',
+          canonicalUrl: 'https://jobs.netflix.com/',
+          location: { city: 'Remote', state: 'Remote', isRemote: true },
+          descriptionText: 'Senior individual contributor.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+        {
+          company: 'OpenAI',
+          title: 'Senior Technical Program Manager - Security',
+          normalizedTitle: 'Senior Technical Program Manager',
+          level: 'senior',
+          url: 'https://openai.com/careers/',
+          canonicalUrl: 'https://openai.com/careers/',
+          location: { city: 'New York', state: 'NY', isRemote: true },
+          descriptionText: 'Security TPM driving compliance and privacy.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+        {
+          company: 'OpenAI',
+          title: 'Senior Technical Program Manager - Security (Deep Link)',
+          normalizedTitle: 'Senior Technical Program Manager',
+          level: 'senior',
+          url: 'https://openai.com/careers/senior-technical-program-manager-security',
+          canonicalUrl: 'https://openai.com/careers/senior-technical-program-manager-security',
+          location: { city: 'New York', state: 'NY', isRemote: true },
+          descriptionText: 'Security TPM driving compliance and privacy with deep requisition link.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+      ]);
+
+      const result = await runJobDiscovery(genericUrlCandidateId, { forceRun: true });
+      expect(result.status).toBe('SUCCESS');
+
+      // ZipRecruiter, jobs.netflix.com/, and openai.com/careers/ MUST all be rejected
+      for (const listing of result.persistedListings) {
+        expect(listing.applicationUrl).not.toBe('https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123');
+        expect(listing.applicationUrl).not.toBe('https://jobs.netflix.com/');
+        expect(listing.applicationUrl).not.toBe('https://openai.com/careers/');
+      }
+
+      // Deep link survives and is persisted
+      const validDeepListing = result.persistedListings.find(
+        (l) => l.applicationUrl === 'https://openai.com/careers/senior-technical-program-manager-security'
+      );
+      expect(validDeepListing).toBeDefined();
+      expect(validDeepListing?.presentationStatus).toBe('PENDING_PRESENTATION');
+    });
   });
 });

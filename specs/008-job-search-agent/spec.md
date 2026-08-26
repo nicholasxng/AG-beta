@@ -1,6 +1,7 @@
-# Feature Specification: Atlas Background Job Finder Agent
+# Feature Specification: AGY-132 — Atlas Background Job Finder Agent
 
-**Feature Branch**: `008-job-search-agent`
+**Feature Branch**: `008-job-search-agent`  
+**JIRA Epic**: [AGY-132](https://nicholas-ng.atlassian.net/browse/AGY-132)  
 
 **Created**: 2026-08-21
 

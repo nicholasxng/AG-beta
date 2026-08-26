@@ -12,14 +12,39 @@ export interface UnreturnedCandidateResult {
  * Checks if a specific canonical identity hash has already been stored for a candidate
  * across any historical lifecycle state (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED).
  */
+/**
+ * Checks if a specific canonical identity hash or application URL has already been stored for a candidate
+ * across any historical lifecycle state (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED).
+ */
 export async function isJobAlreadyReturned(
   candidateId: string,
   identityHash: string,
+  url?: string,
   db = adminDb
 ): Promise<boolean> {
   const docRef = db.doc(`user_profiles/${candidateId}/job_listings/${identityHash}`);
   const snapshot = await docRef.get();
-  return snapshot.exists;
+  if (snapshot.exists) {
+    return true;
+  }
+
+  // Cross-channel URL deduplication fallback
+  if (url && url.trim().length > 0 && typeof (db as any).collection === 'function') {
+    try {
+      const urlSnap = await db
+        .collection(`user_profiles/${candidateId}/job_listings`)
+        .where('applicationUrl', '==', url.trim())
+        .limit(1)
+        .get();
+      if (!urlSnap.empty) {
+        return true;
+      }
+    } catch {
+      // If composite index or where clause unsupported in mock db, rely on hash check
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -38,6 +63,8 @@ export async function filterUnreturnedCandidates(
 
   // 1. Intra-batch deduplication & single-pass canonical normalization
   const seenHashesInBatch = new Set<string>();
+  const seenUrlsInBatch = new Set<string>();
+  const seenCompanyTitleKeysInBatch = new Set<string>();
   const uniqueBatchCandidates: UnreturnedCandidateResult[] = [];
 
   for (const candidate of candidates) {
@@ -58,8 +85,21 @@ export async function filterUnreturnedCandidates(
 
     candidate.identityHash = identityHash;
 
-    if (!seenHashesInBatch.has(identityHash)) {
+    const normUrl = candidate.url ? candidate.url.trim().toLowerCase().replace(/\/+$/, '') : '';
+    const compNorm = (candidate.company || '').trim().toLowerCase();
+    const companyTitleKey = `${compNorm}:${normalizedTitle}`;
+
+    const isDuplicate =
+      seenHashesInBatch.has(identityHash) ||
+      (normUrl.length > 0 && seenUrlsInBatch.has(normUrl)) ||
+      seenCompanyTitleKeysInBatch.has(companyTitleKey);
+
+    if (!isDuplicate) {
       seenHashesInBatch.add(identityHash);
+      if (normUrl.length > 0) {
+        seenUrlsInBatch.add(normUrl);
+      }
+      seenCompanyTitleKeysInBatch.add(companyTitleKey);
       uniqueBatchCandidates.push({ candidate, identityHash });
     }
   }
@@ -69,7 +109,7 @@ export async function filterUnreturnedCandidates(
 
   // Parallel doc gets for performance
   const checkPromises = uniqueBatchCandidates.map(async (item) => {
-    const exists = await isJobAlreadyReturned(candidateId, item.identityHash, db);
+    const exists = await isJobAlreadyReturned(candidateId, item.identityHash, item.candidate.url, db);
     if (!exists) {
       return item;
     }

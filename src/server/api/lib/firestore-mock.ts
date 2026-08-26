@@ -108,3 +108,9 @@ export const mockAdminAuth = {
     throw new Error('Invalid token');
   },
 } as any;
+
+export function clearMockStore(): void {
+  for (const key of Object.keys(globalStore)) {
+    delete globalStore[key];
+  }
+}

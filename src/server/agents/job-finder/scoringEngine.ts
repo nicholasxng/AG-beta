@@ -23,31 +23,45 @@ export async function evaluateListingCandidatesBatched(
     return [];
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || 'mock-api-key';
-  const model = process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash';
-  const prompt = buildBatchedScoringPrompt(context, candidates);
+  const apiKey = process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key';
+  const model = process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.6-flash';
+  const CHUNK_SIZE = 5;
+  const evaluationsMap = new Map<number, ListingEvaluation>();
 
-  let evaluationsMap = new Map<number, ListingEvaluation>();
+  // Process in sub-batches of up to 5 candidates per prompt to avoid token truncation
+  for (let chunkStart = 0; chunkStart < candidates.length; chunkStart += CHUNK_SIZE) {
+    const chunkCandidates = candidates.slice(chunkStart, chunkStart + CHUNK_SIZE);
+    const prompt = buildBatchedScoringPrompt(context, chunkCandidates);
 
-  try {
-    const rawResponse = await llmCaller(prompt, {
-      geminiApiKey: apiKey,
-      primaryModel: model,
-      temperature: 0,
-      responseMimeType: 'application/json',
-    });
+    try {
+      const rawResponse = await llmCaller(prompt, {
+        geminiApiKey: apiKey,
+        primaryModel: model,
+        temperature: 0,
+        maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+      });
 
-    const parsedJson = JSON.parse(rawResponse);
-    const validated = BatchedEvaluationResponseZodSchema.parse(parsedJson);
+      const parsedJson = JSON.parse(rawResponse);
+      const validated = BatchedEvaluationResponseZodSchema.safeParse(parsedJson);
 
-    for (const ev of validated.evaluations) {
-      evaluationsMap.set(ev.listingIndex, ev);
+      if (validated.success) {
+        for (const ev of validated.data.evaluations) {
+          evaluationsMap.set(chunkStart + ev.listingIndex, ev);
+        }
+      } else {
+        logger.warn('[ScoringEngine] Zod validation failed on batched evaluation chunk', {
+          chunkStart,
+          error: validated.error.issues,
+        });
+      }
+    } catch (err: any) {
+      logger.warn('[ScoringEngine] Batched evaluation LLM error for chunk', {
+        candidateId: context.candidateId,
+        chunkStart,
+        error: err.message,
+      });
     }
-  } catch (err: any) {
-    logger.warn('[ScoringEngine] Batched evaluation LLM error, applying conservative fallback', {
-      candidateId: context.candidateId,
-      error: err.message,
-    });
   }
 
   const evaluatedListings: DiscoveredJobListing[] = [];
@@ -60,39 +74,34 @@ export async function evaluateListingCandidatesBatched(
     let currentTotalWeight = 100;
 
     // 1. Role & Title Alignment (Base weight: 20)
+    // Zero-out score if evaluation failed so unverified jobs are never marked qualified
     const roleAlignment: DimensionScore = {
-      score: evaluation?.dimensions?.roleAlignment?.score ?? 15,
+      score: evaluation?.dimensions?.roleAlignment?.score ?? 0,
       weightUsed: DIMENSION_DEFAULT_WEIGHT,
       rationale:
         evaluation?.dimensions?.roleAlignment?.rationale ??
-        'Evaluated role alignment against target job preferences.',
-      evidenceFieldRefs: evaluation?.dimensions?.roleAlignment?.evidenceFieldRefs ?? [
-        'targetJobs.exampleRoleTitles',
-      ],
+        'Evaluation unavailable; role alignment scored 0.',
+      evidenceFieldRefs: evaluation?.dimensions?.roleAlignment?.evidenceFieldRefs ?? [],
     };
 
     // 2. Technical & Domain Competencies (Base weight: 20)
     const technicalCompetencies: DimensionScore = {
-      score: evaluation?.dimensions?.technicalCompetencies?.score ?? 15,
+      score: evaluation?.dimensions?.technicalCompetencies?.score ?? 0,
       weightUsed: DIMENSION_DEFAULT_WEIGHT,
       rationale:
         evaluation?.dimensions?.technicalCompetencies?.rationale ??
-        'Evaluated technical skills against core competencies.',
-      evidenceFieldRefs: evaluation?.dimensions?.technicalCompetencies?.evidenceFieldRefs ?? [
-        'skillsAndTools.wantsToWorkWith',
-      ],
+        'Evaluation unavailable; technical competencies scored 0.',
+      evidenceFieldRefs: evaluation?.dimensions?.technicalCompetencies?.evidenceFieldRefs ?? [],
     };
 
     // 3. Location & Work Arrangement (Base weight: 20)
     const locationArrangement: DimensionScore = {
-      score: evaluation?.dimensions?.locationArrangement?.score ?? 20,
+      score: evaluation?.dimensions?.locationArrangement?.score ?? 0,
       weightUsed: DIMENSION_DEFAULT_WEIGHT,
       rationale:
         evaluation?.dimensions?.locationArrangement?.rationale ??
-        'Evaluated location and remote arrangement match.',
-      evidenceFieldRefs: evaluation?.dimensions?.locationArrangement?.evidenceFieldRefs ?? [
-        'location.mustHave',
-      ],
+        'Evaluation unavailable; location scored 0.',
+      evidenceFieldRefs: evaluation?.dimensions?.locationArrangement?.evidenceFieldRefs ?? [],
     };
 
     // 4. Compensation Fit (Base weight: 20)
@@ -105,14 +114,12 @@ export async function evaluateListingCandidatesBatched(
     let compensationFit: DimensionScore;
     if (hasPublishedSalary) {
       compensationFit = {
-        score: evaluation?.dimensions?.compensationFit?.score ?? 16,
+        score: evaluation?.dimensions?.compensationFit?.score ?? 0,
         weightUsed: DIMENSION_DEFAULT_WEIGHT,
         rationale:
           evaluation?.dimensions?.compensationFit?.rationale ??
           'Published salary evaluated against compensation expectations.',
-        evidenceFieldRefs: evaluation?.dimensions?.compensationFit?.evidenceFieldRefs ?? [
-          'compensation.minimum',
-        ],
+        evidenceFieldRefs: evaluation?.dimensions?.compensationFit?.evidenceFieldRefs ?? [],
       };
     } else {
       // Proportional Renormalization for omitted salary (FR-012 / A8)
@@ -144,14 +151,12 @@ export async function evaluateListingCandidatesBatched(
     let culturalFit: DimensionScore;
     if (hasMemories) {
       culturalFit = {
-        score: evaluation?.dimensions?.culturalFit?.score ?? 16,
+        score: evaluation?.dimensions?.culturalFit?.score ?? 0,
         weightUsed: DIMENSION_DEFAULT_WEIGHT,
         rationale:
           evaluation?.dimensions?.culturalFit?.rationale ??
           'Evaluated working style and career trajectory against career memories.',
-        evidenceFieldRefs: evaluation?.dimensions?.culturalFit?.evidenceFieldRefs ?? [
-          'careerMemories',
-        ],
+        evidenceFieldRefs: evaluation?.dimensions?.culturalFit?.evidenceFieldRefs ?? [],
       };
     } else {
       // Proportional Renormalization for missing memories

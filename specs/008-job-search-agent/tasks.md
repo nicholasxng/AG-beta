@@ -1,4 +1,4 @@
-# Tasks: Atlas Background Job Finder Agent (Feature 008)
+# Tasks: AGY-132 — Atlas Background Job Finder Agent
 
 **Jira Epic**: [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132)  
 **Input**: Design documents from [`specs/008-job-search-agent/`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/specs/008-job-search-agent/)  
@@ -379,5 +379,26 @@ flowchart TD
 - [x] T064 [Part B] Implement `MALFORMED_FUNCTION_CALL` & empty-text tool execution error conversion in `llm.ts` (converting silent empty-text tool glitches into retryable errors) so `callLLM` automatically retries search tool execution with exponential backoff.
 - [x] T065 Wire `@google/genai` camelCase tool contract `tools: [{ googleSearch: {} }]`, additive `callLLMWithResponse` returning `groundingMetadata`, open-web query formulation across employer career sites, and `GEMINI_GROUNDING_API_KEY` dual-key support.
 - [x] T066 Implement candidate profile fallback hydration in `contextSource.ts` extracting target roles from `levelFloor`, `narrative`, or `experience` when `exampleRoleTitles` is empty, ensuring seamless discovery for conversational onboarding profiles.
+- [x] T067 Implement candidate relevance pre-ranking in `jobFinderRunner.ts` (`rankCandidatesForScoring`) prioritizing target roles, domain keywords, and Search Grounding leads; chunk `evaluateListingCandidatesBatched` in `scoringEngine.ts` into sub-batches of 5 candidates with `maxOutputTokens: 8192` and eliminate fake `?? 15` fallbacks (unscored/failed evaluations default to 0/100 and disqualify) to ensure authentic, differentiated, evidentiary LLM evaluations.
+- [x] T068 Enhance `googleSearchProvider.ts` search grounding prompt to request structured job blocks (`### Company - Title\n- Application URL:\n- Location:\n- Description:`) and implement a 4-tier parser (structured blocks, markdown links, plain URLs, and grounding chunk web sources) to extract and persist verified search-grounded jobs (e.g. Netflix, OpenAI careers) alongside direct ATS jobs into Firestore.
+- [x] T069 Reject generic careers landing pages and third-party job aggregators in `link_checker.ts` (`isJobAggregatorUrl`, `isGenericCareersLandingPage`) and `googleSearchProvider.ts`; strictly require deep requisition URLs in search grounding prompts, preventing landing pages (e.g., `jobs.netflix.com/`, `openai.com/careers/`) and aggregator URLs (e.g., `ziprecruiter.com`) from ever qualifying or persisting into Firestore.
+- [x] T070 Fix cross-channel deduplication and canonical location normalization (`canonicalIdentity.ts`, `jobFinderRunner.ts`, `deduplication.ts`) handling `Country, City` segment inversion and `KNOWN_US_CITY_STATES` state inference, adding multi-key tracking (`seenIdentityHashesInRun`, `seenNormalizedUrlsInRun`, `seenCompanyTitleKeysInRun`), and cross-channel URL deduplication against Firestore to enforce SC-003 / FR-014 (0% duplicate listings).
+- [x] T071 Harden test suite isolation and repository hygiene by exporting `clearMockStore()` in `firestore-mock.ts` and invoking in `vitest.setup.ts` `afterEach()`, untracking `discovered-jobs.json` from git index with `.gitignore` coverage, removing dead `TAVILY_API_KEY` from `.env.example`, and verifying 100% green test passes across all 60 test suites.
 
+### Phase 9 Retrospective
 
+* **Mistakes Made**:
+  1. *Location Normalization Drift*: Formatting variations between direct ATS (`"San Francisco, CA"`) and Search Grounding (`"US, San Francisco"`) caused different canonical identity hashes to be generated for the identical job, permitting a cross-channel duplicate to persist.
+  2. *Shared Test Store Leakage*: In-memory `firestore-mock.ts` preserved dirty document collections across disparate test suite files, causing test ordering flakiness depending on execution order.
+  3. *Git Index Artifact Leakage*: Local smoke verification output (`discovered-jobs.json`) was inadvertently committed to git in earlier iterations rather than gitignored.
+* **Root Causes**:
+  1. `parseLocationString` strictly expected `city, state` order and lacked segment inversion detection or common US tech-hub state inference.
+  2. `globalStore` in `firestore-mock.ts` had no exportable cleanup hook or automated `afterEach()` reset wired into `vitest.setup.ts`.
+  3. `.gitignore` omitted root JSON execution artifacts.
+* **Fixes Applied**:
+  1. Extended `parseLocationString` with `seg0: country` / `seg1: city` inversion detection, added `KNOWN_US_CITY_STATES` lookup table, and implemented multi-key in-run tracking (`seenIdentityHashesInRun`, `seenNormalizedUrlsInRun`, `seenCompanyTitleKeysInRun`) plus Firestore application URL deduplication.
+  2. Exported `clearMockStore()` in `firestore-mock.ts` and wired it into `vitest.setup.ts` `afterEach()`.
+  3. Untracked `discovered-jobs.json` from git index, added `discovered-jobs.json` and `scratch/` to `.gitignore`, and purged dead `TAVILY_API_KEY` from `.env.example`.
+* **Process Improvements**:
+  1. Always run multi-iteration live smoke discovery tests against real endpoints before certifying deduplication invariants.
+  2. Maintain automated store cleanup in test runners as standard protocol for in-memory mocks.

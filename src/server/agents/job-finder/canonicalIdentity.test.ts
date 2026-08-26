@@ -122,6 +122,15 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       expect(parsedSFUSA.city).toBe('San Francisco');
       expect(parsedSFUSA.state).toBe('CA');
       expect(parsedSFUSA.country).toBe('US');
+
+      // Inverted Country, City formats
+      const parsedInvertedUS = parseLocationString('US, San Francisco');
+      expect(parsedInvertedUS.city).toBe('San Francisco');
+      expect(parsedInvertedUS.country).toBe('US');
+
+      const parsedInvertedUK = parseLocationString('UK, London');
+      expect(parsedInvertedUK.city).toBe('London');
+      expect(parsedInvertedUK.country).toBe('UK');
     });
 
     it('normalizes locations and detects remote/hybrid variants without destroying city/state', () => {

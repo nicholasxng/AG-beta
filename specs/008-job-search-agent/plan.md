@@ -1,6 +1,6 @@
-# Implementation Plan: Atlas Background Job Finder Agent (Feature 008)
+# Implementation Plan: AGY-132 — Atlas Background Job Finder Agent
 
-**Branch**: `008-job-search-agent` | **Date**: 2026-08-22 | **Spec**: [spec.md](./spec.md)
+**Branch**: `008-job-search-agent` | **JIRA Epic**: [AGY-132](https://nicholas-ng.atlassian.net/browse/AGY-132) | **Date**: 2026-08-22 | **Spec**: [spec.md](./spec.md)
 
 ---
 

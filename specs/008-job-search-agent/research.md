@@ -1,6 +1,7 @@
-# Research: Atlas Background Job Finder Agent (Feature 008)
+# Research: AGY-132 — Atlas Background Job Finder Agent
 
 **Feature Branch**: `008-job-search-agent`  
+**JIRA Epic**: [AGY-132](https://nicholas-ng.atlassian.net/browse/AGY-132)  
 **Date**: 2026-08-22  
 **Spec**: [spec.md](./spec.md)
 

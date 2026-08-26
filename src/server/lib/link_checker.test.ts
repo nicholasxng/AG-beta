@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { checkLinkStatus, isLinkTrulyActive, checkLinkDisposition, detectChallengePage } from './link_checker';
+import {
+  checkLinkStatus,
+  isLinkTrulyActive,
+  checkLinkDisposition,
+  detectChallengePage,
+  isJobAggregatorUrl,
+  isGenericCareersLandingPage,
+} from './link_checker';
 
 describe('Link Checker', () => {
   afterEach(() => {
@@ -313,6 +320,83 @@ describe('Link Checker', () => {
         const resStale = await checkLinkDisposition('https://example.com/jobs/position-123');
         expect(resStale.active).toBe(false);
         expect(resStale.disposition).toBe('REDIRECTED_OR_STALE');
+      });
+    });
+
+    describe('Aggregator Domain & Generic Careers Homepage Rejection (Peer Review Regression)', () => {
+      it('identifies known third-party job aggregators and scraping sites accurately', () => {
+        expect(isJobAggregatorUrl('https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123')).toBe(true);
+        expect(isJobAggregatorUrl('https://indeed.com/viewjob?jk=abcdef')).toBe(true);
+        expect(isJobAggregatorUrl('https://www.theladders.com/job/senior-tpm')).toBe(true);
+        expect(isJobAggregatorUrl('https://jobs.glassdoor.com/partner/jobListing.htm')).toBe(true);
+        expect(isJobAggregatorUrl('https://remoterocketship.com/jobs/123')).toBe(true);
+        expect(isJobAggregatorUrl('https://talent.com/view?id=123')).toBe(true);
+        expect(isJobAggregatorUrl('https://openai.com/careers/senior-tpm-security')).toBe(false);
+        expect(isJobAggregatorUrl('https://jobs.ashbyhq.com/openai/123')).toBe(false);
+        expect(isJobAggregatorUrl('https://boards.greenhouse.io/datadog/jobs/456')).toBe(false);
+      });
+
+      it('identifies generic careers landing pages and portals without specific requisitions', () => {
+        // Generic homepages / roots on dedicated career subdomains
+        expect(isGenericCareersLandingPage('https://jobs.netflix.com/')).toBe(true);
+        expect(isGenericCareersLandingPage('https://jobs.netflix.com')).toBe(true);
+        expect(isGenericCareersLandingPage('https://jobs.netflix.com/search')).toBe(true);
+        expect(isGenericCareersLandingPage('https://careers.google.com/')).toBe(true);
+        expect(isGenericCareersLandingPage('https://careers.google.com/jobs')).toBe(true);
+        expect(isGenericCareersLandingPage('https://jobs.apple.com/en-us/search')).toBe(true);
+        expect(isGenericCareersLandingPage('https://boards.greenhouse.io/openai')).toBe(true);
+
+        // Generic career paths on corporate domains
+        expect(isGenericCareersLandingPage('https://openai.com/careers/')).toBe(true);
+        expect(isGenericCareersLandingPage('https://openai.com/careers')).toBe(true);
+        expect(isGenericCareersLandingPage('https://example.com/jobs/')).toBe(true);
+        expect(isGenericCareersLandingPage('https://example.com/join-us')).toBe(true);
+        expect(isGenericCareersLandingPage('https://google.com/about/careers')).toBe(true);
+
+        // Genuine deep job requisition URLs
+        expect(isGenericCareersLandingPage('https://openai.com/careers/senior-technical-program-manager-security')).toBe(false);
+        expect(isGenericCareersLandingPage('https://jobs.netflix.com/jobs/3281903')).toBe(false);
+        expect(isGenericCareersLandingPage('https://boards.greenhouse.io/openai/jobs/12345')).toBe(false);
+        expect(isGenericCareersLandingPage('https://jobs.ashbyhq.com/openai/3a05c5d7-fdd9-4e0e-823a-2ae08b59958b')).toBe(false);
+      });
+
+      it('rejects ZipRecruiter and other aggregators outright via checkLinkDisposition', async () => {
+        const res = await checkLinkDisposition('https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/technical-program-manager-13d22222');
+        expect(res.active).toBe(false);
+        expect(res.disposition).toBe('REDIRECTED_OR_STALE');
+        expect(res.error).toContain('Third-party job aggregator');
+      });
+
+      it('rejects generic careers homepages directly via checkLinkDisposition without needing network fetch', async () => {
+        const resNetflix = await checkLinkDisposition('https://jobs.netflix.com/');
+        expect(resNetflix.active).toBe(false);
+        expect(resNetflix.disposition).toBe('REDIRECTED_OR_STALE');
+        expect(resNetflix.error).toContain('Generic careers landing page');
+
+        const resOpenAI = await checkLinkDisposition('https://openai.com/careers/');
+        expect(resOpenAI.active).toBe(false);
+        expect(resOpenAI.disposition).toBe('REDIRECTED_OR_STALE');
+        expect(resOpenAI.error).toContain('Generic careers landing page');
+      });
+
+      it('rejects URLs that resolve/redirect into third-party aggregators or generic homepages', async () => {
+        // Redirecting to an aggregator
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 302,
+            ok: false,
+            headers: new Headers({ location: 'https://www.ziprecruiter.com/jobs/123' }),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          });
+
+        const resAggRedirect = await checkLinkDisposition('https://example.com/apply-now');
+        expect(resAggRedirect.active).toBe(false);
+        expect(resAggRedirect.disposition).toBe('REDIRECTED_OR_STALE');
+        expect(resAggRedirect.error).toContain('aggregator');
       });
     });
   });

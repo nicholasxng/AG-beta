@@ -12,14 +12,33 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
       { name: 'models/gemma-2', displayName: 'Gemma 2' },
       { name: 'models/other-model', displayName: 'Other' },
     ]),
-    mockGenerateContent: vi.fn().mockResolvedValue({
-      text: JSON.stringify({
-        role: 'Mock Role',
-        company: 'Mock Company',
-        period: 'Mock Period',
-        bullets: ['Mock bullet'],
-        edits: [],
-      }),
+    mockGenerateContent: vi.fn().mockImplementation(async (args: any) => {
+      const contentsStr = typeof args?.contents === 'string' ? args.contents : JSON.stringify(args?.contents || '');
+      if (contentsStr.includes('Atlas Job Evaluation Scoring Engine')) {
+        return {
+          text: JSON.stringify({
+            evaluations: Array.from({ length: 5 }, (_, i) => ({
+              listingIndex: i,
+              dimensions: {
+                roleAlignment: { score: 18, rationale: 'Role match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+                technicalCompetencies: { score: 18, rationale: 'Tech match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+                locationArrangement: { score: 18, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
+                compensationFit: { score: 16, rationale: 'Comp match', evidenceFieldRefs: [] },
+                culturalFit: { score: 15, rationale: 'Culture match', evidenceFieldRefs: ['careerMemories'] },
+              },
+            })),
+          }),
+        };
+      }
+      return {
+        text: JSON.stringify({
+          role: 'Mock Role',
+          company: 'Mock Company',
+          period: 'Mock Period',
+          bullets: ['Mock bullet'],
+          edits: [],
+        }),
+      };
     }),
   };
 });

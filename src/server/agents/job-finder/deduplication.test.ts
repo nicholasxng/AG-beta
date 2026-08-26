@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { adminDb } from '../../api/lib/firestore-admin.js';
 import { filterUnreturnedCandidates } from './deduplication.js';
-import { computeCanonicalIdentityHash } from './canonicalIdentity.js';
+import { computeCanonicalIdentityHash, parseLocationString } from './canonicalIdentity.js';
 import { ListingCandidate } from './types.js';
 
 describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 / AGY-147)', () => {
@@ -160,5 +160,34 @@ describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 
     expect(unreturned).toHaveLength(1);
     expect(unreturned[0].candidate.company).toBe('Datadog');
     expect(unreturned[0].identityHash).toHaveLength(64);
+  });
+
+  it('deduplicates cross-channel listings with matching URLs and location format drift (SC-003 / FR-014)', async () => {
+    const candidateGrounding: ListingCandidate = {
+      company: 'OpenAI',
+      title: 'Senior Technical Program Manager - Security',
+      url: 'https://openai.com/careers/senior-technical-program-manager-security',
+      location: parseLocationString('US, San Francisco', 'remote'),
+      publishedAt: null,
+      retrievedAt: new Date().toISOString(),
+      descriptionText: 'OpenAI Security TPM via Search Grounding',
+      source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+    };
+
+    const candidateATS: ListingCandidate = {
+      company: 'OpenAI Corporation',
+      title: 'Senior Technical Program Manager - Security',
+      url: 'https://openai.com/careers/senior-technical-program-manager-security/',
+      location: parseLocationString('San Francisco, CA (Remote)', 'remote'),
+      publishedAt: '2026-08-20',
+      retrievedAt: new Date().toISOString(),
+      descriptionText: 'OpenAI Security TPM via Direct ATS',
+      source: { type: 'DIRECT_ATS', atsProvider: 'ashby', sourcePlatform: 'ashby' },
+    };
+
+    const unreturned = await filterUnreturnedCandidates(candidateId, [candidateGrounding, candidateATS]);
+    expect(unreturned).toHaveLength(1);
+    expect(unreturned[0].candidate.company).toBe('OpenAI');
+    expect(unreturned[0].candidate.title).toBe('Senior Technical Program Manager - Security');
   });
 });

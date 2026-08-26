@@ -63,6 +63,11 @@
    [X] T064: Part B: MALFORMED_FUNCTION_CALL & Empty-Text Tool Execution Retry
    [X] T065: { googleSearch: {} } Tool Contract, Additive callLLMWithResponse & Dual API Keys
    [X] T066: Narrative & LevelFloor Fallback Role Extraction in Context Hydration
+   [X] T067: Candidate Pre-Ranking & Evidentiary Sub-Batched Scoring (No ?? 15)
+   [X] T068: Structured Job Blocks & 4-Tier Search Grounding Parser
+   [X] T069: Careers Landing Page & Aggregator URL Guards in Link Checker
+   [X] T070: Cross-Channel Deduplication & Location Segment Inversion Normalization
+   [X] T071: Test Suite Mock Isolation (clearMockStore) & Repo Artifact Hygiene
 
 ========================================================================================
                                ▼ ALL PHASES COMPLETE ▼

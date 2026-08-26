@@ -11,6 +11,7 @@ process.env.GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'test-f
 import '@testing-library/jest-dom';
 import { beforeAll, afterEach, afterAll, vi } from 'vitest';
 import { server } from './src/client/mocks/server';
+import { clearMockStore } from './src/server/api/lib/firestore-mock';
 
 beforeAll(() => {
   // Mock localStorage for jsdom with backing store
@@ -40,5 +41,8 @@ beforeAll(() => {
     },
   });
 });
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  clearMockStore();
+});
 afterAll(() => server.close());

@@ -1,6 +1,7 @@
-# Interface & API Contracts: Atlas Background Job Finder (Feature 008)
+# Interface & API Contracts: AGY-132 — Atlas Background Job Finder Agent
 
 **Feature Branch**: `008-job-search-agent`  
+**JIRA Epic**: [AGY-132](https://nicholas-ng.atlassian.net/browse/AGY-132)  
 **Spec**: [spec.md](../spec.md)  
 **Data Model**: [data-model.md](../data-model.md)
 

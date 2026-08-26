@@ -15,7 +15,7 @@ import { fetchLeverJobs } from './adapters/leverAdapter.js';
 import { fetchAshbyJobs } from './adapters/ashbyAdapter.js';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider.js';
 import { filterFreshCandidates } from './freshnessFilter.js';
-import { checkLinkDisposition } from '../../lib/link_checker.js';
+import { checkLinkDisposition, isJobAggregatorUrl, isGenericCareersLandingPage } from '../../lib/link_checker.js';
 import { isMockEnv, getJobDiscoveryConfig } from '../../config/env.js';
 import {
   CandidateContextSnapshot,
@@ -311,6 +311,78 @@ export async function ingestCandidateListings(
 }
 
 /**
+ * Pre-ranks candidate listings by relevance to target roles, domain, and skills
+ * before deep 5-dimension LLM evaluation to avoid prompt token explosion.
+ */
+export function rankCandidatesForScoring(
+  candidates: ListingCandidate[],
+  context: CandidateContextSnapshot,
+  maxCandidates: number = 15
+): ListingCandidate[] {
+  const brief = context.searchBrief || {};
+  const targetRoles = (brief.targetJobs?.exampleRoleTitles || []).map((r: any) =>
+    (typeof r === 'string' ? r : r.text).toLowerCase()
+  );
+  const targetLevel = (brief.targetJobs?.levelFloor?.value || '').toLowerCase();
+  const wantsSkills = (brief.skillsAndTools?.wantsToWorkWith || []).map((s: any) =>
+    (typeof s === 'string' ? s : s.text).toLowerCase()
+  );
+
+  const scored = candidates.map((c) => {
+    let score = 0;
+    const titleLower = c.title.toLowerCase();
+
+    // 1. Search Grounding leads are already search-targeted
+    if (c.source?.type === 'SEARCH_GROUNDED') {
+      score += 200;
+    }
+
+    // 2. Direct Target Role Overlap
+    for (const role of targetRoles) {
+      if (titleLower.includes(role)) {
+        score += 150;
+      } else {
+        const words = role.split(/\s+/).filter((w: string) => w.length > 3);
+        const matches = words.filter((w: string) => titleLower.includes(w));
+        score += (matches.length / (words.length || 1)) * 80;
+      }
+    }
+
+    // 3. Technical & Domain keywords
+    if (/technical program manager|tpm|principal program manager|lead program manager/i.test(c.title)) {
+      score += 120;
+    } else if (/program manager|product manager|engineering manager|technical lead/i.test(c.title)) {
+      score += 60;
+    }
+    if (/infrastructure|distributed systems|compute|cloud|platform|security|ai\/ml/i.test(c.title)) {
+      score += 40;
+    }
+
+    // 4. Target Level match
+    if (targetLevel && titleLower.includes(targetLevel)) {
+      score += 30;
+    }
+
+    // 5. Skills overlap
+    for (const skill of wantsSkills) {
+      if (titleLower.includes(skill)) {
+        score += 20;
+      }
+    }
+
+    // 6. Heavy penalty for non-technical disciplines
+    if (/account director|account executive|sales|recruiter|people partner|office manager|legal|counsel|marketing|finance manager|payroll/i.test(c.title)) {
+      score -= 200;
+    }
+
+    return { candidate: c, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, maxCandidates).map((s) => s.candidate);
+}
+
+/**
  * Core discovery bounded agentic loop runner (FR-001, FR-021 / Plan A2).
  */
 export async function runJobDiscovery(
@@ -360,36 +432,60 @@ export async function runJobDiscovery(
   try {
     // 3. Hydrate Candidate Context Snapshot
     const context = await jobFinderContextSource.hydrate(candidateId);
-
-    const circuitBreaker = new ProviderCircuitBreaker();
     const linkChecker =
       options?.linkChecker ||
       (process.env.NODE_ENV === 'test'
-        ? async (url: string) => ({
-            active: !url.includes('404') && !url.includes('dead') && !url.includes('stale'),
-            disposition: url.includes('stale') || url.includes('redirect')
-              ? ('REDIRECTED_OR_STALE' as const)
-              : url.includes('404') || url.includes('dead')
-                ? ('DEAD_ENDPOINT' as const)
-                : ('ALIVE' as const),
-            status: 200,
-            finalUrl: url,
-          })
+        ? async (url: string) => {
+            if (isJobAggregatorUrl(url)) {
+              return {
+                active: false,
+                disposition: 'REDIRECTED_OR_STALE' as const,
+                error: `Third-party job aggregator URL rejected: ${url}`,
+                finalUrl: url,
+              };
+            }
+            if (isGenericCareersLandingPage(url)) {
+              return {
+                active: false,
+                disposition: 'REDIRECTED_OR_STALE' as const,
+                error: `Generic careers landing page URL rejected: ${url}`,
+                finalUrl: url,
+              };
+            }
+            const isDead = url.includes('404') || url.includes('dead') || url.includes('410') || url.includes('expired');
+            const isStale = url.includes('stale') || url.includes('redirect');
+            return {
+              active: !isDead && !isStale,
+              disposition: isStale
+                ? ('REDIRECTED_OR_STALE' as const)
+                : isDead
+                  ? ('DEAD_ENDPOINT' as const)
+                  : ('ALIVE' as const),
+              status: isDead ? 404 : 200,
+              finalUrl: url,
+            };
+          }
         : checkLinkDisposition);
 
-    // Multi-Step Agentic Discovery Loop (FR-021)
+    const circuitBreaker = new ProviderCircuitBreaker();
+
     const accumulatedValidatedListings: DiscoveredJobListing[] = [];
-    const seenIdentityHashesInRun = new Set<string>();
     const allDiscoveredRawCandidates: ListingCandidate[] = [];
+    const seenIdentityHashesInRun = new Set<string>();
+    const seenNormalizedUrlsInRun = new Set<string>();
+    const seenCompanyTitleKeysInRun = new Set<string>();
     const allRunEvaluatedDealbreakers = new Set<string>();
-    const loopTrace: LoopTraceStep[] = [];
-    let overallPiiAssertionPassed = true;
-    const stageFailureReasons: string[] = [];
+    const sourcesQueriedSet = new Set<string>();
+
     let totalQueriesExecuted = 0;
     let consecutiveZeroYieldCount = 0;
+    let overallPiiAssertionPassed = true;
+    const stageFailureReasons: string[] = [];
+    const loopTrace: LoopTraceStep[] = [];
 
+    // 3. Multi-Step Bounded Agentic Discovery Loop (FR-021)
     for (let iteration = 1; iteration <= maxIterations; iteration++) {
-      // Loop Guard 1: Yield target reached
+      // Loop Guard 1: Target yield reached
       if (accumulatedValidatedListings.length >= maxYield) {
         if (loopTrace.length > 0) {
           loopTrace[loopTrace.length - 1].terminationReason = 'TARGET_YIELD_REACHED';
@@ -435,9 +531,16 @@ export async function runJobDiscovery(
 
       // 6. Cross-Lifecycle Deduplication (checks historical Firestore + intra-run uniqueness)
       const unreturnedFromDb = await filterUnreturnedCandidates(candidateId, freshCandidates);
-      const unreturnedCandidates = unreturnedFromDb.filter(
-        (c) => !seenIdentityHashesInRun.has(c.identityHash)
-      );
+      const unreturnedCandidates = unreturnedFromDb.filter((c) => {
+        const normUrl = (c.candidate.url || '').trim().toLowerCase().replace(/\/+$/, '');
+        const compNorm = (c.candidate.company || '').trim().toLowerCase();
+        const companyTitleKey = `${compNorm}:${c.candidate.normalizedTitle}`;
+        return (
+          !seenIdentityHashesInRun.has(c.identityHash) &&
+          (normUrl.length === 0 || !seenNormalizedUrlsInRun.has(normUrl)) &&
+          !seenCompanyTitleKeysInRun.has(companyTitleKey)
+        );
+      });
 
       // 7. Deterministic Zero-LLM Dealbreaker Pre-Filter (US5 / AGY-152)
       const dealbreakerFilteredCandidates: ListingCandidate[] = [];
@@ -464,9 +567,16 @@ export async function runJobDiscovery(
       // 8. Batched Evidentiary Scoring Stage (US3 / US5 / AGY-136, AGY-154)
       let newlyQualifiedThisIteration = 0;
       if (dealbreakerFilteredCandidates.length > 0) {
+        // Pre-rank candidates to prioritize target roles & search grounding before deep LLM scoring
+        const candidatesToScore = rankCandidatesForScoring(
+          dealbreakerFilteredCandidates,
+          context,
+          15
+        );
+
         const evaluatedListings = await evaluateListingCandidatesBatched(
           context,
-          dealbreakerFilteredCandidates
+          candidatesToScore
         );
 
         for (const listing of evaluatedListings) {
@@ -482,6 +592,23 @@ export async function runJobDiscovery(
         for (const listing of qualifyingCandidates) {
           if (accumulatedValidatedListings.length >= maxYield) {
             break;
+          }
+
+          const normUrl = (listing.applicationUrl || '').trim().toLowerCase().replace(/\/+$/, '');
+          const compNorm = (listing.company || '').trim().toLowerCase();
+          const companyTitleKey = `${compNorm}:${listing.normalizedTitle}`;
+
+          if (
+            seenIdentityHashesInRun.has(listing.identityHash) ||
+            (normUrl.length > 0 && seenNormalizedUrlsInRun.has(normUrl)) ||
+            seenCompanyTitleKeysInRun.has(companyTitleKey)
+          ) {
+            logger.info('[JobFinderRunner] Discarding intra-run duplicate listing', {
+              title: listing.title,
+              company: listing.company,
+              url: listing.applicationUrl,
+            });
+            continue;
           }
 
           let linkCheck: any;
@@ -507,6 +634,10 @@ export async function runJobDiscovery(
           }
 
           seenIdentityHashesInRun.add(listing.identityHash);
+          if (normUrl.length > 0) {
+            seenNormalizedUrlsInRun.add(normUrl);
+          }
+          seenCompanyTitleKeysInRun.add(companyTitleKey);
           accumulatedValidatedListings.push(listing);
           newlyQualifiedThisIteration++;
         }

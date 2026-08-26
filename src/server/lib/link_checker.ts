@@ -189,6 +189,156 @@ export function detectChallengePage(
 }
 
 /**
+ * Known third-party job aggregators, scraping boards, and search indexing portals
+ * that must be rejected outright in favor of authentic employer application URLs.
+ */
+export const KNOWN_JOB_AGGREGATOR_DOMAINS: readonly string[] = [
+  'ziprecruiter.com',
+  'indeed.com',
+  'theladders.com',
+  'simplyhired.com',
+  'monster.com',
+  'glassdoor.com',
+  'remoterocketship.com',
+  'talent.com',
+  'jobsearch.com',
+  'jobrapido.com',
+  'jooble.org',
+  'nexxt.com',
+  'careerbuilder.com',
+  'snagajob.com',
+  'dice.com',
+  'adzuna.com',
+  'salary.com',
+  'comparably.com',
+  'levels.fyi',
+  'lensa.com',
+  'geebo.com',
+  'linkup.com',
+  'handshake.com',
+  'builtin.com',
+  'workable.com/jobs',
+];
+
+/**
+ * Determines whether a given URL points to a third-party aggregator or scraping site.
+ */
+export function isJobAggregatorUrl(urlStr: string): boolean {
+  if (!urlStr) return false;
+  try {
+    const parsed = new URL(urlStr);
+    const host = parsed.hostname.toLowerCase();
+    return KNOWN_JOB_AGGREGATOR_DOMAINS.some(
+      (domain) => host === domain || host.endsWith('.' + domain)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Determines whether a URL is a generic careers landing page, search portal, or root board
+ * rather than an authentic, deep requisition application link for a specific role.
+ */
+export function isGenericCareersLandingPage(urlStr: string): boolean {
+  if (!urlStr) return true;
+  try {
+    const parsed = new URL(urlStr);
+    const host = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.toLowerCase().replace(/\/+$/, '');
+    const segments = pathname.split('/').filter(Boolean);
+
+    // 1. Dedicated careers or job portal subdomains / hosts
+    const isCareersHost =
+      host.startsWith('jobs.') ||
+      host.startsWith('careers.') ||
+      host.startsWith('careers-') ||
+      host.includes('job-boards.') ||
+      host.includes('boards.greenhouse.io') ||
+      host.includes('jobs.ashbyhq.com') ||
+      host.includes('jobs.lever.co') ||
+      host.includes('myworkdayjobs.com') ||
+      host.includes('smartrecruiters.com') ||
+      host.includes('icims.com');
+
+    if (isCareersHost) {
+      // Empty pathname or root on careers subdomain (e.g., jobs.netflix.com/)
+      if (segments.length === 0) return true;
+
+      // Single generic section on careers host (e.g., jobs.netflix.com/search, careers.google.com/jobs)
+      if (
+        segments.length === 1 &&
+        ['en', 'en-us', 'jobs', 'careers', 'search', 'openings', 'positions', 'find', 'all-jobs'].includes(segments[0])
+      ) {
+        return true;
+      }
+
+      // Locale + generic section (e.g., jobs.apple.com/en-us/search)
+      if (
+        segments.length === 2 &&
+        ['en', 'en-us'].includes(segments[0]) &&
+        ['jobs', 'careers', 'search', 'openings', 'positions', 'find', 'all-jobs'].includes(segments[1])
+      ) {
+        return true;
+      }
+
+      // For standard ATS boards like boards.greenhouse.io/company, 1 segment is just the board, not a job
+      if (
+        (host.includes('greenhouse.io') || host.includes('ashbyhq.com') || host.includes('lever.co')) &&
+        segments.length <= 1
+      ) {
+        return true;
+      }
+    }
+
+    // 2. Generic exact paths on standard corporate domains (e.g., openai.com/careers)
+    const genericExactPaths = [
+      '',
+      '/careers',
+      '/jobs',
+      '/join-us',
+      '/working-at',
+      '/work-with-us',
+      '/work-at',
+      '/openings',
+      '/positions',
+      '/careers/all',
+      '/careers/search',
+      '/careers/jobs',
+      '/careers/open-roles',
+      '/careers/open-positions',
+      '/careers/opportunities',
+      '/jobs/search',
+      '/jobs/all',
+      '/about/careers',
+      '/about/jobs',
+      '/company/careers',
+      '/company/jobs',
+    ];
+
+    if (genericExactPaths.includes(pathname)) {
+      return true;
+    }
+
+    // 3. Trailing generic path markers
+    if (
+      pathname.endsWith('/careers') ||
+      pathname.endsWith('/jobs') ||
+      pathname.endsWith('/join-us') ||
+      pathname.endsWith('/working-at') ||
+      pathname.endsWith('/careers/search') ||
+      pathname.endsWith('/jobs/search')
+    ) {
+      return true;
+    }
+
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Checks the status and disposition of a job link against the closed taxonomy.
  */
 export async function checkLinkDisposition(
@@ -200,6 +350,26 @@ export async function checkLinkDisposition(
 ): Promise<DetailedLinkStatus> {
   if (!url) {
     return { active: false, disposition: 'DEAD_ENDPOINT', error: 'Empty URL' };
+  }
+
+  // Pre-fetch guard 1: Reject known third-party job aggregators / scrapers immediately
+  if (isJobAggregatorUrl(url)) {
+    return {
+      active: false,
+      disposition: 'REDIRECTED_OR_STALE',
+      error: `Third-party job aggregator URL rejected: ${url}`,
+      finalUrl: url,
+    };
+  }
+
+  // Pre-fetch guard 2: Reject generic careers landing pages without a specific job requisition
+  if (isGenericCareersLandingPage(url)) {
+    return {
+      active: false,
+      disposition: 'REDIRECTED_OR_STALE',
+      error: `Generic careers landing page URL rejected (no specific requisition): ${url}`,
+      finalUrl: url,
+    };
   }
 
   try {
@@ -274,18 +444,25 @@ export async function checkLinkDisposition(
     }
 
     if (response.ok) {
-      // Check for generic redirect landing page or soft-404
-      const normalizedFinal = finalUrl.toLowerCase().replace(/\/+$/, '');
-      const genericCareerEndpoints = ['/careers', '/jobs', '/join-us', '/working-at'];
-      const isGenericEndpoint = genericCareerEndpoints.some((ep) => normalizedFinal.endsWith(ep));
-
-      if (isGenericEndpoint && url.toLowerCase() !== finalUrl.toLowerCase()) {
+      // Post-fetch guard 1: Reject if final redirect target resolved to an aggregator
+      if (isJobAggregatorUrl(finalUrl)) {
         return {
           active: false,
           disposition: 'REDIRECTED_OR_STALE',
           status,
           finalUrl,
-          error: 'Redirected to generic careers landing page',
+          error: `Redirected to third-party job aggregator domain: ${finalUrl}`,
+        };
+      }
+
+      // Post-fetch guard 2: Reject if final redirect target resolved to a generic careers landing page
+      if (isGenericCareersLandingPage(finalUrl)) {
+        return {
+          active: false,
+          disposition: 'REDIRECTED_OR_STALE',
+          status,
+          finalUrl,
+          error: `Resolved or redirected to generic careers landing page: ${finalUrl}`,
         };
       }
 

@@ -1,8 +1,9 @@
-# Specification Quality Checklist: Atlas Background Job Finder Agent
+# Specification Quality Checklist: AGY-132 — Atlas Background Job Finder Agent
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-08-21
-**Feature**: [spec.md](../spec.md)
+**Purpose**: Validate specification completeness and quality before proceeding to planning  
+**Created**: 2026-08-21  
+**JIRA Epic**: [AGY-132](https://nicholas-ng.atlassian.net/browse/AGY-132)  
+**Feature**: [spec.md](../spec.md)  
 
 ## Content Quality
 
