@@ -18,7 +18,7 @@ const envSchema = z.object({
   E2E_MOCK_FIRESTORE: z.string().optional(),
   // Job Discovery & Trigger Knobs
   JOB_DISCOVERY_DAILY_HOUR_UTC: z.coerce.number().min(0).max(23).default(10),
-  JOB_DISCOVERY_MAX_YIELD: z.coerce.number().min(1).max(20).default(5),
+  JOB_DISCOVERY_MAX_YIELD: z.coerce.number().min(1).max(20).default(10),
   JOB_DISCOVERY_SCORE_THRESHOLD: z.coerce.number().min(0).max(100).default(70),
   SCHEDULER_SECRET: z.string().optional(),
   ADMIN_UID: z.string().optional().default('default-candidate'),
@@ -47,13 +47,13 @@ export function getJobDiscoveryConfig() {
     : 10;
   const maxYield = process.env.JOB_DISCOVERY_MAX_YIELD
     ? parseInt(process.env.JOB_DISCOVERY_MAX_YIELD, 10)
-    : 5;
+    : 10;
   const scoreThreshold = process.env.JOB_DISCOVERY_SCORE_THRESHOLD
     ? parseInt(process.env.JOB_DISCOVERY_SCORE_THRESHOLD, 10)
     : 70;
   return {
     dailyHourUtc: isNaN(dailyHourUtc) ? 10 : dailyHourUtc,
-    maxYield: isNaN(maxYield) ? 5 : maxYield,
+    maxYield: isNaN(maxYield) ? 10 : maxYield,
     scoreThreshold: isNaN(scoreThreshold) ? 70 : scoreThreshold,
     schedulerSecret: process.env.SCHEDULER_SECRET,
     adminUid: process.env.ADMIN_UID || 'default-candidate',

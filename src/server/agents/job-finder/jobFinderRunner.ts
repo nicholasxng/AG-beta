@@ -30,7 +30,7 @@ import logger from '../../lib/logger.js';
 
 export const AGENT_ID = 'job-finder';
 export const AGENT_VERSION = '1.0.0';
-export const DEFAULT_MAX_YIELD = 5;
+export const DEFAULT_MAX_YIELD = 10;
 export const DEFAULT_MAX_ITERATIONS = 3;
 export const DEFAULT_MAX_QUERIES = 20;
 export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
