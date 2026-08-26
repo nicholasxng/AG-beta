@@ -81,4 +81,21 @@ describe('useJobFeed', () => {
     });
     expect(screen.getByTestId('jobs-count').textContent).toBe('0');
   });
+
+  // Tests: useJobFeed "loadMoreJobs" updates state correctly
+  it('loadMoreJobs replaces jobs with slice of allUnseenJobs (which is empty)', async () => {
+    render(<TestHarness initialJobs={[{ company: 'Acme', title: 'Engineer' }]} />);
+
+    await act(async () => {
+      screen.getByTestId('btn-populate').click();
+    });
+    expect(screen.getByTestId('jobs-count').textContent).toBe('1');
+
+    await act(async () => {
+      screen.getByTestId('btn-load-more').click();
+    });
+
+    // allUnseenJobs is empty, so jobs becomes empty
+    expect(screen.getByTestId('jobs-count').textContent).toBe('0');
+  });
 });
