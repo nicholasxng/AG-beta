@@ -16,6 +16,7 @@ import {
   Plus,
   Trash2,
   Edit3,
+  Archive,
 } from 'lucide-react';
 import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 
@@ -25,6 +26,7 @@ interface JobDetailDrawerProps {
   onClose: () => void;
   onUpdateJob: (updated: TrackedJobApplication) => void;
   onDiscussWithAtlas: (job: TrackedJobApplication) => void;
+  onArchiveJob?: (job: TrackedJobApplication) => void;
 }
 
 export function JobDetailDrawer({
@@ -33,6 +35,7 @@ export function JobDetailDrawer({
   onClose,
   onUpdateJob,
   onDiscussWithAtlas,
+  onArchiveJob,
 }: JobDetailDrawerProps) {
   if (!job) return null;
 
@@ -197,6 +200,17 @@ export function JobDetailDrawer({
                 >
                   Apply on ATS <ExternalLink size={14} />
                 </a>
+
+                {onArchiveJob && (
+                  <button
+                    onClick={() => onArchiveJob(job)}
+                    className="flex items-center gap-1.5 py-2 px-3 rounded-lg border border-brand-outline-variant hover:bg-red-50 dark:hover:bg-red-950/30 text-brand-outline hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 font-medium text-[13px] transition-colors"
+                    title="Archive or dismiss this role"
+                  >
+                    <Archive size={14} />
+                    Archive
+                  </button>
+                )}
               </div>
 
               {/* Stage Switcher Bar */}

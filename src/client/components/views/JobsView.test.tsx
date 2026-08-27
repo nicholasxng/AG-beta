@@ -79,4 +79,28 @@ describe('JobsView', () => {
       }),
     );
   });
+
+  it('opens archive modal and updates memory on archive confirmation', () => {
+    render(<JobsView />);
+
+    // Find and click the archive button on the Headway card
+    const archiveButtons = screen.getAllByTitle('Archive or dismiss role');
+    expect(archiveButtons.length).toBeGreaterThan(0);
+    fireEvent.click(archiveButtons[0]);
+
+    // Modal should be open
+    expect(screen.getByText('Archive Application')).toBeInTheDocument();
+    expect(screen.getByText('Why are you dismissing this role?')).toBeInTheDocument();
+
+    // Select reason chip
+    const locationChip = screen.getByText('Location / In-Office Requirement');
+    fireEvent.click(locationChip);
+
+    // Confirm archive
+    const confirmButton = screen.getByText('Archive & Train Agent');
+    fireEvent.click(confirmButton);
+
+    // Notification toast should appear mentioning memory update
+    expect(screen.getByText(/Atlas updated your Search Brief memory with exclusion/)).toBeInTheDocument();
+  });
 });

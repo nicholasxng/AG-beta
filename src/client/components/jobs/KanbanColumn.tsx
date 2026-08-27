@@ -8,6 +8,7 @@ export interface KanbanColumnProps {
   onSelectJob: (job: TrackedJobApplication) => void;
   onMoveStage: (jobId: string, newStage: PipelineStage) => void;
   onDiscussWithAtlas?: (job: TrackedJobApplication) => void;
+  onArchiveJob?: (job: TrackedJobApplication) => void;
 }
 
 export const KanbanColumn = React.memo(function KanbanColumn({
@@ -16,6 +17,7 @@ export const KanbanColumn = React.memo(function KanbanColumn({
   onSelectJob,
   onMoveStage,
   onDiscussWithAtlas,
+  onArchiveJob,
 }: KanbanColumnProps) {
   return (
     <div className="w-[310px] shrink-0 flex flex-col bg-gray-50/70 dark:bg-brand-surface-low rounded-2xl p-3.5 border border-gray-200/80 dark:border-brand-outline-variant">
@@ -54,6 +56,7 @@ export const KanbanColumn = React.memo(function KanbanColumn({
               onClick={() => onSelectJob(job)}
               onMoveStage={onMoveStage}
               onDiscussWithAtlas={onDiscussWithAtlas}
+              onArchiveJob={onArchiveJob}
             />
           ))
         )}

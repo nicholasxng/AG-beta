@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { KanbanColumn } from '../jobs/KanbanColumn';
 import { JobDetailDrawer } from '../jobs/JobDetailDrawer';
+import { ArchiveJobModal, ArchiveFeedback } from '../jobs/ArchiveJobModal';
 import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
 import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 
@@ -30,6 +31,7 @@ export function JobsView({
 }: JobsViewProps) {
   const [jobs, setJobs] = useState<TrackedJobApplication[]>(MOCK_TRACKED_JOBS);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [archivingJob, setArchivingJob] = useState<TrackedJobApplication | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'remote' | 'high_match' | 'staff'>('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
@@ -62,6 +64,42 @@ export function JobsView({
       prev.map((job) => (job.identityHash === updated.identityHash ? updated : job)),
     );
   }, []);
+
+  // Handle archiving or permanently deleting a job with feedback
+  const handleConfirmArchive = useCallback((job: TrackedJobApplication, feedback: ArchiveFeedback) => {
+    if (feedback.permanentDelete) {
+      setJobs((prev) => prev.filter((j) => j.identityHash !== job.identityHash));
+      setDiscoveryNotification(`Permanently deleted ${job.title} at ${job.company}.`);
+    } else {
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.identityHash === job.identityHash
+            ? {
+                ...j,
+                stage: 'archived',
+                presentationStatus: 'DISMISSED',
+                userNotes: feedback.note
+                  ? `${j.userNotes ? j.userNotes + '\n' : ''}[Archive Reason: ${feedback.reasonChips.join(', ')} - ${feedback.note}]`
+                  : j.userNotes,
+              }
+            : j,
+        ),
+      );
+
+      const memorySummary = feedback.reasonChips.length > 0 ? feedback.reasonChips.join(', ') : 'general mismatch';
+      if (feedback.updateMemory) {
+        setDiscoveryNotification(
+          `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${memorySummary}].`,
+        );
+      } else {
+        setDiscoveryNotification(`Archived ${job.company}.`);
+      }
+    }
+
+    if (selectedJobId === job.identityHash) {
+      setSelectedJobId(null);
+    }
+  }, [selectedJobId]);
 
   // Simulate Artemis Background Discovery Trigger
   const handleTriggerDiscovery = () => {
@@ -256,6 +294,7 @@ export function JobsView({
               onSelectJob={(j) => setSelectedJobId(j.identityHash)}
               onMoveStage={handleMoveStage}
               onDiscussWithAtlas={onDiscussWithAtlas}
+              onArchiveJob={(j) => setArchivingJob(j)}
             />
           ))}
         </div>
@@ -273,6 +312,15 @@ export function JobsView({
             onDiscussWithAtlas(job);
           }
         }}
+        onArchiveJob={(job) => setArchivingJob(job)}
+      />
+
+      {/* Archive & Memory Update Modal Dialog */}
+      <ArchiveJobModal
+        job={archivingJob}
+        isOpen={Boolean(archivingJob)}
+        onClose={() => setArchivingJob(null)}
+        onConfirmArchive={handleConfirmArchive}
       />
     </div>
   );

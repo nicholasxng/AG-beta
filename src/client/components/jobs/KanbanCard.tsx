@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   MoreVertical,
+  Archive,
 } from 'lucide-react';
 import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 
@@ -16,6 +17,7 @@ export interface KanbanCardProps {
   onClick: () => void;
   onMoveStage: (jobId: string, newStage: PipelineStage) => void;
   onDiscussWithAtlas?: (job: TrackedJobApplication) => void;
+  onArchiveJob?: (job: TrackedJobApplication) => void;
 }
 
 export const KanbanCard = React.memo(function KanbanCard({
@@ -23,6 +25,7 @@ export const KanbanCard = React.memo(function KanbanCard({
   onClick,
   onMoveStage,
   onDiscussWithAtlas,
+  onArchiveJob,
 }: KanbanCardProps) {
   const score = job.scoringDetails.compositeScore;
   const scoreColor =
@@ -112,6 +115,16 @@ export const KanbanCard = React.memo(function KanbanCard({
             >
               <Sparkles size={13} className="text-brand-primary" />
               Atlas
+            </button>
+          )}
+
+          {onArchiveJob && (
+            <button
+              onClick={() => onArchiveJob(job)}
+              title="Archive or dismiss role"
+              className="p-1 rounded hover:bg-red-50 dark:hover:bg-brand-surface-high text-brand-outline hover:text-red-600 dark:hover:text-red-400 transition-colors flex items-center gap-0.5 text-[11px]"
+            >
+              <Archive size={12} />
             </button>
           )}
         </div>
