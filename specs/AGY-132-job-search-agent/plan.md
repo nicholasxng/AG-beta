@@ -63,7 +63,7 @@ _GATE: Evaluated before Phase 0 research and re-verified for Phase 1 design._
 
 ### 4.1. Documentation Artifacts
 ```text
-specs/008-job-search-agent/
+specs/AGY-132-job-search-agent/
 ├── spec.md              # Feature specification
 ├── plan.md              # This implementation plan
 ├── research.md          # Pre-resolved decisions A1-A10 & K1-K3
@@ -172,4 +172,4 @@ Every architectural constraint is pinned by a dedicated automated test:
 
 ## 6. Known Deviations
 
-- **Branch / Spec Naming**: `008-job-search-agent` is used for this branch (deviating from `specs/AGY-*`). Acknowledged as a future rename candidate.
+- **Branch / Spec Naming**: Canonically renamed to `specs/AGY-132-job-search-agent/` following Epic AGY-132 conventions.
