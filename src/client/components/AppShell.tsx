@@ -41,7 +41,6 @@ import { AnimatePresence } from 'framer-motion';
 
 // AGY-59: Extracted subcomponents
 import { NavItem } from './sidebar/NavItem';
-import { RecentJobItem } from './sidebar/RecentJobItem';
 import { ChatInterface } from './ChatInterface';
 import { SearchBriefPane } from './SearchBriefPane';
 
@@ -254,7 +253,14 @@ export default function AppShell() {
             active={activeView === 'profile'}
             onClick={handleNavClick}
           />
-          <NavItem id="jobs" icon={Briefcase} label="Jobs" active={activeView === 'jobs'} onClick={handleNavClick} />
+          <NavItem
+            id="jobs"
+            icon={Briefcase}
+            label="Jobs"
+            badge="6"
+            active={activeView === 'jobs'}
+            onClick={handleNavClick}
+          />
           <NavItem
             id="documents"
             icon={FileText}
@@ -270,15 +276,6 @@ export default function AppShell() {
             active={activeView === 'partner'}
             onClick={handleNavClick}
           />
-
-          <div className="pt-6 pb-2 px-3 text-[11px] font-medium text-gray-500 dark:text-brand-on-surface-variant uppercase tracking-wider">
-            Recent jobs
-          </div>
-          <RecentJobItem company="Headway" title="Staff Technical ..." />
-          <RecentJobItem company="LinkedIn" title="Sr. Staff Technica..." />
-          <RecentJobItem company="ASAPP" title="Staff Technical Pro..." />
-          <RecentJobItem company="Sentry" title="Staff Technical Pro..." />
-          <RecentJobItem company="Roblox" title="Principal Technical ..." />
         </nav>
 
         {/* User Profile Area */}
