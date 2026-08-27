@@ -56,6 +56,29 @@ export function assertNoPII(
     }
   }
 
+  // 3b. Candidate Name Check (from snapshot.resume or snapshot.searchBrief)
+  const candidateName =
+    (snapshot.resume as any)?.candidateName ||
+    (snapshot.resume as any)?.name ||
+    (snapshot.searchBrief as any)?.candidateName ||
+    (snapshot.searchBrief as any)?.name;
+
+  if (candidateName && typeof candidateName === 'string' && candidateName.trim().length > 2) {
+    const trimmedName = candidateName.trim();
+    if (queryLower.includes(trimmedName.toLowerCase())) {
+      violations.push(`Query contains candidate name: "${trimmedName}"`);
+    } else {
+      const nameParts = trimmedName.split(/\s+/).filter((p) => p.length > 3);
+      for (const part of nameParts) {
+        const wordRegex = new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        if (wordRegex.test(queryLower)) {
+          violations.push(`Query contains candidate name part: "${part}"`);
+          break;
+        }
+      }
+    }
+  }
+
   // 4. Private Career Memory Verbatim Checks (from real snapshot.careerMemories)
   const memories = snapshot.careerMemories || [];
   for (const mem of memories) {

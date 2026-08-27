@@ -97,7 +97,7 @@
 ### Implementation for User Story 3
 
 - [X] T028 [AGY-148] [P] [US3] Create batched scoring prompt templates and Zod schema for structured output in `src/server/agents/job-finder/prompts.ts`
-- [X] T029 [AGY-149] [US3] Implement batched scoring engine executing exactly ONE model call at `temperature: 0` in `src/server/agents/job-finder/scoringEngine.ts`
+- [X] T029 [AGY-149] [US3] Implement batched scoring engine executing model calls in sub-chunks of 5 at `temperature: 0` in `src/server/agents/job-finder/scoringEngine.ts`
 - [X] T030 [AGY-149] [US3] Integrate structured match rationale capture and evidentiary reference mapping into `src/server/agents/job-finder/jobFinderRunner.ts` *(Note: Replaces Phase 3 `candidateToListing` stub scoring with `scoringEngine.ts`, mapping citations to canonical `SearchBrief` paths `targetJobs.exampleRoleTitles`, `skillsAndTools.wantsToWorkWith`, etc.)*
 
 **Checkpoint**: User Stories 1, 2, and 3 provide end-to-end curated, deduplicated, and explainable job matching.
@@ -199,7 +199,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
   - Integrated canonical identity hashing and deduplication filter into `jobFinderRunner.ts`, replacing Phase 3 stub hashing and updating integration test assertions.
 - **Key Accomplishments (Phase 5 — US3 Evidentiary Match Rationale & Metadata Capture)**:
   - Implemented `prompts.ts` (`T028`) defining `buildBatchedScoringPrompt`, `ScoredDimensionZodSchema`, `ListingEvaluationZodSchema`, and `BatchedEvaluationResponseZodSchema`.
-  - Implemented `scoringEngine.ts` (`T029`) executing exactly ONE batched structured-output LLM call at `temperature: 0` evaluating surviving listings across 5 equal-weight dimensions (`roleAlignment`, `technicalCompetencies`, `locationArrangement`, `compensationFit`, `culturalFit`).
+  - Implemented `scoringEngine.ts` (`T029`) executing batched structured-output LLM calls in sub-chunks of 5 at `temperature: 0` evaluating surviving listings across 5 equal-weight dimensions (`roleAlignment`, `technicalCompetencies`, `locationArrangement`, `compensationFit`, `culturalFit`).
   - Implemented proportional renormalization (FR-012 / A8) logging `RenormalizationEntry` for omitted salaries (`MISSING_SALARY`) and missing memories (`MISSING_MEMORIES`), preventing unfair scoring penalties.
   - Integrated `evaluateListingCandidatesBatched` into `jobFinderRunner.ts` (`T030`), replacing stub scoring and preserving single-pass identity hashes.
   - Implemented comprehensive unit & contract tests in `scoringEngine.test.ts` (`T027`). Full test suite passing 100% (52 test files, 371 tests).

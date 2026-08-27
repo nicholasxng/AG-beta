@@ -20,7 +20,7 @@ The discovery pipeline implements a dual-channel architecture and a multi-stage 
    - **Link Verification**: Pre-validate reachability using extended [`src/server/lib/link_checker.ts`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/src/server/lib/link_checker.ts) taxonomy, filtering `DEAD_ENDPOINT` (404/410) and `REDIRECTED_OR_STALE` (generic careers landing pages or missing title/company).
    - **Canonical Deduplication**: O(1) Firestore doc key existence check on `identityHash` across all historical states (`PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, `APPLIED`).
    - **Deterministic Dealbreaker Gate (Zero LLM)**: Drop listings violating Search Brief exclusions, location constraints, or negative memory dealbreakers.
-   - **Batched LLM Scoring**: Exactly ONE batched structured-output call (`temperature: 0`) evaluating surviving candidates across 5 equal-weight dimensions (Role, Technical, Location, Compensation, Culture) with proportional normalization for missing context ($\ge 70/100$ threshold).
+   - **Batched LLM Scoring**: Batched structured-output calls in sub-chunks of 5 candidates ($\lceil n / 5 \rceil$, `temperature: 0`) evaluating surviving candidates across 5 equal-weight dimensions (Role, Technical, Location, Compensation, Culture) with proportional normalization for missing context ($\ge 70/100$ threshold).
    - **Persistence**: Save top 5 qualifying listings as `PENDING_PRESENTATION` and record an additive execution attempt in Firestore.
 
 As part of this feature, we establish `src/server/agents/_agent-kit/` as a reusable authoring foundation for future specialist agents (Resume Writer, Interview Coach).
@@ -156,7 +156,7 @@ server.ts                                    # [MODIFY] Register local daily int
 ### 5.2. Explicit Drift Pins (T2)
 Every architectural constraint is pinned by a dedicated automated test:
 1. **Dealbreaker Zero-LLM Pin**: Assert `dealbreakerFilter` executes with zero model API calls.
-2. **Single Batched Eval Pin**: Assert `scoringEngine` executes exactly ONE batched model invocation for all surviving candidates.
+2. **Batched Sub-Chunk Eval Pin**: Assert `scoringEngine` executes $\lceil n / 5 \rceil$ batched model invocations (chunks of 5) for surviving candidates to respect output token budgets.
 3. **Rationale Evidence Reference Pin**: Assert every rationale statement links to valid `evidenceFieldRefs`.
 4. **Renormalization Persistence Pin**: Assert a degraded-context run (missing resume/memories) persists non-empty `renormalizationLog[]` with composite scores normalized against available weights.
 5. **Lock Crash Self-Healing & Additive Audit Pin**: Assert a mid-run error/crash releases the lock or allows TTL recovery while recording a `FAILED` attempt, and assert subsequent same-day retries append to `attempts[]` without erasing prior failure diagnostics.

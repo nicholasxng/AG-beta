@@ -429,6 +429,10 @@ export async function runJobDiscovery(
     throw new Error(`ACTIVE_LOCK_HELD: Unable to acquire discovery lock for candidate ${candidateId}`);
   }
 
+  const allDiscoveredRawCandidates: ListingCandidate[] = [];
+  const sourcesQueriedSet = new Set<string>();
+  const stageFailureReasons: string[] = [];
+
   try {
     // 3. Hydrate Candidate Context Snapshot
     const context = await jobFinderContextSource.hydrate(candidateId);
@@ -470,17 +474,14 @@ export async function runJobDiscovery(
     const circuitBreaker = new ProviderCircuitBreaker();
 
     const accumulatedValidatedListings: DiscoveredJobListing[] = [];
-    const allDiscoveredRawCandidates: ListingCandidate[] = [];
     const seenIdentityHashesInRun = new Set<string>();
     const seenNormalizedUrlsInRun = new Set<string>();
     const seenCompanyTitleKeysInRun = new Set<string>();
     const allRunEvaluatedDealbreakers = new Set<string>();
-    const sourcesQueriedSet = new Set<string>();
 
     let totalQueriesExecuted = 0;
     let consecutiveZeroYieldCount = 0;
     let overallPiiAssertionPassed = true;
-    const stageFailureReasons: string[] = [];
     const loopTrace: LoopTraceStep[] = [];
 
     // 3. Multi-Step Bounded Agentic Discovery Loop (FR-021)
@@ -740,6 +741,8 @@ export async function runJobDiscovery(
       jobsPersistedCount: accumulatedValidatedListings.length,
       persistedListings: accumulatedValidatedListings,
       sourcesQueried,
+      contextSourceFlags: context.statusFlags,
+      piiAssertionPassed: overallPiiAssertionPassed,
       diagnostics: {
         isDegraded: context.isDegraded,
         totalIterations: loopTrace.length,
@@ -747,6 +750,40 @@ export async function runJobDiscovery(
         zeroYield: accumulatedValidatedListings.length === 0,
       },
     };
+  } catch (err: any) {
+    logger.error('[JobFinderRunner] Discovery run encountered an unhandled error', {
+      candidateId,
+      date,
+      error: err?.message,
+    });
+    try {
+      await recordExecutionAttempt(
+        candidateId,
+        AGENT_ID,
+        AGENT_VERSION,
+        {
+          status: 'FAILED',
+          startedAt: startTime,
+          completedAt: new Date().toISOString(),
+          jobsDiscoveredCount: allDiscoveredRawCandidates.length,
+          jobsQualifyingCount: 0,
+          jobsPersistedCount: 0,
+          sourcesQueried: Array.from(sourcesQueriedSet),
+          stageFailureReasons: stageFailureReasons.length > 0 ? stageFailureReasons : [err?.message || 'Unknown discovery error'],
+          diagnostics: {
+            error: err?.message || 'Unknown discovery error',
+          },
+        },
+        date
+      );
+    } catch (auditErr: any) {
+      logger.error('[JobFinderRunner] Failed to record FAILED execution attempt', {
+        candidateId,
+        date,
+        error: auditErr?.message,
+      });
+    }
+    throw err;
   } finally {
     if (lockResult.lockId) {
       await releaseLeaseLock(candidateId, lockResult.lockId);

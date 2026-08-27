@@ -318,31 +318,34 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
   });
 
   describe('Architectural Drift Pins (T051, T052, T053 / AGY-156)', () => {
-    it('Drift Pin 2: Single Batched Eval Pin — evaluates N candidates in exactly 1 LLM call (T051)', async () => {
-      const candidates: ListingCandidate[] = [
-        mockCandidates[0],
-        mockCandidates[1],
-        { ...mockCandidates[0], company: 'Vercel', url: 'https://jobs.vercel.com/303' },
-      ];
+    it('Drift Pin 2: Batched Sub-Chunk Eval Pin — evaluates N candidates in ceil(N / 5) LLM calls (T051 / T067)', async () => {
+      const candidates: ListingCandidate[] = Array.from({ length: 12 }, (_, i) => ({
+        ...mockCandidates[0],
+        company: `Company ${i}`,
+        url: `https://jobs.example.com/${i}`,
+        reqId: `req-${i}`,
+      }));
 
-      const mockLLMResponse = JSON.stringify({
-        evaluations: candidates.map((_, idx) => ({
-          listingIndex: idx,
-          dimensions: {
-            roleAlignment: { score: 18, rationale: 'Role match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-            technicalCompetencies: { score: 18, rationale: 'Tech match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-            locationArrangement: { score: 18, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
-            compensationFit: { score: 18, rationale: 'Compensation match', evidenceFieldRefs: ['compensation.minimum'] },
-            culturalFit: { score: 18, rationale: 'Culture match', evidenceFieldRefs: ['careerMemories'] },
-          },
-        })),
+      const mockCallLLM = vi.fn().mockImplementation(async () => {
+        return JSON.stringify({
+          evaluations: Array.from({ length: 5 }, (_, idx) => ({
+            listingIndex: idx,
+            dimensions: {
+              roleAlignment: { score: 18, rationale: 'Role match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+              technicalCompetencies: { score: 18, rationale: 'Tech match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+              locationArrangement: { score: 18, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
+              compensationFit: { score: 18, rationale: 'Compensation match', evidenceFieldRefs: ['compensation.minimum'] },
+              culturalFit: { score: 18, rationale: 'Culture match', evidenceFieldRefs: ['careerMemories'] },
+            },
+          })),
+        });
       });
 
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
       const results = await evaluateListingCandidatesBatched(mockContext, candidates, mockCallLLM);
 
-      expect(mockCallLLM).toHaveBeenCalledTimes(1);
-      expect(results).toHaveLength(3);
+      // 12 candidates in chunks of 5 requires ceil(12 / 5) = 3 calls
+      expect(mockCallLLM).toHaveBeenCalledTimes(3);
+      expect(results).toHaveLength(12);
     });
 
     it('Drift Pin 3: Rationale Evidence Reference Pin — citations exist on active dimensions (T052)', async () => {

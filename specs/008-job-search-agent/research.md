@@ -92,7 +92,7 @@ The following decisions were pre-resolved from expert architectural review of th
 ### Decision A8: Hybrid Two-Tier Scoring & Renormalization
 - **Decision**: Scoring uses a strict two-tier architecture:
   1. **Tier 1 (Deterministic Dealbreaker Pre-Filter)**: Zero LLM cost. Compiled from Search Brief `exclusions`, `notAFit` signals, location/commute dealbreakers, compensation floor scalars, and Mem0 Memory Graph facts (`category == 'Dealbreaker' && sentiment == 'negative' && confidence >= 0.7`). Any dealbreaker violation immediately drops the listing.
-  2. **Tier 2 (Batched LLM Evaluation, Temperature 0)**: Exactly ONE batched structured-output call evaluating all Tier-1 surviving listings across 5 equal-weight dimensions (20 points each):
+  2. **Tier 2 (Batched LLM Evaluation, Temperature 0)**: Batched structured-output calls in sub-chunks of 5 candidates ($\lceil n / 5 \rceil$) evaluating all Tier-1 surviving listings across 5 equal-weight dimensions (20 points each):
      - `roleFit` (0–20)
      - `technicalFit` (0–20)
      - `locationFit` (0–20)

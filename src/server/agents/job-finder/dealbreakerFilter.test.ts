@@ -202,4 +202,75 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
       expect(Array.isArray(result.dealbreakerVectorApplied)).toBe(true);
     });
   });
+
+  describe('Regex Safety & Stopword Filtering (H3 / PR #128 Review Fix)', () => {
+    it('safely matches technical exclusions containing symbols like C++, .NET, C# without throwing SyntaxError', () => {
+      const snapshot = createMockSnapshot();
+      snapshot.searchBrief.skillsAndTools.exclusions = [
+        { text: 'C++', provenance: 'user' },
+        { text: '.NET', provenance: 'user' },
+        { text: '(onsite only)', provenance: 'user' },
+      ];
+
+      // Should not throw SyntaxError when evaluating
+      const cppCandidate = createMockCandidate({
+        title: 'Senior C++ Developer',
+        descriptionText: 'Requires low-latency C++ programming skills.',
+      });
+      const cppResult = evaluateDealbreakers(cppCandidate, snapshot);
+      expect(cppResult.isViolated).toBe(true);
+      expect(cppResult.violations).toContain('Listing contains excluded skill/technology: C++');
+
+      const dotNetCandidate = createMockCandidate({
+        title: 'Enterprise Software Engineer',
+        descriptionText: 'Building microservices on the .NET Core platform.',
+      });
+      const dotNetResult = evaluateDealbreakers(dotNetCandidate, snapshot);
+      expect(dotNetResult.isViolated).toBe(true);
+      expect(dotNetResult.violations).toContain('Listing contains excluded skill/technology: .NET');
+
+      const cleanCandidate = createMockCandidate({
+        title: 'Senior TypeScript Engineer',
+        descriptionText: 'Building React and Node.js microservices.',
+      });
+      const cleanResult = evaluateDealbreakers(cleanCandidate, snapshot);
+      expect(cleanResult.isViolated).toBe(false);
+    });
+
+    it('filters out generic stopwords from negative career memories to prevent false positives', () => {
+      const snapshot = createMockSnapshot();
+      snapshot.careerMemories = [
+        {
+          id: 'mem-stopwords',
+          memory: 'Candidate refuses to work on cryptocurrency or web3 gambling',
+          category: 'Dealbreaker',
+          sentiment: 'negative',
+          confidence: 0.95,
+        },
+      ];
+
+      // A regular job listing that contains common English words like "work" or "teams"
+      // must NOT be dropped by the dealbreaker filter
+      const regularCandidate = createMockCandidate({
+        title: 'Senior Backend Engineer',
+        company: 'SaaS Corp',
+        descriptionText: 'You will work with high-performing engineering teams to build cloud infrastructure.',
+      });
+
+      const regularResult = evaluateDealbreakers(regularCandidate, snapshot);
+      expect(regularResult.isViolated).toBe(false);
+      expect(regularResult.violations).toHaveLength(0);
+
+      // But a crypto listing MUST be dropped
+      const cryptoCandidate = createMockCandidate({
+        title: 'Solidity Smart Contract Engineer',
+        company: 'CryptoDAO',
+        descriptionText: 'Developing high-throughput cryptocurrency and web3 protocols.',
+      });
+
+      const cryptoResult = evaluateDealbreakers(cryptoCandidate, snapshot);
+      expect(cryptoResult.isViolated).toBe(true);
+      expect(cryptoResult.violations.some((v) => v.includes('cryptocurrency') || v.includes('web3'))).toBe(true);
+    });
+  });
 });

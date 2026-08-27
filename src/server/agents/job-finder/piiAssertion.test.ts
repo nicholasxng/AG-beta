@@ -83,4 +83,19 @@ describe('Outbound Search Query PII Pre-Flight Assertion Validator (T044 / US5 /
     expect(result.passed).toBe(false);
     expect(result.violations.some((v) => v.toLowerCase().includes('memory'))).toBe(true);
   });
+
+  it('detects and rejects candidate name from resume or search brief', () => {
+    const snapshot = createMockSnapshot();
+    (snapshot.resume as any).candidateName = 'Alexander Hamilton';
+
+    const query = 'engineering roles suited for Alexander Hamilton';
+    const result = assertNoPII(query, snapshot);
+    expect(result.passed).toBe(false);
+    expect(result.violations.some((v) => v.includes('Alexander Hamilton'))).toBe(true);
+
+    const partQuery = 'openings matching Hamilton background';
+    const partResult = assertNoPII(partQuery, snapshot);
+    expect(partResult.passed).toBe(false);
+    expect(partResult.violations.some((v) => v.includes('Hamilton'))).toBe(true);
+  });
 });

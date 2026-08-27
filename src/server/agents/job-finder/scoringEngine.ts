@@ -1,7 +1,7 @@
 import { callLLM } from '../../lib/llm.js';
 import { getJobDiscoveryConfig } from '../../config/env.js';
 import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema, ListingEvaluation } from './prompts.js';
-import { computeCanonicalIdentityHash } from './canonicalIdentity.js';
+import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity.js';
 import { CandidateContextSnapshot, ListingCandidate } from './types.js';
 import { DiscoveredJobListing, DimensionScore, RenormalizationEntry } from '../../../shared/types.js';
 import logger from '../../lib/logger.js';
@@ -217,7 +217,7 @@ export async function evaluateListingCandidatesBatched(
       normalizedTitle: candidate.normalizedTitle || candidate.title,
       company: candidate.company,
       location: candidate.location,
-      level: candidate.level || 'senior',
+      level: candidate.level || normalizeTitle(candidate.title).level || 'unspecified',
       applicationUrl: candidate.url,
       canonicalUrl: candidate.canonicalUrl || candidate.url,
       reqId: candidate.reqId,

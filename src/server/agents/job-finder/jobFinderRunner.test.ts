@@ -3,6 +3,7 @@ import { runJobDiscovery } from './jobFinderRunner.js';
 import { adminDb } from '../../api/lib/firestore-admin.js';
 import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter.js';
 import { acquireLeaseLock } from '../_agent-kit/leaseLock.js';
+import { jobFinderContextSource } from './contextSource.js';
 
 vi.mock('../../lib/llm.js', () => ({
   callLLM: vi.fn().mockResolvedValue(
@@ -395,6 +396,45 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       );
       expect(validDeepListing).toBeDefined();
       expect(validDeepListing?.presentationStatus).toBe('PENDING_PRESENTATION');
+    });
+  });
+
+  describe('Failure Audit Telemetry (H2 / PR #128 Review Fix)', () => {
+    it('records an execution attempt with status FAILED and releases lease lock when discovery crashes', async () => {
+      const failCandidateId = 'cand-fail-test-202';
+      const failToday = getTodayDateStringUTC();
+
+      // Clean up previous runs
+      await adminDb.doc(`user_profiles/${failCandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${failCandidateId}/executions/${failToday}`).delete();
+      await adminDb.doc(`user_profiles/${failCandidateId}`).set({
+        uid: failCandidateId,
+        onboardingCompleted: true,
+      });
+
+      // Spy on hydrate to throw an unhandled error inside the try block
+      const hydrateSpy = vi
+        .spyOn(jobFinderContextSource, 'hydrate')
+        .mockRejectedValueOnce(new Error('Simulated context hydration failure'));
+
+      // runJobDiscovery must re-throw the error
+      await expect(
+        runJobDiscovery(failCandidateId, { forceRun: true })
+      ).rejects.toThrow('Simulated context hydration failure');
+
+      // 1. Verify that an execution record was persisted with status: 'FAILED'
+      const execRecord = await getExecutionRecord(failCandidateId, failToday);
+      expect(execRecord).toBeDefined();
+      expect(execRecord?.status).toBe('FAILED');
+      expect(execRecord?.attempts).toHaveLength(1);
+      expect(execRecord?.attempts[0].status).toBe('FAILED');
+      expect(execRecord?.attempts[0].diagnostics?.error).toBe('Simulated context hydration failure');
+
+      // 2. Verify that the lease lock was cleanly released in finally (can re-acquire immediately)
+      const reacquireResult = await acquireLeaseLock(failCandidateId, 'job-finder');
+      expect(reacquireResult.acquired).toBe(true);
+
+      hydrateSpy.mockRestore();
     });
   });
 });

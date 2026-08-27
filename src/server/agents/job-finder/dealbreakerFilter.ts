@@ -7,6 +7,40 @@ export interface DealbreakerEvaluationResult {
 }
 
 /**
+ * Safely escapes characters that have special meaning in regular expressions.
+ */
+export function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Checks if a search term matches as a discrete word or token within text,
+ * properly supporting terms that begin or end with punctuation/symbols (e.g. "C++", ".NET", "C#").
+ */
+export function matchesWordOrTerm(text: string, term: string): boolean {
+  if (!text || !term) return false;
+  const trimmed = term.trim();
+  if (!trimmed) return false;
+
+  const escaped = escapeRegExp(trimmed);
+  // Match if term is bounded by start/end of string, whitespace, or standard punctuation
+  const pattern = `(?:^|[\\s,.;:!?/()[\\]{}<>"'\\-])${escaped}(?=[\\s,.;:!?/()[\\]{}<>"'\\-]|$)`;
+  try {
+    return new RegExp(pattern, 'i').test(text);
+  } catch {
+    return text.toLowerCase().includes(trimmed.toLowerCase());
+  }
+}
+
+export const MEMORY_STOPWORDS = new Set([
+  'want', 'wants', 'work', 'worked', 'working', 'teams', 'team', 'company',
+  'companies', 'role', 'roles', 'like', 'likes', 'with', 'from', 'have',
+  'that', 'this', 'will', 'must', 'need', 'needs', 'prefer', 'prefers',
+  'would', 'could', 'should', 'about', 'more', 'less', 'than', 'very',
+  'much', 'only', 'also', 'into', 'over', 'such', 'some', 'good', 'well',
+]);
+
+/**
  * Deterministically evaluates a prospective job listing candidate against candidate
  * search brief exclusions and high-confidence negative career memories with ZERO LLM cost.
  * Note: Salary is a soft signal evaluated in scoringEngine (compensationFit), not a hard dealbreaker.
@@ -77,8 +111,7 @@ export function evaluateDealbreakers(
     if (!excl.text) continue;
     const rule = excl.text.trim();
     dealbreakerVectorApplied.push(`skillsAndTools.exclusions: ${rule}`);
-    const regex = new RegExp(`\\b${rule}\\b`, 'i');
-    if (regex.test(titleLower) || regex.test(descLower)) {
+    if (matchesWordOrTerm(titleLower, rule) || matchesWordOrTerm(descLower, rule)) {
       violations.push(`Listing contains excluded skill/technology: ${rule}`);
     }
   }
@@ -107,14 +140,17 @@ export function evaluateDealbreakers(
 
       // Extract subject keywords (e.g. "cryptocurrency", "web3", "gambling", "crypto", "blockchain")
       const keywords = memText
-        .replace(/will not work on|refuses to work at|no|avoid|never/gi, '')
+        .replace(/will not work on|refuses to work at|do not want|no|avoid|never/gi, '')
         .split(/[,/]|and|or|\s+/)
         .map((s) => s.trim())
-        .filter((s) => s.length > 3);
+        .filter((s) => s.length > 2 && !MEMORY_STOPWORDS.has(s.toLowerCase()));
 
       for (const kw of keywords) {
-        const regex = new RegExp(`\\b${kw}\\b`, 'i');
-        if (regex.test(titleLower) || regex.test(descLower) || regex.test(companyLower)) {
+        if (
+          matchesWordOrTerm(titleLower, kw) ||
+          matchesWordOrTerm(descLower, kw) ||
+          matchesWordOrTerm(companyLower, kw)
+        ) {
           violations.push(
             `Listing matches negative career memory dealbreaker "${mem.memory}" (matched keyword: ${kw})`
           );

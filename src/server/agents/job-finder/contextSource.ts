@@ -4,6 +4,7 @@ import { CandidateContextSnapshot } from './types.js';
 import { createEmptySearchBrief } from '../../../shared/lib/mergeSearchBrief.js';
 import { SearchBrief, ResumeData } from '../../../shared/types.js';
 import logger from '../../lib/logger.js';
+import { MemoryService } from '../../api/memoryService.js';
 
 export class JobFinderContextSource implements ContextSource<CandidateContextSnapshot> {
   /**
@@ -106,6 +107,25 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
             confidence: typeof m.confidence === 'number' ? m.confidence : 1.0,
           }));
           statusFlags.memories = 'present';
+        } else if (process.env.MEM0_ATLAS_API_KEY) {
+          // Fallback to real Mem0 SaaS API (Decision A8 / PR #128 Fix H1)
+          try {
+            const mem0Memories = await MemoryService.getCareerMemories(candidateId);
+            if (mem0Memories.length > 0) {
+              careerMemories = mem0Memories;
+              statusFlags.memories = 'present';
+            } else {
+              statusFlags.memories = 'missing';
+              degradedReasons.push('MISSING_MEMORIES');
+            }
+          } catch (memErr: any) {
+            logger.warn('[JobFinderContextSource] Failed to query Mem0 memories, failing open', {
+              candidateId,
+              error: memErr?.message,
+            });
+            statusFlags.memories = 'missing';
+            degradedReasons.push('MISSING_MEMORIES');
+          }
         } else {
           statusFlags.memories = 'missing';
           degradedReasons.push('MISSING_MEMORIES');

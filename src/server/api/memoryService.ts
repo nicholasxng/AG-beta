@@ -59,6 +59,83 @@ export class MemoryService {
   }
 
   /**
+   * Retrieves structured career preferences and dealbreaker memories for a candidate from Mem0 SaaS.
+   * Returns empty array and fails open gracefully on missing API key, timeouts, or errors.
+   */
+  static async getCareerMemories(
+    userId: string
+  ): Promise<Array<{
+    id: string;
+    memory: string;
+    category?: string;
+    sentiment?: 'positive' | 'negative' | 'neutral';
+    confidence?: number;
+  }>> {
+    const token = process.env.MEM0_ATLAS_API_KEY;
+    if (!token) {
+      logger.warn('[MemoryService] Missing MEM0_ATLAS_API_KEY, skipping career memories fetch');
+      return [];
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1500);
+
+    try {
+      const response = await fetch(`${MEM0_API_URL}/search`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Token ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          query: 'career goals work preferences dealbreakers culture tech stack',
+          user_id: userId,
+          top_k: 10,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        logger.error(`[MemoryService] Career memories fetch failed with status ${response.status}`, { userId });
+        return [];
+      }
+
+      const results = await response.json();
+
+      if (Array.isArray(results) && results.length > 0) {
+        return results
+          .map((r: any) => {
+            const rawSent = r.metadata?.sentiment || r.sentiment;
+            const sentiment: 'positive' | 'negative' | 'neutral' =
+              rawSent === 'negative' ? 'negative' : rawSent === 'neutral' ? 'neutral' : 'positive';
+            return {
+              id: r.id || `mem-${Math.random().toString(36).slice(2, 9)}`,
+              memory: r.memory || '',
+              category: r.metadata?.category || r.category || 'CareerPreference',
+              sentiment,
+              confidence: typeof r.score === 'number' ? r.score : r.confidence,
+            };
+          })
+          .filter((m: any) => Boolean(m.memory));
+      }
+      return [];
+    } catch (error: any) {
+      clearTimeout(timeout);
+      if (error.name === 'AbortError') {
+        logger.warn('[MemoryService] Career memories search timed out after 1500ms, failing open', { userId });
+      } else {
+        logger.error('[MemoryService] Career memories search encountered an error, failing open', {
+          userId,
+          error: error?.message,
+        });
+      }
+      return [];
+    }
+  }
+
+  /**
    * Add a batch of messages to the user's thread with exponential backoff on HTTP 429
    */
   static async add(

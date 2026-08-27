@@ -126,5 +126,7 @@ export interface JobDiscoveryResult {
   jobsPersistedCount: number;
   persistedListings: DiscoveredJobListing[];
   sourcesQueried: string[];
+  contextSourceFlags?: ExecutionRecord['contextSourceFlags'];
+  piiAssertionPassed?: boolean;
   diagnostics?: Record<string, unknown>;
 }

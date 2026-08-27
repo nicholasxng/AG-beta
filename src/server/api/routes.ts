@@ -328,6 +328,8 @@ router.post('/jobs/discover', async (req, res) => {
         status: result.status,
         jobsDiscoveredCount: result.jobsDiscoveredCount,
         jobsPersistedCount: result.jobsPersistedCount,
+        contextSourceFlags: result.contextSourceFlags,
+        piiAssertionPassed: result.piiAssertionPassed,
         diagnostics: result.diagnostics,
       },
     });
@@ -336,6 +338,7 @@ router.post('/jobs/discover', async (req, res) => {
       return res.status(409).json({
         success: false,
         error: 'Discovery run already in progress for this candidate',
+        leaseExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
       });
     }
     return res.status(500).json({
