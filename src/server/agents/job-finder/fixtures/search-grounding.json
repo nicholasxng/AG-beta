@@ -1,0 +1,26 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "Found verified direct employer opening: Senior Fullstack Engineer at Stripe (https://stripe.com/jobs/listing/swe-senior-991). Location: Remote US. Salary: $190,000 - $230,000. Requirements: TypeScript, Node.js, distributed databases."
+          }
+        ]
+      },
+      "groundingMetadata": {
+        "webSearchQueries": [
+          "Senior Fullstack Engineer jobs remote TypeScript Node.js 2026"
+        ],
+        "groundingChunks": [
+          {
+            "web": {
+              "uri": "https://stripe.com/jobs/listing/swe-senior-991",
+              "title": "Senior Fullstack Engineer - Stripe Careers"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -8,7 +8,8 @@ import { withSSE } from '../lib/sse.ts';
 import onboardingRoutes from './onboarding.ts';
 import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { MemoryService } from './memoryService.ts';
-import { verifyThreadOwnership, requireAuth } from './auth.ts';
+import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth.ts';
+import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner.ts';
 
 const router = express.Router();
 
@@ -289,6 +290,61 @@ router.post('/chat/resume', async (req, res) => {
   } catch (error: any) {
     console.error('Resume Error:', error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Autonomous & On-Demand Job Discovery Route (Feature 008 / Artemis)
+router.post('/jobs/discover', async (req, res) => {
+  let candidateId: string | undefined = req.body?.candidateId;
+  const schedulerSecretHeader = req.headers['x-scheduler-secret'];
+
+  // 1. Dual-Channel Authentication
+  if (schedulerSecretHeader) {
+    if (!process.env.SCHEDULER_SECRET || schedulerSecretHeader !== process.env.SCHEDULER_SECRET) {
+      return res.status(401).json({ success: false, error: 'Unauthorized: Invalid scheduler secret' });
+    }
+    candidateId = candidateId || process.env.ADMIN_UID || 'admin-user';
+  } else if (req.headers.authorization) {
+    try {
+      const uid = await verifyThreadOwnership(req, candidateId);
+      candidateId = candidateId || uid;
+    } catch {
+      return res.status(401).json({ success: false, error: 'Unauthorized: Invalid ID token' });
+    }
+  } else if (isMockEnv()) {
+    candidateId = candidateId || process.env.ADMIN_UID || 'mock-candidate-uid';
+  } else {
+    return res.status(401).json({ success: false, error: 'Unauthorized: Missing authentication credentials' });
+  }
+
+  const forceRun = req.body?.forceRun === true || req.query?.forceRun === 'true';
+
+  try {
+    const result = await runJobDiscovery(candidateId, { forceRun });
+    return res.json({
+      success: true,
+      executionRecord: {
+        date: result.date,
+        status: result.status,
+        jobsDiscoveredCount: result.jobsDiscoveredCount,
+        jobsPersistedCount: result.jobsPersistedCount,
+        contextSourceFlags: result.contextSourceFlags,
+        piiAssertionPassed: result.piiAssertionPassed,
+        diagnostics: result.diagnostics,
+      },
+    });
+  } catch (error: any) {
+    if (error.message && error.message.includes('ACTIVE_LOCK_HELD')) {
+      return res.status(409).json({
+        success: false,
+        error: 'Discovery run already in progress for this candidate',
+        leaseExpiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      });
+    }
+    return res.status(500).json({
+      success: false,
+      error: error.message || 'Internal server error during discovery run',
+    });
   }
 });
 

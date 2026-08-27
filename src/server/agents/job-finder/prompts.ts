@@ -1,0 +1,196 @@
+import { z } from 'zod';
+import { CandidateContextSnapshot, ListingCandidate } from './types.js';
+
+export const ScoredDimensionZodSchema = z.object({
+  score: z.number().min(0).max(20),
+  rationale: z.string(),
+  evidenceFieldRefs: z.array(z.string()).default([]),
+});
+
+export type ScoredDimension = z.infer<typeof ScoredDimensionZodSchema>;
+
+export const ListingEvaluationZodSchema = z.object({
+  listingIndex: z.number(),
+  dimensions: z.object({
+    roleAlignment: ScoredDimensionZodSchema,
+    technicalCompetencies: ScoredDimensionZodSchema,
+    locationArrangement: ScoredDimensionZodSchema,
+    compensationFit: ScoredDimensionZodSchema,
+    culturalFit: ScoredDimensionZodSchema,
+  }),
+});
+
+export type ListingEvaluation = z.infer<typeof ListingEvaluationZodSchema>;
+
+export const BatchedEvaluationResponseZodSchema = z.object({
+  evaluations: z.array(ListingEvaluationZodSchema),
+});
+
+export type BatchedEvaluationResponse = z.infer<typeof BatchedEvaluationResponseZodSchema>;
+
+/**
+ * Builds the structured prompt for batched LLM evaluation across 5 dimensions.
+ */
+export function buildBatchedScoringPrompt(
+  context: CandidateContextSnapshot,
+  candidates: ListingCandidate[]
+): string {
+  const brief = context.searchBrief || {};
+  const memories = context.careerMemories || [];
+  const resume = context.resume;
+
+  const serializedContext = {
+    searchBrief: {
+      targetJobs: {
+        exampleRoleTitles: (brief.targetJobs?.exampleRoleTitles || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        levelFloor: brief.targetJobs?.levelFloor?.value || '',
+        exclusions: (brief.targetJobs?.exclusions || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+      },
+      skillsAndTools: {
+        wantsToWorkWith: (brief.skillsAndTools?.wantsToWorkWith || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        exclusions: (brief.skillsAndTools?.exclusions || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+      },
+      location: {
+        mustHave: (brief.location?.mustHave || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        wouldLike: (brief.location?.wouldLike || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        exclusions: (brief.location?.exclusions || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+      },
+      compensation: {
+        minimum: brief.compensation?.minimum?.value || '',
+        expected: (brief.compensation?.expected || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+      },
+      fitCalibration: {
+        excellent: (brief.fitCalibration?.excellent || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        good: (brief.fitCalibration?.good || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        borderline: (brief.fitCalibration?.borderline || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+        notAFit: (brief.fitCalibration?.notAFit || []).map((s: any) =>
+          typeof s === 'string' ? s : s.text
+        ),
+      },
+    },
+    careerMemories: memories.map((m) => ({
+      id: m.id,
+      memory: m.memory,
+      category: m.category,
+      sentiment: m.sentiment,
+    })),
+    resume: resume
+      ? {
+          role: resume.role,
+          company: resume.company,
+          period: resume.period,
+          bullets: resume.bullets || [],
+        }
+      : null,
+  };
+
+  const serializedListings = candidates.map((c, idx) => {
+    const hasPublishedSalary = Boolean(
+      c.publishedSalary &&
+        (c.publishedSalary.min !== undefined ||
+          c.publishedSalary.max !== undefined ||
+          (c.publishedSalary.raw && c.publishedSalary.raw.trim().length > 0))
+    );
+
+    return {
+      listingIndex: idx,
+      title: c.title,
+      normalizedTitle: c.normalizedTitle,
+      company: c.company,
+      level: c.level,
+      location: c.location,
+      hasPublishedSalary,
+      publishedSalary: hasPublishedSalary ? c.publishedSalary : null,
+      descriptionSnippet: c.descriptionText ? c.descriptionText.slice(0, 1000) : '',
+    };
+  });
+
+  return `You are the Atlas Job Evaluation Scoring Engine.
+Evaluate each of the following job listings against the candidate's profile context.
+
+### CANDIDATE CONTEXT SNAPSHOT
+\`\`\`json
+${JSON.stringify(serializedContext, null, 2)}
+\`\`\`
+
+### CANDIDATE LISTINGS TO EVALUATE (${candidates.length} total)
+\`\`\`json
+${JSON.stringify(serializedListings, null, 2)}
+\`\`\`
+
+### SCORING INSTRUCTIONS (5 Equal-Weight Dimensions, 0-20 Points Each):
+1. **roleAlignment** (0-20): Closeness of fit with target roles and seniority levels.
+   - Reference field: \`targetJobs.exampleRoleTitles\` or \`targetJobs.levelFloor\`.
+2. **technicalCompetencies** (0-20): Overlap of required vs. demonstrated technical skills.
+   - Reference field: \`skillsAndTools.wantsToWorkWith\` or \`resume.bullets\`.
+3. **locationArrangement** (0-20): Alignment with remote/hybrid/location preferences.
+   - Reference field: \`location.mustHave\` or \`location.wouldLike\`.
+4. **compensationFit** (0-20): Alignment with candidate salary minimum and expectations when published.
+   - If \`hasPublishedSalary\` is true: Evaluate against \`compensation.minimum\` and cite \`compensation.minimum\`.
+   - If \`hasPublishedSalary\` is false (salary omitted by employer): Assign score 0 with empty \`evidenceFieldRefs: []\` (the scoring engine will proportionally drop and renormalize this dimension per A8).
+5. **culturalFit** (0-20): Alignment with candidate career trajectory and working styles from career memories.
+   - If \`careerMemories\` are present: Evaluate and cite \`careerMemories\`.
+   - If \`careerMemories\` are absent/empty: Assign score 0 with empty \`evidenceFieldRefs: []\` (the scoring engine will proportionally drop and renormalize this dimension per A8).
+
+### RESPONSE FORMAT
+Respond ONLY with a valid JSON object matching this schema:
+\`\`\`json
+{
+  "evaluations": [
+    {
+      "listingIndex": 0,
+      "dimensions": {
+        "roleAlignment": {
+          "score": 18,
+          "rationale": "Direct match with target Staff Platform Engineer role.",
+          "evidenceFieldRefs": ["targetJobs.exampleRoleTitles"]
+        },
+        "technicalCompetencies": {
+          "score": 19,
+          "rationale": "Strong overlap with TypeScript and backend distributed systems.",
+          "evidenceFieldRefs": ["skillsAndTools.wantsToWorkWith", "resume.skills"]
+        },
+        "locationArrangement": {
+          "score": 20,
+          "rationale": "Remote work arrangement perfectly aligns with candidate preference.",
+          "evidenceFieldRefs": ["location.mustHave"]
+        },
+        "compensationFit": {
+          "score": 18,
+          "rationale": "Published salary meets candidate floor.",
+          "evidenceFieldRefs": ["compensation.minimum"]
+        },
+        "culturalFit": {
+          "score": 17,
+          "rationale": "Autonomous culture aligns with career memories.",
+          "evidenceFieldRefs": ["careerMemories"]
+        }
+      }
+    }
+  ]
+}
+\`\`\`
+`;
+}

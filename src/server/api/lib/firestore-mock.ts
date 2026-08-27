@@ -64,6 +64,7 @@ class MockCollectionReference {
       empty: this.docs.size === 0,
       docs: Array.from(this.docs.values()).map((d) => ({
         id: d.id,
+        ref: d,
         data: () => d.data,
       })),
     };
@@ -107,3 +108,9 @@ export const mockAdminAuth = {
     throw new Error('Invalid token');
   },
 } as any;
+
+export function clearMockStore(): void {
+  for (const key of Object.keys(globalStore)) {
+    delete globalStore[key];
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "jobs": [
+    {
+      "id": 1001,
+      "title": "Senior Software Engineer",
+      "updated_at": "2026-08-20T14:32:00Z",
+      "requisition_id": "REQ-GH-1001",
+      "absolute_url": "https://boards.greenhouse.io/acmecorp/jobs/1001",
+      "location": {
+        "name": "San Francisco, CA"
+      },
+      "content": "<p>We are seeking an experienced Senior Software Engineer specializing in TypeScript, React, and Node.js backend systems.</p>",
+      "departments": [
+        {
+          "name": "Engineering"
+        }
+      ]
+    },
+    {
+      "id": 1002,
+      "title": "Staff Infrastructure Architect",
+      "updated_at": "2026-08-18T10:00:00Z",
+      "requisition_id": "REQ-GH-1002",
+      "absolute_url": "https://boards.greenhouse.io/acmecorp/jobs/1002",
+      "location": {
+        "name": "Remote, US"
+      },
+      "content": "<p>Looking for a Staff Infrastructure Architect with deep experience in Kubernetes, GCP, and Terraform.</p>",
+      "departments": [
+        {
+          "name": "Platform"
+        }
+      ]
+    }
+  ]
+}

@@ -91,10 +91,12 @@ Store private API keys securely in Secret Manager so they are never exposed in c
 # 1. Create secret containers
 gcloud secrets create GEMINI_API_KEY --replication-policy="automatic"
 gcloud secrets create MEM0_ATLAS_API_KEY --replication-policy="automatic"
+gcloud secrets create GEMINI_GROUNDING_API_KEY --replication-policy="automatic"
 
 # 2. Add secret values (replace placeholders with your real keys)
 echo -n "<YOUR_GEMINI_API_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
 echo -n "<YOUR_MEM0_ATLAS_API_KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-
+echo -n "<YOUR_GEMINI_GROUNDING_API_KEY>" | gcloud secrets versions add GEMINI_GROUNDING_API_KEY --data-file=-
 ```
 
 ---
@@ -299,7 +301,7 @@ gcloud logging read 'resource.type="cloud_run_revision" resource.labels.service_
 ```
 
 ### 2. Updating / Rotating Secrets
-When you add a new version of `GEMINI_API_KEY` or `MEM0_ATLAS_API_KEY`, force Cloud Run to immediately bind to the latest version:
+When you add a new version of `GEMINI_API_KEY`, `MEM0_ATLAS_API_KEY`, or `GEMINI_GROUNDING_API_KEY`, force Cloud Run to immediately bind to the latest version:
 ```bash
 # Add new version
 echo -n "<NEW_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
@@ -307,7 +309,7 @@ echo -n "<NEW_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
 # Reload on Cloud Run
 gcloud run services update ag-beta-service \
     --region=$REGION \
-    --update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest
+    --update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest
 ```
 
 ### 3. Write-Path Verification Checklist
@@ -420,7 +422,7 @@ steps:
       - '--max-instances=3'
       - '--timeout=900'
       - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest'
+      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest'
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
@@ -452,6 +454,7 @@ gcloud artifacts repositories delete ag-beta-repo --location=$REGION --quiet
 # 3. Delete the Secret Manager secrets
 gcloud secrets delete GEMINI_API_KEY --quiet
 gcloud secrets delete MEM0_ATLAS_API_KEY --quiet
+gcloud secrets delete GEMINI_GROUNDING_API_KEY --quiet
 
 # 4. Delete Cloud Build trigger (if one was registered)
 gcloud builds triggers delete ag-beta-push-trigger --region=$REGION --quiet 2>/dev/null || true

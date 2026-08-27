@@ -177,4 +177,78 @@ describe('MemoryService', () => {
       vi.useRealTimers();
     });
   });
+
+  describe('getCareerMemories', () => {
+    it('returns empty array if MEM0_ATLAS_API_KEY is not set', async () => {
+      delete process.env.MEM0_ATLAS_API_KEY;
+      const memories = await MemoryService.getCareerMemories('user-123');
+      expect(memories).toEqual([]);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('returns structured career memories when Mem0 search succeeds', async () => {
+      process.env.MEM0_ATLAS_API_KEY = 'test-token';
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => [
+          {
+            id: 'mem-1',
+            memory: 'Prefers remote work in distributed teams',
+            metadata: { category: 'WorkStyle', sentiment: 'positive' },
+            score: 0.92,
+          },
+          {
+            id: 'mem-2',
+            memory: 'Refuses to work at gambling or crypto firms',
+            category: 'Dealbreaker',
+            sentiment: 'negative',
+            confidence: 0.88,
+          },
+        ],
+      } as any);
+
+      const memories = await MemoryService.getCareerMemories('user-123');
+      expect(memories).toHaveLength(2);
+      expect(memories[0]).toEqual({
+        id: 'mem-1',
+        memory: 'Prefers remote work in distributed teams',
+        category: 'WorkStyle',
+        sentiment: 'positive',
+        confidence: 0.92,
+      });
+      expect(memories[1]).toEqual({
+        id: 'mem-2',
+        memory: 'Refuses to work at gambling or crypto firms',
+        category: 'Dealbreaker',
+        sentiment: 'negative',
+        confidence: 0.88,
+      });
+
+      expect(fetch).toHaveBeenCalledWith(
+        'https://api.mem0.ai/v1/memories/search',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'Token test-token',
+          }),
+          body: JSON.stringify({
+            query: 'career goals work preferences dealbreakers culture tech stack',
+            user_id: 'user-123',
+            top_k: 10,
+          }),
+        })
+      );
+    });
+
+    it('fails open and returns empty array on HTTP error or timeout', async () => {
+      process.env.MEM0_ATLAS_API_KEY = 'test-token';
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+      } as any);
+
+      const memories = await MemoryService.getCareerMemories('user-123');
+      expect(memories).toEqual([]);
+    });
+  });
 });

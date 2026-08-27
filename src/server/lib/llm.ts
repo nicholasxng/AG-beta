@@ -11,15 +11,29 @@ export interface LLMConfig {
   onChunk?: (chunk: string) => void;
   responseMimeType?: string;
   responseSchema?: any;
+  tools?: any[];
+  toolConfig?: any;
+}
+
+export interface LLMResponseResult {
+  text: string;
+  rawResponse?: any;
+  finishReason?: string;
+  groundingMetadata?: any;
 }
 
 export async function callLLM(prompt: string | any[], config: LLMConfig): Promise<string> {
+  const result = await callLLMWithResponse(prompt, config);
+  return result.text;
+}
+
+export async function callLLMWithResponse(prompt: string | any[], config: LLMConfig): Promise<LLMResponseResult> {
   const maxRetries = 5;
   let lastError: any;
 
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      return await executeLLM(prompt, config, attempt);
+      return await executeLLMWithResponse(prompt, config, attempt);
     } catch (e: any) {
       lastError = e;
       const errorMessage = e.message || '';
@@ -27,10 +41,12 @@ export async function callLLM(prompt: string | any[], config: LLMConfig): Promis
         errorMessage.includes('429') || errorMessage.includes('quota') || errorMessage.includes('RESOURCE_EXHAUSTED');
 
       const isTimeout = errorMessage.includes('timed out');
+      const isToolError = errorMessage.includes('Tool execution error') || errorMessage.includes('MALFORMED_FUNCTION_CALL');
 
       const isTransient =
         isRateLimit ||
         isTimeout ||
+        isToolError ||
         errorMessage.includes('500') ||
         errorMessage.includes('502') ||
         errorMessage.includes('503') ||
@@ -101,7 +117,11 @@ function detectRepetition(text: string, windowSize = 50, maxRepeats = 3): boolea
   return count >= maxRepeats;
 }
 
-async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: number): Promise<string> {
+async function executeLLMWithResponse(
+  prompt: string | any[],
+  config: LLMConfig,
+  attempt: number
+): Promise<LLMResponseResult> {
   const onChunk = config.onChunk;
   if (!config.geminiApiKey) {
     throw new Error('Gemini API key is required');
@@ -136,6 +156,12 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
   }
   if (config.responseSchema !== undefined) {
     genConfig.responseSchema = config.responseSchema;
+  }
+  if (config.tools !== undefined) {
+    genConfig.tools = config.tools;
+  }
+  if (config.toolConfig !== undefined) {
+    genConfig.toolConfig = config.toolConfig;
   }
   if (config.thinkingLevel && targetModel.includes('thinking')) {
     let level: ThinkingLevel = ThinkingLevel.HIGH;
@@ -192,13 +218,17 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
         }
       } catch (streamErr: any) {
         console.error('[LLM] Stream iteration error:', streamErr);
-        if (fullText) return fullText;
+        if (fullText) return { text: fullText, rawResponse: null, finishReason: 'STOP' };
         throw streamErr;
       }
       console.log(
         `[LLM] Stream complete. Chunks: ${chunkCount} | Duration: ${Date.now() - startTime}ms | Length: ${fullText.length}`,
       );
-      return fullText;
+      return {
+        text: fullText,
+        rawResponse: null,
+        finishReason: 'STOP',
+      };
     } else {
       // Non-streaming path (also used for structured JSON output)
       const response = await ai.models.generateContent({
@@ -206,8 +236,26 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
         contents: prompt,
         config: Object.keys(genConfig).length > 0 ? genConfig : undefined,
       });
-      const text = response.text || '';
+
+      const candidate = response.candidates?.[0];
+      const finishReason = candidate?.finishReason;
+      const groundingMetadata = candidate?.groundingMetadata;
+      const text =
+        response.text ||
+        candidate?.content?.parts
+          ?.map((p: any) => p.text)
+          .filter(Boolean)
+          .join('') ||
+        '';
+
       console.log(`[LLM] Content generated in ${Date.now() - startTime}ms | Length: ${text.length}`);
+
+      // Check for malformed tool executions or empty text returned when tools are active
+      if (config.tools && config.tools.length > 0) {
+        if (finishReason === 'MALFORMED_FUNCTION_CALL' || (text.trim() === '' && finishReason !== 'STOP')) {
+          throw new Error(`Tool execution error: finishReason=${finishReason || 'UNKNOWN'}, empty text`);
+        }
+      }
 
       // Log a preview of structured output for debugging
       if (isStructuredOutput) {
@@ -219,7 +267,12 @@ async function executeLLM(prompt: string | any[], config: LLMConfig, attempt: nu
         console.error(`[LLM] REPETITION DETECTED in response (${text.length} chars). Response may be malformed.`);
       }
 
-      return text;
+      return {
+        text,
+        rawResponse: response,
+        finishReason,
+        groundingMetadata,
+      };
     }
   };
 

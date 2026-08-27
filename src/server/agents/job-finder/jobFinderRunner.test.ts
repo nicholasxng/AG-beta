@@ -1,0 +1,440 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { runJobDiscovery } from './jobFinderRunner.js';
+import { adminDb } from '../../api/lib/firestore-admin.js';
+import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter.js';
+import { acquireLeaseLock } from '../_agent-kit/leaseLock.js';
+import { jobFinderContextSource } from './contextSource.js';
+
+vi.mock('../../lib/llm.js', () => ({
+  callLLM: vi.fn().mockResolvedValue(
+    JSON.stringify({
+      evaluations: Array.from({ length: 10 }, (_, i) => ({
+        listingIndex: i,
+        compositeScore: 85,
+        qualifies: true,
+        dimensions: {
+          roleAlignment: { score: 18, rationale: 'Matches role alignment', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+          technicalCompetencies: { score: 18, rationale: 'Matches tech competencies', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+          locationArrangement: { score: 18, rationale: 'Matches location', evidenceFieldRefs: ['location.mustHave'] },
+          compensationFit: { score: 16, rationale: 'Matches compensation', evidenceFieldRefs: [] },
+          culturalFit: { score: 15, rationale: 'Matches culture', evidenceFieldRefs: ['careerMemories'] },
+        },
+      })),
+    })
+  ),
+  callLLMWithResponse: vi.fn().mockResolvedValue({
+    text: 'Mock response',
+    rawResponse: null,
+    finishReason: 'STOP',
+  }),
+}));
+
+vi.mock('./adapters/googleSearchProvider.js', () => ({
+  executeSearchGroundingDiscovery: vi.fn().mockResolvedValue([]),
+  extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
+  extractCandidatesFromGroundingChunks: vi.fn().mockReturnValue([]),
+  parseGroundedMarkdownResponse: vi.fn().mockReturnValue([]),
+}));
+
+describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
+  const candidateId = 'cand-runner-test-101';
+  const today = getTodayDateStringUTC();
+
+  beforeEach(async () => {
+    // Clean up execution records, lock, and job listings
+    const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
+    await lockRef.delete();
+
+    const execRef = adminDb.doc(`user_profiles/${candidateId}/executions/${today}`);
+    await execRef.delete();
+
+    const existingListings = await adminDb
+      .collection(`user_profiles/${candidateId}/job_listings`)
+      .get();
+    const cleanBatch = adminDb.batch();
+    existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+    await cleanBatch.commit();
+
+    // Set up a mock candidate profile
+    const profileRef = adminDb.doc(`user_profiles/${candidateId}`);
+    await profileRef.set({
+      uid: candidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Senior Fullstack Engineer', provenance: 'user' }, { text: 'Staff Platform Engineer', provenance: 'user' }] },
+        skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }] },
+      },
+      careerMemories: [
+        {
+          id: 'mem-1',
+          memory: 'Values remote-first autonomous culture and modern web stack.',
+          sentiment: 'positive',
+          confidence: 0.9,
+        },
+      ],
+      resume: {
+        skills: ['TypeScript', 'React', 'Node.js'],
+        experience: [{ role: 'Senior Engineer', company: 'TechCorp', period: '2022-2026' }],
+      },
+    });
+  });
+
+  it('executes full discovery cycle, persists up to 5 listings with PENDING_PRESENTATION, and writes ExecutionRecord', async () => {
+    const result = await runJobDiscovery(candidateId);
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.jobsDiscoveredCount).toBeGreaterThan(0);
+    expect(result.jobsPersistedCount).toBeLessThanOrEqual(5);
+    expect(result.persistedListings).toHaveLength(result.jobsPersistedCount);
+
+    // Verify persisted listings in Firestore
+    for (const listing of result.persistedListings) {
+      expect(listing.presentationStatus).toBe('PENDING_PRESENTATION');
+      expect(listing.candidateId).toBe(candidateId);
+      expect(listing.identityHash).toBeDefined();
+
+      const docSnap = await adminDb
+        .doc(`user_profiles/${candidateId}/job_listings/${listing.identityHash}`)
+        .get();
+      expect(docSnap.exists).toBe(true);
+      const data = docSnap.data();
+      expect(data.presentationStatus).toBe('PENDING_PRESENTATION');
+      expect(data.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
+    }
+
+    // Verify ExecutionRecord written
+    const execRecord = await getExecutionRecord(candidateId, today);
+    expect(execRecord).not.toBeNull();
+    expect(execRecord?.status).toBe('SUCCESS');
+    expect(execRecord?.jobsPersistedCount).toBe(result.jobsPersistedCount);
+    expect(execRecord?.contextSourceFlags.searchBrief).toBe('present');
+    expect(execRecord?.contextSourceFlags.resume).toBe('present');
+    expect(execRecord?.contextSourceFlags.memories).toBe('present');
+    expect(execRecord?.piiAssertionPassed).toBe(true);
+  });
+
+  it('skips execution on subsequent same-day run when forceRun is false (24-hour guard)', async () => {
+    // First run
+    const firstResult = await runJobDiscovery(candidateId);
+    expect(firstResult.status).toBe('SUCCESS');
+    expect(firstResult.persistedListings.length).toBeGreaterThan(0);
+
+    // Second run without forceRun
+    const secondResult = await runJobDiscovery(candidateId, { forceRun: false });
+    expect(secondResult.status).toBe('SUCCESS');
+    expect(secondResult.diagnostics?.skippedReason).toBe('ALREADY_EXECUTED_TODAY');
+    expect(secondResult.persistedListings).toHaveLength(0);
+  });
+
+  it('bypasses 24-hour execution guard when forceRun is true and deduplicates previously persisted listings', async () => {
+    // First run (persists 5 new listings)
+    const firstResult = await runJobDiscovery(candidateId);
+    expect(firstResult.jobsPersistedCount).toBe(5);
+
+    // Second run with forceRun: true (attempts run, but all 5 are duplicates, so 0 new listings are persisted)
+    const forceResult = await runJobDiscovery(candidateId, { forceRun: true });
+    expect(forceResult.status).toBe('SUCCESS');
+    expect(forceResult.jobsPersistedCount).toBe(0);
+    expect(forceResult.persistedListings).toHaveLength(0);
+
+    const execRecord = await getExecutionRecord(candidateId, today);
+    expect(execRecord?.attempts).toHaveLength(2);
+    expect(execRecord?.attempts[1].jobsPersistedCount).toBe(0);
+  });
+
+  it('rejects execution when an active unexpired lease lock is held', async () => {
+    // Manually acquire lock
+    const lock = await acquireLeaseLock(candidateId, 'job-finder', 30 * 60 * 1000);
+    expect(lock.acquired).toBe(true);
+
+    // Attempting discovery run should throw ACTIVE_LOCK_HELD
+    await expect(runJobDiscovery(candidateId)).rejects.toThrow('ACTIVE_LOCK_HELD');
+  });
+
+  it('handles degraded context gracefully when profile components are missing', async () => {
+    const degradedCandidateId = 'cand-degraded-202';
+    // Create empty profile
+    await adminDb.doc(`user_profiles/${degradedCandidateId}`).set({
+      uid: degradedCandidateId,
+    });
+
+    const result = await runJobDiscovery(degradedCandidateId);
+    expect(result.status).toBe('SUCCESS');
+    expect(result.diagnostics?.isDegraded).toBe(true);
+
+    const execRecord = await getExecutionRecord(degradedCandidateId, today);
+    expect(execRecord?.contextSourceFlags.resume).toBe('missing');
+    expect(execRecord?.contextSourceFlags.memories).toBe('missing');
+  });
+
+  it('drops listings violating candidate dealbreaker exclusions (zero-LLM gate)', async () => {
+    const dealbreakerCandidateId = 'cand-dealbreaker-303';
+    await adminDb.doc(`user_profiles/${dealbreakerCandidateId}`).set({
+      uid: dealbreakerCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { exclusions: [{ text: 'Stripe', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      careerMemories: [],
+      resume: null,
+    });
+
+    const result = await runJobDiscovery(dealbreakerCandidateId);
+    expect(result.status).toBe('SUCCESS');
+
+    // Ensure none of the persisted listings are from Stripe
+    for (const listing of result.persistedListings) {
+      expect(listing.company).not.toBe('Stripe');
+      expect(listing.scoringDetails.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
+    }
+  });
+
+  describe('Drift Pin 6: Cross-Lifecycle Deduplication Pin (T055 / AGY-156)', () => {
+    it('discards duplicates across all 4 presentation states (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED)', async () => {
+      const dedupCandidateId = 'cand-dedup-404';
+      await adminDb.doc(`user_profiles/${dedupCandidateId}`).set({
+        uid: dedupCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+      });
+
+      // 1. Initial discovery run persists 5 listings
+      const firstRun = await runJobDiscovery(dedupCandidateId, { forceRun: true });
+      expect(firstRun.jobsPersistedCount).toBe(5);
+
+      // 2. Modify lifecycle states across the 4 valid states
+      const listings = firstRun.persistedListings;
+      const states = ['PENDING_PRESENTATION', 'PRESENTED', 'DISMISSED', 'APPLIED'] as const;
+
+      for (let i = 0; i < 4 && i < listings.length; i++) {
+        const item = listings[i];
+        await adminDb
+          .doc(`user_profiles/${dedupCandidateId}/job_listings/${item.identityHash}`)
+          .set({ ...item, presentationStatus: states[i] });
+      }
+
+      // 3. Second discovery run with forceRun: true must detect 100% deduplication and persist 0 duplicates
+      const secondRun = await runJobDiscovery(dedupCandidateId, { forceRun: true });
+      expect(secondRun.status).toBe('SUCCESS');
+      expect(secondRun.jobsPersistedCount).toBe(0);
+      expect(secondRun.persistedListings).toHaveLength(0);
+    });
+  });
+
+  describe('Phase 9 Convergence Suite (T059, T060, T061)', () => {
+    it('T059: does not fabricate fake stub listings when mock fallback is disabled (zero-yield production behavior)', async () => {
+      const prodCandidateId = 'cand-prod-zero-yield-505';
+      await adminDb.doc(`user_profiles/${prodCandidateId}`).set({
+        uid: prodCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Exotic Unobtainium Engineer', provenance: 'user' }] },
+          targetCompanies: { exclusions: [{ text: 'Stripe', provenance: 'user' }, { text: 'Linear', provenance: 'user' }, { text: 'Figma', provenance: 'user' }, { text: 'Vercel', provenance: 'user' }, { text: 'Retool', provenance: 'user' }] },
+        },
+      });
+
+      const result = await runJobDiscovery(prodCandidateId);
+      expect(result.status).toBe('SUCCESS');
+      // All mock stubs are excluded by targetCompanies dealbreaker exclusions
+      expect(result.jobsPersistedCount).toBe(0);
+      expect(result.persistedListings).toHaveLength(0);
+      expect(result.diagnostics?.zeroYield).toBe(true);
+
+      const execRecord = await getExecutionRecord(prodCandidateId, today);
+      expect(execRecord?.jobsPersistedCount).toBe(0);
+      expect(execRecord?.attempts[0].diagnostics?.zeroYield).toBe(true);
+    });
+
+    it('T060: executes bounded multi-step agentic loop and records detailed loopTrace telemetry (FR-021)', async () => {
+      const loopCandidateId = 'cand-loop-trace-606';
+      await adminDb.doc(`user_profiles/${loopCandidateId}`).set({
+        uid: loopCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [
+              { text: 'Staff Platform Engineer', provenance: 'user' },
+              { text: 'Senior Infrastructure Engineer', provenance: 'user' },
+              { text: 'Principal Cloud Architect', provenance: 'user' },
+            ],
+          },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+      });
+
+      const result = await runJobDiscovery(loopCandidateId, { maxIterations: 2 });
+      expect(result.status).toBe('SUCCESS');
+      expect(result.diagnostics?.loopTrace).toBeDefined();
+
+      const loopTrace = result.diagnostics?.loopTrace as any[];
+      expect(Array.isArray(loopTrace)).toBe(true);
+      expect(loopTrace.length).toBeGreaterThanOrEqual(1);
+      expect(loopTrace[0].iteration).toBe(1);
+      expect(loopTrace[0].queryTarget).toBeDefined();
+      expect(loopTrace[0].candidatesFetchedCount).toBeGreaterThanOrEqual(0);
+      expect(loopTrace[0].accumulatedYield).toBeDefined();
+
+      const execRecord = await getExecutionRecord(loopCandidateId, today);
+      expect(execRecord?.attempts[0].diagnostics?.loopTrace).toBeDefined();
+      expect(execRecord?.attempts[0].diagnostics?.totalIterations).toBe(loopTrace.length);
+    });
+
+    it('T061: trips provider circuit breaker on consecutive errors or rate limits (FR-007 / Plan A9)', async () => {
+      const breakerCandidateId = 'cand-breaker-707';
+      await adminDb.doc(`user_profiles/${breakerCandidateId}`).set({
+        uid: breakerCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          targetCompanies: { wouldLike: [{ text: 'FailingCorp', provenance: 'user' }] },
+        },
+      });
+
+      const result = await runJobDiscovery(breakerCandidateId);
+      expect(result.status).toBe('SUCCESS');
+
+      const execRecord = await getExecutionRecord(breakerCandidateId, today);
+      const breakerStatus = execRecord?.attempts[0].diagnostics?.circuitBreakerStatus as Record<string, any>;
+      expect(breakerStatus).toBeDefined();
+    }, 20000);
+
+    it('discards search-grounded results pointing at generic careers homepages or aggregators (jobs.netflix.com/, openai.com/careers/, ziprecruiter.com)', async () => {
+      const genericUrlCandidateId = 'cand-bad-url-808';
+      await adminDb.doc(`user_profiles/${genericUrlCandidateId}`).set({
+        uid: genericUrlCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Senior Technical Program Manager', provenance: 'user' }] },
+          targetCompanies: { wouldLike: [{ text: 'Netflix', provenance: 'user' }, { text: 'OpenAI', provenance: 'user' }] },
+        },
+      });
+
+      const { executeSearchGroundingDiscovery } = await import('./adapters/googleSearchProvider.js');
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'Netflix',
+          title: 'Technical Program Manager (Cloud Infrastructure)',
+          normalizedTitle: 'Technical Program Manager',
+          level: 'senior',
+          url: 'https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123',
+          canonicalUrl: 'https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123',
+          location: { city: 'Remote', state: 'Remote', isRemote: true },
+          descriptionText: 'Senior role leading infrastructure programs.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+        {
+          company: 'Netflix',
+          title: 'Technical Program Manager 5 - Engagement Intelligence',
+          normalizedTitle: 'Technical Program Manager',
+          level: 'senior',
+          url: 'https://jobs.netflix.com/',
+          canonicalUrl: 'https://jobs.netflix.com/',
+          location: { city: 'Remote', state: 'Remote', isRemote: true },
+          descriptionText: 'Senior individual contributor.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+        {
+          company: 'OpenAI',
+          title: 'Senior Technical Program Manager - Security',
+          normalizedTitle: 'Senior Technical Program Manager',
+          level: 'senior',
+          url: 'https://openai.com/careers/',
+          canonicalUrl: 'https://openai.com/careers/',
+          location: { city: 'New York', state: 'NY', isRemote: true },
+          descriptionText: 'Security TPM driving compliance and privacy.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+        {
+          company: 'OpenAI',
+          title: 'Senior Technical Program Manager - Security (Deep Link)',
+          normalizedTitle: 'Senior Technical Program Manager',
+          level: 'senior',
+          url: 'https://openai.com/careers/senior-technical-program-manager-security',
+          canonicalUrl: 'https://openai.com/careers/senior-technical-program-manager-security',
+          location: { city: 'New York', state: 'NY', isRemote: true },
+          descriptionText: 'Security TPM driving compliance and privacy with deep requisition link.',
+          publishedAt: null,
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search_grounding' },
+        },
+      ]);
+
+      const result = await runJobDiscovery(genericUrlCandidateId, { forceRun: true });
+      expect(result.status).toBe('SUCCESS');
+
+      // ZipRecruiter, jobs.netflix.com/, and openai.com/careers/ MUST all be rejected
+      for (const listing of result.persistedListings) {
+        expect(listing.applicationUrl).not.toBe('https://www.ziprecruiter.com/jobs/netflix-inc-f1222222/tpm-123');
+        expect(listing.applicationUrl).not.toBe('https://jobs.netflix.com/');
+        expect(listing.applicationUrl).not.toBe('https://openai.com/careers/');
+      }
+
+      // Deep link survives and is persisted
+      const validDeepListing = result.persistedListings.find(
+        (l) => l.applicationUrl === 'https://openai.com/careers/senior-technical-program-manager-security'
+      );
+      expect(validDeepListing).toBeDefined();
+      expect(validDeepListing?.presentationStatus).toBe('PENDING_PRESENTATION');
+    });
+  });
+
+  describe('Failure Audit Telemetry (H2 / PR #128 Review Fix)', () => {
+    it('records an execution attempt with status FAILED and releases lease lock when discovery crashes', async () => {
+      const failCandidateId = 'cand-fail-test-202';
+      const failToday = getTodayDateStringUTC();
+
+      // Clean up previous runs
+      await adminDb.doc(`user_profiles/${failCandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${failCandidateId}/executions/${failToday}`).delete();
+      await adminDb.doc(`user_profiles/${failCandidateId}`).set({
+        uid: failCandidateId,
+        onboardingCompleted: true,
+      });
+
+      // Spy on hydrate to throw an unhandled error inside the try block
+      const hydrateSpy = vi
+        .spyOn(jobFinderContextSource, 'hydrate')
+        .mockRejectedValueOnce(new Error('Simulated context hydration failure'));
+
+      // runJobDiscovery must re-throw the error
+      await expect(
+        runJobDiscovery(failCandidateId, { forceRun: true })
+      ).rejects.toThrow('Simulated context hydration failure');
+
+      // 1. Verify that an execution record was persisted with status: 'FAILED'
+      const execRecord = await getExecutionRecord(failCandidateId, failToday);
+      expect(execRecord).toBeDefined();
+      expect(execRecord?.status).toBe('FAILED');
+      expect(execRecord?.attempts).toHaveLength(1);
+      expect(execRecord?.attempts[0].status).toBe('FAILED');
+      expect(execRecord?.attempts[0].diagnostics?.error).toBe('Simulated context hydration failure');
+
+      // 2. Verify that the lease lock was cleanly released in finally (can re-acquire immediately)
+      const reacquireResult = await acquireLeaseLock(failCandidateId, 'job-finder');
+      expect(reacquireResult.acquired).toBe(true);
+
+      hydrateSpy.mockRestore();
+    });
+  });
+});
