@@ -129,8 +129,26 @@ export default function AppShell() {
   });
 
   const [activeView, setActiveView] = useState<ViewState>('inbox');
+  const [isJobsMaximized, setIsJobsMaximized] = useState(false);
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
+
+  const handleDiscussWithAtlas = useCallback((job: any) => {
+    setIsJobsMaximized(false);
+    const promptText = `Let's discuss the ${job.title} role at ${job.company} (${job.scoringDetails?.compositeScore || 90}% Artemis match). How can I best position my experience and prepare for this role?`;
+    const messageId = `m-user-${Date.now()}`;
+    chatStore.setState((prev) => ({
+      messages: [
+        ...prev.messages,
+        {
+          id: messageId,
+          sender: 'user',
+          text: promptText,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    }));
+  }, []);
 
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
@@ -177,7 +195,12 @@ export default function AppShell() {
   const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
   // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
-  const handleNavClick = useCallback((view: string) => setActiveView(view as ViewState), []);
+  const handleNavClick = useCallback((view: string) => {
+    setActiveView(view as ViewState);
+    if (view !== 'jobs') {
+      setIsJobsMaximized(false);
+    }
+  }, []);
 
   // AGY-61: Drag resize logic moved to usePanelResize hook
 
@@ -286,23 +309,32 @@ export default function AppShell() {
         </div>
       </div>
 
-      {/* 2. CENTER COLUMN: Chat Interface */}
-      <ChatInterface
-        workflowThreadId={workflowThreadId || null}
-        profile={profile}
-        onProfileUpdate={handleProfileUpdate}
-        onViewJobs={handleViewJobs}
-        isHistoryLoading={isHistoryLoading}
-      />
+      {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs is maximized) */}
+      {!(activeView === 'jobs' && isJobsMaximized) && (
+        <>
+          <ChatInterface
+            workflowThreadId={workflowThreadId || null}
+            profile={profile}
+            onProfileUpdate={handleProfileUpdate}
+            onViewJobs={handleViewJobs}
+            isHistoryLoading={isHistoryLoading}
+          />
 
-      {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
+          {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
+          <div
+            className="w-1.5 cursor-col-resize hover:bg-blue-400 dark:hover:bg-brand-primary active:bg-blue-500 dark:active:bg-brand-primary transition-colors z-10 shrink-0"
+            onMouseDown={handleDragStart}
+          />
+        </>
+      )}
+
+      {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen or Focus Mode) */}
       <div
-        className="w-1.5 cursor-col-resize hover:bg-blue-400 dark:hover:bg-brand-primary active:bg-blue-500 dark:active:bg-brand-primary transition-colors z-10 shrink-0"
-        onMouseDown={handleDragStart}
-      />
-
-      {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen) */}
-      <div className="bg-brand-surface-low h-full overflow-y-auto shrink-0" style={{ width: rightPanelWidth }}>
+        className={`bg-brand-surface-low h-full overflow-y-auto ${
+          activeView === 'jobs' && isJobsMaximized ? 'flex-1 w-full' : 'shrink-0'
+        }`}
+        style={activeView === 'jobs' && isJobsMaximized ? undefined : { width: rightPanelWidth }}
+      >
         <div className="h-full">
           {activeView === 'inbox' && <SearchBriefPane brief={profile.searchBrief} />}
           {activeView === 'profile' && (
@@ -314,7 +346,13 @@ export default function AppShell() {
               threadId={workflowThreadId}
             />
           )}
-          {activeView === 'jobs' && <JobsView />}
+          {activeView === 'jobs' && (
+            <JobsView
+              isMaximized={isJobsMaximized}
+              onToggleMaximize={() => setIsJobsMaximized((prev) => !prev)}
+              onDiscussWithAtlas={handleDiscussWithAtlas}
+            />
+          )}
           {activeView === 'documents' && <SearchBriefPane brief={profile.searchBrief} />}
           {activeView === 'partner' && <PartnerView />}
         </div>

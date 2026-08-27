@@ -1,54 +1,279 @@
-/**
- * JobsView — Right-panel view for the Jobs tab.
- * Extracted from JackAndJillLayout.tsx per AGY-60.
- *
- * NOTE: The rich mock Kanban content below is preserved behind a feature flag.
- * Set SHOW_MOCK_CONTENT = true to restore the original mock UI.
- */
-import React from 'react';
-import { Briefcase, Info, Search } from 'lucide-react';
+import React, { useState, useMemo, useCallback } from 'react';
+import {
+  Briefcase,
+  Search,
+  Sparkles,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  Filter,
+  CheckCircle2,
+  Clock,
+  TrendingUp,
+  AlertCircle,
+} from 'lucide-react';
 import { KanbanColumn } from '../jobs/KanbanColumn';
+import { JobDetailDrawer } from '../jobs/JobDetailDrawer';
+import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
+import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 
-const SHOW_MOCK_CONTENT = false;
+export interface JobsViewProps {
+  isMaximized?: boolean;
+  onToggleMaximize?: () => void;
+  onDiscussWithAtlas?: (job: TrackedJobApplication) => void;
+}
 
-export function JobsView() {
-  if (!SHOW_MOCK_CONTENT) {
-    return (
-      <div className="p-8 h-full flex flex-col items-center justify-center text-center">
-        <div className="w-16 h-16 rounded-2xl bg-brand-surface-container flex items-center justify-center mb-6">
-          <Briefcase size={28} className="text-brand-outline" />
-        </div>
-        <h2 className="text-xl font-semibold text-brand-on-surface mb-2">Jobs</h2>
-        <p className="text-[14px] text-gray-500 dark:text-brand-on-surface-variant max-w-[300px] leading-relaxed">
-          Coming Soon — Your job pipeline and Kanban board will appear here once the matching engine is connected.
-        </p>
-      </div>
+export function JobsView({
+  isMaximized = false,
+  onToggleMaximize,
+  onDiscussWithAtlas,
+}: JobsViewProps) {
+  const [jobs, setJobs] = useState<TrackedJobApplication[]>(MOCK_TRACKED_JOBS);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterType, setFilterType] = useState<'all' | 'remote' | 'high_match' | 'staff'>('all');
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
+
+  // Selected job instance
+  const selectedJob = useMemo(
+    () => jobs.find((j) => j.identityHash === selectedJobId) || null,
+    [jobs, selectedJobId],
+  );
+
+  // Handle stage transitions
+  const handleMoveStage = useCallback((jobId: string, newStage: PipelineStage) => {
+    setJobs((prev) =>
+      prev.map((job) =>
+        job.identityHash === jobId
+          ? {
+              ...job,
+              stage: newStage,
+              presentationStatus: newStage === 'inbox' ? 'PENDING_PRESENTATION' : 'PRESENTED',
+            }
+          : job,
+      ),
     );
-  }
+  }, []);
 
-  // --- Original mock content (preserved for future use) ---
+  // Update full job object (e.g. from drawer notes/interviews)
+  const handleUpdateJob = useCallback((updated: TrackedJobApplication) => {
+    setJobs((prev) =>
+      prev.map((job) => (job.identityHash === updated.identityHash ? updated : job)),
+    );
+  }, []);
+
+  // Simulate Artemis Background Discovery Trigger
+  const handleTriggerDiscovery = () => {
+    setIsDiscovering(true);
+    setDiscoveryNotification(null);
+
+    setTimeout(() => {
+      setIsDiscovering(false);
+      setDiscoveryNotification('Artemis completed discovery: 6 active postings evaluated, 2 high-fit matches in Inbox.');
+      setTimeout(() => setDiscoveryNotification(null), 5000);
+    }, 1800);
+  };
+
+  // Filtered jobs
+  const filteredJobs = useMemo(() => {
+    return jobs.filter((job) => {
+      // Search matching
+      const matchesSearch =
+        job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        job.company.toLowerCase().includes(searchQuery.toLowerCase());
+
+      if (!matchesSearch) return false;
+
+      // Filter chips
+      if (filterType === 'remote') return job.location.isRemote;
+      if (filterType === 'high_match') return job.scoringDetails.compositeScore >= 90;
+      if (filterType === 'staff') return ['staff', 'principal', 'lead'].includes(job.level);
+
+      return true;
+    });
+  }, [jobs, searchQuery, filterType]);
+
+  // Stage groups
+  const jobsByStage = useMemo(() => {
+    const map: Record<PipelineStage, TrackedJobApplication[]> = {
+      inbox: [],
+      saved: [],
+      applied: [],
+      interviewing: [],
+      offer: [],
+      archived: [],
+    };
+    filteredJobs.forEach((j) => {
+      if (map[j.stage]) {
+        map[j.stage].push(j);
+      }
+    });
+    return map;
+  }, [filteredJobs]);
+
+  const activeCount = jobs.filter((j) => j.stage !== 'archived').length;
+  const interviewingCount = jobs.filter((j) => j.stage === 'interviewing').length;
+  const offerCount = jobs.filter((j) => j.stage === 'offer').length;
+
   return (
-    <div className="h-full flex flex-col p-8 bg-white dark:bg-brand-surface">
-      <div className="flex items-center justify-between mb-8 shrink-0">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-semibold text-brand-on-surface">Jobs</h2>
-          <Info size={16} className="text-brand-outline" />
+    <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden">
+      {/* Top Header */}
+      <div className="p-6 border-b border-brand-outline-variant shrink-0 space-y-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center font-bold">
+                <Briefcase size={18} />
+              </div>
+              <h2 className="text-xl font-bold text-brand-on-surface">Job Pipeline</h2>
+              <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[12px] font-bold px-2.5 py-0.5 rounded-full">
+                {activeCount} Active
+              </span>
+            </div>
+            <p className="text-[13px] text-brand-on-surface-variant mt-1">
+              Artemis autonomous background discovery & application work tracker
+            </p>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={handleTriggerDiscovery}
+              disabled={isDiscovering}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={isDiscovering ? 'animate-spin text-brand-primary' : ''} />
+              {isDiscovering ? 'Scanning boards...' : 'Run Artemis Scan'}
+            </button>
+
+            {onToggleMaximize && (
+              <button
+                onClick={onToggleMaximize}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
+                title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
+              >
+                {isMaximized ? (
+                  <>
+                    <Minimize2 size={14} /> Dock Panel
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 size={14} /> Focus Mode
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-brand-outline" />
-          <input
-            type="text"
-            placeholder="Search jobs"
-            className="pl-9 pr-4 py-2 text-[13px] border border-gray-200 dark:border-brand-outline-variant rounded-md focus:outline-none focus:border-gray-300 dark:focus:border-brand-outline w-64 bg-gray-50 dark:bg-brand-surface-low"
-          />
+
+        {/* Discovery Toast */}
+        {discoveryNotification && (
+          <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[13px] text-blue-800 dark:text-blue-300 flex items-center justify-between animate-fadeIn">
+            <div className="flex items-center gap-2">
+              <Sparkles size={15} className="text-brand-primary" />
+              <span>{discoveryNotification}</span>
+            </div>
+            <button
+              onClick={() => setDiscoveryNotification(null)}
+              className="text-xs font-bold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Search and Filters Bar */}
+        <div className="flex items-center justify-between gap-4 flex-wrap pt-1">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-outline"
+            />
+            <input
+              type="text"
+              placeholder="Search by role or company..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-1.5 text-[13px] border border-brand-outline-variant rounded-lg bg-brand-surface-low focus:outline-none focus:border-brand-primary text-brand-on-surface"
+            />
+          </div>
+
+          {/* Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              onClick={() => setFilterType('all')}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'all'
+                  ? 'bg-brand-primary text-white'
+                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
+              }`}
+            >
+              All Roles
+            </button>
+            <button
+              onClick={() => setFilterType('remote')}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'remote'
+                  ? 'bg-brand-primary text-white'
+                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
+              }`}
+            >
+              Remote
+            </button>
+            <button
+              onClick={() => setFilterType('high_match')}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'high_match'
+                  ? 'bg-brand-primary text-white'
+                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
+              }`}
+            >
+              ✨ 90%+ Match
+            </button>
+            <button
+              onClick={() => setFilterType('staff')}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'staff'
+                  ? 'bg-brand-primary text-white'
+                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
+              }`}
+            >
+              Staff / Lead
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 flex gap-6 overflow-x-auto pb-4">
-        <KanbanColumn title="Saved" count={6} icon="⭐" />
-        <KanbanColumn title="Applied" count={0} icon="↗️" isEmpty />
-        <KanbanColumn title="In Process" count={0} icon="🤝" />
+      {/* Kanban Board Canvas */}
+      <div className="flex-1 overflow-x-auto p-6 bg-brand-surface-low/50">
+        <div className="flex gap-5 h-full min-w-max pb-2">
+          {PIPELINE_STAGES.map((stageConfig) => (
+            <KanbanColumn
+              key={stageConfig.id}
+              stage={stageConfig}
+              jobs={jobsByStage[stageConfig.id]}
+              onSelectJob={(j) => setSelectedJobId(j.identityHash)}
+              onMoveStage={handleMoveStage}
+              onDiscussWithAtlas={onDiscussWithAtlas}
+            />
+          ))}
+        </div>
       </div>
+
+      {/* Slide-out Sheet Detail Drawer */}
+      <JobDetailDrawer
+        job={selectedJob}
+        isOpen={Boolean(selectedJob)}
+        onClose={() => setSelectedJobId(null)}
+        onUpdateJob={handleUpdateJob}
+        onDiscussWithAtlas={(job) => {
+          setSelectedJobId(null);
+          if (onDiscussWithAtlas) {
+            onDiscussWithAtlas(job);
+          }
+        }}
+      />
     </div>
   );
 }
