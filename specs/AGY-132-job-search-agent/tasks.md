@@ -1,7 +1,7 @@
 # Tasks: AGY-132 — Atlas Background Job Finder Agent
 
 **Jira Epic**: [`AGY-132`](https://nicholas-ng.atlassian.net/browse/AGY-132)  
-**Input**: Design documents from [`specs/008-job-search-agent/`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/specs/008-job-search-agent/)  
+**Input**: Design documents from [`specs/AGY-132-job-search-agent/`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/specs/AGY-132-job-search-agent/)  
 **Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/api.md](./contracts/api.md), [quickstart.md](./quickstart.md)  
 **Tests**: Automated Vitest suites (unit, MSW golden fixtures, and 7 architectural drift pins) are included per Constitution V and plan.md.  
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.

@@ -99,8 +99,8 @@ npm run dev
 
 ## 📖 Documentation & Guides
 
-- [Background Job Finder Agent (`specs/008-job-search-agent/spec.md`)](./specs/008-job-search-agent/spec.md) — AGY-132 Feature Specification and Architecture.
-- [Job Finder Quickstart & Testing (`specs/008-job-search-agent/quickstart.md`)](./specs/008-job-search-agent/quickstart.md) — Smoke runner, environment knobs, and drift pins.
+- [Background Job Finder Agent (`specs/AGY-132-job-search-agent/spec.md`)](./specs/AGY-132-job-search-agent/spec.md) — AGY-132 Feature Specification and Architecture.
+- [Job Finder Quickstart & Testing (`specs/AGY-132-job-search-agent/quickstart.md`)](./specs/AGY-132-job-search-agent/quickstart.md) — Smoke runner, environment knobs, and drift pins.
 - [Design System (`DESIGN.md`)](./DESIGN.md) — Azure Minimalist UI specifications and typography rules.
 - [Agent Guidelines (`AGENTS.md`)](./AGENTS.md) — Engineering principles, test strategy, and skill maps.
 - [GCP Cloud Run Deployment (`docs/deployment/gcp-cloud-run.md`)](./docs/deployment/gcp-cloud-run.md) — Container build, Cloud Build pipeline, and production operations runbook.
