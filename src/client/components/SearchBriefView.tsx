@@ -3,6 +3,7 @@ import { Plus, X, Lock, ShieldAlert, Sparkles } from 'lucide-react';
 import { SearchBrief, SearchBriefSignal, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
 import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
 import { SignalPill } from './SignalPill';
+import { AddSignalInput } from './AddSignalInput';
 
 interface SearchBriefViewProps {
   searchBrief?: SearchBrief;
@@ -16,7 +17,6 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
   isReadOnly = false,
 }) => {
   const [activeInput, setActiveInput] = useState<{ section: string; subField: string } | null>(null);
-  const [inputValue, setInputValue] = useState('');
 
   // Use ref to keep latest searchBrief to prevent stale closures in handleRemoveSignal without triggering re-renders
   const latestBrief = useRef(searchBrief);
@@ -49,32 +49,31 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
     });
   };
 
-  const handleAddSignal = (section: keyof SearchBrief, subField: string) => {
-    if (!inputValue.trim()) return;
-    const sectionObj = (searchBrief as any)[section] || {};
+  const handleAddSignal = useCallback((section: keyof SearchBrief, subField: string, value: string) => {
+    if (!value.trim()) return;
+    const currentBrief = latestBrief.current;
+    const sectionObj = (currentBrief as any)[section] || {};
     const currentList: SearchBriefSignal[] = sectionObj[subField] || [];
 
-    if (currentList.some((s) => normalize(s.text) === normalize(inputValue))) {
+    if (currentList.some((s) => normalize(s.text) === normalize(value))) {
       setActiveInput(null);
-      setInputValue('');
       return;
     }
 
     const updatedBrief = {
-      ...searchBrief,
+      ...currentBrief,
       [section]: {
         ...sectionObj,
         [subField]: [
           ...currentList,
-          { text: inputValue.trim(), provenance: 'user' as const, evidence: 'Manual entry' },
+          { text: value.trim(), provenance: 'user' as const, evidence: 'Manual entry' },
         ],
       },
     };
 
     onUpdateSearchBrief(updatedBrief);
     setActiveInput(null);
-    setInputValue('');
-  };
+  }, [onUpdateSearchBrief]);
 
   const handleRemoveSignal = useCallback((section: keyof SearchBrief, subField: string, index: number) => {
     const currentBrief = latestBrief.current;
@@ -198,7 +197,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
-                    onClick={() => { setActiveInput({ section: 'targetSectors', subField: sub }); setInputValue(''); }}
+                    onClick={() => { setActiveInput({ section: 'targetSectors', subField: sub }); }}
                     className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
                   >
                     <Plus size={12} /> Add
@@ -217,19 +216,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 ))}
               </div>
               {activeInput?.section === 'targetSectors' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('targetSectors', sub)}
-                    placeholder="Enter industry or sector..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('targetSectors', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
+                <AddSignalInput placeholder="Enter industry or sector..." section="targetSectors" subField={sub} onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
               )}
             </div>
           ))}
@@ -246,7 +233,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
-                    onClick={() => { setActiveInput({ section: 'targetCompanies', subField: sub }); setInputValue(''); }}
+                    onClick={() => { setActiveInput({ section: 'targetCompanies', subField: sub }); }}
                     className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
                   >
                     <Plus size={12} /> Add
@@ -265,19 +252,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 ))}
               </div>
               {activeInput?.section === 'targetCompanies' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('targetCompanies', sub)}
-                    placeholder="Enter company or stage..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('targetCompanies', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
+                <AddSignalInput placeholder="Enter company or stage..." section="targetCompanies" subField={sub} onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
               )}
             </div>
           ))}
@@ -310,7 +285,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
-                    onClick={() => { setActiveInput({ section: 'targetJobs', subField: sub }); setInputValue(''); }}
+                    onClick={() => { setActiveInput({ section: 'targetJobs', subField: sub }); }}
                     className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
                   >
                     <Plus size={12} /> Add
@@ -329,19 +304,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 ))}
               </div>
               {activeInput?.section === 'targetJobs' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('targetJobs', sub)}
-                    placeholder="Enter role title or exclusion..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('targetJobs', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
+                <AddSignalInput placeholder="Enter role title or exclusion..." section="targetJobs" subField={sub} onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
               )}
             </div>
           ))}
@@ -358,7 +321,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
-                    onClick={() => { setActiveInput({ section: 'location', subField: sub }); setInputValue(''); }}
+                    onClick={() => { setActiveInput({ section: 'location', subField: sub }); }}
                     className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
                   >
                     <Plus size={12} /> Add
@@ -377,19 +340,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 ))}
               </div>
               {activeInput?.section === 'location' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('location', sub)}
-                    placeholder="Enter location criteria..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('location', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
+                <AddSignalInput placeholder="Enter location criteria..." section="location" subField={sub} onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
               )}
             </div>
           ))}
@@ -421,7 +372,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               </span>
               {!isReadOnly && (
                 <button
-                  onClick={() => { setActiveInput({ section: 'compensation', subField: 'expected' }); setInputValue(''); }}
+                  onClick={() => { setActiveInput({ section: 'compensation', subField: 'expected' }); }}
                   className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
                 >
                   <Plus size={12} /> Add
@@ -441,20 +392,8 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               ))}
             </div>
             {activeInput?.section === 'compensation' && activeInput?.subField === 'expected' && (
-              <div className="flex items-center gap-2 mt-2">
-                <input
-                  type="text"
-                  value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('compensation', 'expected')}
-                  placeholder="e.g. $200,000 base + equity"
-                  className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                  autoFocus
-                />
-                <button onClick={() => handleAddSignal('compensation', 'expected')} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-              </div>
-            )}
+                <AddSignalInput placeholder="e.g. $200,000 base + equity" section="compensation" subField='expected' onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
+              )}
           </div>
         </div>
 
@@ -469,7 +408,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
-                    onClick={() => { setActiveInput({ section: 'skillsAndTools', subField: sub }); setInputValue(''); }}
+                    onClick={() => { setActiveInput({ section: 'skillsAndTools', subField: sub }); }}
                     className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"
                   >
                     <Plus size={12} /> Add
@@ -488,19 +427,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 ))}
               </div>
               {activeInput?.section === 'skillsAndTools' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-2 mt-2">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('skillsAndTools', sub)}
-                    placeholder="Enter tool or technology..."
-                    className="text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('skillsAndTools', sub)} className="px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium">Save</button>
-                  <button onClick={() => setActiveInput(null)} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">Cancel</button>
-                </div>
+                <AddSignalInput placeholder="Enter tool or technology..." section="skillsAndTools" subField={sub} onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
               )}
             </div>
           ))}
@@ -519,7 +446,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 </span>
                 {!isReadOnly && (
                   <button
-                    onClick={() => { setActiveInput({ section: 'fitCalibration', subField: sub }); setInputValue(''); }}
+                    onClick={() => { setActiveInput({ section: 'fitCalibration', subField: sub }); }}
                     className="text-xs text-blue-600 hover:text-blue-800 font-medium"
                   >
                     <Plus size={12} />
@@ -542,18 +469,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
                 ))}
               </div>
               {activeInput?.section === 'fitCalibration' && activeInput?.subField === sub && (
-                <div className="flex items-center gap-1 mt-1">
-                  <input
-                    type="text"
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddSignal('fitCalibration', sub)}
-                    placeholder="Criteria..."
-                    className="text-xs p-1 rounded border border-neutral-300 flex-1"
-                    autoFocus
-                  />
-                  <button onClick={() => handleAddSignal('fitCalibration', sub)} className="px-1.5 py-1 text-xs bg-blue-600 text-white rounded">OK</button>
-                </div>
+                <AddSignalInput placeholder="Criteria..." section="fitCalibration" subField={sub} onAdd={handleAddSignal} onCancel={() => setActiveInput(null)} />
               )}
             </div>
           ))}

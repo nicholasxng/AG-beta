@@ -79,3 +79,7 @@
 
 **Learning:** `SearchBriefPane.tsx` had complex inline state (`highlightedSections`) and an effects hook mixing DOM timing (`setTimeout`) and business logic to highlight sections reactively.
 **Action:** Always extract complex reactive side-effects out of large layout components into dedicated custom hooks (e.g. `useBriefHighlight.ts`). Ensure to include documentation comments inside newly created files.
+## 2026-08-27 - Extract AddSignalInput from SearchBriefView
+
+**Learning:** `SearchBriefView.tsx` contained 7 highly duplicated inline input blocks for adding signals to different sections. This caused the 560+ line component to be bloated and difficult to maintain. Furthermore, keeping the local `inputValue` state in the top-level parent component caused the entire layout to re-render on every keystroke.
+**Action:** Always extract highly repetitive inline forms (like the Add Signal input) into dedicated sub-components (`AddSignalInput.tsx`). This reduces file size significantly and localizes high-frequency state updates to prevent unnecessary parent renders. Ensure to pass appropriate props (like `placeholder` and `onCancel`) to strictly preserve the original UX and behavior.
