@@ -2,7 +2,7 @@
 
 **Branch**: `009-artemis-jobs-tracker` | **Date**: 2026-08-28 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `specs/009-artemis-jobs-tracker/spec.md`
+**Input**: Feature specification from `specs/AGY-158-artemis-jobs-tracker/spec.md`
 
 ---
 
@@ -10,7 +10,7 @@
 
 Promote the validated Kanban job tracker prototype on branch `009-artemis-jobs-tracker` (`JobsView.tsx`, `KanbanCard.tsx`, `JobDetailDrawer.tsx`, `ArchiveJobModal.tsx`) from local mock arrays to a live, end-to-end persisted pipeline. 
 
-All job listing persistence is mediated by new server-side Express REST endpoints (`GET /api/jobs`, `PATCH /api/jobs/:identityHash`, `POST /api/jobs/:identityHash/archive`) utilizing the **Firebase Admin SDK** to strictly honor Firestore security rules. Client state is managed by a custom `useJobPipeline` hook supporting 60fps optimistic stage transitions with automatic rollback on network failure. Copilot handoff is formalized via a typed `jobContext` schema injected into `POST /api/chat` and LangGraph's `supervisor.ts`. Rejection feedback is parsed by a distillation service into deterministic `SearchBrief` exclusions and Mem0 semantic memory.
+All job listing persistence is mediated by new server-side Express REST endpoints (`GET /api/jobs`, `PATCH /api/jobs/:identityHash`, `POST /api/jobs/:identityHash/archive`) utilizing the **Firebase Admin SDK** to strictly honor Firestore security rules. Client state is managed by a custom `useJobPipeline` hook supporting 60fps optimistic stage transitions with automatic rollback on network failure. Copilot handoff is formalized via a typed `jobContext` schema injected into `POST /api/chat` and Atlas's `SupervisorWorkflow` (`src/server/agents/account-partner/AccountPartner.ts`). Rejection feedback is parsed by a distillation service into deterministic `SearchBrief` exclusions and Mem0 semantic memory.
 
 ---
 
@@ -48,9 +48,9 @@ _GATE: Evaluated against `.specify/memory/constitution.md`._
 
 ## Project Structure
 
-### Documentation (`specs/009-artemis-jobs-tracker/`)
+### Documentation (`specs/AGY-158-artemis-jobs-tracker/`)
 ```text
-specs/009-artemis-jobs-tracker/
+specs/AGY-158-artemis-jobs-tracker/
 ├── spec.md              # Feature specification
 ├── plan.md              # Implementation plan (this document)
 ├── research.md          # Phase 0: Technical decisions & research
@@ -115,10 +115,10 @@ src/
 3. Wire `onDiscoveryComplete` so running a manual Artemis scan refreshes the board.
 
 ### Phase 3: Copilot Context Injection (Atlas Integration)
-1. In `src/shared/types.ts`: Define `JobContextPayloadSchema`.
-2. In `src/server/api/routes.ts`: Accept optional `jobContext` in `POST /api/chat`.
-3. In `src/server/agents/account-partner/AccountPartner.ts`: Ground Atlas's `SupervisorWorkflow` turn prompt with job title, company, requirements, and composite score.
-4. In `src/client/components/AppShell.tsx`: Pass `jobContext` to `chatStore.sendMessage()`.
+1. In `src/shared/types.ts`: Define `JobContextPayloadSchema` and `JobContextPayload` interface.
+2. In `src/server/api/routes.ts`: Accept optional `jobContext` in `POST /api/chat`, validate with `JobContextPayloadSchema`, pass as typed field to `SupervisorWorkflow.invoke`, ensuring turn protocol begins with valid `HumanMessage`.
+3. In `src/server/agents/account-partner/AccountPartner.ts`: Add `job_context` to `OnboardingStateAnnotation`. In `casualChatNode` system instructions, inject deterministic `<ACTIVE_JOB_CONTEXT>` block containing role title, company, location, compensation, match score, requirements, and background strengths/gaps. Preserve across multi-turn thread state.
+4. In `src/client/components/AppShell.tsx` & `ChatInterface.tsx`: Wire `onDiscussWithAtlas` to dock focus mode, dispatch `POST /api/chat` with `jobContext`, and render opening user turn as a Context Handoff Card rather than a fake user text bubble.
 
 ### Phase 4: Dealbreaker Feedback Distillation
 1. Create `src/server/api/feedbackDistiller.ts`:

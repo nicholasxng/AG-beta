@@ -241,6 +241,8 @@ components:
           enum: [inbox, saved, applied, interviewing, offer, archived]
         userNotes:
           type: string
+        targetSalary:
+          type: string
         appliedDate:
           type: string
         interviews:
@@ -264,15 +266,15 @@ components:
         interviewerName: { type: string }
         status:
           type: string
-          enum: [scheduled, completed, cancelled]
+          enum: [scheduled, completed, cancelled, pending]
         notes: { type: string }
 
     ApplicationChecklistItem:
       type: object
-      required: [id, text, completed]
+      required: [id, task, completed]
       properties:
         id: { type: string }
-        text: { type: string }
+        task: { type: string }
         completed: { type: boolean }
 
     ArchiveFeedback:
@@ -296,9 +298,13 @@ components:
         location: { type: string }
         salaryBand: { type: string }
         compositeScore: { type: number }
+        keyRequirements:
+          type: array
+          items: { type: string }
         keyRationales:
           type: array
           items: { type: string }
+        descriptionSnippet: { type: string }
 
     ErrorResponse:
       type: object

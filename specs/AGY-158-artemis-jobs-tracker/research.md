@@ -1,6 +1,6 @@
 # Research & Technical Decisions: Artemis Job Application Tracker & Pipeline Integration
 
-**Feature Directory**: `specs/009-artemis-jobs-tracker`  
+**Feature Directory**: `specs/AGY-158-artemis-jobs-tracker`  
 **Date**: 2026-08-28  
 **Status**: Completed  
 

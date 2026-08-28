@@ -1,0 +1,227 @@
+# Tasks: Artemis Job Application Tracker & Pipeline Integration
+
+**Input**: Design documents from `/specs/AGY-158-artemis-jobs-tracker/` (`spec.md`, `plan.md`, `data-model.md`, `research.md`, `contracts/jobs-api.yaml`, `quickstart.md`)  
+**Feature Branch**: `009-artemis-jobs-tracker`  
+**Constitution Authority**: `.specify/memory/constitution.md` (Principles I–IX)  
+**JIRA Epic**: [`AGY-158`](https://nicholas-ng.atlassian.net/browse/AGY-158)  
+
+---
+
+## Format: `- [ ] [ID] [JiraKey] [P?] [Story?] Description with file path`
+
+- **[P]**: Parallelizable task (independent file, no blocking dependencies on incomplete tasks)
+- **[Story]**: User story identifier (`[US1]`, `[US2]`, `[US3]`, `[US4]`) for story phases only
+- All descriptions include explicit relative repository file paths
+
+---
+
+## Phase 1: Setup (Shared Infrastructure) — `AGY-159` / `AGY-165`
+
+**Purpose**: Establish core data contracts, schemas, and test fixtures for tracked job applications.
+
+- [ ] T001 [AGY-165] [P] Define core data schemas (`TrackedJobApplicationSchema`, `InterviewRoundSchema`, `ApplicationChecklistItemSchema`, `ArchiveFeedbackSchema`, `JobContextPayloadSchema`) in `src/shared/types.ts`
+- [ ] T002 [AGY-165] [P] Synchronize client domain models and stage configurations with shared types in `src/client/types/jobs.ts`
+- [ ] T003 [AGY-165] [P] Configure Vitest test fixtures and mocks for tracked jobs in `src/client/mocks/jobMocks.ts`
+
+### Phase 1 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites) — `AGY-159` / `AGY-166`, `AGY-167`
+
+**Purpose**: Implement server-side Firestore Admin SDK persistence and REST endpoints.
+
+**⚠️ CRITICAL**: No user story work can begin until server persistence and endpoints are validated.
+
+- [ ] T004 [AGY-166] Implement `jobTrackerService.ts` for Firestore Admin persistence (`getTrackedJobs`, `updateJobListing`, `archiveJobListing`) in `src/server/api/jobTrackerService.ts`
+- [ ] T005 [AGY-166] [P] Implement unit tests for `jobTrackerService` in `src/server/api/jobTrackerService.test.ts`
+- [ ] T006 [AGY-167] Register pipeline REST endpoints (`GET /api/jobs`, `PATCH /api/jobs/:identityHash`, `POST /api/jobs/:identityHash/archive`) in `src/server/api/routes.ts`
+- [ ] T007 [AGY-167] [P] Implement API integration tests for job pipeline routes in `src/server/api/routes.jobs.test.ts`
+
+**Checkpoint**: Server persistence and endpoints verified; user stories can now proceed.
+
+### Phase 2 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Phase 3: User Story 1 - Visual Pipeline Management with Real-Time Persistence (Priority: P1) 🎯 MVP — `AGY-160` / `AGY-168`, `AGY-169`, `AGY-170`
+
+**Goal**: Deliver an interactive Kanban board with 5 active stages (`inbox`, `saved`, `applied`, `interviewing`, `offer`), optimistic stage updates with automatic error rollback, and reactive filtering.
+
+**Independent Test**: Load the Jobs view, move a card from "Inbox" to "Saved" (via drag or picker), refresh the browser, and verify the card remains in "Saved" with state intact in Firestore.
+
+### Tests for User Story 1 ⚠️
+> **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
+
+- [ ] T008 [AGY-168] [P] [US1] Unit test `useJobPipeline` hook for optimistic moves, server patch, rollback on error, synchronous latency budget assertion (<50ms state transition before network resolution), and discovery trigger in `src/client/hooks/useJobPipeline.test.ts`
+- [ ] T012 [AGY-170] [P] [US1] Update `JobsView.test.tsx` to verify live hook integration, stage moves, search filtering, error rollback, and missing-salary edge case rendering in `src/client/components/views/JobsView.test.tsx`
+
+### Implementation for User Story 1
+
+- [ ] T009 [AGY-168] [US1] Implement `useJobPipeline` custom hook with optimistic updates, rollback, auto-appliedDate, and error toast handling in `src/client/hooks/useJobPipeline.ts`
+- [ ] T010 [AGY-169] [P] [US1] Add unread indicator, aging indicator (relative time from `retrievedAt` in Inbox or stage entry in active stages), missing compensation fallback display (`"Competitive / Not Published"`), and secure external link attributes (`rel="noopener noreferrer"`) in `src/client/components/jobs/KanbanCard.tsx`
+- [ ] T011 [AGY-170] [US1] Hydrate `JobsView.tsx` with `useJobPipeline` hook replacing mock array state, and replace simulated `setTimeout` in `handleTriggerDiscovery` with real `POST /api/jobs/discover` trigger and post-scan `refetch()` in `src/client/components/views/JobsView.tsx`
+
+**Checkpoint**: User Story 1 MVP fully functional and independently testable.
+
+### Phase 3 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Phase 4: User Story 2 - Transparent AI Fit Inspection & Background Comparison (Priority: P1) — `AGY-161` / `AGY-171`, `AGY-172`, `AGY-173`
+
+**Goal**: Provide a slide-out detail sheet displaying the 5-dimension Artemis fit breakdown, candidate background vs. role fit comparison, application checklist, interview round scheduler, and auto-saving personal notes.
+
+**Independent Test**: Click any job card to open the detail drawer, inspect 5 score gauges and candidate background comparison, add an interview round or note, and verify persistence across re-opening.
+
+### Tests for User Story 2 ⚠️
+
+- [ ] T013 [AGY-171] [P] [US2] Component tests for `JobDetailDrawer` verifying 5-dimension scores, background comparison section, checklist, and interview scheduler in `src/client/components/jobs/JobDetailDrawer.test.tsx`
+
+### Implementation for User Story 2
+
+- [ ] T014 [AGY-172] [US2] Enhance `JobDetailDrawer.tsx` to render Candidate Background vs Role Fit comparison highlights and wire auto-save on blur for notes in `src/client/components/jobs/JobDetailDrawer.tsx`
+- [ ] T015 [AGY-173] [US2] Wire checklist item toggling/creation and interview round additions to `useJobPipeline.updateJob` in `src/client/components/jobs/JobDetailDrawer.tsx`
+
+**Checkpoint**: User Stories 1 & 2 fully functional and independently testable.
+
+### Phase 4 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Phase 5: User Story 3 - Seamless Copilot Consultation with Atlas (Priority: P1) — `AGY-162` / `AGY-174`, `AGY-175`
+
+**Goal**: Click "Discuss with Atlas in Chat" from any card or drawer to dock focus mode and open chat primed with structured `jobContext` without manual copy-pasting, initiating with a valid user-turn contract and streaming Atlas's grounded advice.
+
+**Independent Test**: Click "Discuss with Atlas" on a job card, verify app docks to chat, and confirm Atlas acknowledges role title, company, requirements, and candidate fit in opening turn.
+
+### Tests for User Story 3 ⚠️
+
+- [ ] T016 [AGY-174] [P] [US3] Unit and stubbed workflow tests for `job_context` state reducer and prompt injection in `src/server/agents/account-partner/AccountPartner.test.ts`
+
+### Implementation for User Story 3
+
+- [ ] T017 [AGY-174] [US3] Add `job_context` to `OnboardingStateAnnotation` and inject deterministic `<ACTIVE_JOB_CONTEXT>` block in `casualChatNode` system prompt in `src/server/agents/account-partner/AccountPartner.ts`
+- [ ] T018 [AGY-175] [US3] Update `POST /api/chat` route to validate `jobContext` against `JobContextPayloadSchema`, pass it into `SupervisorWorkflow.invoke`, and enforce valid `HumanMessage` turn initiation in `src/server/api/routes.ts`
+- [ ] T019 [AGY-175] [US3] Wire `onDiscussWithAtlas` in `AppShell.tsx` and `JobsView.tsx` to dock focus mode synchronously (<100ms UI dock and store priming), dispatch `POST /api/chat` with `jobContext`, and render initiation as a Context Handoff Card in `src/client/components/AppShell.tsx` and `src/client/components/ChatInterface.tsx`
+
+> **Phase 5 Technical Contract**:
+> 1. *Turn Protocol*: Dispatches a real `HumanMessage` to `POST /api/chat` with `jobContext` attached, satisfying Gemini's strict user-first turn rule while rendering in `ChatInterface.tsx` as a sleek Context Handoff Pill (not a fake user speech bubble).
+> 2. *Deterministic Grounding*: Injects an immutable `<ACTIVE_JOB_CONTEXT>` block (title, company, compensation, score, key requirements, and background fit strengths/gaps) into Atlas's system instructions.
+> 3. *State Persistence*: `job_context` annotation in LangGraph preserves active job context across subsequent conversational turns until cleared or switched.
+
+**Checkpoint**: User Stories 1, 2, and 3 fully functional and integrated.
+
+### Phase 5 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Phase 6: User Story 4 - Closed-Loop Dealbreaker Training & Archiving (Priority: P1) — `AGY-163` / `AGY-176`, `AGY-177`
+
+**Goal**: Provide an Archive modal with 7 preset reason chips and nuance text to dismiss jobs, appending negative preferences directly to candidate `SearchBrief` exclusions and Mem0 semantic memory.
+
+**Independent Test**: Open Archive modal on a job, select "Location / In-Office Requirement", confirm with "Archive & Train Agent", verify card removal, document status `DISMISSED`, and location appended to `SearchBrief.location.exclusions`.
+
+### Tests for User Story 4 ⚠️
+
+- [ ] T020 [AGY-176] [P] [US4] Unit tests for dealbreaker feedback distillation to `SearchBrief` exclusions and Mem0 in `src/server/api/feedbackDistiller.test.ts`
+
+### Implementation for User Story 4
+
+- [ ] T021 [AGY-176] [US4] Implement `feedbackDistiller.ts` to map deterministic chips (`location`, `company`, `tech`, `comp`) to `SearchBrief` exclusions without LLM, route `closed` to dismissal status only, and route subjective nuance (`level`, `culture`, notes) to Mem0 via `MemoryService.add()` when `updateMemory: true` in `src/server/api/feedbackDistiller.ts`
+- [ ] T022 [AGY-177] [US4] Wire `archiveJobListing` in `jobTrackerService.ts` to invoke `feedbackDistiller` upon dismissal in `src/server/api/jobTrackerService.ts`
+- [ ] T023 [AGY-177] [US4] Connect `ArchiveJobModal` archive and delete actions to `useJobPipeline.archiveJob` with feedback toast notifications in `src/client/components/views/JobsView.tsx`
+
+**Checkpoint**: All user stories functional, tested, and integrated.
+
+### Phase 6 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Phase 7: Polish & Cross-Cutting Concerns — `AGY-164` / `AGY-178`, `AGY-179`, `AGY-180`
+
+**Purpose**: System-wide validation, quality gates, and documentation updates.
+
+- [ ] T024 [AGY-178] [P] Verify full TypeScript type safety across client and server (`npm run lint` / `npx tsc --noEmit`)
+- [ ] T025 [AGY-179] Run full test suites (`npx vitest run src/client` and `npx vitest run src/server`)
+- [ ] T026 [AGY-180] Execute end-to-end quickstart validation scenarios per `specs/AGY-158-artemis-jobs-tracker/quickstart.md`
+- [ ] T027 [AGY-180] [P] Update API documentation and system architecture in `docs/designs/system-architecture.md`
+
+### Phase 7 Retrospective
+*(To be completed upon phase finish per Constitution Principle IX)*
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies — executes immediately.
+- **Foundational (Phase 2)**: Depends on Phase 1 completion — BLOCKS all user stories.
+- **User Story 1 (Phase 3)**: Depends on Phase 2 completion. Delivers core MVP.
+- **User Story 2 (Phase 4)**: Depends on Phase 2 & Phase 3 (`useJobPipeline.updateJob`).
+- **User Story 3 (Phase 5)**: Depends on Phase 2 & Phase 3 (job card context trigger).
+- **User Story 4 (Phase 6)**: Depends on Phase 2 & Phase 3 (`useJobPipeline.archiveJob`).
+- **Polish (Phase 7)**: Depends on completion of all user story phases.
+
+### Within Each User Story
+
+- Test tasks ([P]) written first and verified failing before implementation
+- Domain schemas before service logic
+- Service methods before endpoint integration
+- Client hook before component hydration
+- Independent verification before advancing to next story
+
+### Parallel Opportunities
+
+- **Phase 1**: All tasks (`T001`, `T002`, `T003`) touch disjoint files and can run in parallel.
+- **Phase 2**: `T005` (unit test) can run alongside `T004`; `T007` (route test) can run alongside `T006`.
+- **Phase 3 (US1)**: `T008` and `T012` (tests) can be created in parallel; `T010` (card indicators) can proceed in parallel with `T009` (hook).
+- **Phase 4 (US2)**: `T013` (test) can run in parallel with `T014` (drawer enhancement).
+- **Phase 5 (US3)**: `T016` (test) can run in parallel with `T017` (supervisor turn state).
+- **Phase 6 (US4)**: `T020` (test) can run in parallel with `T021` (feedback distiller).
+- **Phase 7**: `T024` and `T027` can run in parallel.
+
+---
+
+## Parallel Execution Examples
+
+### User Story 1 Parallel Execution
+```bash
+# Author tests for User Story 1:
+Task: "T008 [P] [US1] Unit test useJobPipeline hook in src/client/hooks/useJobPipeline.test.ts"
+Task: "T012 [P] [US1] Update JobsView.test.tsx in src/client/components/views/JobsView.test.tsx"
+
+# Author UI card indicators:
+Task: "T010 [P] [US1] Add unread indicator and aging indicator in src/client/components/jobs/KanbanCard.tsx"
+```
+
+### User Story 2 Parallel Execution
+```bash
+# Author component test and drawer enhancements:
+Task: "T013 [P] [US2] Component tests in src/client/components/jobs/JobDetailDrawer.test.tsx"
+Task: "T014 [US2] Candidate background comparison in src/client/components/jobs/JobDetailDrawer.tsx"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (Phase 1 + Phase 2 + Phase 3)
+1. Complete Phase 1: Setup data contracts.
+2. Complete Phase 2: Foundational Firestore Admin persistence and REST routes.
+3. Complete Phase 3: User Story 1 (Visual Pipeline with live `useJobPipeline` hook).
+4. **STOP and VALIDATE**: Verify drag-and-drop, optimistic update, server patch, and refresh persistence.
+
+### Incremental Delivery
+1. Foundation + US1 $\rightarrow$ Working persistent Kanban board (MVP!).
+2. Add US2 $\rightarrow$ Transparent AI fit inspection and background comparison.
+3. Add US3 $\rightarrow$ Instant Atlas copilot handoff with structured `jobContext`.
+4. Add US4 $\rightarrow$ Closed-loop dealbreaker archiving and SearchBrief memory training.
+5. Execute Phase 7 $\rightarrow$ Full regression suite, linting, and docs audit.

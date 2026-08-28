@@ -1,6 +1,6 @@
 # Data Model: Artemis Job Application Tracker & Pipeline Integration
 
-**Feature Directory**: `specs/009-artemis-jobs-tracker`  
+**Feature Directory**: `specs/AGY-158-artemis-jobs-tracker`  
 **Date**: 2026-08-28  
 **Status**: Completed  
 
@@ -50,6 +50,7 @@ The aggregate root stored in Firestore at `user_profiles/{uid}/job_listings/{ide
 export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
   stage: z.enum(['inbox', 'saved', 'applied', 'interviewing', 'offer', 'archived']),
   userNotes: z.string().optional(),
+  targetSalary: z.string().optional(),
   interviews: z.array(InterviewRoundSchema).optional(),
   checklist: z.array(ApplicationChecklistItemSchema).optional(),
   appliedDate: z.string().datetime().optional(), // ISO 8601 timestamp auto-stamped on transition to applied
@@ -76,7 +77,7 @@ export interface InterviewRound {
   name: string;                    // e.g. "Recruiter Screen", "System Design", "Onsite Loop"
   date?: string;                   // Target date (YYYY-MM-DD)
   interviewerName?: string;        // Name or role of interviewer
-  status: 'scheduled' | 'completed' | 'cancelled';
+  status: 'scheduled' | 'completed' | 'cancelled' | 'pending';
   notes?: string;                  // Specific round prep or feedback
 }
 ```
@@ -87,7 +88,7 @@ Candidate task checklist for a specific role.
 ```typescript
 export interface ApplicationChecklistItem {
   id: string;                      // Unique item ID
-  text: string;                    // e.g. "Tailor resume for healthcare infra", "Send follow-up email"
+  task: string;                    // e.g. "Tailor resume for healthcare infra", "Send follow-up email"
   completed: boolean;
 }
 ```
@@ -117,6 +118,7 @@ export interface JobContextPayload {
   compositeScore?: number;
   keyRequirements?: string[];
   keyRationales?: string[];
+  descriptionSnippet?: string;
 }
 ```
 

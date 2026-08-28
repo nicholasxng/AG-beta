@@ -208,7 +208,7 @@ Every button, CTA, and interaction element built and validated in the prototype 
 ### Measurable Outcomes
 
 - **SC-001 (Zero Data Loss)**: 100% of stage transitions, notes, and interview milestone updates persist across browser reloads.
-- **SC-002 (UI Responsiveness)**: Drag-and-drop and stage switcher interactions respond within 50ms in the user interface.
-- **SC-003 (Co-pilot Turn Latency)**: Handoff from "Discuss with Atlas" to the chat interface initiates within 100ms without requiring page refreshes or manual clipboard operations.
+- **SC-002 (UI Responsiveness)**: Drag-and-drop and stage switcher interactions respond immediately via synchronous optimistic state updates (<50ms) in the user interface prior to network resolution.
+- **SC-003 (Co-pilot Turn Latency)**: Handoff from "Discuss with Atlas" to the chat interface initiates synchronously (<100ms UI dock and store priming) without requiring page refreshes or manual clipboard operations.
 - **SC-004 (Agent Learning Efficacy)**: Submitting dismissal feedback appends exclusions to `SearchBrief` so that future discovery runs under `POST /api/jobs/discover` immediately exclude jobs matching those criteria at the Deterministic Dealbreaker Gate.
-- **SC-005 (Design & Quality Gate)**: 100% of unit and integration tests pass with zero TypeScript lint errors (`npm run lint` and `npx vitest run src/client`).
+- **SC-005 (Design & Quality Gate)**: 100% of unit and integration tests pass with zero TypeScript lint errors (`npm run lint`, `npx vitest run src/client`, and `npx vitest run src/server`).
