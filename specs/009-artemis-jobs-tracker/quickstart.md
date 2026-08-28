@@ -15,7 +15,7 @@ Ensure the development server and environment variables are loaded:
 git branch --show-current
 # -> 009-artemis-jobs-tracker
 
-# Start dev environment (Express API on :8080, Vite on :3000)
+# Start dev environment (Unified Express server & Vite on :3000 via server.ts)
 npm run dev
 ```
 

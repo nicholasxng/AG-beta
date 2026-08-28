@@ -81,14 +81,12 @@ src/
 │       └── jobs.ts                    # [REUSE & EXPAND] Domain models & UI config
 └── server/
     ├── api/
-    │   └── routes.ts                  # [MODIFY] Register /api/jobs routes & jobContext in /api/chat
-    ├── services/
-    │   └── job-tracker/
-    │       ├── jobTrackerService.ts    # [NEW] Firestore Admin SDK persistence & query methods
-    │       └── feedbackDistiller.ts   # [NEW] Distills archive feedback to SearchBrief & Mem0
-    └── langgraph/
-        └── nodes/
-            └── supervisor.ts          # [MODIFY] Ingest jobContext into turn system prompt
+    │   ├── routes.ts                  # [MODIFY] Register /api/jobs routes & jobContext in /api/chat
+    │   ├── jobTrackerService.ts       # [NEW] Persistence & query methods using adminDb
+    │   └── feedbackDistiller.ts       # [NEW] Distills archive feedback to SearchBrief & Mem0
+    └── agents/
+        └── account-partner/
+            └── AccountPartner.ts      # [MODIFY] Ingest jobContext into SupervisorWorkflow turn state
 ```
 
 ---
@@ -96,14 +94,15 @@ src/
 ## Phased Implementation Architecture
 
 ### Phase 1: Server-Side Persistence & REST Endpoints
-1. Create `src/server/services/job-tracker/jobTrackerService.ts`:
-   - `getTrackedJobs(uid, options)`: Read from `user_profiles/{uid}/job_listings` using Firebase Admin SDK.
+1. Create `src/server/api/jobTrackerService.ts`:
+   - Use `adminDb` from `src/server/api/lib/firestore-admin.ts` to query `user_profiles/{uid}/job_listings`.
+   - `getTrackedJobs(uid, options)`: Read all non-archived or stage-filtered listings.
    - `updateJobListing(uid, identityHash, updates)`: Update stage, notes, interviews, checklist. If `stage === 'applied'` and `!appliedDate`, auto-set `appliedDate = new Date().toISOString()`.
    - `archiveJobListing(uid, identityHash, feedback)`: Set `presentationStatus = 'DISMISSED'`, `stage = 'archived'`, or delete document if `permanentDelete: true`.
 2. Register endpoints in `src/server/api/routes.ts`:
-   - `GET /api/jobs`: Auth-protected handler.
-   - `PATCH /api/jobs/:identityHash`: Auth-protected handler with input validation.
-   - `POST /api/jobs/:identityHash/archive`: Auth-protected handler.
+   - `GET /api/jobs`: Auth-protected handler calling `getTrackedJobs`.
+   - `PATCH /api/jobs/:identityHash`: Auth-protected handler with input validation calling `updateJobListing`.
+   - `POST /api/jobs/:identityHash/archive`: Auth-protected handler calling `archiveJobListing`.
 
 ### Phase 2: Client Pipeline Hook & Component Hydration
 1. Create `src/client/hooks/useJobPipeline.ts`:
@@ -118,14 +117,14 @@ src/
 ### Phase 3: Copilot Context Injection (Atlas Integration)
 1. In `src/shared/types.ts`: Define `JobContextPayloadSchema`.
 2. In `src/server/api/routes.ts`: Accept optional `jobContext` in `POST /api/chat`.
-3. In `src/server/langgraph/nodes/supervisor.ts`: Ground Atlas's turn prompt with job title, company, requirements, and composite score.
+3. In `src/server/agents/account-partner/AccountPartner.ts`: Ground Atlas's `SupervisorWorkflow` turn prompt with job title, company, requirements, and composite score.
 4. In `src/client/components/AppShell.tsx`: Pass `jobContext` to `chatStore.sendMessage()`.
 
 ### Phase 4: Dealbreaker Feedback Distillation
-1. Create `src/server/services/job-tracker/feedbackDistiller.ts`:
+1. Create `src/server/api/feedbackDistiller.ts`:
    - Maps reason chips (`location`, `company`, `tech`, `comp`) to `SearchBrief` exclusions.
    - If freeform note exists, calls `memoryService.add()` for semantic extraction.
-2. Verify deterministic dealbreaker gate in Artemis skips matching jobs.
+2. Verify deterministic dealbreaker gate in Artemis (`src/server/agents/job-finder/`) skips matching jobs.
 
 ### Phase 5: Verification & Quality Gate
 1. Execute unit and component tests: `npx vitest run src/client/components/views/JobsView.test.tsx`.

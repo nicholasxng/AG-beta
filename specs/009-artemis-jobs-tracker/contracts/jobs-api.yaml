@@ -173,13 +173,21 @@ components:
       type: object
       required:
         - identityHash
+        - candidateId
         - title
         - company
         - location
+        - level
+        - applicationUrl
+        - canonicalUrl
+        - retrievedAt
+        - verifiedAt
         - stage
         - presentationStatus
       properties:
         identityHash:
+          type: string
+        candidateId:
           type: string
         title:
           type: string
@@ -204,8 +212,16 @@ components:
             min: { type: number }
             max: { type: number }
             currency: { type: string }
-            period: { type: string }
+            period:
+              type: string
+              enum: [year, month, hour]
         applicationUrl:
+          type: string
+        canonicalUrl:
+          type: string
+        retrievedAt:
+          type: string
+        verifiedAt:
           type: string
         source:
           type: object
@@ -217,6 +233,7 @@ components:
           type: string
         level:
           type: string
+          enum: [senior, staff, principal, lead, junior, mid, unspecified]
         scoringDetails:
           type: object
         stage:

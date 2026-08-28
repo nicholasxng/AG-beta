@@ -9,68 +9,59 @@
 ## 1. Entity Definitions
 
 ### TrackedJobApplication
-The aggregate root stored in Firestore at `user_profiles/{uid}/job_listings/{identityHash}`. Extends `DiscoveredJobListingSchema` with application lifecycle tracking.
+The aggregate root stored in Firestore at `user_profiles/{uid}/job_listings/{identityHash}`. Formally extends `DiscoveredJobListingSchema` from `src/shared/types.ts` with candidate application lifecycle tracking.
 
 ```typescript
-export interface TrackedJobApplication {
-  // Core Artemis Discovered Fields
-  identityHash: string;            // SHA-256 canonical hash (Document ID)
-  title: string;                   // Posting title
-  normalizedTitle: string;         // Standardized title (e.g. "Staff Technical Program Manager")
-  company: string;                 // Company name
-  location: {
-    city?: string;
-    state?: string;
-    country?: string;
-    isRemote: boolean;
-    arrangement: 'remote' | 'hybrid' | 'onsite';
-  };
-  publishedSalary?: {
-    raw?: string;
-    min?: number;
-    max?: number;
-    currency?: string;
-    period?: 'hourly' | 'monthly' | 'yearly';
-  };
-  applicationUrl: string;          // Verified direct ATS link
-  source: {
-    type: 'DIRECT_ATS' | 'SEARCH';
-    atsProvider?: 'greenhouse' | 'lever' | 'ashby' | 'unknown';
-    sourcePlatform?: string;
-  };
-  descriptionText: string;         // Cleaned JD text
-  level?: 'entry' | 'mid' | 'senior' | 'lead' | 'staff' | 'principal' | 'executive' | 'unknown';
-  scoringDetails: {
-    compositeScore: number;        // 0–100 integer
-    dimensions: {
-      roleAlignment: DimensionScore;
-      technicalCompetencies: DimensionScore;
-      locationArrangement: DimensionScore;
-      compensationFit: DimensionScore;
-      culturalFit: DimensionScore;
-    };
-    dealbreakerVectorApplied: string[];
-    backgroundFit?: {
-      strengths: string[];
-      gaps: string[];
-    };
-  };
-  presentationStatus: 'PENDING_PRESENTATION' | 'PRESENTED' | 'DISMISSED' | 'APPLIED';
-  discoveredAt: string;            // ISO 8601
+// Inherited base fields from DiscoveredJobListing (all required):
+// - identityHash: string (SHA-256 canonical hash, Firestore document ID)
+// - candidateId: string (UID of the candidate)
+// - title: string (Original job title)
+// - normalizedTitle: string (Standardized title)
+// - company: string (Company name)
+// - location: { city?: string; state?: string; country?: string; isRemote: boolean; arrangement?: 'remote' | 'hybrid' | 'onsite' }
+// - level: SeniorityLevel ('senior' | 'staff' | 'principal' | 'lead' | 'junior' | 'mid' | 'unspecified')
+// - applicationUrl: string (Validated direct ATS link)
+// - canonicalUrl: string (Canonical job URL)
+// - reqId?: string
+// - source: { type: 'DIRECT_ATS' | 'SEARCH_GROUNDED'; atsProvider?: 'greenhouse' | 'lever' | 'ashby'; sourcePlatform: string }
+// - publishedAt: string | null
+// - sourceModifiedAt?: string | null
+// - retrievedAt: string (ISO 8601)
+// - verifiedAt: string (ISO 8601)
+// - descriptionText: string (Sanitized job description)
+// - publishedSalary?: { raw: string; min?: number; max?: number; currency?: string; period?: 'year' | 'month' | 'hour' }
+// - scoringDetails: {
+//     compositeScore: number (0-100);
+//     rawSumScore: number;
+//     rawSumWeight: number;
+//     dimensions: {
+//       roleAlignment: DimensionScore;
+//       technicalCompetencies: DimensionScore;
+//       locationArrangement: DimensionScore;
+//       compensationFit: DimensionScore;
+//       culturalFit: DimensionScore;
+//     };
+//     dealbreakerVectorApplied: string[];
+//     backgroundFit?: { strengths: string[]; gaps: string[] };
+//   }
+// - presentationStatus: 'PENDING_PRESENTATION' | 'PRESENTED' | 'DISMISSED' | 'APPLIED'
 
-  // Candidate Tracking Fields (Additive)
-  stage: 'inbox' | 'saved' | 'applied' | 'interviewing' | 'offer' | 'archived';
-  userNotes?: string;              // Candidate's private Markdown notes
-  interviews?: InterviewRound[];   // Scheduled and completed rounds
-  checklist?: ApplicationChecklistItem[]; // Action items
-  appliedDate?: string;            // ISO 8601 timestamp auto-stamped on transition to applied
-  lastUpdated: string;             // ISO 8601 timestamp
-  isUnread?: boolean;              // True for freshly discovered roles in Inbox
-}
+// Additive Extension Schema
+export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
+  stage: z.enum(['inbox', 'saved', 'applied', 'interviewing', 'offer', 'archived']),
+  userNotes: z.string().optional(),
+  interviews: z.array(InterviewRoundSchema).optional(),
+  checklist: z.array(ApplicationChecklistItemSchema).optional(),
+  appliedDate: z.string().datetime().optional(), // ISO 8601 timestamp auto-stamped on transition to applied
+  lastUpdated: z.string().datetime(),            // ISO 8601 timestamp
+  isUnread: z.boolean().optional(),              // True for newly discovered jobs in Inbox
+});
+
+export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
 
 export interface DimensionScore {
-  score: number;                   // 0–100
-  weightUsed: number;              // 0.0–1.0
+  score: number;                   // 0–20 (Per-dimension cap: 5 dimensions × 20 = 100 max composite)
+  weightUsed: number;              // 0.0–20.0
   rationale: string;               // Gemini explanation
   evidenceFieldRefs: string[];     // Citations from JD
 }

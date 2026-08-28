@@ -12,11 +12,11 @@
 Firestore security rules in `firestore.rules` restrict root-level client modifications. Job listings discovered by Artemis reside under `user_profiles/{uid}/job_listings/{identityHash}`. Direct client-side mutation via `firebase/firestore` would either require loosening security rules or trigger permission failures.
 
 ### Decision
-All CRUD and lifecycle operations for job listings (`GET /api/jobs`, `PATCH /api/jobs/:identityHash`, `POST /api/jobs/:identityHash/archive`) MUST execute exclusively through Express server routes utilizing the privileged **Firebase Admin SDK** (`src/server/lib/firebaseAdmin.ts`).
+All CRUD and lifecycle operations for job listings (`GET /api/jobs`, `PATCH /api/jobs/:identityHash`, `POST /api/jobs/:identityHash/archive`) MUST execute exclusively through Express server routes utilizing the privileged **Firebase Admin SDK** (`src/server/api/lib/firestore-admin.ts` which exports `adminDb`).
 
 ### Rationale
 - **Security Compliance**: Keeps Firestore rules locked down to read-only or server-managed access for pipeline entities.
-- **Consistency with Existing Services**: Aligns directly with `src/server/services/job-discovery/` and `src/server/api/routes.ts` where Artemis persists discoveries.
+- **Consistency with Existing Services**: Aligns directly with `src/server/agents/job-finder/` and `src/server/api/routes.ts` where Artemis persists discoveries.
 - **Single Source of Truth**: Data sanitation (e.g. trimming notes, auto-setting `appliedDate`, verifying `identityHash`) occurs on the server before database commits.
 
 ### Alternatives Considered
@@ -50,7 +50,7 @@ Implement a custom React hook `useJobPipeline` (`src/client/hooks/useJobPipeline
 ## 3. LangGraph Copilot Contract (`jobContext` Injection)
 
 ### Context
-The "Discuss with Atlas in Chat" button previously only injected a generic text prompt into client-side `chatStore`. Atlas’s underlying LangGraph supervisor (`src/server/langgraph/nodes/supervisor.ts`) lacked a formal schema to ingest structured job details into turn state.
+The "Discuss with Atlas in Chat" button previously only injected a generic text prompt into client-side `chatStore`. Atlas’s underlying LangGraph supervisor (`src/server/agents/account-partner/AccountPartner.ts`, `SupervisorWorkflow`) lacked a formal schema to ingest structured job details into turn state.
 
 ### Decision
 Extend the `POST /api/chat` request body and LangGraph turn context with an optional `jobContext` schema:

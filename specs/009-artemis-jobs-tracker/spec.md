@@ -188,7 +188,7 @@ Every button, CTA, and interaction element built and validated in the prototype 
 - **FR-006**: System MUST allow candidates to log and update scheduled interview rounds with round name, target date, interviewer name, and completion status.
 - **FR-007**: System MUST provide an interactive checklist within the job detail sheet for tracking custom application action items.
 - **FR-008**: System MUST support auto-saving candidate personal notes on blur or debounce without losing keystrokes.
-- **FR-009**: System MUST inject selected job metadata (`title`, `company`, `scoringDetails`, `descriptionText`, background fit summary) into the Atlas chat turn context when "Discuss with Atlas" is triggered.
+- **FR-009**: System MUST inject selected job metadata (`identityHash`, `title`, `company`, `location`, `salaryBand`, `compositeScore`, `keyRequirements`, `keyRationales`, `descriptionSnippet`) into the Atlas chat turn context when "Discuss with Atlas" is triggered.
 - **FR-010**: System MUST render an Archive & Delete modal providing 7 standardized dismissal reason chips and an optional nuance note field.
 - **FR-011**: System MUST distill archive feedback into candidate `SearchBrief` exclusions (`location.exclusions`, `targetCompanies.exclusions`, `skillsAndTools.exclusions`) and Mem0 semantic memory when the memory update toggle is enabled.
 - **FR-012**: System MUST adhere to Azure Minimalist design tokens (Epilogue typography, high-contrast white/dark surfaces, `#2563eb` primary, Framer Motion transitions).
