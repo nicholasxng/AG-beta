@@ -10,6 +10,9 @@ import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { MemoryService } from './memoryService.ts';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth.ts';
 import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner.ts';
+import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService.ts';
+import { TrackedJobApplicationPatchSchema, ArchiveFeedbackSchema } from '../../shared/types.ts';
+import logger from '../lib/logger.ts';
 
 const router = express.Router();
 
@@ -345,6 +348,86 @@ router.post('/jobs/discover', async (req, res) => {
       success: false,
       error: error.message || 'Internal server error during discovery run',
     });
+  }
+});
+
+// ============================================================================
+// Job Application Pipeline Endpoints (Feature 009 / AGY-158 / AGY-167)
+// ============================================================================
+
+// List tracked jobs
+router.get('/jobs', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  try {
+    const rawJobs = await getTrackedJobs(userId);
+    const stageFilter = req.query.stage as string | undefined;
+    const includeArchived = req.query.includeArchived === 'true';
+
+    let filtered = rawJobs;
+    if (stageFilter && stageFilter !== 'all') {
+      filtered = filtered.filter((j) => j.stage === stageFilter);
+    } else if (!includeArchived && (!stageFilter || stageFilter === 'all')) {
+      filtered = filtered.filter((j) => j.stage !== 'archived');
+    }
+
+    res.json({
+      jobs: filtered,
+      total: filtered.length,
+    });
+  } catch (error: any) {
+    logger.error(`[GET /api/jobs] Error fetching jobs for ${userId}: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update tracked job
+router.patch('/jobs/:identityHash', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.params;
+
+  try {
+    const validatedPatch = TrackedJobApplicationPatchSchema.parse(req.body);
+    const updated = await updateJobListing(userId, identityHash, validatedPatch);
+    res.json(updated);
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Validation error', details: error.errors });
+    }
+    if (error.message === 'Job listing not found') {
+      return res.status(404).json({ error: 'Job listing not found' });
+    }
+    logger.error(`[PATCH /api/jobs/${identityHash}] Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Archive tracked job
+router.post('/jobs/:identityHash/archive', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.params;
+
+  try {
+    const feedback =
+      req.body && Object.keys(req.body).length > 0
+        ? ArchiveFeedbackSchema.parse(req.body)
+        : undefined;
+
+    const result = await archiveJobListing(userId, identityHash, feedback);
+    // In Phase 2 foundational layer, memory distillation is pending Phase 6 (AGY-163)
+    res.json({
+      success: result.success,
+      identityHash: result.identityHash,
+      memoryUpdated: false,
+    });
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Validation error', details: error.errors });
+    }
+    if (error.message === 'Job listing not found') {
+      return res.status(404).json({ error: 'Job listing not found' });
+    }
+    logger.error(`[POST /api/jobs/${identityHash}/archive] Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
   }
 });
 

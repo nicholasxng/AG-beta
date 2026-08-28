@@ -13,14 +13,9 @@ import {
   ThumbsDown,
   AlertTriangle,
 } from 'lucide-react';
-import { TrackedJobApplication } from '../../types/jobs';
+import { TrackedJobApplication, ArchiveFeedback, ArchiveReasonChip } from '../../types/jobs';
 
-export interface ArchiveFeedback {
-  reasonChips: string[];
-  note: string;
-  updateMemory: boolean;
-  permanentDelete: boolean;
-}
+export type { ArchiveFeedback };
 
 interface ArchiveJobModalProps {
   job: TrackedJobApplication | null;
@@ -29,7 +24,7 @@ interface ArchiveJobModalProps {
   onConfirmArchive: (job: TrackedJobApplication, feedback: ArchiveFeedback) => void;
 }
 
-const REASON_PRESETS = [
+const REASON_PRESETS: { id: ArchiveReasonChip; label: string; icon: any }[] = [
   { id: 'location', label: 'Location / In-Office Requirement', icon: MapPin },
   { id: 'comp', label: 'Compensation Below Floor', icon: DollarSign },
   { id: 'tech', label: 'Tech Stack Mismatch', icon: Code2 },
@@ -47,12 +42,12 @@ export function ArchiveJobModal({
 }: ArchiveJobModalProps) {
   if (!job) return null;
 
-  const [selectedChips, setSelectedChips] = useState<string[]>([]);
+  const [selectedChips, setSelectedChips] = useState<ArchiveReasonChip[]>([]);
   const [note, setNote] = useState('');
   const [updateMemory, setUpdateMemory] = useState(true);
   const [isPermanentDelete, setIsPermanentDelete] = useState(false);
 
-  const toggleChip = (chipId: string) => {
+  const toggleChip = (chipId: ArchiveReasonChip) => {
     setSelectedChips((prev) =>
       prev.includes(chipId) ? prev.filter((id) => id !== chipId) : [...prev, chipId],
     );

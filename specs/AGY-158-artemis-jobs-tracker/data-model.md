@@ -53,9 +53,11 @@ export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
   targetSalary: z.string().optional(),
   interviews: z.array(InterviewRoundSchema).optional(),
   checklist: z.array(ApplicationChecklistItemSchema).optional(),
-  appliedDate: z.string().datetime().optional(), // ISO 8601 timestamp auto-stamped on transition to applied
-  lastUpdated: z.string().datetime(),            // ISO 8601 timestamp
+  appliedDate: z.string().optional(),            // ISO 8601 timestamp (or YYYY-MM-DD date)
+  lastUpdated: z.string().optional(),            // ISO 8601 timestamp
   isUnread: z.boolean().optional(),              // True for newly discovered jobs in Inbox
+  contactName: z.string().optional(),            // Recruiter/Hiring Manager contact name
+  contactRole: z.string().optional(),            // Contact title/role
 });
 
 export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
@@ -118,6 +120,10 @@ export interface JobContextPayload {
   compositeScore?: number;
   keyRequirements?: string[];
   keyRationales?: string[];
+  backgroundFit?: {
+    strengths: string[];
+    gaps: string[];
+  };
   descriptionSnippet?: string;
 }
 ```

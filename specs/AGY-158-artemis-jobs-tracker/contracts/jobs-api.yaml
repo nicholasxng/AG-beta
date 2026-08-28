@@ -255,6 +255,10 @@ components:
             $ref: '#/components/schemas/ApplicationChecklistItem'
         lastUpdated:
           type: string
+        contactName:
+          type: string
+        contactRole:
+          type: string
 
     InterviewRound:
       type: object
@@ -283,7 +287,9 @@ components:
       properties:
         reasonChips:
           type: array
-          items: { type: string }
+          items:
+            type: string
+            enum: [location, comp, tech, company, level, closed, culture]
         note: { type: string }
         updateMemory: { type: boolean }
         permanentDelete: { type: boolean }
@@ -304,6 +310,15 @@ components:
         keyRationales:
           type: array
           items: { type: string }
+        backgroundFit:
+          type: object
+          properties:
+            strengths:
+              type: array
+              items: { type: string }
+            gaps:
+              type: array
+              items: { type: string }
         descriptionSnippet: { type: string }
 
     ErrorResponse:

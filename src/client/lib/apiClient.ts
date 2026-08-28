@@ -1,4 +1,5 @@
 import { auth } from './auth';
+import { TrackedJobApplication, TrackedJobApplicationPatch, ArchiveFeedback } from '@/shared/types';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
@@ -190,5 +191,72 @@ export const fetchOnboardingStateApi = async () => {
   });
   const data = await res.json();
   if (data.error) throw new Error(data.error);
+  return data;
+};
+
+export const fetchTrackedJobsApi = async (params?: {
+  stage?: string;
+  includeArchived?: boolean;
+}): Promise<{ jobs: TrackedJobApplication[]; total: number }> => {
+  const query = new URLSearchParams();
+  if (params?.stage) query.set('stage', params.stage);
+  if (params?.includeArchived) query.set('includeArchived', 'true');
+  const qs = query.toString() ? `?${query.toString()}` : '';
+
+  const res = await fetch(`/api/jobs${qs}`, {
+    headers: { ...(await getAuthHeaders()) },
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch jobs');
+  return data;
+};
+
+export const updateTrackedJobApi = async (
+  identityHash: string,
+  patch: TrackedJobApplicationPatch,
+): Promise<TrackedJobApplication> => {
+  const res = await fetch(`/api/jobs/${identityHash}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(patch),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to update job');
+  return data;
+};
+
+export const archiveTrackedJobApi = async (
+  identityHash: string,
+  feedback?: ArchiveFeedback,
+): Promise<{ success: boolean; identityHash: string; memoryUpdated: boolean }> => {
+  const res = await fetch(`/api/jobs/${identityHash}/archive`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(feedback || {}),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to archive job');
+  return data;
+};
+
+export const triggerJobDiscoveryApi = async (params?: {
+  forceRun?: boolean;
+}): Promise<{ success: boolean; executionRecord: any }> => {
+  const res = await fetch('/api/jobs/discover', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ forceRun: params?.forceRun ?? true }),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to trigger job discovery');
   return data;
 };

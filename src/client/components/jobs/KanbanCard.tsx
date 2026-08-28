@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   MoreVertical,
   Archive,
+  Clock,
 } from 'lucide-react';
 import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 
@@ -40,6 +41,10 @@ export const KanbanCard = React.memo(function KanbanCard({
   const colorIndex = (job.company.charCodeAt(0) + (job.company.charCodeAt(1) || 0)) % colors.length;
   const avatarBg = colors[colorIndex];
 
+  const isUnread = job.isUnread ?? (job.stage === 'inbox' && job.presentationStatus === 'PENDING_PRESENTATION');
+  const agingDate = job.stage === 'inbox' ? job.retrievedAt : (job.appliedDate || job.lastUpdated || job.retrievedAt);
+  const agingLabel = formatAging(agingDate);
+
   return (
     <div
       onClick={onClick}
@@ -54,10 +59,17 @@ export const KanbanCard = React.memo(function KanbanCard({
             >
               {job.company.slice(0, 2)}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex items-center gap-1.5">
               <span className="text-[12px] font-semibold text-brand-on-surface-variant block truncate">
                 {job.company}
               </span>
+              {isUnread && (
+                <span
+                  data-testid="unread-indicator"
+                  title="Unread job match"
+                  className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0 ring-2 ring-blue-100 dark:ring-blue-950 animate-pulse"
+                />
+              )}
             </div>
           </div>
 
@@ -74,7 +86,7 @@ export const KanbanCard = React.memo(function KanbanCard({
         </h4>
       </div>
 
-      {/* Meta tags: Level, Location, Salary */}
+      {/* Meta tags: Level, Location, Salary, Aging */}
       <div className="space-y-1.5 text-[12px] text-brand-on-surface-variant">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant">
@@ -84,10 +96,25 @@ export const KanbanCard = React.memo(function KanbanCard({
             <MapPin size={12} className="text-brand-outline" />
             {job.location.isRemote ? 'Remote' : job.location.city || 'Onsite'}
           </span>
-          {job.publishedSalary?.raw && (
+          {job.publishedSalary?.raw ? (
             <span className="flex items-center gap-0.5 font-medium text-emerald-700 dark:text-emerald-400">
               <DollarSign size={11} />
               {job.publishedSalary.raw.split('+')[0].trim()}
+            </span>
+          ) : (
+            <span className="flex items-center gap-0.5 font-normal text-brand-outline italic text-[11px]">
+              <DollarSign size={11} />
+              Competitive / Not Published
+            </span>
+          )}
+          {agingLabel && (
+            <span
+              data-testid="aging-indicator"
+              className="flex items-center gap-1 text-[11px] text-brand-outline"
+              title={`Updated ${agingLabel}`}
+            >
+              <Clock size={11} />
+              {agingLabel}
             </span>
           )}
         </div>
@@ -118,6 +145,18 @@ export const KanbanCard = React.memo(function KanbanCard({
             </button>
           )}
 
+          {job.applicationUrl && (
+            <a
+              href={job.applicationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open application link"
+              className="p-1 rounded hover:bg-gray-100 dark:hover:bg-brand-surface-high text-brand-outline hover:text-brand-primary transition-colors"
+            >
+              <ExternalLink size={12} />
+            </a>
+          )}
+
           {onArchiveJob && (
             <button
               onClick={() => onArchiveJob(job)}
@@ -145,3 +184,20 @@ export const KanbanCard = React.memo(function KanbanCard({
     </div>
   );
 });
+
+function formatAging(dateStr?: string | null): string {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const now = new Date();
+  const diffMs = Math.max(0, now.getTime() - date.getTime());
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) {
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    if (diffHours <= 0) return 'Just now';
+    return `${diffHours}h ago`;
+  }
+  if (diffDays === 1) return '1d ago';
+  return `${diffDays}d ago`;
+}
+

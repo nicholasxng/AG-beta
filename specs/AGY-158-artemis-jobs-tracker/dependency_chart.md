@@ -6,21 +6,21 @@
 ========================================================================================
 
 [ Phase 1: Setup (Shared Infrastructure) — AGY-159 ]
-   [ ] AGY-165: Shared Types, Domain Models & Vitest Mocks (T001-T003)
+   [X] AGY-165: Shared Types, Domain Models & Vitest Mocks (T001-T003)
           │
           ▼
 [ Phase 2: Foundational (Server Persistence & REST Endpoints) — AGY-159 ]
-   [ ] AGY-166: Firestore Admin Persistence Service & Unit Tests (T004-T005)
+   [X] AGY-166: Firestore Admin Persistence Service & Unit Tests (T004-T005)
           │
-          └─► [ ] AGY-167: Job Pipeline REST Endpoints & Route Integration Tests (T006-T007)
+          └─► [X] AGY-167: Job Pipeline REST Endpoints & Route Contract Tests (T006-T007)
                  │
                  ├─────────────────────────────────────────┐
                  ▼                                         ▼
 [ Phase 3: User Story 1 (Visual Pipeline Management MVP) — AGY-160 ]
-   [ ] AGY-168: useJobPipeline Hook Implementation & Unit Tests (T008-T009)
-   [ ] AGY-169: Kanban Card Badges & Unread/Aging Indicators (T010)
+   [X] AGY-168: useJobPipeline Hook Implementation & Unit Tests (T008-T009)
+   [X] AGY-169: Kanban Card Badges & Unread/Aging Indicators (T010)
           │
-          └─► [ ] AGY-170: JobsView Live Hook Hydration & Component Tests (T011-T012)
+          └─► [X] AGY-170: JobsView Live Hook Hydration & Component Tests (T011-T012)
                  │
                  ├─────────────────────────────────────────┐
                  ▼                                         ▼

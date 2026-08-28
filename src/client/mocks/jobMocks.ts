@@ -515,3 +515,53 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
     ],
   },
 ];
+
+export function createMockTrackedJob(
+  overrides: Partial<TrackedJobApplication> = {},
+): TrackedJobApplication {
+  const base = MOCK_TRACKED_JOBS[0];
+  return {
+    ...base,
+    identityHash: `mock-job-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    ...overrides,
+    location: {
+      ...base.location,
+      ...(overrides.location || {}),
+    },
+    scoringDetails: {
+      ...base.scoringDetails,
+      ...(overrides.scoringDetails || {}),
+      dimensions: {
+        ...base.scoringDetails.dimensions,
+        ...(overrides.scoringDetails?.dimensions || {}),
+      },
+    },
+  };
+}
+
+export const MOCK_JOB_CONTEXT_PAYLOAD = {
+  identityHash: 'headway-staff-tpm-101',
+  title: 'Staff Technical Program Manager',
+  company: 'Headway',
+  location: 'New York, NY (Remote)',
+  salaryBand: '$210,000 - $250,000 + Equity',
+  compositeScore: 94,
+  keyRequirements: [
+    'Cross-functional architecture across clinical platform',
+    'HIPAA/SOC2 compliance experience',
+    'Distributed systems & event-driven pipelines',
+  ],
+  keyRationales: [
+    'Perfect alignment with senior engineering leadership and healthcare/fintech program execution.',
+    'Matches distributed systems and HIPAA/SOC2 compliance experience.',
+  ],
+  backgroundFit: {
+    strengths: [
+      'Extensive distributed systems infrastructure leadership',
+      'Clinical data platform experience matching Headway roadmap',
+    ],
+    gaps: ['Explicit Go microservices depth not highlighted in resume'],
+  },
+  descriptionSnippet:
+    'Headway is building a new mental healthcare system that everyone can access. Seeking Staff TPM.',
+};

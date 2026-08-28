@@ -1,0 +1,140 @@
+import { adminDb } from './lib/firestore-admin.ts';
+import {
+  TrackedJobApplication,
+  TrackedJobApplicationPatch,
+  TrackedJobApplicationPatchSchema,
+  ArchiveFeedback,
+  ArchiveFeedbackSchema,
+} from '../../shared/types.ts';
+import logger from '../lib/logger.ts';
+
+export async function getTrackedJobs(userId: string): Promise<TrackedJobApplication[]> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to fetch tracked jobs');
+  }
+
+  const listingsRef = adminDb
+    .collection('user_profiles')
+    .doc(userId)
+    .collection('job_listings');
+
+  const snapshot = await listingsRef.get();
+  if (snapshot.empty) {
+    return [];
+  }
+
+  const jobs: TrackedJobApplication[] = [];
+
+  for (const doc of snapshot.docs) {
+    const data = doc.data() as any;
+    // Exclude dismissed jobs that are not archived applications
+    if (data.presentationStatus === 'DISMISSED' && data.stage !== 'archived') {
+      continue;
+    }
+
+    const job: TrackedJobApplication = {
+      ...data,
+      identityHash: data.identityHash || doc.id,
+      stage: data.stage || 'inbox',
+    };
+    jobs.push(job);
+  }
+
+  return jobs;
+}
+
+export async function updateJobListing(
+  userId: string,
+  identityHash: string,
+  patch: TrackedJobApplicationPatch,
+): Promise<TrackedJobApplication> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to update job listing');
+  }
+  if (!identityHash || identityHash.trim() === '') {
+    throw new Error('identityHash is required to update job listing');
+  }
+
+  const validatedPatch = TrackedJobApplicationPatchSchema.parse(patch);
+
+  const docRef = adminDb
+    .collection('user_profiles')
+    .doc(userId)
+    .collection('job_listings')
+    .doc(identityHash);
+
+  const snap = await docRef.get();
+  if (!snap.exists) {
+    throw new Error('Job listing not found');
+  }
+
+  const existingData = snap.data() || {};
+  const updatePayload: Record<string, any> = {
+    ...validatedPatch,
+    lastUpdated: new Date().toISOString(),
+  };
+
+  // If transitioning to 'applied' and no appliedDate provided, auto-stamp ISO timestamp
+  if (
+    validatedPatch.stage === 'applied' &&
+    !validatedPatch.appliedDate &&
+    !existingData.appliedDate
+  ) {
+    updatePayload.appliedDate = updatePayload.lastUpdated;
+  }
+
+  await docRef.set(updatePayload, { merge: true });
+
+  return {
+    ...existingData,
+    ...updatePayload,
+    identityHash,
+  } as TrackedJobApplication;
+}
+
+export async function archiveJobListing(
+  userId: string,
+  identityHash: string,
+  feedback?: ArchiveFeedback,
+): Promise<{ success: boolean; identityHash: string }> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to archive job listing');
+  }
+  if (!identityHash || identityHash.trim() === '') {
+    throw new Error('identityHash is required to archive job listing');
+  }
+
+  const validatedFeedback = feedback ? ArchiveFeedbackSchema.parse(feedback) : undefined;
+
+  const docRef = adminDb
+    .collection('user_profiles')
+    .doc(userId)
+    .collection('job_listings')
+    .doc(identityHash);
+
+  const snap = await docRef.get();
+  if (!snap.exists) {
+    throw new Error('Job listing not found');
+  }
+
+  if (validatedFeedback?.permanentDelete) {
+    await docRef.delete();
+    logger.info(`[jobTrackerService] Permanently deleted job ${identityHash} for user ${userId}`);
+    return { success: true, identityHash };
+  }
+
+  const updatePayload: Record<string, any> = {
+    stage: 'archived',
+    presentationStatus: 'DISMISSED',
+    lastUpdated: new Date().toISOString(),
+  };
+
+  if (validatedFeedback) {
+    updatePayload.archiveFeedback = validatedFeedback;
+  }
+
+  await docRef.set(updatePayload, { merge: true });
+  logger.info(`[jobTrackerService] Archived job ${identityHash} for user ${userId}`);
+
+  return { success: true, identityHash };
+}

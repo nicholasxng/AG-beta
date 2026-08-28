@@ -1,31 +1,26 @@
-import { DiscoveredJobListing } from '@/shared/types';
+import {
+  PipelineStage,
+  InterviewRound,
+  ApplicationChecklistItem,
+  TrackedJobApplication,
+  TrackedJobApplicationPatch,
+  ArchiveFeedback,
+  ArchiveReasonChip,
+  JobContextPayload,
+} from '@/shared/types';
 
-export type PipelineStage = 'inbox' | 'saved' | 'applied' | 'interviewing' | 'offer' | 'archived';
+export type {
+  PipelineStage,
+  InterviewRound,
+  ApplicationChecklistItem,
+  TrackedJobApplication,
+  TrackedJobApplicationPatch,
+  ArchiveFeedback,
+  ArchiveReasonChip,
+  JobContextPayload,
+};
 
-export interface InterviewRound {
-  id: string;
-  name: string;
-  date: string;
-  status: 'completed' | 'scheduled' | 'pending';
-  notes?: string;
-}
-
-export interface ApplicationChecklistItem {
-  id: string;
-  task: string;
-  completed: boolean;
-}
-
-export interface TrackedJobApplication extends DiscoveredJobListing {
-  stage: PipelineStage;
-  appliedDate?: string;
-  targetSalary?: string;
-  userNotes?: string;
-  interviews?: InterviewRound[];
-  checklist?: ApplicationChecklistItem[];
-  contactName?: string;
-  contactRole?: string;
-}
+export type ArchiveReason = ArchiveReasonChip;
 
 export interface PipelineStageConfig {
   id: PipelineStage;

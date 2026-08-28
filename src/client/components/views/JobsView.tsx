@@ -16,20 +16,33 @@ import { KanbanColumn } from '../jobs/KanbanColumn';
 import { JobDetailDrawer } from '../jobs/JobDetailDrawer';
 import { ArchiveJobModal, ArchiveFeedback } from '../jobs/ArchiveJobModal';
 import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
-import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
+import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
+import { useJobPipeline } from '../../hooks/useJobPipeline';
 
 export interface JobsViewProps {
   isMaximized?: boolean;
   onToggleMaximize?: () => void;
   onDiscussWithAtlas?: (job: TrackedJobApplication) => void;
+  initialJobs?: TrackedJobApplication[];
 }
 
 export function JobsView({
   isMaximized = false,
   onToggleMaximize,
   onDiscussWithAtlas,
+  initialJobs,
 }: JobsViewProps) {
-  const [jobs, setJobs] = useState<TrackedJobApplication[]>(MOCK_TRACKED_JOBS);
+  const {
+    jobs,
+    isLoading,
+    error: pipelineError,
+    moveJobStage,
+    updateJob,
+    archiveJob,
+    triggerDiscovery,
+    clearError,
+  } = useJobPipeline(initialJobs);
+
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [archivingJob, setArchivingJob] = useState<TrackedJobApplication | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,74 +56,103 @@ export function JobsView({
     [jobs, selectedJobId],
   );
 
-  // Handle stage transitions
-  const handleMoveStage = useCallback((jobId: string, newStage: PipelineStage) => {
-    setJobs((prev) =>
-      prev.map((job) =>
-        job.identityHash === jobId
-          ? {
-              ...job,
-              stage: newStage,
-              presentationStatus: newStage === 'inbox' ? 'PENDING_PRESENTATION' : 'PRESENTED',
-            }
-          : job,
-      ),
-    );
-  }, []);
+  // Select job and clear unread indicator per FR-004
+  const handleSelectJob = useCallback(
+    (job: TrackedJobApplication) => {
+      setSelectedJobId(job.identityHash);
+      if (job.isUnread) {
+        updateJob(job.identityHash, { isUnread: false }).catch(() => {});
+      }
+    },
+    [updateJob],
+  );
 
-  // Update full job object (e.g. from drawer notes/interviews)
-  const handleUpdateJob = useCallback((updated: TrackedJobApplication) => {
-    setJobs((prev) =>
-      prev.map((job) => (job.identityHash === updated.identityHash ? updated : job)),
-    );
-  }, []);
+  // Handle stage transitions with optimistic rollback
+  const handleMoveStage = useCallback(
+    async (jobId: string, newStage: PipelineStage) => {
+      try {
+        await moveJobStage(jobId, newStage);
+      } catch (err: any) {
+        setDiscoveryNotification(
+          `Failed to move job to ${newStage}. Changes have been rolled back.`,
+        );
+        setTimeout(() => setDiscoveryNotification(null), 5000);
+      }
+    },
+    [moveJobStage],
+  );
+
+  // Update full job object (passing strict patch)
+  const handleUpdateJob = useCallback(
+    async (updated: TrackedJobApplication) => {
+      try {
+        const patch: TrackedJobApplicationPatch = {
+          stage: updated.stage,
+          userNotes: updated.userNotes,
+          targetSalary: updated.targetSalary,
+          appliedDate: updated.appliedDate,
+          interviews: updated.interviews,
+          checklist: updated.checklist,
+          isUnread: updated.isUnread,
+          contactName: updated.contactName,
+          contactRole: updated.contactRole,
+        };
+        await updateJob(updated.identityHash, patch);
+      } catch (err: any) {
+        setDiscoveryNotification(`Failed to save job updates: ${err.message || 'Error'}`);
+        setTimeout(() => setDiscoveryNotification(null), 4000);
+      }
+    },
+    [updateJob],
+  );
 
   // Handle archiving or permanently deleting a job with feedback
-  const handleConfirmArchive = useCallback((job: TrackedJobApplication, feedback: ArchiveFeedback) => {
-    if (feedback.permanentDelete) {
-      setJobs((prev) => prev.filter((j) => j.identityHash !== job.identityHash));
-      setDiscoveryNotification(`Permanently deleted ${job.title} at ${job.company}.`);
-    } else {
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.identityHash === job.identityHash
-            ? {
-                ...j,
-                stage: 'archived',
-                presentationStatus: 'DISMISSED',
-                userNotes: feedback.note
-                  ? `${j.userNotes ? j.userNotes + '\n' : ''}[Archive Reason: ${feedback.reasonChips.join(', ')} - ${feedback.note}]`
-                  : j.userNotes,
-              }
-            : j,
-        ),
-      );
-
-      const memorySummary = feedback.reasonChips.length > 0 ? feedback.reasonChips.join(', ') : 'general mismatch';
-      if (feedback.updateMemory) {
-        setDiscoveryNotification(
-          `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${memorySummary}].`,
-        );
-      } else {
-        setDiscoveryNotification(`Archived ${job.company}.`);
+  const handleConfirmArchive = useCallback(
+    async (job: TrackedJobApplication, feedback: ArchiveFeedback) => {
+      try {
+        await archiveJob(job.identityHash, feedback);
+        if (feedback.permanentDelete) {
+          setDiscoveryNotification(`Permanently deleted ${job.title} at ${job.company}.`);
+        } else {
+          const memorySummary =
+            feedback.reasonChips.length > 0
+              ? feedback.reasonChips.join(', ')
+              : 'general mismatch';
+          if (feedback.updateMemory) {
+            setDiscoveryNotification(
+              `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${memorySummary}].`,
+            );
+          } else {
+            setDiscoveryNotification(`Archived ${job.company}.`);
+          }
+        }
+      } catch (err: any) {
+        setDiscoveryNotification(`Failed to archive ${job.company}. Rolled back changes.`);
+      } finally {
+        setTimeout(() => setDiscoveryNotification(null), 5000);
       }
-    }
 
-    if (selectedJobId === job.identityHash) {
-      setSelectedJobId(null);
-    }
-  }, [selectedJobId]);
+      if (selectedJobId === job.identityHash) {
+        setSelectedJobId(null);
+      }
+    },
+    [archiveJob, selectedJobId],
+  );
 
-  // Simulate Artemis Background Discovery Trigger
-  const handleTriggerDiscovery = () => {
+  // Trigger Artemis Background Discovery
+  const handleTriggerDiscovery = async () => {
     setIsDiscovering(true);
     setDiscoveryNotification(null);
 
-    setTimeout(() => {
+    try {
+      const res = await triggerDiscovery();
+      setDiscoveryNotification(res.message);
+    } catch (err: any) {
+      setDiscoveryNotification(`Discovery scan failed: ${err.message || 'Network error'}`);
+    } finally {
       setIsDiscovering(false);
-      setDiscoveryNotification('Artemis completed discovery: 6 active postings evaluated, 2 high-fit matches in Inbox.');
-      setTimeout(() => setDiscoveryNotification(null), 5000);
-    }, 1800);
+      setTimeout(() => setDiscoveryNotification(null), 6000);
+    }
   };
 
   // Filtered jobs
@@ -146,6 +188,12 @@ export function JobsView({
       if (map[j.stage]) {
         map[j.stage].push(j);
       }
+    });
+    // FR-004: New jobs in Inbox sort by retrieval timestamp descending
+    map.inbox.sort((a, b) => {
+      const timeA = new Date(a.retrievedAt || a.publishedAt || 0).getTime();
+      const timeB = new Date(b.retrievedAt || b.publishedAt || 0).getTime();
+      return timeB - timeA;
     });
     return map;
   }, [filteredJobs]);
@@ -205,15 +253,28 @@ export function JobsView({
           </div>
         </div>
 
-        {/* Discovery Toast */}
-        {discoveryNotification && (
-          <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[13px] text-blue-800 dark:text-blue-300 flex items-center justify-between animate-fadeIn">
+        {/* Pipeline Error or Discovery Toast */}
+        {(pipelineError || discoveryNotification) && (
+          <div
+            className={`p-3 rounded-lg border text-[13px] flex items-center justify-between animate-fadeIn ${
+              pipelineError
+                ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300'
+                : 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
+            }`}
+          >
             <div className="flex items-center gap-2">
-              <Sparkles size={15} className="text-brand-primary" />
-              <span>{discoveryNotification}</span>
+              {pipelineError ? (
+                <AlertCircle size={15} className="text-red-600 dark:text-red-400 shrink-0" />
+              ) : (
+                <Sparkles size={15} className="text-brand-primary shrink-0" />
+              )}
+              <span>{pipelineError || discoveryNotification}</span>
             </div>
             <button
-              onClick={() => setDiscoveryNotification(null)}
+              onClick={() => {
+                if (pipelineError) clearError();
+                setDiscoveryNotification(null);
+              }}
               className="text-xs font-bold hover:underline"
             >
               Dismiss
@@ -291,7 +352,7 @@ export function JobsView({
               key={stageConfig.id}
               stage={stageConfig}
               jobs={jobsByStage[stageConfig.id]}
-              onSelectJob={(j) => setSelectedJobId(j.identityHash)}
+              onSelectJob={handleSelectJob}
               onMoveStage={handleMoveStage}
               onDiscussWithAtlas={onDiscussWithAtlas}
               onArchiveJob={(j) => setArchivingJob(j)}

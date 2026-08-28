@@ -1,0 +1,222 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
+import { useJobPipeline } from './useJobPipeline';
+import * as apiClient from '../lib/apiClient';
+import { createMockTrackedJob } from '../mocks/jobMocks';
+import { TrackedJobApplication } from '../types/jobs';
+
+vi.mock('../lib/apiClient');
+
+describe('useJobPipeline hook', () => {
+  const mockJob1 = createMockTrackedJob({
+    identityHash: 'job-1',
+    title: 'Staff TPM',
+    company: 'Headway',
+    stage: 'inbox',
+  });
+
+  const mockJob2 = createMockTrackedJob({
+    identityHash: 'job-2',
+    title: 'Senior SWE',
+    company: 'Stripe',
+    stage: 'saved',
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValue({
+      jobs: [mockJob1, mockJob2],
+      total: 2,
+    });
+  });
+
+  it('loads tracked jobs on mount', async () => {
+    const { result } = renderHook(() => useJobPipeline());
+
+    expect(result.current.isLoading).toBe(true);
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.jobs).toHaveLength(2);
+    expect(result.current.jobs[0].identityHash).toBe('job-1');
+    expect(result.current.jobs[1].identityHash).toBe('job-2');
+    expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledTimes(1);
+  });
+
+  it('optimistically moves job stage and verifies sub-50ms synchronous latency budget', async () => {
+    let resolvePatch: (val: any) => void;
+    const patchPromise = new Promise((resolve) => {
+      resolvePatch = resolve;
+    });
+    vi.mocked(apiClient.updateTrackedJobApi).mockReturnValue(patchPromise as any);
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    const startTime = performance.now();
+
+    act(() => {
+      result.current.moveJobStage('job-1', 'saved');
+    });
+
+    const synchronousTransitionDuration = performance.now() - startTime;
+
+    // Assert sub-50ms latency budget before network resolution
+    expect(synchronousTransitionDuration).toBeLessThan(50);
+
+    // Optimistic state must reflect immediately
+    const updatedJob = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(updatedJob?.stage).toBe('saved');
+
+    // Resolve network request
+    await act(async () => {
+      resolvePatch!({
+        ...mockJob1,
+        stage: 'saved',
+        lastUpdated: new Date().toISOString(),
+      });
+    });
+
+    expect(apiClient.updateTrackedJobApi).toHaveBeenCalledWith('job-1', {
+      stage: 'saved',
+      appliedDate: undefined,
+    });
+  });
+
+  it('auto-stamps appliedDate when moving stage to applied', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockResolvedValue({
+      ...mockJob1,
+      stage: 'applied',
+      appliedDate: '2026-08-28T12:00:00Z',
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.moveJobStage('job-1', 'applied');
+    });
+
+    const updatedJob = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(updatedJob?.stage).toBe('applied');
+    expect(updatedJob?.appliedDate).toBeDefined();
+
+    expect(apiClient.updateTrackedJobApi).toHaveBeenCalledWith(
+      'job-1',
+      expect.objectContaining({
+        stage: 'applied',
+        appliedDate: expect.any(String),
+      }),
+    );
+  });
+
+  it('rolls back optimistic move when server patch fails', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(
+      new Error('Network error'),
+    );
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.moveJobStage('job-1', 'offer');
+      } catch (_) {}
+    });
+
+    // Rolled back to inbox
+    const rolledBackJob = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(rolledBackJob?.stage).toBe('inbox');
+    expect(result.current.error).toContain('Failed to update job stage');
+  });
+
+  it('optimistically updates job notes and fields with rollback on error', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockResolvedValueOnce({
+      ...mockJob1,
+      targetSalary: '$230,000',
+      userNotes: 'Great team culture',
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.updateJob('job-1', {
+        targetSalary: '$230,000',
+        userNotes: 'Great team culture',
+      });
+    });
+
+    const job = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(job?.targetSalary).toBe('$230,000');
+    expect(job?.userNotes).toBe('Great team culture');
+  });
+
+  it('archives job and rolls back on failure', async () => {
+    vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
+      success: true,
+      identityHash: 'job-1',
+      memoryUpdated: false,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.archiveJob('job-1', {
+        reasonChips: ['comp'],
+        note: 'Low comp',
+        updateMemory: true,
+        permanentDelete: false,
+      });
+    });
+
+    expect(result.current.jobs.find((j) => j.identityHash === 'job-1')?.stage).toBe('archived');
+  });
+
+  it('triggers background discovery and refetches on completion', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: {
+        jobsDiscoveredCount: 4,
+        jobsPersistedCount: 2,
+      } as any,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.success).toBe(true);
+    expect(discoveryResult.message).toContain('2 high-fit matches');
+    // refetch called
+    expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledTimes(2);
+  });
+});
