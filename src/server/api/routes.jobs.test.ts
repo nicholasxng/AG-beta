@@ -211,6 +211,8 @@ describe('Job Pipeline REST Routes', () => {
       vi.mocked(jobTrackerService.archiveJobListing).mockResolvedValueOnce({
         success: true,
         identityHash: 'job-1',
+        memoryUpdated: true,
+        exclusionsAppended: ['Austin, TX', 'Onsite'],
       });
 
       const res = await request(app)
@@ -224,7 +226,9 @@ describe('Job Pipeline REST Routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.identityHash).toBe('job-1');
-      expect(res.body.memoryUpdated).toBe(false);
+      expect(res.body.memoryUpdated).toBe(true);
+      expect(res.body.exclusionsAppended).toEqual(['Austin, TX', 'Onsite']);
+
       expect(jobTrackerService.archiveJobListing).toHaveBeenCalledWith(
         'mock-user-123',
         'job-1',

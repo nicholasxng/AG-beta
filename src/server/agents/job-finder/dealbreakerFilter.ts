@@ -85,12 +85,26 @@ export function evaluateDealbreakers(
     if (!excl.text) continue;
     const rule = excl.text.trim().toLowerCase();
     dealbreakerVectorApplied.push(`location.exclusions: ${excl.text}`);
-    if (rule === 'onsite' && !candidate.location.isRemote && candidate.location.arrangement === 'onsite') {
+    const candidateCity = (candidate.location.city || '').trim().toLowerCase();
+    const candidateFullLoc = [candidate.location.city, candidate.location.state, candidate.location.country]
+      .filter(Boolean)
+      .join(', ')
+      .toLowerCase();
+
+    if (
+      (rule === 'onsite' || rule === 'in-office requirement') &&
+      !candidate.location.isRemote &&
+      (candidate.location.arrangement === 'onsite' || candidate.location.arrangement === 'hybrid')
+    ) {
       violations.push('Listing requires onsite presence violating candidate location exclusion: Onsite');
-    } else if (candidate.location.city && candidate.location.city.toLowerCase().includes(rule)) {
-      violations.push(`Location "${candidate.location.city}" violates location exclusion: ${excl.text}`);
+    } else if (
+      (candidateCity && (candidateCity.includes(rule) || rule.includes(candidateCity))) ||
+      (candidateFullLoc && (candidateFullLoc.includes(rule) || rule.includes(candidateFullLoc)))
+    ) {
+      violations.push(`Location "${candidate.location.city || candidateFullLoc}" violates location exclusion: ${excl.text}`);
     }
   }
+
 
   // If candidate strictly requires Remote and listing is Onsite
   const locMustHaves = searchBrief?.location?.mustHave || [];

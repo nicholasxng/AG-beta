@@ -7,6 +7,7 @@ import {
   ArchiveFeedbackSchema,
 } from '../../shared/types.ts';
 import logger from '../lib/logger.ts';
+import { distillFeedback } from './feedbackDistiller.ts';
 
 export async function getTrackedJobs(userId: string): Promise<TrackedJobApplication[]> {
   if (!userId || userId.trim() === '') {
@@ -96,7 +97,12 @@ export async function archiveJobListing(
   userId: string,
   identityHash: string,
   feedback?: ArchiveFeedback,
-): Promise<{ success: boolean; identityHash: string }> {
+): Promise<{
+  success: boolean;
+  identityHash: string;
+  memoryUpdated?: boolean;
+  exclusionsAppended?: string[];
+}> {
   if (!userId || userId.trim() === '') {
     throw new Error('userId is required to archive job listing');
   }
@@ -117,10 +123,12 @@ export async function archiveJobListing(
     throw new Error('Job listing not found');
   }
 
+  const existingData = snap.data() as TrackedJobApplication;
+
   if (validatedFeedback?.permanentDelete) {
     await docRef.delete();
     logger.info(`[jobTrackerService] Permanently deleted job ${identityHash} for user ${userId}`);
-    return { success: true, identityHash };
+    return { success: true, identityHash, memoryUpdated: false, exclusionsAppended: [] };
   }
 
   const updatePayload: Record<string, any> = {
@@ -136,5 +144,24 @@ export async function archiveJobListing(
   await docRef.set(updatePayload, { merge: true });
   logger.info(`[jobTrackerService] Archived job ${identityHash} for user ${userId}`);
 
-  return { success: true, identityHash };
+  let memoryUpdated = false;
+  let exclusionsAppended: string[] = [];
+
+  if (validatedFeedback) {
+    const distillation = await distillFeedback(
+      userId,
+      { ...existingData, ...updatePayload, identityHash },
+      validatedFeedback,
+    );
+    memoryUpdated = distillation.memoryUpdated;
+    exclusionsAppended = distillation.exclusionsAppended;
+  }
+
+  return {
+    success: true,
+    identityHash,
+    memoryUpdated,
+    exclusionsAppended,
+  };
 }
+

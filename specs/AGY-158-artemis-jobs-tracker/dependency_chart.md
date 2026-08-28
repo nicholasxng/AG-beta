@@ -38,9 +38,9 @@
                  │
                  ▼
 [ Phase 6: User Story 4 (Dealbreaker Memory Archiving) — AGY-163 ]
-   [ ] AGY-176: Dealbreaker Feedback Distiller Service & Tests (T020-T021)
+   [X] AGY-176: Dealbreaker Feedback Distiller Service & Tests (T020-T021)
           │
-          └─► [ ] AGY-177: Archive Service Integration & Modal UI Feedback Wiring (T022-T023)
+          └─► [X] AGY-177: Archive Service Integration & Modal UI Feedback Wiring (T022-T023)
                  │
                  ▼
 [ Phase 7: Polish, Quality Gates & Verification — AGY-164 ]

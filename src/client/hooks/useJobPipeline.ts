@@ -18,7 +18,11 @@ export interface UseJobPipelineReturn {
   error: string | null;
   moveJobStage: (jobId: string, newStage: PipelineStage) => Promise<void>;
   updateJob: (jobId: string, patch: TrackedJobApplicationPatch) => Promise<TrackedJobApplication>;
-  archiveJob: (jobId: string, feedback: ArchiveFeedback) => Promise<void>;
+  archiveJob: (
+    jobId: string,
+    feedback: ArchiveFeedback,
+  ) => Promise<{ success: boolean; identityHash: string; memoryUpdated: boolean; exclusionsAppended?: string[] }>;
+
   triggerDiscovery: () => Promise<{ success: boolean; message: string }>;
   refetch: () => Promise<void>;
   clearError: () => void;
@@ -172,8 +176,10 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
       setJobs(optimisticJobs);
 
       try {
-        await archiveTrackedJobApi(jobId, feedback);
+        const result = await archiveTrackedJobApi(jobId, feedback);
+        return result;
       } catch (err: any) {
+
         // Rollback only the target job on failure
         if (target) {
           const exists = jobsRef.current.some((j) => j.identityHash === jobId);

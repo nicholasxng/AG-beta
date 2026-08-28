@@ -235,7 +235,13 @@ export const updateTrackedJobApi = async (
 export const archiveTrackedJobApi = async (
   identityHash: string,
   feedback?: ArchiveFeedback,
-): Promise<{ success: boolean; identityHash: string; memoryUpdated: boolean }> => {
+): Promise<{
+  success: boolean;
+  identityHash: string;
+  memoryUpdated: boolean;
+  exclusionsAppended?: string[];
+}> => {
+
   const res = await fetch(`/api/jobs/${identityHash}/archive`, {
     method: 'POST',
     headers: {

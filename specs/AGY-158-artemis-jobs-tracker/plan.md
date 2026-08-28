@@ -122,9 +122,10 @@ src/
 
 ### Phase 4: Dealbreaker Feedback Distillation
 1. Create `src/server/api/feedbackDistiller.ts`:
-   - Maps reason chips (`location`, `company`, `tech`, `comp`) to `SearchBrief` exclusions.
-   - If freeform note exists, calls `memoryService.add()` for semantic extraction.
+   - Maps deterministic reason chips (`location`, `company`, `tech`) to `SearchBrief` exclusions.
+   - Routes subjective nuance (`comp`, `level`, `culture`, notes) to Mem0 via `MemoryService.add()` for semantic extraction (as SearchBrief has no compensation exclusions array).
 2. Verify deterministic dealbreaker gate in Artemis (`src/server/agents/job-finder/`) skips matching jobs.
+
 
 ### Phase 5: Verification & Quality Gate
 1. Execute unit and component tests: `npx vitest run src/client/components/views/JobsView.test.tsx`.

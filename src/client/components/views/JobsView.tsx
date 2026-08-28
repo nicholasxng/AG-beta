@@ -114,22 +114,21 @@ export function JobsView({
   const handleConfirmArchive = useCallback(
     async (job: TrackedJobApplication, feedback: ArchiveFeedback) => {
       try {
-        await archiveJob(job.identityHash, feedback);
+        const result = await archiveJob(job.identityHash, feedback);
         if (feedback.permanentDelete) {
           setDiscoveryNotification(`Permanently deleted ${job.title} at ${job.company}.`);
+        } else if (result?.memoryUpdated && result.exclusionsAppended && result.exclusionsAppended.length > 0) {
+          setDiscoveryNotification(
+            `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${result.exclusionsAppended.join(', ')}].`,
+          );
+        } else if (result?.memoryUpdated) {
+          setDiscoveryNotification(
+            `Archived ${job.company}! Atlas noted your feedback in long-term memory.`,
+          );
         } else {
-          const memorySummary =
-            feedback.reasonChips.length > 0
-              ? feedback.reasonChips.join(', ')
-              : 'general mismatch';
-          if (feedback.updateMemory) {
-            setDiscoveryNotification(
-              `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${memorySummary}].`,
-            );
-          } else {
-            setDiscoveryNotification(`Archived ${job.company}.`);
-          }
+          setDiscoveryNotification(`Archived ${job.company}.`);
         }
+
       } catch (err: any) {
         setDiscoveryNotification(`Failed to archive ${job.company}. Rolled back changes.`);
       } finally {

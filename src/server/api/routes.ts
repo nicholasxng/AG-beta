@@ -439,12 +439,13 @@ router.post('/jobs/:identityHash/archive', requireAuth, async (req, res) => {
         : undefined;
 
     const result = await archiveJobListing(userId, identityHash, feedback);
-    // In Phase 2 foundational layer, memory distillation is pending Phase 6 (AGY-163)
     res.json({
       success: result.success,
       identityHash: result.identityHash,
-      memoryUpdated: false,
+      memoryUpdated: result.memoryUpdated ?? false,
+      exclusionsAppended: result.exclusionsAppended ?? [],
     });
+
   } catch (error: any) {
     if (error.name === 'ZodError') {
       return res.status(400).json({ error: 'Validation error', details: error.errors });

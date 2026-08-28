@@ -162,7 +162,8 @@ describe('JobsView', () => {
     vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
       success: true,
       identityHash: MOCK_TRACKED_JOBS[0].identityHash,
-      memoryUpdated: false,
+      memoryUpdated: true,
+      exclusionsAppended: ['Location / In-Office Requirement'],
     });
 
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
@@ -191,6 +192,69 @@ describe('JobsView', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('displays simple dismissal toast when memory was not updated (e.g. closed role) (M1)', async () => {
+    vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
+      success: true,
+      identityHash: 'anthropic-systems-lead-105',
+      memoryUpdated: false,
+      exclusionsAppended: [],
+    });
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    const archiveButtons = screen.getAllByTitle('Archive or dismiss role');
+    fireEvent.click(archiveButtons[0]);
+
+    const closedChip = screen.getByText('Expired / Closed Role');
+    fireEvent.click(closedChip);
+
+    const confirmButton = screen.getByText('Archive & Train Agent');
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => {
+      expect(screen.getByText('Archived Anthropic.')).toBeInTheDocument();
+      expect(screen.queryByText(/Atlas updated your Search Brief/)).not.toBeInTheDocument();
+    });
+  });
+
+
+
+  it('permanently deletes job when permanent delete option is chosen in archive modal', async () => {
+    const targetJob = MOCK_TRACKED_JOBS.find((j) => j.identityHash === 'anthropic-systems-lead-105')!;
+    vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
+      success: true,
+      identityHash: targetJob.identityHash,
+      memoryUpdated: false,
+    });
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    const archiveButtons = screen.getAllByTitle('Archive or dismiss role');
+    fireEvent.click(archiveButtons[0]);
+
+    // Click switch to permanently delete
+    const permDeleteToggle = screen.getByText('Need to permanently delete instead?');
+    fireEvent.click(permDeleteToggle);
+
+    // Confirm delete forever
+    const deleteButton = screen.getByText('Delete Forever');
+    fireEvent.click(deleteButton);
+
+    await waitFor(() => {
+      expect(apiClient.archiveTrackedJobApi).toHaveBeenCalledWith(
+        targetJob.identityHash,
+        expect.objectContaining({
+          permanentDelete: true,
+        }),
+      );
+      expect(
+        screen.getByText(new RegExp(`Permanently deleted ${targetJob.title}`, 'i')),
+      ).toBeInTheDocument();
+    });
+  });
+
+
 
   it('sorts new jobs to top of Inbox by retrieval time desc per FR-004', () => {
     const olderJob = createMockTrackedJob({

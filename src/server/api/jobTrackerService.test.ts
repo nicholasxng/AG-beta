@@ -4,8 +4,16 @@ import {
   updateJobListing,
   archiveJobListing,
 } from './jobTrackerService';
-import { adminDb } from './lib/firestore-admin';
 import { ArchiveFeedback } from '../../shared/types.ts';
+import { distillFeedback } from './feedbackDistiller';
+import { adminDb } from './lib/firestore-admin';
+
+vi.mock('./feedbackDistiller', () => ({
+  distillFeedback: vi.fn().mockResolvedValue({
+    memoryUpdated: true,
+    exclusionsAppended: ['Acme Corp'],
+  }),
+}));
 
 vi.mock('./lib/firestore-admin', () => {
   const mockDoc = {
@@ -230,6 +238,13 @@ describe('jobTrackerService', () => {
       const result = await archiveJobListing(mockUserId, mockJobHash, feedback);
       expect(result.success).toBe(true);
       expect(result.identityHash).toBe(mockJobHash);
+      expect(result.memoryUpdated).toBe(true);
+      expect(result.exclusionsAppended).toEqual(['Acme Corp']);
+      expect(distillFeedback).toHaveBeenCalledWith(
+        mockUserId,
+        expect.objectContaining({ identityHash: mockJobHash, stage: 'archived', presentationStatus: 'DISMISSED' }),
+        feedback,
+      );
 
       expect(mockDoc.set).toHaveBeenCalledTimes(1);
       const savedPayload = mockDoc.set.mock.calls[0][0];
