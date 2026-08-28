@@ -15,6 +15,8 @@ AI-AG is a full-stack web application that automates the job application process
 | User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
 | QA | Vitest (unit/integration) + Playwright (E2E) |
 
+> **Architecture Reference:** For full topology diagrams and the ecosystem mapping, see the [System Architecture](./docs/designs/system-architecture.md) design doc.
+
 ## Commands
 
 | Task | Command |
@@ -81,5 +83,5 @@ Do not over-engineer for enterprise compliance, multi-tenancy, or horizontal sca
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/AGY-132-job-search-agent/plan.md
+at specs/009-artemis-jobs-tracker/plan.md
 <!-- SPECKIT END -->
