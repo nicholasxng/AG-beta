@@ -83,4 +83,59 @@ describe('ChatInterface', () => {
 
     expect(apiClient.startChatStreamApi).not.toHaveBeenCalled();
   });
+
+  it('handles pendingHandoff by posting jobContext and starting stream in strict sequential order (B2 fix)', async () => {
+    let resolvePost: (val: any) => void;
+    const postPromise = new Promise((resolve) => {
+      resolvePost = resolve;
+    });
+
+    (apiClient.postChatMessageApi as any).mockImplementation(() => postPromise);
+
+    const jobContext = {
+      identityHash: 'hash-figma-202',
+      title: 'Staff Infrastructure Engineer',
+      company: 'Figma',
+      compositeScore: 91,
+    };
+
+    chatStore.setState({
+      messages: [
+        {
+          id: 'm-user-1',
+          sender: 'user',
+          text: "Let's discuss Figma!",
+          timestamp: '10:00',
+          jobContext,
+        },
+      ],
+      pendingHandoff: {
+        text: "Let's discuss Figma!",
+        jobContext,
+      },
+      isStreaming: true,
+    });
+
+    render(<ChatInterface workflowThreadId="thread-1" onProfileUpdate={() => {}} />);
+
+    // While POST is still in flight, startChatStreamApi must NOT have been called
+    expect(apiClient.postChatMessageApi).toHaveBeenCalledWith(
+      'thread-1',
+      "Let's discuss Figma!",
+      jobContext,
+    );
+    expect(apiClient.startChatStreamApi).not.toHaveBeenCalled();
+
+    // Now resolve the POST request
+    await act(async () => {
+      resolvePost!({ ok: true });
+    });
+
+    // Now startChatStreamApi should be called
+    await waitFor(() => {
+      expect(apiClient.startChatStreamApi).toHaveBeenCalled();
+    });
+
+    expect(chatStore.getState().pendingHandoff).toBeNull();
+  });
 });

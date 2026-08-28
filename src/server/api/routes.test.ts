@@ -250,6 +250,138 @@ describe('Express API Routes', () => {
     });
   });
 
+  describe('POST /api/chat (US3 / T018)', () => {
+    it('returns 400 when thread_id or message is missing', async () => {
+      const res1 = await request(app).post('/api/chat').send({ message: 'hi' });
+      expect(res1.status).toBe(400);
+      expect(res1.body.error).toContain('thread_id and message are required');
+
+      const res2 = await request(app).post('/api/chat').send({ thread_id: 't123' });
+      expect(res2.status).toBe(400);
+      expect(res2.body.error).toContain('thread_id and message are required');
+    });
+
+    it('returns 400 when jobContext fails Zod schema validation', async () => {
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'Tell me about this role',
+        jobContext: {
+          foo: 'bar',
+        },
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Invalid jobContext payload');
+      expect(res.body.details).toBeDefined();
+    });
+
+    it('passes validated job_context into SupervisorWorkflow.invoke when valid jobContext provided', async () => {
+      const jobContext = {
+        identityHash: 'temporal-123',
+        title: 'Principal Distributed Systems Engineer',
+        company: 'Temporal',
+        location: 'Seattle, WA',
+        salaryBand: '$250,000 - $300,000',
+        compositeScore: 92,
+        keyRequirements: ['Raft consensus', 'Go/Rust systems'],
+        backgroundFit: {
+          strengths: ['10+ yrs distributed systems'],
+          gaps: ['No prior Temporal SDK internals'],
+        },
+      };
+
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'How should I position myself for this role?',
+        jobContext,
+      });
+
+      expect(res.status).toBe(200);
+      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'chat',
+          job_context: jobContext,
+          messages: expect.arrayContaining([
+            expect.objectContaining({
+              content: 'How should I position myself for this role?',
+            }),
+          ]),
+        }),
+        { configurable: { thread_id: 't123' } },
+      );
+    });
+
+    it('invokes SupervisorWorkflow with job_context undefined when no jobContext is sent', async () => {
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'Hello Atlas!',
+      });
+
+      expect(res.status).toBe(200);
+      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'chat',
+          job_context: undefined,
+          messages: expect.arrayContaining([
+            expect.objectContaining({
+              content: 'Hello Atlas!',
+            }),
+          ]),
+        }),
+        { configurable: { thread_id: 't123' } },
+      );
+    });
+
+    it('passes job_context null into SupervisorWorkflow.invoke when jobContext: null is passed to clear context (m1)', async () => {
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'Back to general career questions',
+        jobContext: null,
+      });
+
+      expect(res.status).toBe(200);
+      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'chat',
+          job_context: null,
+          messages: expect.arrayContaining([
+            expect.objectContaining({
+              content: 'Back to general career questions',
+            }),
+          ]),
+        }),
+        { configurable: { thread_id: 't123' } },
+      );
+    });
+
+    it('returns 401 when verifyThreadOwnership throws UNAUTHORIZED (M5)', async () => {
+      const authMod = await import('./auth.ts');
+      const spy = vi.spyOn(authMod, 'verifyThreadOwnership').mockRejectedValueOnce(new Error('UNAUTHORIZED'));
+
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'Unauthorized check',
+      });
+
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+      spy.mockRestore();
+    });
+
+    it('returns 403 when verifyThreadOwnership throws FORBIDDEN (M5)', async () => {
+      const authMod = await import('./auth.ts');
+      const spy = vi.spyOn(authMod, 'verifyThreadOwnership').mockRejectedValueOnce(new Error('FORBIDDEN'));
+
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'Forbidden check',
+      });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('Forbidden');
+      spy.mockRestore();
+    });
+  });
+
   describe('POST /api/chat/resume', () => {
     it('should inject approve payload and resume graph as HumanReview', async () => {
       const res = await request(app).post('/api/chat/resume').send({

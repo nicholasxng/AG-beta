@@ -32,9 +32,9 @@
                  │
                  ▼
 [ Phase 5: User Story 3 (Atlas Copilot Context Injection) — AGY-162 ]
-   [ ] AGY-174: Atlas Copilot JobContext Turn State & Test Suite (T016-T017)
+   [X] AGY-174: Atlas Copilot JobContext Turn State & Test Suite (T016-T017)
           │
-          └─► [ ] AGY-175: POST /api/chat jobContext Validation & Client Handoff (T018-T019)
+          └─► [X] AGY-175: POST /api/chat jobContext Validation & Client Handoff (T018-T019)
                  │
                  ▼
 [ Phase 6: User Story 4 (Dealbreaker Memory Archiving) — AGY-163 ]

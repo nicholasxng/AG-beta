@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Message } from '../types';
+import { Message, JobContextPayload } from '../types';
 import { PendingOverride } from '@/shared/lib/mergeSearchBrief';
 
 export interface ChatState {
@@ -8,6 +8,7 @@ export interface ChatState {
   streamError: string | null;
   hasAutoGreeted: boolean;
   pendingOverrides: PendingOverride[];
+  pendingHandoff?: { text: string; jobContext: JobContextPayload } | null;
 }
 
 const defaultState: ChatState = {
@@ -16,6 +17,7 @@ const defaultState: ChatState = {
   streamError: null,
   hasAutoGreeted: false,
   pendingOverrides: [],
+  pendingHandoff: null,
 };
 
 type Listener = () => void;

@@ -114,13 +114,13 @@
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T016 [AGY-174] [P] [US3] Unit and stubbed workflow tests for `job_context` state reducer and prompt injection in `src/server/agents/account-partner/AccountPartner.test.ts`
+- [x] T016 [AGY-174] [P] [US3] Unit and stubbed workflow tests for `job_context` state reducer and prompt injection in `src/server/agents/account-partner/AccountPartner.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T017 [AGY-174] [US3] Add `job_context` to `OnboardingStateAnnotation` and inject deterministic `<ACTIVE_JOB_CONTEXT>` block in `casualChatNode` system prompt in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T018 [AGY-175] [US3] Update `POST /api/chat` route to validate `jobContext` against `JobContextPayloadSchema`, pass it into `SupervisorWorkflow.invoke`, and enforce valid `HumanMessage` turn initiation in `src/server/api/routes.ts`
-- [ ] T019 [AGY-175] [US3] Wire `onDiscussWithAtlas` in `AppShell.tsx` and `JobsView.tsx` to dock focus mode synchronously (<100ms UI dock and store priming), dispatch `POST /api/chat` with `jobContext`, and render initiation as a Context Handoff Card in `src/client/components/AppShell.tsx` and `src/client/components/ChatInterface.tsx`
+- [x] T017 [AGY-174] [US3] Add `job_context` to `OnboardingStateAnnotation` and inject deterministic `<ACTIVE_JOB_CONTEXT>` block in `casualChatNode` system prompt in `src/server/agents/account-partner/AccountPartner.ts`
+- [x] T018 [AGY-175] [US3] Update `POST /api/chat` route to validate `jobContext` against `JobContextPayloadSchema`, pass it into `SupervisorWorkflow.invoke`, and enforce valid `HumanMessage` turn initiation in `src/server/api/routes.ts`
+- [x] T019 [AGY-175] [US3] Wire `onDiscussWithAtlas` in `AppShell.tsx` and `JobsView.tsx` to dock focus mode synchronously (<100ms UI dock and store priming), dispatch `POST /api/chat` with `jobContext`, and render initiation as a Context Handoff Card in `src/client/components/AppShell.tsx` and `src/client/components/ChatInterface.tsx`
 
 > **Phase 5 Technical Contract**:
 > 1. *Turn Protocol*: Dispatches a real `HumanMessage` to `POST /api/chat` with `jobContext` attached, satisfying Gemini's strict user-first turn rule while rendering in `ChatInterface.tsx` as a sleek Context Handoff Pill (not a fake user speech bubble).
@@ -130,7 +130,19 @@
 **Checkpoint**: User Stories 1, 2, and 3 fully functional and integrated.
 
 ### Phase 5 Retrospective
-*(To be completed upon phase finish per Constitution Principle IX)*
+- **Gaps / Discoveries**: Cross-model review and end-to-end trace surfaced two critical blockers and real-field provenance gaps:
+  1. *Location Type Mismatch (B1)*: `TrackedJobApplication.location` is an object `{ city, state, country, isRemote }`, whereas `JobContextPayloadSchema.location` expected a string, causing real jobs to fail Zod validation with 400 Bad Request.
+  2. *SSE Stream Race Condition (B2)*: In `ChatInterface.tsx`, passive effect execution flushed the unfinished-turn effect with `isStreaming=false` from the render snapshot immediately after `pendingHandoff` was set to null, causing `startStream()` to fire while `postChatMessageApi` was still in flight.
+  3. *Real Field Provenance (M1, M4)*: Real job applications store compensation on `publishedSalary.raw` (not `salaryBand`), description on `descriptionText` (not `description`), rationales in `scoringDetails.dimensions`, and lack a guaranteed compositeScore (which previously defaulted to an invented 90% match).
+  4. *Chat History & Context Reset (M3, M5, m1)*: Chat history rehydration was dropping `jobContext`, `POST /api/chat` was returning 500 on auth errors instead of 401/403, and `job_context` lacked an explicit clear mechanism (`jobContext: null`).
+- **Fixes Applied**:
+  1. Updated `JobContextPayloadSchema` in `types.ts` to accept `z.union([z.string(), z.object(...).transform(...)])` with automatic human-readable formatting, and updated `AppShell.tsx` to format `locationStr` before sending.
+  2. In `AppShell.tsx`, set `isStreaming: true` synchronously when priming `pendingHandoff`. In `ChatInterface.tsx`, guarded the unfinished-turn effect with `chatStore.getState().isStreaming`, and added a strict sequential ordering test in `ChatInterface.test.tsx` proving `startChatStreamApi` never fires before `postChatMessageApi` resolves.
+  3. In `AppShell.tsx`, mapped `publishedSalary.raw`, `descriptionText`, and `scoringDetails.dimensions` rationales, and removed the false `?? 90` fallback.
+  4. Mapped `jobContext` in `onboarding.ts:608` (`/history/:threadId`) and `useProfileSync.ts:52` for reload persistence.
+  5. Mapped `UNAUTHORIZED` / `FORBIDDEN` to 401 / 403 in `routes.ts:268`.
+  6. Added explicit `jobContext: null` clearing support in both `POST /api/chat` and `POST /api/onboarding/message/:threadId`.
+- **Process Improvement**: Cross-model review and TDD verified sub-100ms docking, sequential network/stream ordering, real-field extraction, and history persistence. All 521 repository tests pass with 0 errors and clean `tsc --noEmit`.
 
 ---
 

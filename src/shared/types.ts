@@ -6,6 +6,7 @@ export interface Message {
   text: string;
   timestamp: string;
   isTyping?: boolean;
+  jobContext?: JobContextPayload;
 }
 
 export const TimelineItemZodSchema = z.object({
@@ -452,7 +453,22 @@ export const JobContextPayloadSchema = z.object({
   identityHash: z.string(),
   title: z.string(),
   company: z.string(),
-  location: z.string().optional(),
+  location: z.union([
+    z.string(),
+    z.object({
+      city: z.string().optional(),
+      state: z.string().optional(),
+      country: z.string().optional(),
+      isRemote: z.boolean().optional(),
+      arrangement: z.enum(['remote', 'hybrid', 'onsite']).optional(),
+    }).transform((loc) => {
+      const parts = [loc.city, loc.state, loc.country].filter(Boolean);
+      const base = parts.join(', ');
+      if (loc.isRemote) return base ? `${base} (Remote)` : 'Remote';
+      if (loc.arrangement) return base ? `${base} (${loc.arrangement})` : loc.arrangement;
+      return base || undefined;
+    }),
+  ]).optional(),
   salaryBand: z.string().optional(),
   compositeScore: z.number().optional(),
   keyRequirements: z.array(z.string()).optional(),

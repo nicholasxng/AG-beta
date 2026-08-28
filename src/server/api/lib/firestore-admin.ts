@@ -33,22 +33,27 @@ export interface ChatLogMessage {
   text: string;
   sender: 'user' | 'coach';
   timestamp?: any;
+  jobContext?: any;
 }
 
 export async function saveChatMessageAdmin(
   userId: string,
-  message: { text: string; sender: 'user' | 'coach' },
+  message: { text: string; sender: 'user' | 'coach'; jobContext?: any },
 ): Promise<void> {
   if (!userId || userId.trim() === '') {
     throw new Error('userId is required to save chat message');
   }
 
   const messagesRef = adminDb.collection('user_profiles').doc(userId).collection('messages');
-  await messagesRef.add({
+  const data: Record<string, any> = {
     text: message.text,
     sender: message.sender,
     timestamp: FieldValue.serverTimestamp(),
-  });
+  };
+  if (message.jobContext) {
+    data.jobContext = message.jobContext;
+  }
+  await messagesRef.add(data);
 }
 
 export async function getChatHistoryAdmin(userId: string, maxResults = 50): Promise<ChatLogMessage[]> {

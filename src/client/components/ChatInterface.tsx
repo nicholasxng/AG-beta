@@ -29,7 +29,7 @@ export const ChatInterface = React.memo(function ChatInterface({
 }: ChatInterfaceProps) {
   const [inputText, setInputText] = useState("");
   const [isComplete, setIsComplete] = useState(false);
-  const { messages, isStreaming, streamError, pendingOverrides } = useChatStore();
+  const { messages, isStreaming, streamError, pendingOverrides, pendingHandoff } = useChatStore();
 
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager
   const { startStream, handleSend: handleSendManager } = useChatManager(workflowThreadId, onProfileUpdate, setIsComplete);
@@ -37,12 +37,26 @@ export const ChatInterface = React.memo(function ChatInterface({
   // 🪨 Chisel: Extracted auto-scroll logic into custom hook
   const chatEndRef = useAutoScroll<HTMLDivElement>([messages, isStreaming]);
 
+  // AGY-175: Handle copilot consultation handoff from JobsView / AppShell
+  useEffect(() => {
+    if (!workflowThreadId || !pendingHandoff || isHistoryLoading) return;
+
+    const handoff = pendingHandoff;
+    chatStore.setState({ pendingHandoff: null, isStreaming: true });
+    // Message was already primed synchronously in chatStore; dispatch network request with jobContext
+    handleSendManager(handoff.text, handoff.jobContext, true);
+  }, [workflowThreadId, pendingHandoff, isHistoryLoading, handleSendManager]);
+
   // Trigger AI stream if conversation is empty (initial greet) OR if the last message was from the user (unfinished turn)
   useEffect(() => {
-    if (!workflowThreadId || isStreaming || isHistoryLoading) return;
+    if (!workflowThreadId || isStreaming || chatStore.getState().isStreaming || isHistoryLoading) return;
 
-    const shouldGreet = messages.length === 0 && !chatStore.getState().hasAutoGreeted;
-    const isUnfinishedTurn = messages.length > 0 && messages[messages.length - 1].sender === 'user';
+    const state = chatStore.getState();
+    const shouldGreet = messages.length === 0 && !state.hasAutoGreeted;
+    const isUnfinishedTurn =
+      messages.length > 0 &&
+      messages[messages.length - 1].sender === 'user' &&
+      !state.pendingHandoff;
 
     if (shouldGreet) {
       chatStore.setState({ hasAutoGreeted: true });

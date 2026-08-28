@@ -11,7 +11,12 @@ import { MemoryService } from './memoryService.ts';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth.ts';
 import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner.ts';
 import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService.ts';
-import { TrackedJobApplicationPatchSchema, ArchiveFeedbackSchema } from '../../shared/types.ts';
+import {
+  TrackedJobApplicationPatchSchema,
+  ArchiveFeedbackSchema,
+  JobContextPayloadSchema,
+  JobContextPayload,
+} from '../../shared/types.ts';
 import logger from '../lib/logger.ts';
 
 const router = express.Router();
@@ -208,16 +213,30 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
 
 // Start Supervisor Workflow
 router.post('/chat', async (req, res) => {
-  const { thread_id, message } = req.body;
+  const { thread_id, message, jobContext } = req.body;
   if (!thread_id || !message) {
     return res.status(400).json({ error: 'thread_id and message are required' });
+  }
+
+  let validatedJobContext: JobContextPayload | null | undefined = undefined;
+  if (jobContext === null) {
+    validatedJobContext = null;
+  } else if (jobContext) {
+    const parseResult = JobContextPayloadSchema.safeParse(jobContext);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        error: 'Invalid jobContext payload',
+        details: parseResult.error.format(),
+      });
+    }
+    validatedJobContext = parseResult.data;
   }
 
   try {
     await verifyThreadOwnership(req, thread_id);
     const config = { configurable: { thread_id } };
 
-    // Fetch long-term memory context
+    // Fetch relevant memories for the conversation
     let memoryContext = '';
     try {
       memoryContext = await MemoryService.search(thread_id, message);
@@ -225,12 +244,13 @@ router.post('/chat', async (req, res) => {
       console.warn('[Supervisor] Failed to fetch memory context', err.message);
     }
 
-    // Start or resume with the user's message.
+    // Start or resume with the user's message and active job context.
     let state = await SupervisorWorkflow.invoke(
       {
         mode: 'chat',
         messages: [new HumanMessage({ content: message, id: crypto.randomUUID() })],
         user_context: memoryContext,
+        job_context: validatedJobContext,
       },
       config,
     );
@@ -247,6 +267,12 @@ router.post('/chat', async (req, res) => {
     res.json({ success: true, ...state });
   } catch (error: any) {
     console.error('Chat Error:', error);
+    if (error.message === 'UNAUTHORIZED') {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
     res.status(500).json({ error: error.message });
   }
 });

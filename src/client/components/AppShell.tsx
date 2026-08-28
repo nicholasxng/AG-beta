@@ -51,7 +51,7 @@ import { JobsView } from './views/JobsView';
 import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
 
-import { Profile } from '../types';
+import { Profile, Message, JobContextPayload, TrackedJobApplication } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { syncLangGraphProfileApi } from '../lib/apiClient';
 import { saveUserProfile } from '../lib/firestore';
@@ -132,20 +132,66 @@ export default function AppShell() {
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
 
-  const handleDiscussWithAtlas = useCallback((job: any) => {
+  const handleDiscussWithAtlas = useCallback((job: TrackedJobApplication | any) => {
+    // 1. Synchronously un-maximize jobs view to dock focus mode (<100ms UI dock)
+    setActiveView('jobs');
     setIsJobsMaximized(false);
-    const promptText = `Let's discuss the ${job.title} role at ${job.company} (${job.scoringDetails?.compositeScore || 90}% Artemis match). How can I best position my experience and prepare for this role?`;
+
+    // 2. Build structured jobContext payload with real data provenance
+    const compositeScore = job.scoringDetails?.compositeScore ?? job.compositeScore ?? undefined;
+    const matchSuffix = compositeScore !== undefined ? ` (${compositeScore}% Artemis match)` : '';
+    const promptText = `Let's discuss the ${job.title} role at ${job.company}${matchSuffix}. How can I best position my experience and prepare for this role?`;
     const messageId = `m-user-${Date.now()}`;
+
+    // Format human-readable location from either string or TrackedJobApplication.location object
+    let locationStr: string | undefined = undefined;
+    if (typeof job.location === 'string') {
+      locationStr = job.location;
+    } else if (job.location && typeof job.location === 'object') {
+      const parts = [job.location.city, job.location.state, job.location.country].filter(Boolean);
+      const locBase = parts.join(', ');
+      if (job.location.isRemote) {
+        locationStr = locBase ? `${locBase} (Remote)` : 'Remote';
+      } else if (job.location.arrangement) {
+        locationStr = locBase ? `${locBase} (${job.location.arrangement})` : job.location.arrangement;
+      } else {
+        locationStr = locBase || undefined;
+      }
+    }
+
+    // Extract rationales from scoringDetails.dimensions if explicit keyRationales absent
+    const rationalesFromDimensions = job.scoringDetails?.dimensions
+      ? Object.values(job.scoringDetails.dimensions)
+          .map((d: any) => d?.rationale)
+          .filter(Boolean)
+      : undefined;
+
+    const jobContext: JobContextPayload = {
+      identityHash: job.identityHash,
+      title: job.title,
+      company: job.company,
+      location: locationStr,
+      salaryBand: job.publishedSalary?.raw || job.salaryBand || job.targetSalary || undefined,
+      compositeScore,
+      keyRequirements: job.scoringDetails?.keyRequirements || job.keyRequirements || undefined,
+      keyRationales: job.scoringDetails?.keyRationales || job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
+      backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
+      descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
+    };
+
+    const userMessage: Message = {
+      id: messageId,
+      sender: 'user',
+      text: promptText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      jobContext,
+    };
+
+    // 3. Synchronously prime chat store with message, pendingHandoff trigger, and isStreaming=true
     chatStore.setState((prev) => ({
-      messages: [
-        ...prev.messages,
-        {
-          id: messageId,
-          sender: 'user',
-          text: promptText,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ],
+      messages: [...prev.messages, userMessage],
+      pendingHandoff: { text: promptText, jobContext },
+      isStreaming: true, // Flag streaming immediately to guarantee no premature unfinished-turn triggers
     }));
   }, []);
 

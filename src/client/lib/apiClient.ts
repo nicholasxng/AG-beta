@@ -1,5 +1,5 @@
 import { auth } from './auth';
-import { TrackedJobApplication, TrackedJobApplicationPatch, ArchiveFeedback } from '@/shared/types';
+import { TrackedJobApplication, TrackedJobApplicationPatch, ArchiveFeedback, JobContextPayload } from '@/shared/types';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
@@ -156,12 +156,16 @@ export const fetchChatHistoryApi = async (threadId: string) => {
   return data;
 };
 
-export const postChatMessageApi = async (threadId: string | null, message: string) => {
+export const postChatMessageApi = async (
+  threadId: string | null,
+  message: string,
+  jobContext?: JobContextPayload,
+) => {
   if (!threadId) throw new Error('No threadId provided');
   const res = await fetch(`/api/onboarding/message/${threadId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, ...(jobContext ? { jobContext } : {}) }),
   });
   if (!res.ok) {
     throw new Error('Failed to send message to graph');

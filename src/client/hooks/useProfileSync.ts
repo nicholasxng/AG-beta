@@ -49,6 +49,7 @@ export function useProfileSync({
                   sender: m.sender,
                   text: m.text,
                   timestamp: (m.timestamp as any)?.toDate?.()?.toISOString() || new Date().toISOString(),
+                  ...(m.jobContext ? { jobContext: m.jobContext } : {}),
                 }));
                 chatStore.setState({ messages: formatted });
               } else {

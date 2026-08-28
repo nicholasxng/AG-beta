@@ -6,7 +6,7 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { chatStore } from '../lib/ChatStore';
 import { postChatMessageApi, startChatStreamApi } from '../lib/apiClient';
-import { Message } from '../types';
+import { Message, JobContextPayload } from '../types';
 
 export function useChatManager(
   workflowThreadId: string | null,
@@ -98,28 +98,33 @@ export function useChatManager(
   }, [workflowThreadId, onProfileUpdate, setIsComplete]);
 
   const handleSend = useCallback(
-    async (text: string) => {
+    async (text: string, jobContext?: JobContextPayload, skipStoreMessage = false) => {
       if (!text.trim() || !workflowThreadId) return;
 
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (!skipStoreMessage) {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-      const newUserMessage: Message = {
-        id: `m-${Date.now()}`,
-        sender: 'user',
-        text: text,
-        timestamp: timeStr,
-      };
+        const newUserMessage: Message = {
+          id: `m-${Date.now()}`,
+          sender: 'user',
+          text: text,
+          timestamp: timeStr,
+          jobContext,
+        };
 
-      chatStore.setState((prev) => ({
-        messages: [...prev.messages, newUserMessage],
-        streamError: null,
-        isStreaming: true,
-      }));
+        chatStore.setState((prev) => ({
+          messages: [...prev.messages, newUserMessage],
+          streamError: null,
+          isStreaming: true,
+        }));
+      } else {
+        chatStore.setState({ streamError: null, isStreaming: true });
+      }
 
       try {
         // 1. Post the message to the thread
-        await postChatMessageApi(workflowThreadId, text);
+        await postChatMessageApi(workflowThreadId, text, jobContext);
 
         // 2. Start SSE stream
         startStream();
