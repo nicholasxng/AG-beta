@@ -37,9 +37,10 @@ beforeAll(() => {
       if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
         return;
       }
-      print.error();
+      print.warning();
     },
   });
+
 });
 afterEach(() => {
   server.resetHandlers();

@@ -36,19 +36,28 @@ export function useChatManager(
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    // Add an empty assistant message to accumulate chunks
-    const aiMessageId = `m-ai-${Date.now()}`;
-    chatStore.setState((prev) => ({
-      messages: [
-        ...prev.messages,
-        {
-          id: aiMessageId,
-          sender: 'coach',
-          text: '',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ],
-    }));
+    // Add or reuse an empty assistant message to accumulate chunks
+    const currentMessages = chatStore.getState().messages;
+    const lastMsg = currentMessages[currentMessages.length - 1];
+    let aiMessageId: string;
+
+    if (lastMsg && lastMsg.sender === 'coach' && !lastMsg.text) {
+      aiMessageId = lastMsg.id;
+    } else {
+      aiMessageId = `m-ai-${Date.now()}`;
+      chatStore.setState((prev) => ({
+        messages: [
+          ...prev.messages,
+          {
+            id: aiMessageId,
+            sender: 'coach',
+            text: '',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ],
+      }));
+    }
+
 
     try {
       const result = await startChatStreamApi(
@@ -84,13 +93,21 @@ export function useChatManager(
         };
       });
     } catch (err: any) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        chatStore.setState((prev) => ({
+          messages: prev.messages.filter((m: Message) => !(m.id === aiMessageId && !m.text)),
+          isStreaming: false,
+        }));
+        return;
+      }
       console.error('Stream error:', err);
-      chatStore.setState({
+      chatStore.setState((prev) => ({
+        messages: prev.messages.filter((m: Message) => !(m.id === aiMessageId && !m.text)),
         isStreaming: false,
         streamError: err.message || 'Connection to the stream was lost.',
-      });
+      }));
     } finally {
+
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
       }

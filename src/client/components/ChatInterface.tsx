@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+
 import ReactMarkdown from 'react-markdown';
 import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
 import { SuggestionChip } from './chat/SuggestionChip';
@@ -37,26 +38,45 @@ export const ChatInterface = React.memo(function ChatInterface({
   // 🪨 Chisel: Extracted auto-scroll logic into custom hook
   const chatEndRef = useAutoScroll<HTMLDivElement>([messages, isStreaming]);
 
+  // AGY-181: Guard to prevent double-firing stream during job consultation handoffs (including under StrictMode)
+  const handoffInFlightRef = useRef(false);
+
   // AGY-175: Handle copilot consultation handoff from JobsView / AppShell
   useEffect(() => {
-    if (!workflowThreadId || !pendingHandoff || isHistoryLoading) return;
+    if (!workflowThreadId || isHistoryLoading || handoffInFlightRef.current) return;
 
-    const handoff = pendingHandoff;
+    // Read live state to avoid stale closure under StrictMode double-invocation
+    const liveHandoff = chatStore.getState().pendingHandoff;
+    if (!liveHandoff) return;
+
+    handoffInFlightRef.current = true;
     chatStore.setState({ pendingHandoff: null, isStreaming: true });
     // Message was already primed synchronously in chatStore; dispatch network request with jobContext
-    handleSendManager(handoff.text, handoff.jobContext, true);
+    Promise.resolve(handleSendManager(liveHandoff.text, liveHandoff.jobContext, true)).finally(() => {
+      handoffInFlightRef.current = false;
+    });
   }, [workflowThreadId, pendingHandoff, isHistoryLoading, handleSendManager]);
 
   // Trigger AI stream if conversation is empty (initial greet) OR if the last message was from the user (unfinished turn)
   useEffect(() => {
-    if (!workflowThreadId || isStreaming || chatStore.getState().isStreaming || isHistoryLoading) return;
+    const livePendingHandoff = chatStore.getState().pendingHandoff;
+    if (
+      !workflowThreadId ||
+      isStreaming ||
+      chatStore.getState().isStreaming ||
+      isHistoryLoading ||
+      handoffInFlightRef.current ||
+      livePendingHandoff
+    )
+      return;
 
     const state = chatStore.getState();
     const shouldGreet = messages.length === 0 && !state.hasAutoGreeted;
     const isUnfinishedTurn =
       messages.length > 0 &&
       messages[messages.length - 1].sender === 'user' &&
-      !state.pendingHandoff;
+      !state.pendingHandoff &&
+      !handoffInFlightRef.current;
 
     if (shouldGreet) {
       chatStore.setState({ hasAutoGreeted: true });
@@ -64,7 +84,9 @@ export const ChatInterface = React.memo(function ChatInterface({
     } else if (isUnfinishedTurn) {
       startStream();
     }
-  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream]);
+  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream, pendingHandoff]);
+
+
 
   // M1: Direct resolution of pending overrides with user provenance
   const handleApplyOverride = (override: PendingOverride) => {

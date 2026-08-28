@@ -12,7 +12,13 @@ import { Message } from '../../types';
 
 // ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
 export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLoading: boolean }) => {
+  // Prevent ghost/empty coach bubbles from rendering if they have no text and are not loading
+  if (msg.sender === 'coach' && !msg.text && !showLoading) {
+    return null;
+  }
+
   const isOnlyLoading = !msg.text && showLoading;
+
 
   return (
     <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'} ${isOnlyLoading ? 'items-center' : 'items-start'}`}>

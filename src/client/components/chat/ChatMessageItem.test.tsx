@@ -85,4 +85,13 @@ describe('ChatMessageItem', () => {
     expect(within(card).getByText(/10\+ years Go & Raft consensus experience/)).toBeInTheDocument();
     expect(screen.getByText("Let's discuss the Temporal role!")).toBeInTheDocument();
   });
+
+  it('does not render ghost avatar when coach message has empty text and showLoading is false (AGY-181)', () => {
+    const msg: Message = { id: '7', text: '', sender: 'coach', timestamp: '2025-01-01T00:00:00.000Z' };
+    const { container } = render(<ChatMessageItem msg={msg} showLoading={false} />);
+
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByText('A')).not.toBeInTheDocument();
+  });
 });
+

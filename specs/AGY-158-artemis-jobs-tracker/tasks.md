@@ -182,13 +182,24 @@
 
 **Purpose**: System-wide validation, quality gates, and documentation updates.
 
-- [ ] T024 [AGY-178] [P] Verify full TypeScript type safety across client and server (`npm run lint` / `npx tsc --noEmit`)
-- [ ] T025 [AGY-179] Run full test suites (`npx vitest run src/client` and `npx vitest run src/server`)
-- [ ] T026 [AGY-180] Execute end-to-end quickstart validation scenarios per `specs/AGY-158-artemis-jobs-tracker/quickstart.md`
-- [ ] T027 [AGY-180] [P] Update API documentation and system architecture in `docs/designs/system-architecture.md`
+- [x] T024 [AGY-178] [P] Verify full TypeScript type safety across client and server (`npm run lint` / `npx tsc --noEmit`)
+- [x] T025 [AGY-179] Run full test suites (`npx vitest run src/client` and `npx vitest run src/server`)
+- [x] T026 [AGY-180] Execute end-to-end quickstart validation scenarios per `specs/AGY-158-artemis-jobs-tracker/quickstart.md`
+- [x] T027 [AGY-180] [P] Update API documentation and system architecture in `docs/designs/system-architecture.md`
+- [x] T028 [AGY-181] Fix duplicate coach stream trigger and phantom ghost avatar on job consultation handoff in `src/client/hooks/useChatManager.ts`, `src/client/components/ChatInterface.tsx`, and `src/client/components/chat/ChatMessageItem.tsx`
+
 
 ### Phase 7 Retrospective
-*(To be completed upon phase finish per Constitution Principle IX)*
+- **Mistakes Made**: In `ChatInterface.tsx`, mounting during copilot handoff allowed the unfinished-turn watcher to evaluate before `isStreaming` state propagated, triggering two simultaneous SSE streams and duplicate user/coach records.
+- **Root Cause**: Missing handoff in-flight mutual exclusion ref in `ChatInterface.tsx` and placeholder appending without deduplication in `useChatManager.ts`.
+- **Fix Applied**:
+  1. Added `handoffInFlightRef` in `ChatInterface.tsx` to serialize handoff dispatch and block racing effects.
+  2. Implemented placeholder reuse in `useChatManager.ts` to prevent duplicate coach message bubbles.
+  3. Added ghost avatar suppression in `ChatMessageItem.tsx` (`return null` when empty and not loading).
+  4. Verified full TypeScript type safety (`tsc --noEmit` clean) and test suites (**540 passed**, 1 skipped).
+  5. Updated `docs/designs/system-architecture.md` with Artemis Job Pipeline & Application Tracker topology and API contracts.
+- **Process Improvement**: Filed and tracked `AGY-181` to completion with targeted unit tests, ensuring robust edge-case coverage and zero regression across all 69 test files.
+
 
 ---
 

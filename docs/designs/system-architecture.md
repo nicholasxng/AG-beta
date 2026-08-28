@@ -167,3 +167,63 @@ Our LangGraph implementations follow two distinct patterns with explicit Human-i
  │
  └──────────────► [END]
 ```
+
+---
+
+## 3. Artemis Job Pipeline & Application Tracker Architecture (`AGY-158`)
+
+The Artemis Job Pipeline bridges autonomous discovery, human visual workflow management, and closed-loop memory training.
+
+### Component Topology
+
+```text
+  ┌─────────────────────────────────────────────────────────────────────────────┐
+  │                             CLIENT LAYER                                    │
+  │                                                                             │
+  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
+  │  │   JobsView (Kanban)   │ │  JobDetailDrawer      │ │ ArchiveJobModal   │  │
+  │  │ (5 Active Columns)    │ │ (Deep Fit Inspection) │ │ (Dealbreaker UI)  │  │
+  │  └───────────┬───────────┘ └───────────┬───────────┘ └─────────┬─────────┘  │
+  │              │                         │                       │            │
+  │              └─────────────────────────┼───────────────────────┘            │
+  │                                        ▼                                    │
+  │                             useJobPipeline Hook                             │
+  │              (Optimistic Updates, Handoff Dispatch, Aging Stamping)         │
+  └────────────────────────────────────────┬────────────────────────────────────┘
+                                           │ HTTP / JSON
+  ┌────────────────────────────────────────▼────────────────────────────────────┐
+  │                             BACKEND API LAYER                               │
+  │                                                                             │
+  │  GET    /api/jobs                     ──► fetchTrackedJobs                  │
+  │  PATCH  /api/jobs/:identityHash       ──► updateJobListing (stage/notes)    │
+  │  POST   /api/jobs/:identityHash/archive──► archiveJobListing & Distiller    │
+  └────────────────────────────────────────┬────────────────────────────────────┘
+                                           │
+  ┌────────────────────────────────────────▼────────────────────────────────────┐
+  │                           CORE SERVICES LAYER                               │
+  │                                                                             │
+  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
+  │  │   jobTrackerService   │ │   feedbackDistiller   │ │ dealbreakerFilter │  │
+  │  │ (Firestore CRUD Ops)  │ │ (Memory vs Brief Mappings) (Artemis Ingestion) │
+  │  └───────────┬───────────┘ └───────────┬───────────┘ └───────────────────┘  │
+  │              │                         │                                    │
+  └──────────────┼─────────────────────────┼────────────────────────────────────┘
+                 │                         │
+  ┌──────────────▼─────────────────────────▼────────────────────────────────────┐
+  │                           STORAGE & MEMORY LAYER                            │
+  │                                                                             │
+  │  ┌────────────────────────────────────┐ ┌─────────────────────┐ ┌───────────────────┐  │
+  │  │ Firestore Admin                    │ │ Mem0 Semantic SaaS  │ │ Account Partner   │  │
+  │  │ user_profiles/{uid}/job_listings   │ │ (Subjective Nuance) │ │ LangGraph State   │  │
+  │  └────────────────────────────────────┘ └─────────────────────┘ └───────────────────┘  │
+
+  └─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Integration Invariants
+
+1. **Optimistic UI Execution**: Kanban drag-and-drop and column select transitions render at 0ms latency on the client, with rollback on server failure. Moving to `applied` automatically stamps `appliedDate = new Date().toISOString()`.
+2. **Active Job Context Handoff**: Clicking "Discuss with Atlas" docks the Kanban view into split-screen mode, primes `chatStore`, and passes structured `JobContextPayload` to `/api/onboarding/message/:threadId`. The Account Partner graph injects a deterministic `<ACTIVE_JOB_CONTEXT>` block into `casualChatNode`.
+3. **Closed-Loop Dealbreaker Training**:
+   - **Deterministic Brief Exclusions**: Company, Location (city/onsite), and Skills/Tools route directly to `user_profiles/{uid}.searchBrief.rules.exclusions` and Artemis discovery filters.
+   - **Semantic Nuance Training**: Compensation, Level, Culture, and freeform notes route to Mem0 long-term memory via `MemoryService.add()`, fail-open against network timeouts.
