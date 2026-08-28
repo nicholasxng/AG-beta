@@ -25,10 +25,10 @@
                  ├─────────────────────────────────────────┐
                  ▼                                         ▼
 [ Phase 4: User Story 2 (AI Fit & Background Comparison) — AGY-161 ]
-   [ ] AGY-171: JobDetailDrawer Component Test Suite (T013)
+   [X] AGY-171: JobDetailDrawer Component Test Suite (T013)
           │
-          ├─► [ ] AGY-172: Candidate Background Comparison & Auto-Saving Notes (T014)
-          └─► [ ] AGY-173: Interactive Checklist & Interview Loop Scheduler (T015)
+          ├─► [X] AGY-172: Candidate Background Comparison & Auto-Saving Notes (T014)
+          └─► [X] AGY-173: Interactive Checklist & Interview Loop Scheduler (T015)
                  │
                  ▼
 [ Phase 5: User Story 3 (Atlas Copilot Context Injection) — AGY-162 ]

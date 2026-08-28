@@ -68,11 +68,15 @@ paths:
                 stage:
                   type: string
                   enum: [inbox, saved, applied, interviewing, offer, archived]
+                presentationStatus:
+                  type: string
+                  enum: [PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED]
                 userNotes:
+                  type: string
+                targetSalary:
                   type: string
                 appliedDate:
                   type: string
-                  format: date-time
                 interviews:
                   type: array
                   items:
@@ -81,6 +85,14 @@ paths:
                   type: array
                   items:
                     $ref: '#/components/schemas/ApplicationChecklistItem'
+                contactName:
+                  type: string
+                contactRole:
+                  type: string
+                isUnread:
+                  type: boolean
+                backgroundFit:
+                  $ref: '#/components/schemas/BackgroundFit'
       responses:
         '200':
           description: Job successfully updated.
@@ -259,6 +271,23 @@ components:
           type: string
         contactRole:
           type: string
+        isUnread:
+          type: boolean
+        backgroundFit:
+          $ref: '#/components/schemas/BackgroundFit'
+
+    BackgroundFit:
+      type: object
+      required: [strengths, gaps]
+      properties:
+        strengths:
+          type: array
+          items:
+            type: string
+        gaps:
+          type: array
+          items:
+            type: string
 
     InterviewRound:
       type: object

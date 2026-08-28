@@ -88,6 +88,9 @@ export function JobsView({
       try {
         const patch: TrackedJobApplicationPatch = {
           stage: updated.stage,
+          presentationStatus:
+            updated.presentationStatus ||
+            (updated.stage ? (updated.stage === 'inbox' ? 'PENDING_PRESENTATION' : 'PRESENTED') : undefined),
           userNotes: updated.userNotes,
           targetSalary: updated.targetSalary,
           appliedDate: updated.appliedDate,
@@ -96,6 +99,7 @@ export function JobsView({
           isUnread: updated.isUnread,
           contactName: updated.contactName,
           contactRole: updated.contactRole,
+          backgroundFit: updated.backgroundFit,
         };
         await updateJob(updated.identityHash, patch);
       } catch (err: any) {

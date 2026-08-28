@@ -7,6 +7,7 @@ import {
   ArchiveFeedback,
   ArchiveReasonChip,
   JobContextPayload,
+  BackgroundFit,
 } from '@/shared/types';
 
 export type {
@@ -18,6 +19,7 @@ export type {
   ArchiveFeedback,
   ArchiveReasonChip,
   JobContextPayload,
+  BackgroundFit,
 };
 
 export type ArchiveReason = ArchiveReasonChip;

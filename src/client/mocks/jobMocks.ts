@@ -86,6 +86,16 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
     ],
     contactName: 'Sarah Jenkins',
     contactRole: 'Sr. Director of Engineering',
+    backgroundFit: {
+      strengths: [
+        '8+ years leading cross-functional TPM initiatives across engineering and product',
+        'Direct experience with HIPAA and SOC2 compliance programs in healthcare and fintech',
+        'Proven track record with distributed event-driven pipelines and clinical data platforms',
+      ],
+      gaps: [
+        'No direct prior experience with Headway proprietary insurance billing APIs (easily onboarded)',
+      ],
+    },
   },
   {
     identityHash: 'figma-tpm-infra-102',

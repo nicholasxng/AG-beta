@@ -332,6 +332,12 @@ export const SeniorityLevelSchema = z.enum([
 
 export type SeniorityLevel = z.infer<typeof SeniorityLevelSchema>;
 
+export const BackgroundFitSchema = z.object({
+  strengths: z.array(z.string()),
+  gaps: z.array(z.string()),
+});
+export type BackgroundFit = z.infer<typeof BackgroundFitSchema>;
+
 export const DiscoveredJobListingSchema = z.object({
   identityHash: z.string(),
   candidateId: z.string(),
@@ -380,6 +386,7 @@ export const DiscoveredJobListingSchema = z.object({
     dealbreakerVectorApplied: z.array(z.string()).default([]),
     isQualified: z.boolean(),
     renormalizationLog: z.array(RenormalizationEntrySchema),
+    backgroundFit: BackgroundFitSchema.optional(),
   }),
   presentationStatus: z.enum([
     'PENDING_PRESENTATION',
@@ -450,12 +457,7 @@ export const JobContextPayloadSchema = z.object({
   compositeScore: z.number().optional(),
   keyRequirements: z.array(z.string()).optional(),
   keyRationales: z.array(z.string()).optional(),
-  backgroundFit: z
-    .object({
-      strengths: z.array(z.string()),
-      gaps: z.array(z.string()),
-    })
-    .optional(),
+  backgroundFit: BackgroundFitSchema.optional(),
   descriptionSnippet: z.string().optional(),
 });
 export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
@@ -471,11 +473,13 @@ export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
   contactRole: z.string().optional(),
   lastUpdated: z.string().optional(),
   isUnread: z.boolean().optional(),
+  backgroundFit: BackgroundFitSchema.optional(),
 });
 export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
 
 export const TrackedJobApplicationPatchSchema = z.object({
   stage: PipelineStageSchema.optional(),
+  presentationStatus: z.enum(['PENDING_PRESENTATION', 'PRESENTED', 'DISMISSED', 'APPLIED']).optional(),
   appliedDate: z.string().optional(),
   targetSalary: z.string().optional(),
   userNotes: z.string().optional(),
@@ -484,5 +488,6 @@ export const TrackedJobApplicationPatchSchema = z.object({
   contactName: z.string().optional(),
   contactRole: z.string().optional(),
   isUnread: z.boolean().optional(),
+  backgroundFit: BackgroundFitSchema.optional(),
 });
 export type TrackedJobApplicationPatch = z.infer<typeof TrackedJobApplicationPatchSchema>;

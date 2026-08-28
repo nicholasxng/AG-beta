@@ -58,6 +58,7 @@ export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
   isUnread: z.boolean().optional(),              // True for newly discovered jobs in Inbox
   contactName: z.string().optional(),            // Recruiter/Hiring Manager contact name
   contactRole: z.string().optional(),            // Contact title/role
+  backgroundFit: BackgroundFitSchema.optional(), // Dual supported at root or scoringDetails.backgroundFit
 });
 
 export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;

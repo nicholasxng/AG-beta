@@ -89,17 +89,20 @@
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T013 [AGY-171] [P] [US2] Component tests for `JobDetailDrawer` verifying 5-dimension scores, background comparison section, checklist, and interview scheduler in `src/client/components/jobs/JobDetailDrawer.test.tsx`
+- [x] T013 [AGY-171] [P] [US2] Component tests for `JobDetailDrawer` verifying 5-dimension scores, background comparison section, checklist, and interview scheduler in `src/client/components/jobs/JobDetailDrawer.test.tsx`
 
 ### Implementation for User Story 2
 
-- [ ] T014 [AGY-172] [US2] Enhance `JobDetailDrawer.tsx` to render Candidate Background vs Role Fit comparison highlights and wire auto-save on blur for notes in `src/client/components/jobs/JobDetailDrawer.tsx`
-- [ ] T015 [AGY-173] [US2] Wire checklist item toggling/creation and interview round additions to `useJobPipeline.updateJob` in `src/client/components/jobs/JobDetailDrawer.tsx`
+- [x] T014 [AGY-172] [US2] Enhance `JobDetailDrawer.tsx` to render Candidate Background vs Role Fit comparison highlights and wire auto-save on blur for notes in `src/client/components/jobs/JobDetailDrawer.tsx`
+- [x] T015 [AGY-173] [US2] Wire checklist item toggling/creation and interview round additions to `useJobPipeline.updateJob` in `src/client/components/jobs/JobDetailDrawer.tsx`
 
 **Checkpoint**: User Stories 1 & 2 fully functional and independently testable.
 
 ### Phase 4 Retrospective
-*(To be completed upon phase finish per Constitution Principle IX)*
+- **Gaps / Discoveries**: When candidates edit private notes or target compensation in the detail drawer and click outside the drawer (or hit the `X` button) without explicitly blurring the input field first, standard `onBlur` listeners might not fire before unmount in certain synthetic DOM environments, risking loss of the most recent keystrokes.
+- **Root Cause**: Relying solely on `onBlur` leaves an edge case where closing actions bypass the blur event cycle before state is persisted.
+- **Fix Applied**: Added a `handleClose` interceptor in `JobDetailDrawer.tsx` that performs an immediate diff of `newNote` and `targetSalaryInput` against original props and synchronously triggers `onUpdateJob` on close. Implemented explicit Candidate Background vs. Role Fit rendering (`job.backgroundFit` with strengths/gaps and rationales fallback), inline custom checklist addition/deletion, and full interview round scheduling with status toggling.
+- **Process Improvement**: TDD test suite `JobDetailDrawer.test.tsx` (13 tests) verified score gauges, background fit highlights, checklist toggling, custom task addition, interview round scheduling, and keystroke persistence on close. All 496 repository tests pass with 0 errors.
 
 ---
 
