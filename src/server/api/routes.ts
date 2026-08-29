@@ -211,7 +211,21 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
   });
 }
 
-// Start Supervisor Workflow
+/**
+ * POST /api/chat — LangGraph Supervisor Workflow (Headless / Agentic Router)
+ *
+ * NOTE (Architecture & Route Boundary — See docs/adr/003-chat-route-dichotomy-and-headless-multiagent-boundary.md):
+ * - This endpoint invokes `SupervisorWorkflow` (`src/server/agents/account-partner/AccountPartner.ts`),
+ *   which runs the multi-agent supervisor (Researcher, Evaluator, HITL HumanReview, etc.).
+ * - It is designed and maintained for headless CLI scripts, agentic tool invocations, and E2E specs
+ *   (e.g., `e2e/quickstart.spec.ts`, `specs/AGY-113-agent-registry-router`).
+ * - In contrast, the interactive React web application (`AppShell` -> `ChatInterface` -> `useChatManager`)
+ *   interacts with the Atlas career coach via the conversational SSE streaming pipeline:
+ *   `POST /api/onboarding/message/:threadId` and `GET /api/onboarding/stream/:threadId`.
+ * - While both endpoints support typed `jobContext` validation (via `JobContextPayloadSchema`),
+ *   the web SPA does not call `/api/chat`. Any client-side testing of job consultation or chat flows
+ *   must exercise the `/api/onboarding/message/:threadId` route.
+ */
 router.post('/chat', async (req, res) => {
   const { thread_id, message, jobContext } = req.body;
   if (!thread_id || !message) {
