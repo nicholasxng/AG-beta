@@ -24,3 +24,7 @@
 ## 2026-08-21 - React Memoization for Complex Forms with callbacks
 **Learning:** When memoizing individual components in a list mapped from a large parent state, passing an inline arrow function (like `onRemove={() => handleRemove(idx)}`) defeats `React.memo` by creating a new function reference every time the parent re-renders. Conversely, skipping the `onRemove` prop in the custom equality function creates a stale closure bug where the function operates on outdated state.
 **Action:** Extract the repeated elements (e.g. `SignalPill`) into a `React.memo` component that accepts stable callback functions and identifying parameters (e.g. `index`). In the parent, wrap the handler in `useCallback`, and if it depends on frequently changing state, use a `useRef` (e.g. `latestState.current`) to store the state inside the callback to avoid stale closures while keeping the callback reference stable.
+## 2026-08-29 - Extract repeated inline inputs in SearchBriefView
+
+**Learning:** Forms containing repeatedly instantiated inline inputs, each holding their own local state or depending on a parent state updated by keystrokes, can significantly bottleneck rendering performance (O(n) renders on every keystroke) in massive list-based or deeply nested components.
+**Action:** Extract repeated inline text inputs into their own small, `React.memo()`-wrapped components (`AddSignalInput`). Push local `value` state down into these child components, passing up only stable `onSave`/`onCancel` functions (via `useCallback`).
