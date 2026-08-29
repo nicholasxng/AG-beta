@@ -148,13 +148,20 @@ export async function archiveJobListing(
   let exclusionsAppended: string[] = [];
 
   if (validatedFeedback) {
-    const distillation = await distillFeedback(
-      userId,
-      { ...existingData, ...updatePayload, identityHash },
-      validatedFeedback,
-    );
-    memoryUpdated = distillation.memoryUpdated;
-    exclusionsAppended = distillation.exclusionsAppended;
+    try {
+      const distillation = await distillFeedback(
+        userId,
+        { ...existingData, ...updatePayload, identityHash },
+        validatedFeedback,
+      );
+      memoryUpdated = distillation.memoryUpdated;
+      exclusionsAppended = distillation.exclusionsAppended;
+    } catch (distillErr: any) {
+      logger.warn(
+        `[jobTrackerService] Distillation failed for job ${identityHash}, proceeding with successful archive:`,
+        distillErr?.message || distillErr,
+      );
+    }
   }
 
   return {

@@ -381,6 +381,7 @@ export function JobsView({
 
       {/* Archive & Memory Update Modal Dialog */}
       <ArchiveJobModal
+        key={archivingJob?.identityHash || 'none'}
         job={archivingJob}
         isOpen={Boolean(archivingJob)}
         onClose={() => setArchivingJob(null)}

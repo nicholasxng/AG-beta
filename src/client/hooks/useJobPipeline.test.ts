@@ -88,6 +88,7 @@ describe('useJobPipeline hook', () => {
     expect(apiClient.updateTrackedJobApi).toHaveBeenCalledWith('job-1', {
       stage: 'saved',
       appliedDate: undefined,
+      presentationStatus: 'PRESENTED',
     });
   });
 

@@ -98,8 +98,10 @@ export async function distillFeedback(
   }
 
   // 4. Deterministic Mapping: Location Exclusion
-  if (chips.includes('location')) {
-    const loc = job.location as any;
+  if (chips.includes('location') && job.location) {
+    const loc = job.location as
+      | { city?: string; state?: string; country?: string; isRemote?: boolean; arrangement?: string }
+      | string;
     if (typeof loc === 'string' && loc.trim()) {
       const locStr = loc.trim();
       if (!isAlreadyExcluded(searchBrief.location.exclusions, locStr)) {
@@ -110,7 +112,7 @@ export async function distillFeedback(
         });
         exclusionsAppended.push(locStr);
       }
-    } else if (loc && typeof loc === 'object') {
+    } else if (typeof loc === 'object' && loc !== null) {
       if (loc.city) {
         const city = loc.city.trim();
         if (!isAlreadyExcluded(searchBrief.location.exclusions, city)) {

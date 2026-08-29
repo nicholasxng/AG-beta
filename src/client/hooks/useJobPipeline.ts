@@ -68,6 +68,9 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
         autoAppliedDate = new Date().toISOString();
       }
 
+      const nextPresentationStatus =
+        newStage === 'inbox' ? ('PENDING_PRESENTATION' as const) : ('PRESENTED' as const);
+
       // Synchronous optimistic update (<50ms budget)
       const optimisticJobs = currentJobs.map((job) =>
         job.identityHash === jobId
@@ -75,7 +78,7 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
               ...job,
               stage: newStage,
               appliedDate: autoAppliedDate || job.appliedDate,
-              presentationStatus: newStage === 'inbox' ? ('PENDING_PRESENTATION' as const) : ('PRESENTED' as const),
+              presentationStatus: nextPresentationStatus,
               lastUpdated: new Date().toISOString(),
             }
           : job,
@@ -85,10 +88,16 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
       setJobs(optimisticJobs);
 
       try {
-        await updateTrackedJobApi(jobId, {
+        const serverUpdated = await updateTrackedJobApi(jobId, {
           stage: newStage,
           appliedDate: autoAppliedDate,
+          presentationStatus: nextPresentationStatus,
         });
+        const committedJobs = jobsRef.current.map((job) =>
+          job.identityHash === jobId ? serverUpdated : job,
+        );
+        jobsRef.current = committedJobs;
+        setJobs(committedJobs);
       } catch (err: any) {
         // Rollback only the target job to prevent clobbering concurrent moves
         if (target) {

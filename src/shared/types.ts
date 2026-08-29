@@ -450,15 +450,15 @@ export const ArchiveFeedbackSchema = z.object({
 export type ArchiveFeedback = z.infer<typeof ArchiveFeedbackSchema>;
 
 export const JobContextPayloadSchema = z.object({
-  identityHash: z.string(),
-  title: z.string(),
-  company: z.string(),
+  identityHash: z.string().max(256),
+  title: z.string().max(256),
+  company: z.string().max(256),
   location: z.union([
-    z.string(),
+    z.string().max(256),
     z.object({
-      city: z.string().optional(),
-      state: z.string().optional(),
-      country: z.string().optional(),
+      city: z.string().max(128).optional(),
+      state: z.string().max(128).optional(),
+      country: z.string().max(128).optional(),
       isRemote: z.boolean().optional(),
       arrangement: z.enum(['remote', 'hybrid', 'onsite']).optional(),
     }).transform((loc) => {
@@ -469,12 +469,12 @@ export const JobContextPayloadSchema = z.object({
       return base || undefined;
     }),
   ]).optional(),
-  salaryBand: z.string().optional(),
+  salaryBand: z.string().max(128).optional(),
   compositeScore: z.number().optional(),
-  keyRequirements: z.array(z.string()).optional(),
-  keyRationales: z.array(z.string()).optional(),
+  keyRequirements: z.array(z.string().max(500)).max(20).optional(),
+  keyRationales: z.array(z.string().max(500)).max(20).optional(),
   backgroundFit: BackgroundFitSchema.optional(),
-  descriptionSnippet: z.string().optional(),
+  descriptionSnippet: z.string().max(2000).optional(),
 });
 export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
 

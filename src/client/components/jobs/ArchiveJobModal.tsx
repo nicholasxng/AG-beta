@@ -40,12 +40,22 @@ export function ArchiveJobModal({
   onClose,
   onConfirmArchive,
 }: ArchiveJobModalProps) {
-  if (!job) return null;
-
   const [selectedChips, setSelectedChips] = useState<ArchiveReasonChip[]>([]);
   const [note, setNote] = useState('');
   const [updateMemory, setUpdateMemory] = useState(true);
   const [isPermanentDelete, setIsPermanentDelete] = useState(false);
+
+  const resetState = () => {
+    setSelectedChips([]);
+    setNote('');
+    setIsPermanentDelete(false);
+    setUpdateMemory(true);
+  };
+
+  const handleClose = () => {
+    resetState();
+    onClose();
+  };
 
   const toggleChip = (chipId: ArchiveReasonChip) => {
     setSelectedChips((prev) =>
@@ -54,18 +64,18 @@ export function ArchiveJobModal({
   };
 
   const handleConfirm = () => {
+    if (!job) return;
     onConfirmArchive(job, {
       reasonChips: selectedChips,
       note,
       updateMemory,
       permanentDelete: isPermanentDelete,
     });
-    // Reset local state
-    setSelectedChips([]);
-    setNote('');
-    setIsPermanentDelete(false);
+    resetState();
     onClose();
   };
+
+  if (!job) return null;
 
   return (
     <AnimatePresence>
@@ -76,7 +86,7 @@ export function ArchiveJobModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.45 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={handleClose}
             className="fixed inset-0 bg-black backdrop-blur-xs"
           />
 
@@ -112,7 +122,8 @@ export function ArchiveJobModal({
                 </div>
 
                 <button
-                  onClick={onClose}
+                  type="button"
+                  onClick={handleClose}
                   className="p-1 rounded-lg text-brand-outline hover:text-brand-on-surface hover:bg-brand-surface-high transition-colors"
                 >
                   <X size={18} />
@@ -202,7 +213,7 @@ export function ArchiveJobModal({
             <div className="p-5 border-t border-brand-outline-variant bg-brand-surface-low flex items-center justify-end gap-2.5">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-4 py-2 rounded-lg text-[13px] font-semibold text-brand-on-surface-variant hover:bg-brand-surface-high transition-colors"
               >
                 Cancel

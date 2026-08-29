@@ -63,6 +63,24 @@ import { useProfileReset } from '../hooks/useProfileReset';
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
 type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
 
+export interface DiscussableJobInput {
+  identityHash: string;
+  title: string;
+  company: string;
+  location?: TrackedJobApplication['location'] | string;
+  publishedSalary?: { raw?: string };
+  targetSalary?: string;
+  salaryBand?: string;
+  scoringDetails?: TrackedJobApplication['scoringDetails'];
+  compositeScore?: number;
+  keyRequirements?: string[];
+  keyRationales?: string[];
+  backgroundFit?: TrackedJobApplication['backgroundFit'];
+  descriptionSnippet?: string;
+  descriptionText?: string;
+  description?: string;
+}
+
 export default function AppShell() {
   const { user, isAuthLoading, handleLogin, handleLogout } = useAuth();
   const workflowState = useContext(WorkflowStateContext);
@@ -152,7 +170,7 @@ export default function AppShell() {
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
 
-  const handleDiscussWithAtlas = useCallback((job: TrackedJobApplication | any) => {
+  const handleDiscussWithAtlas = useCallback((job: DiscussableJobInput) => {
     // 1. Synchronously un-maximize jobs view to dock focus mode (<100ms UI dock)
     setActiveView('jobs');
     setIsJobsMaximized(false);
@@ -193,8 +211,8 @@ export default function AppShell() {
       location: locationStr,
       salaryBand: job.publishedSalary?.raw || job.salaryBand || job.targetSalary || undefined,
       compositeScore,
-      keyRequirements: job.scoringDetails?.keyRequirements || job.keyRequirements || undefined,
-      keyRationales: job.scoringDetails?.keyRationales || job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
+      keyRequirements: job.keyRequirements || undefined,
+      keyRationales: job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
       backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
       descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
     };
@@ -340,7 +358,6 @@ export default function AppShell() {
             id="jobs"
             icon={Briefcase}
             label="Jobs"
-            badge="6"
             active={activeView === 'jobs'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}

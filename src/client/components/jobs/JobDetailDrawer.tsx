@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 import { formatJobDescriptionMarkdown } from './jobDescriptionFormatter';
@@ -103,7 +103,7 @@ export function JobDetailDrawer({
     }
   };
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (job) {
       // Keystroke safety: auto-save notes and salary on drawer close if modified and not yet saved
       if (
@@ -116,24 +116,27 @@ export function JobDetailDrawer({
       }
     }
     onClose();
-  };
+  }, [job, newNote, targetSalaryInput, getLatestJobState, onUpdateJob, onClose]);
 
-  // Keyboard accessibility: Escape key listener
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+
+  // Keyboard accessibility: Escape key listener (only re-binds on drawer open/close)
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        handleClose();
+        handleCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, newNote, targetSalaryInput, job]);
+  }, [isOpen]);
 
   if (!job) return null;
 
   // Dual backgroundFit location: read scoringDetails.backgroundFit or root backgroundFit
-  const backgroundFit = (job.scoringDetails as any)?.backgroundFit || job.backgroundFit;
+  const backgroundFit = job.scoringDetails?.backgroundFit || job.backgroundFit;
 
   const dimensions = [
     {

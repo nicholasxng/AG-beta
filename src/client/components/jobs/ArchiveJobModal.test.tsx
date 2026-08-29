@@ -139,4 +139,65 @@ describe('ArchiveJobModal (US4 / T023)', () => {
       permanentDelete: true,
     });
   });
+
+  it('safely transitions from null to job without Rules of Hooks violation', () => {
+    const { rerender } = render(
+      <ArchiveJobModal
+        job={null}
+        isOpen={false}
+        onClose={vi.fn()}
+        onConfirmArchive={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText('Archive Application')).not.toBeInTheDocument();
+
+    // Re-render with active job (triggers transition from 0 to 4 hooks without crash)
+    rerender(
+      <ArchiveJobModal
+        job={mockJob}
+        isOpen={true}
+        onClose={vi.fn()}
+        onConfirmArchive={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Archive Application')).toBeInTheDocument();
+  });
+
+  it('resets local state when closed via Cancel button', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <ArchiveJobModal
+        job={mockJob}
+        isOpen={true}
+        onClose={onClose}
+        onConfirmArchive={vi.fn()}
+      />,
+    );
+
+    // Select a chip and enter note
+    fireEvent.click(screen.getByText('Location / In-Office Requirement'));
+    const noteInput = screen.getByPlaceholderText(/Requires 3 days in office/i);
+    fireEvent.change(noteInput, { target: { value: 'Too far' } });
+
+    // Cancel
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(onClose).toHaveBeenCalled();
+
+    // Re-render open for another job
+    const anotherJob = { ...mockJob, identityHash: 'another-job', company: 'Google' };
+    rerender(
+      <ArchiveJobModal
+        job={anotherJob}
+        isOpen={true}
+        onClose={onClose}
+        onConfirmArchive={vi.fn()}
+      />,
+    );
+
+    // Verify chips and notes are reset
+    const freshNoteInput = screen.getByPlaceholderText(/Requires 3 days in office/i) as HTMLTextAreaElement;
+    expect(freshNoteInput.value).toBe('');
+  });
 });

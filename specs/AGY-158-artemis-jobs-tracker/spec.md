@@ -94,7 +94,7 @@ Can be tested by opening the Archive modal on a job, selecting "Location / In-Of
 
 Every button, CTA, and interaction element built and validated in the prototype on branch `009-artemis-jobs-tracker` is a mandatory requirement:
 
-### 1. Board Header & Filter Controls ([`JobsView.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/views/JobsView.tsx))
+### 1. Board Header & Filter Controls (`src/client/components/views/JobsView.tsx`)
 - **`Run Artemis Scan` Action Button**: Includes radar spinner animation during discovery simulation, triggering ingestion and displaying a notification toast.
 - **`Focus Mode` Toggle Button**: Switches between split-panel mode and full-screen pipeline view (`Maximize2` / `Minimize2`).
 - **`Search Input Field`**: Live instant filtering by role title or company name.
@@ -104,11 +104,11 @@ Every button, CTA, and interaction element built and validated in the prototype 
   - `✨ 90%+ Match` (filters for `scoringDetails.compositeScore >= 90`)
   - `Staff / Lead` (filters for staff/lead/principal seniority)
 
-### 2. Kanban Column ([`KanbanColumn.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/jobs/KanbanColumn.tsx))
+### 2. Kanban Column (`src/client/components/jobs/KanbanColumn.tsx`)
 - **Header**: Stage icon (`📥`, `⭐`, `📤`, `💬`, `🎉`), stage name, and badge counter pill.
 - **Card Container**: Vertical scrollable stack for cards with empty state fallback.
 
-### 3. Kanban Card ([`KanbanCard.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/jobs/KanbanCard.tsx))
+### 3. Kanban Card (`src/client/components/jobs/KanbanCard.tsx`)
 - **Monogram Avatar**: Dynamically color-coded avatar based on company name.
 - **Title & Company**: High-contrast typography with truncated layout protection.
 - **Badges**:
@@ -124,7 +124,7 @@ Every button, CTA, and interaction element built and validated in the prototype 
   - `Archive` Icon Button: Opens the `ArchiveJobModal`.
   - `Stage Picker` Dropdown: Direct dropdown to transition to any stage (`→ Saved`, `→ Applied`, etc.).
 
-### 4. Job Detail Drawer ([`JobDetailDrawer.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/jobs/JobDetailDrawer.tsx))
+### 4. Job Detail Drawer (`src/client/components/jobs/JobDetailDrawer.tsx`)
 - **Header**: Title, company, location, salary range, and close button (`X`).
 - **Action Bar**:
   - `✨ Discuss with Atlas in Chat` (primary blue CTA button)
@@ -151,7 +151,7 @@ Every button, CTA, and interaction element built and validated in the prototype 
 - **Tab 3: Job Posting**:
   - Sanitized full posting description text with direct apply link.
 
-### 5. Archive & Dismiss Modal ([`ArchiveJobModal.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/jobs/ArchiveJobModal.tsx))
+### 5. Archive & Dismiss Modal (`src/client/components/jobs/ArchiveJobModal.tsx`)
 - **Header**: Role title, company, and close button (`X`).
 - **7 Reason Preset Chips**:
   - `📍 Location / In-Office Requirement`
