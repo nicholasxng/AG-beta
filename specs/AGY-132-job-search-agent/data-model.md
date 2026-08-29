@@ -24,6 +24,12 @@ user_profiles/
               └── lock                       <-- LeaseLock (Auto-expiring 30min TTL lease)
 ```
 
+### 1.1. Candidate Sweep Query Pattern (AGY-184)
+For automated daily sweeps across all active candidate accounts (e.g. triggered by Cloud Scheduler daily cron):
+- **Collection**: `user_profiles`
+- **Query Filter**: Documents where `searchBrief` is defined and contains target role criteria or career preferences.
+- **Sequential Processing**: Discovered candidate IDs (`candidateId`) are iterated sequentially with independent lease lock acquisition, isolated context hydration, and dedicated execution attempt logging.
+
 ---
 
 ## 2. Core Entities

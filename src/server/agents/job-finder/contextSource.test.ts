@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { jobFinderContextSource } from './contextSource.js';
+import { jobFinderContextSource, findActiveCandidatesWithBriefs } from './contextSource.js';
 import { adminDb } from '../../api/lib/firestore-admin.js';
 import { MemoryService } from '../../api/memoryService.js';
 
@@ -103,5 +103,52 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
     expect(snapshot.statusFlags.memories).toBe('missing');
     expect(snapshot.isDegraded).toBe(true);
     expect(snapshot.degradedReasons).toContain('MISSING_MEMORIES');
+  });
+
+  describe('findActiveCandidatesWithBriefs (AGY-184 / T072)', () => {
+    const candidate1 = 'cand-sweep-1';
+    const candidate2 = 'cand-sweep-2';
+    const candidateWithoutBrief = 'cand-no-brief';
+
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${candidate1}`).delete();
+      await adminDb.doc(`user_profiles/${candidate2}`).delete();
+      await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).delete();
+    });
+
+    it('returns candidate IDs only for profiles possessing an active searchBrief', async () => {
+      await adminDb.doc(`user_profiles/${candidate1}`).set({
+        uid: candidate1,
+        searchBrief: {
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] },
+        },
+      });
+
+      await adminDb.doc(`user_profiles/${candidate2}`).set({
+        uid: candidate2,
+        searchBrief: {
+          targetJobs: { exampleRoleTitles: [{ text: 'Principal Engineer' }] },
+        },
+      });
+
+      await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
+        uid: candidateWithoutBrief,
+        onboardingCompleted: false,
+      });
+
+      const activeUids = await findActiveCandidatesWithBriefs();
+      expect(activeUids).toContain(candidate1);
+      expect(activeUids).toContain(candidate2);
+      expect(activeUids).not.toContain(candidateWithoutBrief);
+    });
+
+    it('returns empty array when no profiles have searchBrief', async () => {
+      await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
+        uid: candidateWithoutBrief,
+      });
+
+      const activeUids = await findActiveCandidatesWithBriefs();
+      expect(activeUids).toEqual([]);
+    });
   });
 });

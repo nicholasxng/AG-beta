@@ -341,6 +341,54 @@ GEMINI_PRIMARY_MODEL=gemini-3.7-flash
 GEMINI_FALLBACK_MODEL=gemini-3.6-flash
 ```
 
+### 5. Automated Daily Job Discovery (Cloud Scheduler Multi-Account Sweep)
+
+The Background Job Finder Agent (Artemis) runs on an automated daily schedule via Google Cloud Scheduler.
+
+#### A. Architecture: Multi-Candidate Account Sweep
+When Cloud Scheduler triggers the discovery endpoint without a specific `candidateId`, the service automatically executes a **Multi-Candidate Account Sweep**:
+1. Queries Firestore for all candidate profiles in `user_profiles` possessing an active `searchBrief`.
+2. Processes each candidate sequentially with dedicated 30-minute lease locks, context snapshot hydration, and 5D scoring.
+3. Automatically curates up to 10 fresh, unreturned jobs into each candidate's `user_profiles/{uid}/job_listings` collection.
+4. **No Hardcoded UIDs**: Eliminates the need to store or rotate personal `ADMIN_UID` in Cloud Run or Secret Manager.
+
+#### B. Setup Procedures
+
+1. **Create `SCHEDULER_SECRET` in Secret Manager**:
+   ```bash
+   gcloud secrets create SCHEDULER_SECRET --replication-policy="automatic"
+   echo -n "<YOUR_CHOSEN_SECRET>" | gcloud secrets versions add SCHEDULER_SECRET --data-file=-
+   ```
+
+2. **Mount `SCHEDULER_SECRET` into Cloud Run**:
+   ```bash
+   gcloud run services update ag-beta-service \
+       --region=$REGION \
+       --update-secrets=SCHEDULER_SECRET=SCHEDULER_SECRET:latest
+   ```
+
+3. **Create the Daily Cron Job in Cloud Scheduler**:
+   ```bash
+   gcloud scheduler jobs create http daily-job-discovery \
+       --location=$REGION \
+       --schedule="0 10 * * *" \
+       --time-zone="Etc/UTC" \
+       --uri="https://atlas.nicholasng.me/api/jobs/discover" \
+       --http-method="POST" \
+       --headers="Content-Type=application/json,X-Scheduler-Secret=<YOUR_CHOSEN_SECRET>" \
+       --message-body='{"forceRun": false}'
+   ```
+   *(Or in GCP Console $\rightarrow$ **Cloud Scheduler** $\rightarrow$ **+ Create Job**).*
+
+4. **Testing Discovery Execution**:
+   Click **Force a run** in the Cloud Scheduler console or send a manual `curl`:
+   ```bash
+   curl -X POST https://atlas.nicholasng.me/api/jobs/discover \
+        -H "Content-Type: application/json" \
+        -H "X-Scheduler-Secret: <YOUR_CHOSEN_SECRET>" \
+        -d '{"forceRun": true}'
+   ```
+
 ---
 
 ## 🔒 Reliability & Security Posture (Follow-up Items)

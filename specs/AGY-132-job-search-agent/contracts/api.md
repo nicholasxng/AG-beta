@@ -157,18 +157,20 @@ Request Body:
 
 ### Authentication Channels
 1. **User UI / Interactive Trigger**: Pass `Authorization: Bearer <ID_TOKEN>` (verified via `requireAuth`). The `candidateId` defaults to `req.user.uid`.
-2. **Cloud Scheduler / Google Cloud Run**: Pass `X-Scheduler-Secret: <SECRET>` (matching `process.env.SCHEDULER_SECRET`). When present and valid, authenticated as system scheduler; `candidateId` defaults to `process.env.ADMIN_UID`.
+2. **Cloud Scheduler / Google Cloud Run (Sweep Mode)**: Pass `X-Scheduler-Secret: <SECRET>` (matching `process.env.SCHEDULER_SECRET`). When `candidateId` is omitted, the endpoint executes an automated sweep across all active accounts possessing a `searchBrief`.
 3. **Localhost Execution**: In-process scheduling runs directly via `server.ts` timer loop and does not require HTTP requests or Cloud Scheduler. In local mock mode (`isMockEnv()`), the route accepts requests without tokens for testing.
 
 ### Parameter Semantics
-- `candidateId` (optional string): Target candidate UID. If omitted, extracted from the verified Firebase ID Token (`req.user.uid`) or admin UID (`process.env.ADMIN_UID`).
+- `candidateId` (optional string): Target candidate UID.
+  - When provided: Executes single-candidate discovery.
+  - When omitted under scheduler authentication (`X-Scheduler-Secret`): Triggers a multi-candidate account sweep across all active user profiles with a `searchBrief`.
 - `forceRun` (optional boolean, default `false`):
   - `false`: Normal scheduled trigger. Skips execution if discovery already succeeded within the preceding 24 hours.
   - `true`: On-demand bypass of the 24-hour daily execution guard. Executes immediately. **Note**: Does NOT bypass active unexpired lease locks; an active run in progress will still return `409 Conflict` to prevent write collision.
 
 ### Responses
 
-#### 200 OK (Success / Partial Yield)
+#### 200 OK — Single Candidate Mode
 ```json
 {
   "success": true,
@@ -184,6 +186,28 @@ Request Body:
     },
     "piiAssertionPassed": true
   }
+}
+```
+
+#### 200 OK — Multi-Candidate Sweep Mode
+```json
+{
+  "success": true,
+  "mode": "SWEEP",
+  "sweptCount": 2,
+  "totalJobsPersisted": 10,
+  "results": [
+    {
+      "candidateId": "4FZaufkuBCNyIM2c6bMlEjg414w1",
+      "status": "SUCCESS",
+      "jobsPersistedCount": 5
+    },
+    {
+      "candidateId": "test-candidate-uid",
+      "status": "SUCCESS",
+      "jobsPersistedCount": 5
+    }
+  ]
 }
 ```
 

@@ -145,6 +145,13 @@ scripts/
 server.ts                                    # [MODIFY] Register local daily interval & on-boot catchup
 ```
 
+### 4.2. Multi-Candidate Account Sweep Architecture (AGY-184 / T072)
+To support multi-account environments and eliminate the need for hardcoded personal `ADMIN_UID` in production:
+- **Omitted Candidate ID Behavior**: When `POST /api/jobs/discover` is called without a `candidateId` (e.g. from Cloud Scheduler daily cron triggers authenticated via `X-Scheduler-Secret`), the endpoint automatically initiates a candidate sweep.
+- **Active Profile Discovery**: `findActiveCandidatesWithBriefs()` queries Firestore for candidate profiles in `user_profiles` with a populated `searchBrief`.
+- **Sequential Execution & Error Isolation**: Candidates are processed sequentially. Each candidate discovery run maintains its own 30-minute lease lock, context snapshot hydration, and execution attempt telemetry. If an individual candidate discovery encounters an error, the failure is recorded in that candidate's execution record, and the sweep continues uninterrupted for remaining candidates.
+- **Aggregated Response**: Returns an aggregated report: `{ status: 'SUCCESS' | 'PARTIAL_SUCCESS' | 'FAILED', mode: 'SWEEP', candidatesSwept: number, totalJobsPersisted: number, results: [...] }`.
+
 ---
 
 ## 5. Testing Strategy & Drift Pins

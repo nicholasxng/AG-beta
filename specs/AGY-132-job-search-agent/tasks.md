@@ -244,6 +244,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | ↳ `AGY-143` | Context Snapshot Hydration & Integration Test Suite (T016–T018) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
 | ↳ `AGY-144` | Core Discovery Agentic Loop Runner Implementation (T019) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
 | ↳ `AGY-145` | HTTP Discovery Route (Dual Auth) & Interval Triggers (T020–T021) | 2026-08-24 | Branch `008-job-search-agent`, Commit: `f8a6f50` | DONE |
+| ↳ [`AGY-184`](https://nicholas-ng.atlassian.net/browse/AGY-184) | Multi-Candidate Sweep for Scheduled Job Discovery (T072) | 2026-08-29 | Branch `feat/AGY-184-multi-candidate-sweep` | DONE |
 | [`AGY-135`](https://nicholas-ng.atlassian.net/browse/AGY-135) | **Story: US2 Deterministic Canonical Identity & Deduplication** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | ↳ `AGY-146` | Lexical Normalization, Abbreviation & Seniority Hash (T022, T024) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
 | ↳ `AGY-147` | Firestore Cross-Lifecycle Dedup & Runner Integration (T023, T025–T026) | 2026-08-24 | Branch `008-job-search-agent`, Commits: `2faca59`, `afebf5c` | DONE |
@@ -384,6 +385,7 @@ flowchart TD
 - [x] T069 Reject generic careers landing pages and third-party job aggregators in `link_checker.ts` (`isJobAggregatorUrl`, `isGenericCareersLandingPage`) and `googleSearchProvider.ts`; strictly require deep requisition URLs in search grounding prompts, preventing landing pages (e.g., `jobs.netflix.com/`, `openai.com/careers/`) and aggregator URLs (e.g., `ziprecruiter.com`) from ever qualifying or persisting into Firestore.
 - [x] T070 Fix cross-channel deduplication and canonical location normalization (`canonicalIdentity.ts`, `jobFinderRunner.ts`, `deduplication.ts`) handling `Country, City` segment inversion and `KNOWN_US_CITY_STATES` state inference, adding multi-key tracking (`seenIdentityHashesInRun`, `seenNormalizedUrlsInRun`, `seenCompanyTitleKeysInRun`), and cross-channel URL deduplication against Firestore to enforce SC-003 / FR-014 (0% duplicate listings).
 - [x] T071 Harden test suite isolation and repository hygiene by exporting `clearMockStore()` in `firestore-mock.ts` and invoking in `vitest.setup.ts` `afterEach()`, untracking `discovered-jobs.json` from git index with `.gitignore` coverage, removing dead `TAVILY_API_KEY` from `.env.example`, and verifying 100% green test passes across all 60 test suites.
+- [x] T072 [P] [AGY-184] Implement multi-candidate sweep in `POST /api/jobs/discover` and `contextSource.ts` (`findActiveCandidatesWithBriefs`), querying Firestore for active candidate profiles with a `searchBrief` when `candidateId` is omitted, executing sequential isolated discovery per candidate, and returning an aggregated `{ mode: 'SWEEP', sweptCount, totalJobsPersisted, results }` response to eliminate hardcoded `ADMIN_UID` in Cloud Scheduler.
 
 ### Phase 9 Retrospective
 
