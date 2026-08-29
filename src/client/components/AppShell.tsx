@@ -30,6 +30,7 @@ import {
   ChevronRight,
   CheckCircle2,
   ChevronLeft,
+  LogOut,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
@@ -68,6 +69,25 @@ export default function AppShell() {
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
 
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage?.getItem?.('atlas_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage?.setItem?.('atlas_sidebar_collapsed', String(next));
+      } catch {
+        // Safe in restricted environments
+      }
+      return next;
+    });
+  }, []);
 
   const handleSaveProfile = useCallback(
     async (newProfile: Profile) => {
@@ -271,16 +291,31 @@ export default function AppShell() {
         )}
       </AnimatePresence>
 
-      {/* 1. LEFT COLUMN: Sidebar (Width ~260px) */}
-      <div className="w-[260px] flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto">
-        <div className="px-4 mb-6 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center">
-              <span className="text-white dark:text-brand-on-surface text-[10px] font-bold">A</span>
+      {/* 1. LEFT COLUMN: Sidebar (Width ~260px or 64px when collapsed) */}
+      <aside
+        className={`${
+          isSidebarCollapsed ? 'w-16' : 'w-[260px]'
+        } flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto overflow-x-hidden transition-[width] duration-200 ease-in-out select-none`}
+        aria-label="Main Navigation"
+      >
+        <div className={`mb-6 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+          {!isSidebarCollapsed && (
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
+                <span className="text-white dark:text-brand-on-surface text-[10px] font-bold">A</span>
+              </div>
+              <span className="font-semibold text-[15px] truncate">Atlas</span>
             </div>
-            <span className="font-semibold text-[15px]">Atlas</span>
-          </div>
-          <Layout size={18} className="text-brand-outline" />
+          )}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="p-1.5 rounded-lg hover:bg-brand-surface-high text-brand-outline hover:text-brand-on-surface transition-colors focus:outline-none focus:ring-1 focus:ring-brand-primary cursor-pointer shrink-0"
+            title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <Layout size={18} />
+          </button>
         </div>
 
         <nav className="space-y-[2px] px-2 flex-1">
@@ -290,6 +325,7 @@ export default function AppShell() {
             label="Inbox"
             badge="3"
             active={activeView === 'inbox'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
           <NavItem
@@ -297,6 +333,7 @@ export default function AppShell() {
             icon={User}
             label="Profile"
             active={activeView === 'profile'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
           <NavItem
@@ -305,6 +342,7 @@ export default function AppShell() {
             label="Jobs"
             badge="6"
             active={activeView === 'jobs'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
           <NavItem
@@ -312,6 +350,7 @@ export default function AppShell() {
             icon={FileText}
             label="Documents"
             active={activeView === 'documents'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
           {/* AGY-60: Renamed "Coaching" → "Partner", icon GraduationCap → Users */}
@@ -320,37 +359,65 @@ export default function AppShell() {
             icon={Users}
             label="Partner"
             active={activeView === 'partner'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
         </nav>
 
         {/* User Profile Area */}
-        <div className="mt-4 px-4 pt-4 border-t border-brand-outline-variant">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-brand-surface-highest overflow-hidden shrink-0">
-              {user?.photoURL && <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />}
+        <div className={`mt-4 pt-4 border-t border-brand-outline-variant ${isSidebarCollapsed ? 'px-2 flex flex-col items-center gap-2' : 'px-4'}`}>
+          {isSidebarCollapsed ? (
+            <div className="flex flex-col items-center gap-3">
+              <div
+                className="w-8 h-8 rounded-full bg-brand-surface-highest overflow-hidden shrink-0 cursor-pointer"
+                title={`${user?.displayName || 'User'} (${user?.email || ''})`}
+              >
+                {user?.photoURL ? (
+                  <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-[12px] font-bold text-brand-on-surface">
+                    {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
+                  </div>
+                )}
+              </div>
+              <button
+                onClick={handleLogout}
+                className="p-1.5 text-brand-outline hover:text-brand-on-surface hover:bg-brand-surface-high rounded transition-colors"
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
+                <LogOut size={16} />
+              </button>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[13px] font-semibold text-brand-on-surface truncate">{user?.displayName || 'User'}</div>
-              <div className="text-[12px] text-gray-500 dark:text-brand-on-surface-variant truncate">{user?.email || 'user@example.com'}</div>
-            </div>
-          </div>
-          <div className="flex gap-2 mt-3 mb-1">
-            <button
-              onClick={handleLogout}
-              className="text-[11px] font-medium text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-900 dark:hover:text-brand-on-surface bg-brand-surface-container hover:bg-brand-surface-high px-2 py-1 rounded transition-colors flex-1"
-            >
-              Sign Out
-            </button>
-            <button
-              onClick={handleResetProfile}
-              className="text-[11px] font-medium text-brand-error hover:text-red-800 dark:hover:text-brand-error bg-red-50 dark:bg-brand-error-container hover:bg-red-100 dark:hover:bg-brand-error-container/60 px-2 py-1 rounded transition-colors flex-1"
-            >
-              Reset Profile
-            </button>
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-brand-surface-highest overflow-hidden shrink-0">
+                  {user?.photoURL && <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-semibold text-brand-on-surface truncate">{user?.displayName || 'User'}</div>
+                  <div className="text-[12px] text-gray-500 dark:text-brand-on-surface-variant truncate">{user?.email || 'user@example.com'}</div>
+                </div>
+              </div>
+              <div className="flex gap-2 mt-3 mb-1">
+                <button
+                  onClick={handleLogout}
+                  className="text-[11px] font-medium text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-900 dark:hover:text-brand-on-surface bg-brand-surface-container hover:bg-brand-surface-high px-2 py-1 rounded transition-colors flex-1"
+                >
+                  Sign Out
+                </button>
+                <button
+                  onClick={handleResetProfile}
+                  className="text-[11px] font-medium text-brand-error hover:text-red-800 dark:hover:text-brand-error bg-red-50 dark:bg-brand-error-container hover:bg-red-100 dark:hover:bg-brand-error-container/60 px-2 py-1 rounded transition-colors flex-1"
+                >
+                  Reset Profile
+                </button>
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      </aside>
 
       {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs is maximized) */}
       {!(activeView === 'jobs' && isJobsMaximized) && (

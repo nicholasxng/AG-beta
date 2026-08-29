@@ -188,7 +188,7 @@
 - [x] T027 [AGY-180] [P] Update API documentation and system architecture in `docs/designs/system-architecture.md`
 - [x] T028 [AGY-181] Fix duplicate coach stream trigger and phantom ghost avatar on job consultation handoff in `src/client/hooks/useChatManager.ts`, `src/client/components/ChatInterface.tsx`, and `src/client/components/chat/ChatMessageItem.tsx`
 - [x] T029 [AGY-182] Format raw ATS job descriptions into structured markdown with section headings and bullet lists in `src/client/components/jobs/JobDetailDrawer.tsx`
-- [ ] T030 [AGY-183] Add collapsible icon-only navigation sidebar toggle to reclaim horizontal canvas real estate in `src/client/components/AppShell.tsx` and `src/client/components/sidebar/NavItem.tsx`
+- [x] T030 [AGY-183] Add collapsible icon-only navigation sidebar toggle to reclaim horizontal canvas real estate in `src/client/components/AppShell.tsx` and `src/client/components/sidebar/NavItem.tsx`
 
 
 ### Phase 7 Retrospective

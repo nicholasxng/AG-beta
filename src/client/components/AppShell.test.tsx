@@ -222,4 +222,28 @@ describe('AppShell', () => {
     expect(lastMsg.text).not.toContain('Artemis match');
     expect(state.isStreaming).toBe(true);
   });
+
+  it('toggles sidebar between expanded and collapsed modes (AGY-183)', () => {
+    render(<AppShell />);
+
+    // Default expanded: Atlas title and full labels visible
+    expect(screen.getByText('Atlas')).toBeInTheDocument();
+    expect(screen.getByText('Inbox')).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', { name: /Collapse sidebar/i });
+    expect(toggleBtn).toBeInTheDocument();
+
+    // Collapse sidebar
+    fireEvent.click(toggleBtn);
+
+    // Collapsed: Atlas title and label text hidden
+    expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
+    expect(screen.queryByText('Inbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
+
+    // Expand sidebar back
+    fireEvent.click(screen.getByRole('button', { name: /Expand sidebar/i }));
+    expect(screen.getByText('Atlas')).toBeInTheDocument();
+    expect(screen.getByText('Inbox')).toBeInTheDocument();
+  });
 });
