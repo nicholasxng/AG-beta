@@ -24,3 +24,7 @@
 ## 2026-08-21 - React Memoization for Complex Forms with callbacks
 **Learning:** When memoizing individual components in a list mapped from a large parent state, passing an inline arrow function (like `onRemove={() => handleRemove(idx)}`) defeats `React.memo` by creating a new function reference every time the parent re-renders. Conversely, skipping the `onRemove` prop in the custom equality function creates a stale closure bug where the function operates on outdated state.
 **Action:** Extract the repeated elements (e.g. `SignalPill`) into a `React.memo` component that accepts stable callback functions and identifying parameters (e.g. `index`). In the parent, wrap the handler in `useCallback`, and if it depends on frequently changing state, use a `useRef` (e.g. `latestState.current`) to store the state inside the callback to avoid stale closures while keeping the callback reference stable.
+
+## 2024-08-27 - Dashboard React.memo
+**Learning:** `Dashboard.tsx` is a top-level feature view rendered inside `AppShell` with expensive inner components. When the global UI or navigation state inside `AppShell` changes, `Dashboard` re-renders completely, even when its `matches` or `profile` props haven't changed.
+**Action:** Always wrap large composed root components (like `Dashboard`) in `React.memo` to act as a barrier against rendering cascades from high-level orchestrators.
