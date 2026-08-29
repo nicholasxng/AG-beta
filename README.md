@@ -87,6 +87,7 @@ JOB_DISCOVERY_MAX_YIELD=10          # Max qualifying listings to persist per run
 JOB_DISCOVERY_SCORE_THRESHOLD=70   # Min match score to qualify (0–100, default: 70)
 JOB_DISCOVERY_DAILY_HOUR_UTC=10    # UTC hour for daily scheduled discovery
 SCHEDULER_SECRET=""                # Shared secret for Cloud Scheduler & HTTP triggers
+ADMIN_UID="default-candidate"      # Fallback UID for local dev on-boot runs (production automatically sweeps all accounts)
 ```
 
 ### 3. Development Server

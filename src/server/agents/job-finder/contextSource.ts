@@ -163,3 +163,31 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
 }
 
 export const jobFinderContextSource = new JobFinderContextSource();
+
+/**
+ * Queries Firestore for all candidate user IDs possessing an active Search Brief.
+ * Used for automated multi-candidate background discovery sweeps.
+ */
+export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
+  try {
+    const snap = await adminDb.collection('user_profiles').get();
+    if (!snap || snap.empty) {
+      return [];
+    }
+
+    const candidateIds: string[] = [];
+    for (const doc of snap.docs) {
+      const data = doc.data() || {};
+      if (data.searchBrief && typeof data.searchBrief === 'object') {
+        candidateIds.push(doc.id);
+      }
+    }
+
+    return candidateIds;
+  } catch (err: any) {
+    logger.error('[JobFinderContextSource] Error fetching active candidates with briefs', {
+      error: err?.message,
+    });
+    return [];
+  }
+}

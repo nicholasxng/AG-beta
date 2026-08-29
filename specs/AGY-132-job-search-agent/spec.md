@@ -27,6 +27,7 @@ As a candidate utilizing Atlas as my AI career advisor, I want a background Job 
 2. **Given** multiple qualifying job listings are identified in a single run, **When** evaluated against candidate criteria, **Then** listings are ranked by composite match score and up to 5 highest-ranking qualifying listings are selected.
 3. **Given** the Job Agent is executing its discovery and evaluation cycle, **When** listings are processed, **Then** the agent operates entirely in the background without initiating chat messages, push notifications, or UI popups to the user.
 4. **Given** qualifying listings are selected, **When** they are saved, **Then** each listing is stored with presentation status `PENDING_PRESENTATION` for Atlas to retrieve and present in a separate user-facing feature.
+5. **Given** an automated daily schedule or cron invocation omitting a specific candidate identifier, **When** discovery initiates, **Then** the Job Agent executes a multi-candidate sweep across all candidate profiles possessing an active Search Brief, processing each candidate with dedicated lease locking, isolated error boundaries, and individual execution records.
 
 ---
 
@@ -118,7 +119,7 @@ As Atlas, I want the Job Agent to construct search queries without exposing cand
 - **FR-001**: The Job Agent MUST operate exclusively as a non-interactive background agent executed under the supervision of the Atlas orchestrator.
 - **FR-002**: The Job Agent MUST NOT initiate direct communication (chat messages, push notifications, emails, or UI prompts) with the candidate.
 - **FR-003**: The Job Agent MUST NOT render or present job results to the user interface directly; presentation is strictly delegated to Atlas in a separate feature.
-- **FR-004**: The Job Agent MUST execute on an automated daily schedule independently of an active user client session, and support on-demand supervisor invocation.
+- **FR-004**: The Job Agent MUST execute on an automated daily schedule independently of an active user client session, supporting automated multi-account candidate sweeps across all profiles with an active Search Brief, as well as targeted single-candidate invocation.
 - **FR-005**: The system MUST enforce a per-candidate execution lock with automatic TTL expiration to ensure only one discovery run executes at a time per candidate while guaranteeing recovery from process interruptions.
 - **FR-006**: The supervisor MUST assemble and inject a read-only Candidate Context Snapshot at the start of execution, containing the user's Search Brief, career memories, and stored resume data.
 - **FR-007**: The Job Agent MUST discover job listings using a dual-channel discovery strategy within bounded request limits:
@@ -146,7 +147,7 @@ As Atlas, I want the Job Agent to construct search queries without exposing cand
   - Presentation status: set to `PENDING_PRESENTATION`.
 - **FR-018**: If fewer than 5 new relevant jobs meet the qualification threshold, the Job Agent MUST persist only the qualifying new listings found (0 to 4) and MUST NOT substitute duplicates, stale postings, or sub-threshold jobs.
 - **FR-019**: If career memories or resume data are unavailable, the supervisor MUST supply the available Search Brief and proceed with discovery using proportional scoring, logging degraded context in the execution record.
-- **FR-020**: Upon completion of each discovery run, the Job Agent MUST create or update an execution record summarizing run metrics (timestamp, attempt history, jobs found, sources queried, execution status, agent version) and return the summary to the supervisor without overwriting prior attempt diagnostics on the same calendar day.
+- **FR-020**: Upon completion of each discovery run, the Job Agent MUST create or update an execution record summarizing run metrics (timestamp, attempt history, jobs found, sources queried, execution status, agent version) and return the summary to the supervisor without overwriting prior attempt diagnostics on the same calendar day; in multi-candidate sweep mode, the system MUST return an aggregated batch summary of all swept candidates.
 - **FR-021**: The Job Agent MUST execute discovery as a bounded multi-step agentic loop (`generate query → fetch results → evaluate coverage → refine query → search again`) constrained by hard limits on loop iterations and total outbound queries, terminating upon meeting the yield target (5 qualifying listings), exhausting query budgets, or detecting zero new qualifying candidates over consecutive iterations, and MUST record the loop execution trace in the execution record.
 
 ### Key Entities

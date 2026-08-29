@@ -458,9 +458,35 @@ describe('Express API Routes', () => {
       expect(res.body.executionRecord.jobsPersistedCount).toBeGreaterThan(0);
     });
 
-    it('authenticates with valid X-Scheduler-Secret header', async () => {
+    it('authenticates with valid X-Scheduler-Secret header for target candidate', async () => {
       process.env.SCHEDULER_SECRET = 'super-secret-scheduler-key';
-      process.env.ADMIN_UID = 'admin-user-test';
+
+      const res = await request(app)
+        .post('/api/jobs/discover')
+        .set('x-scheduler-secret', 'super-secret-scheduler-key')
+        .send({ candidateId: 'admin-user-test', forceRun: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.executionRecord.status).toBe('SUCCESS');
+
+      delete process.env.SCHEDULER_SECRET;
+    });
+
+    it('triggers multi-candidate sweep when candidateId is omitted (AGY-184 / T072)', async () => {
+      process.env.SCHEDULER_SECRET = 'super-secret-scheduler-key';
+      const cand1 = 'sweep-cand-route-1';
+      const cand2 = 'sweep-cand-route-2';
+
+      const { adminDb } = await import('./lib/firestore-admin.ts');
+      await adminDb.doc(`user_profiles/${cand1}`).set({
+        uid: cand1,
+        searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] } },
+      });
+      await adminDb.doc(`user_profiles/${cand2}`).set({
+        uid: cand2,
+        searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Lead Engineer' }] } },
+      });
 
       const res = await request(app)
         .post('/api/jobs/discover')
@@ -469,10 +495,63 @@ describe('Express API Routes', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.executionRecord.status).toBe('SUCCESS');
+      expect(res.body.mode).toBe('SWEEP');
+      expect(res.body.sweptCount).toBeGreaterThanOrEqual(2);
+      expect(res.body.results).toBeInstanceOf(Array);
+
+      const cand1Result = res.body.results.find((r: any) => r.candidateId === cand1);
+      const cand2Result = res.body.results.find((r: any) => r.candidateId === cand2);
+      expect(cand1Result).toBeDefined();
+      expect(cand1Result.status).toBe('SUCCESS');
+      expect(cand2Result).toBeDefined();
+      expect(cand2Result.status).toBe('SUCCESS');
 
       delete process.env.SCHEDULER_SECRET;
-      delete process.env.ADMIN_UID;
+    });
+
+    it('isolates errors during sweep when an individual candidate discovery fails', async () => {
+      process.env.SCHEDULER_SECRET = 'super-secret-scheduler-key';
+      const candGood = 'sweep-cand-good';
+      const candBad = 'sweep-cand-bad';
+
+      const { adminDb } = await import('./lib/firestore-admin.ts');
+      await adminDb.doc(`user_profiles/${candGood}`).set({
+        uid: candGood,
+        searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Software Engineer' }] } },
+      });
+      await adminDb.doc(`user_profiles/${candBad}`).set({
+        uid: candBad,
+        searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Crash Engineer' }] } },
+      });
+
+      const runnerMod = await import('../agents/job-finder/jobFinderRunner.ts');
+      const originalRun = runnerMod.runJobDiscovery;
+      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockImplementation(async (uid, opts) => {
+        if (uid === candBad) {
+          throw new Error('Simulated runner crash for candidate');
+        }
+        return originalRun(uid, opts);
+      });
+
+      const res = await request(app)
+        .post('/api/jobs/discover')
+        .set('x-scheduler-secret', 'super-secret-scheduler-key')
+        .send({ forceRun: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.mode).toBe('SWEEP');
+
+      const badResult = res.body.results.find((r: any) => r.candidateId === candBad);
+      const goodResult = res.body.results.find((r: any) => r.candidateId === candGood);
+      expect(badResult).toBeDefined();
+      expect(badResult.status).toBe('FAILED');
+      expect(badResult.error).toContain('Simulated runner crash');
+      expect(goodResult).toBeDefined();
+      expect(goodResult.status).toBe('SUCCESS');
+
+      runSpy.mockRestore();
+      delete process.env.SCHEDULER_SECRET;
     });
 
     it('rejects with 401 Unauthorized when invalid X-Scheduler-Secret is provided', async () => {

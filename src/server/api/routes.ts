@@ -10,6 +10,7 @@ import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { MemoryService } from './memoryService.ts';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth.ts';
 import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner.ts';
+import { findActiveCandidatesWithBriefs } from '../agents/job-finder/contextSource.ts';
 import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService.ts';
 import {
   TrackedJobApplicationPatchSchema,
@@ -336,17 +337,18 @@ router.post('/chat/resume', async (req, res) => {
   }
 });
 
-// Autonomous & On-Demand Job Discovery Route (Feature 008 / Artemis)
+// Autonomous & On-Demand Job Discovery Route (Feature 008 / Artemis / AGY-184)
 router.post('/jobs/discover', async (req, res) => {
   let candidateId: string | undefined = req.body?.candidateId;
   const schedulerSecretHeader = req.headers['x-scheduler-secret'];
 
   // 1. Dual-Channel Authentication
+  let isSchedulerAuth = false;
   if (schedulerSecretHeader) {
     if (!process.env.SCHEDULER_SECRET || schedulerSecretHeader !== process.env.SCHEDULER_SECRET) {
       return res.status(401).json({ success: false, error: 'Unauthorized: Invalid scheduler secret' });
     }
-    candidateId = candidateId || process.env.ADMIN_UID || 'admin-user';
+    isSchedulerAuth = true;
   } else if (req.headers.authorization) {
     try {
       const uid = await verifyThreadOwnership(req, candidateId);
@@ -355,12 +357,73 @@ router.post('/jobs/discover', async (req, res) => {
       return res.status(401).json({ success: false, error: 'Unauthorized: Invalid ID token' });
     }
   } else if (isMockEnv()) {
-    candidateId = candidateId || process.env.ADMIN_UID || 'mock-candidate-uid';
+    isSchedulerAuth = true;
   } else {
     return res.status(401).json({ success: false, error: 'Unauthorized: Missing authentication credentials' });
   }
 
   const forceRun = req.body?.forceRun === true || req.query?.forceRun === 'true';
+
+  // 2. Multi-Candidate Sweep Mode (triggered when candidateId is omitted in scheduler / admin invocation)
+  if (!candidateId && isSchedulerAuth) {
+    try {
+      const candidateIds = await findActiveCandidatesWithBriefs();
+      if (candidateIds.length === 0) {
+        return res.json({
+          success: true,
+          mode: 'SWEEP',
+          sweptCount: 0,
+          totalJobsPersisted: 0,
+          results: [],
+        });
+      }
+
+      const results = [];
+      let totalJobsPersisted = 0;
+
+      for (const uid of candidateIds) {
+        try {
+          const runResult = await runJobDiscovery(uid, { forceRun });
+          results.push({
+            candidateId: uid,
+            status: runResult.status,
+            jobsDiscoveredCount: runResult.jobsDiscoveredCount,
+            jobsPersistedCount: runResult.jobsPersistedCount,
+            diagnostics: runResult.diagnostics,
+          });
+          totalJobsPersisted += runResult.jobsPersistedCount;
+        } catch (err: any) {
+          logger.warn('[JobDiscovery] Error during candidate sweep iteration', {
+            candidateId: uid,
+            error: err.message,
+          });
+          results.push({
+            candidateId: uid,
+            status: 'FAILED',
+            jobsDiscoveredCount: 0,
+            jobsPersistedCount: 0,
+            error: err.message || 'Error during candidate discovery run',
+          });
+        }
+      }
+
+      return res.json({
+        success: true,
+        mode: 'SWEEP',
+        sweptCount: results.length,
+        totalJobsPersisted,
+        results,
+      });
+    } catch (error: any) {
+      return res.status(500).json({
+        success: false,
+        error: error.message || 'Internal server error during discovery sweep',
+      });
+    }
+  }
+
+  // 3. Single Candidate Mode
+  candidateId = candidateId || process.env.ADMIN_UID || 'admin-user';
 
   try {
     const result = await runJobDiscovery(candidateId, { forceRun });

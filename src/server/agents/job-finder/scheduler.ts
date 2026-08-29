@@ -1,25 +1,11 @@
 import { runJobDiscovery } from './jobFinderRunner.js';
+import { findActiveCandidatesWithBriefs } from './contextSource.js';
 import { getJobDiscoveryConfig } from '../../config/env.js';
 import logger from '../../lib/logger.js';
 
 let intervalHandle: NodeJS.Timeout | null = null;
 
-/**
- * Checks and triggers daily discovery run if the schedule criteria match.
- */
-export async function checkAndTriggerDiscovery(targetCandidateId?: string): Promise<void> {
-  const config = getJobDiscoveryConfig();
-  const candidateId = targetCandidateId || config.adminUid || 'admin-user';
-  const now = new Date();
-  const currentHourUTC = now.getUTCHours();
-  const targetHourUTC = config.dailyHourUtc;
-
-  logger.debug('[DiscoveryScheduler] Checking scheduled run criteria', {
-    candidateId,
-    currentHourUTC,
-    targetHourUTC,
-  });
-
+async function executeCandidateDiscovery(candidateId: string): Promise<void> {
   try {
     const result = await runJobDiscovery(candidateId, { forceRun: false });
     if (result.diagnostics?.skippedReason === 'ALREADY_EXECUTED_TODAY') {
@@ -44,6 +30,36 @@ export async function checkAndTriggerDiscovery(targetCandidateId?: string): Prom
 }
 
 /**
+ * Checks and triggers daily discovery run if the schedule criteria match.
+ * If targetCandidateId and ADMIN_UID are omitted, executes a sweep across all active accounts with Search Briefs.
+ */
+export async function checkAndTriggerDiscovery(targetCandidateId?: string): Promise<void> {
+  const config = getJobDiscoveryConfig();
+  const candidateId = targetCandidateId || (process.env.ADMIN_UID ? config.adminUid : undefined);
+
+  if (!candidateId) {
+    logger.info('[DiscoveryScheduler] Executing multi-candidate discovery sweep');
+    const activeCandidates = await findActiveCandidatesWithBriefs();
+    for (const uid of activeCandidates) {
+      await executeCandidateDiscovery(uid);
+    }
+    return;
+  }
+
+  const now = new Date();
+  const currentHourUTC = now.getUTCHours();
+  const targetHourUTC = config.dailyHourUtc;
+
+  logger.debug('[DiscoveryScheduler] Checking scheduled run criteria', {
+    candidateId,
+    currentHourUTC,
+    targetHourUTC,
+  });
+
+  await executeCandidateDiscovery(candidateId);
+}
+
+/**
  * Initializes the in-process daily scheduler loop and executes an on-boot catch-up check.
  */
 export function initDailyJobDiscoveryScheduler(candidateId?: string): NodeJS.Timeout | null {
@@ -52,9 +68,9 @@ export function initDailyJobDiscoveryScheduler(candidateId?: string): NodeJS.Tim
   }
 
   const config = getJobDiscoveryConfig();
-  const targetUid = candidateId || config.adminUid || 'admin-user';
+  const targetUid = candidateId || (process.env.ADMIN_UID ? config.adminUid : undefined);
   logger.info('[DiscoveryScheduler] Initializing in-process daily discovery scheduler', {
-    targetUid,
+    targetUid: targetUid || 'ALL_ACTIVE_ACCOUNTS (SWEEP)',
     targetHourUTC: config.dailyHourUtc,
   });
 
