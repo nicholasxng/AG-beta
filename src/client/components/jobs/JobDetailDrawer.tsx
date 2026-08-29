@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import ReactMarkdown from 'react-markdown';
+import { formatJobDescriptionMarkdown } from './jobDescriptionFormatter';
 import {
   X,
   ExternalLink,
@@ -73,6 +75,11 @@ export function JobDetailDrawer({
       };
     }
   }, [job?.identityHash, job?.userNotes, job?.targetSalary]);
+
+  const formattedDescription = useMemo(
+    () => (job?.descriptionText ? formatJobDescriptionMarkdown(job.descriptionText) : ''),
+    [job?.descriptionText],
+  );
 
   // Helper to merge the latest unblurred input state into any outbound update
   const getLatestJobState = (): TrackedJobApplication | null => {
@@ -808,11 +815,37 @@ export function JobDetailDrawer({
 
               {activeTab === 'description' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-brand-surface-low border border-brand-outline-variant">
-                    <h4 className="text-[14px] font-bold text-brand-on-surface mb-2">Role Overview</h4>
-                    <p className="text-[13px] text-brand-on-surface-variant leading-relaxed whitespace-pre-line">
-                      {job.descriptionText}
-                    </p>
+                  <div className="p-5 rounded-xl bg-brand-surface-low border border-brand-outline-variant">
+                    <h4 className="text-[14px] font-bold text-brand-on-surface mb-3 pb-1 border-b border-brand-outline-variant/60">
+                      Role Overview
+                    </h4>
+                    <div className="text-[13px] text-brand-on-surface-variant leading-relaxed">
+                      <ReactMarkdown
+                        components={{
+                          h3: ({ node, ...props }) => (
+                            <h3
+                              className="font-bold text-[14px] text-brand-on-surface mt-5 mb-2 pb-1 border-b border-gray-200 dark:border-brand-outline-variant first:mt-0 tracking-tight"
+                              {...props}
+                            />
+                          ),
+                          p: ({ node, ...props }) => <p className="mb-3 leading-relaxed" {...props} />,
+                          ul: ({ node, ...props }) => (
+                            <ul className="list-disc pl-5 my-2 space-y-1.5 marker:text-brand-primary" {...props} />
+                          ),
+                          li: ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
+                          a: ({ node, ...props }) => (
+                            <a
+                              className="text-brand-primary hover:underline font-medium break-all"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              {...props}
+                            />
+                          ),
+                        }}
+                      >
+                        {formattedDescription}
+                      </ReactMarkdown>
+                    </div>
                   </div>
                   <div className="text-[12px] text-brand-outline">
                     Discovered via {job.source.sourcePlatform} • Verified reachable on {new Date(job.verifiedAt).toLocaleDateString()}

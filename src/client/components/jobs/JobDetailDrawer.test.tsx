@@ -527,4 +527,32 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Discovered via greenhouse/i)).toBeInTheDocument();
   });
+
+  it('renders flattened ATS job descriptions into structured markdown headings and list items (AGY-182)', () => {
+    const rawJob: TrackedJobApplication = {
+      ...mockJob,
+      identityHash: 'job-unstructured-123',
+      descriptionText:
+        "Role Overview ABOUT THE TEAM OpenAI's Enterprise team builds AI-powered enterprise products. IN THIS ROLE, YOU WILL: - Drive technical strategy and execution. - Partner with engineering teams. About OpenAI OpenAI is an AI research company.",
+    };
+
+    render(
+      <JobDetailDrawer
+        job={rawJob}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
+
+    const descTab = screen.getByRole('button', { name: /Job Posting/i });
+    fireEvent.click(descTab);
+
+    expect(screen.getByRole('heading', { level: 3, name: /ABOUT THE TEAM/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /IN THIS ROLE, YOU WILL:/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /About OpenAI/i })).toBeInTheDocument();
+    expect(screen.getByText(/Drive technical strategy and execution\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Partner with engineering teams\./i)).toBeInTheDocument();
+  });
 });
