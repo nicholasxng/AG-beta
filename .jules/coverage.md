@@ -11,3 +11,6 @@
 
 **Learning:** Using arbitrary `setTimeout(..., 50)` delays to wait for detached async event listeners inside tests introduces flakiness, especially under heavy load in CI environments. This violates the philosophy that "flaky tests are worse than no tests."
 **Action:** Avoid hardcoded delays. Use deterministic promise tracking, mock synchronization, or Vitest's fake timers/flush promises capabilities (where appropriate and safe) when testing asynchronous event handlers.
+## 2023-10-27 - process.env modification in tests
+**Learning:** Do not attempt to backup and restore `process.env` in test setup/teardown by assigning the entire object. In Node, `process.env` is an accessor, and creating a reference to it, then trying to set it back, fails to properly isolate environment state between tests.
+**Action:** Always use Vitest's `vi.stubEnv('VAR_NAME', 'value')` within tests and `vi.unstubAllEnvs()` in `afterEach` to properly isolate environment state and avoid test leakage.

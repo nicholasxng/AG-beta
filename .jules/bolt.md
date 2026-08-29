@@ -28,3 +28,7 @@
 
 **Learning:** Forms containing repeatedly instantiated inline inputs, each holding their own local state or depending on a parent state updated by keystrokes, can significantly bottleneck rendering performance (O(n) renders on every keystroke) in massive list-based or deeply nested components.
 **Action:** Extract repeated inline text inputs into their own small, `React.memo()`-wrapped components (`AddSignalInput`). Push local `value` state down into these child components, passing up only stable `onSave`/`onCancel` functions (via `useCallback`).
+
+## 2024-08-27 - Dashboard React.memo
+**Learning:** `Dashboard.tsx` is a top-level feature view rendered inside `AppShell` with expensive inner components. When the global UI or navigation state inside `AppShell` changes, `Dashboard` re-renders completely, even when its `matches` or `profile` props haven't changed.
+**Action:** Always wrap large composed root components (like `Dashboard`) in `React.memo` to act as a barrier against rendering cascades from high-level orchestrators.

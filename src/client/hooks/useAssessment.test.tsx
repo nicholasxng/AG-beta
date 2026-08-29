@@ -209,4 +209,75 @@ describe('useAssessment', () => {
 
     vi.mocked(progressStore.setState).mockRestore?.();
   });
+
+  // Tests: useAssessment hook error paths and fallback parsing (lines 98-130)
+  it('throws error when connection is closed abruptly (result is null)', async () => {
+    vi.mocked(apiClient.startWorkflowStreamingApi).mockImplementationOnce(async () => {
+      return null as any;
+    });
+
+    render(<StatefulHarness />);
+
+    await act(async () => {
+      screen.getByTestId('btn-assess').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('error').textContent).toBe('Connection closed abruptly.');
+    });
+  });
+
+  // Tests: useAssessment hook error paths (lines 98-130)
+  it('throws error when result contains error string', async () => {
+    vi.mocked(apiClient.startWorkflowStreamingApi).mockImplementationOnce(async () => {
+      return { error: 'Custom API error' } as any;
+    });
+
+    render(<StatefulHarness />);
+
+    await act(async () => {
+      screen.getByTestId('btn-assess').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('error').textContent).toBe('Custom API error');
+    });
+  });
+
+  // Tests: useAssessment hook localStorage JSON parse error (lines 98-130)
+  it('ignores errors if JSON.parse fails in localStorage fallback', async () => {
+    const { setDoc } = await import('firebase/firestore');
+    vi.mocked(setDoc).mockImplementationOnce(
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 10)),
+    );
+
+    const { handleFirestoreError } = await import('../lib/firestoreErrors');
+    vi.mocked(handleFirestoreError).mockImplementationOnce((err) => {
+      throw err;
+    });
+
+    vi.mocked(apiClient.startWorkflowStreamingApi).mockImplementationOnce(async (_payload, _signal, onChunk) => {
+      onChunk('chunk');
+      return {
+        jobs: [{ company: 'Acme', title: 'Engineer' }],
+        assessments: [],
+      };
+    });
+
+    vi.mocked(global.localStorage.getItem).mockReturnValue('{invalid-json]');
+
+    render(<StatefulHarness />);
+
+    await act(async () => {
+      screen.getByTestId('btn-assess').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('step').textContent).toBe('assessment');
+    });
+
+    // Should not throw, and localStorage.setItem should not be called because parse fails
+    expect(global.localStorage.setItem).not.toHaveBeenCalled();
+  });
+
 });

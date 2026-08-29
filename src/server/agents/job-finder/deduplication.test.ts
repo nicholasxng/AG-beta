@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { adminDb } from '../../api/lib/firestore-admin.js';
-import { filterUnreturnedCandidates } from './deduplication.js';
+import { filterUnreturnedCandidates, isJobAlreadyReturned } from './deduplication.js';
 import { computeCanonicalIdentityHash, parseLocationString } from './canonicalIdentity.js';
 import { ListingCandidate } from './types.js';
 
@@ -189,5 +189,54 @@ describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 
     expect(unreturned).toHaveLength(1);
     expect(unreturned[0].candidate.company).toBe('OpenAI');
     expect(unreturned[0].candidate.title).toBe('Senior Technical Program Manager - Security');
+  });
+});
+
+describe('Firestore Cross-Lifecycle Deduplication Edge Cases (Coverage)', () => {
+  const candidateId = 'test-dedup-candidate-123';
+
+  it('handles empty candidates list', async () => {
+    // Tests: filterUnreturnedCandidates empty list handling
+    const unreturned = await filterUnreturnedCandidates(candidateId, []);
+    expect(unreturned).toEqual([]);
+
+    // Tests: filterUnreturnedCandidates undefined handling
+    const unreturnedFalsy = await filterUnreturnedCandidates(candidateId, undefined as any);
+    expect(unreturnedFalsy).toEqual([]);
+  });
+
+  it('handles cross-channel URL deduplication catch block gracefully', async () => {
+    // Tests: isJobAlreadyReturned catch block for mock db failure
+    const jobUrl = 'https://jobs.test.com/special-url';
+
+    const dbMock = {
+      doc: () => ({ get: async () => ({ exists: false }) }),
+      collection: () => {
+        throw new Error("Mock unsupported composite index or where clause");
+      }
+    };
+
+    const exists = await isJobAlreadyReturned(candidateId, 'different-hash', jobUrl, dbMock as any);
+    // Since doc doesn't exist and the where query throws, it should fall through to return false
+    expect(exists).toBe(false);
+  });
+
+  it('handles cross-channel URL deduplication when URL match exists in catch block fallback', async () => {
+    // Tests: isJobAlreadyReturned url match exists without throwing
+    const jobUrl = 'https://jobs.test.com/special-url2';
+
+    const dbMock = {
+      doc: () => ({ get: async () => ({ exists: false }) }),
+      collection: () => ({
+        where: () => ({
+           limit: () => ({
+             get: async () => ({ empty: false })
+           })
+        })
+      })
+    };
+
+    const exists = await isJobAlreadyReturned(candidateId, 'different-hash2', jobUrl, dbMock as any);
+    expect(exists).toBe(true);
   });
 });

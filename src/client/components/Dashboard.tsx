@@ -24,7 +24,8 @@ interface DashboardProps {
   onNavigate: (tab: string) => void;
 }
 
-export default function Dashboard({ profile, matches, onNavigate }: DashboardProps) {
+// ⚡ Bolt: Memoize Dashboard to prevent unnecessary re-renders when parent state updates without prop changes
+const Dashboard = React.memo(function Dashboard({ profile, matches, onNavigate }: DashboardProps) {
   // Sort matches to find highest ones
   // ⚡ Bolt: Memoize sorted matches to prevent expensive O(n log n) recalculation on every re-render
   const activeMatches = React.useMemo(() => [...matches].sort((a, b) => b.matchScore - a.matchScore), [matches]);
@@ -180,4 +181,6 @@ export default function Dashboard({ profile, matches, onNavigate }: DashboardPro
       </div>
     </motion.div>
   );
-}
+});
+
+export default Dashboard;
