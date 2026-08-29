@@ -16,7 +16,7 @@ A thin, slowly rotating arc of brand color traced around the edge of a single el
 
 ## Pilot 1 — Chat composer (idle state)
 
-**Target:** `src/components/ChatInterface.tsx`, the chat input container (`flex items-center gap-3 ... rounded-full px-2 py-2`, wrapping Plus/Mic/Send), `glow-ring glow-ring--chatbox` toggled via `!isStreaming`.
+**Target:** `src/client/components/ChatInterface.tsx`, the chat input container (`flex items-center gap-3 ... rounded-full px-2 py-2`, wrapping Plus/Mic/Send), `glow-ring glow-ring--chatbox` toggled via `!isStreaming`.
 
 **Meaning:** "Atlas is listening / waiting for you" — a heartbeat around the user's own input while the composer sits idle. The ring yields while the LLM streams (deliberate inversion of the earlier "thinking" signal; per owner decision).
 
@@ -34,7 +34,7 @@ A thin, slowly rotating arc of brand color traced around the edge of a single el
 
 ## Pilot 2 — Curated Match hero card
 
-**Target:** `src/components/Recruiters.tsx`, primary match card `section` (col-span-8), `rounded-xl` (12px), currently `border border-brand-outline-variant` with a soft corner blur blob in the top-right.
+**Target:** `src/client/components/Recruiters.tsx`, primary match card `section` (col-span-8), `rounded-xl` (12px), currently `border border-brand-outline-variant` with a soft corner blur blob in the top-right.
 
 **Meaning:** Quiet confidence — "this is your match." The top match gets a calm, slow seal of approval. Presence, not urgency.
 
@@ -52,7 +52,7 @@ A thin, slowly rotating arc of brand color traced around the edge of a single el
 
 ## Pilot 3 — ScoreGauge elite-fit ring
 
-**Target:** `src/components/Recruiters.tsx`, `ScoreGauge` (memoized, ~line 31), a `w-16 h-16` (64px) circle with the SVG progress arc + FIT score label.
+**Target:** `src/client/components/Recruiters.tsx`, `ScoreGauge` (memoized, ~line 31), a `w-16 h-16` (64px) circle with the SVG progress arc + FIT score label.
 
 **Meaning:** Micro-celebration of fit — the score ring earns its glow when the fit is genuinely excellent.
 

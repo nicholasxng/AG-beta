@@ -26,8 +26,8 @@ Modeled after the [LangChain Component Architecture](https://docs.langchain.com/
  │                                                                             │
  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
  │  │  Primary Model Pool   │ │ Fallback Model Pool   │ │ Structured Output │  │
- │  │ (Gemini 1.5 Pro /     │ │ (Gemini 1.5 Flash /   │ │ (Zod Schemas +    │  │
- │  │  GPT-4o)              │ │  Claude Haiku)        │ │  Type.OBJECT)     │  │
+ │  │ (Gemini 3.7 Flash /   │ │ (Gemini 3.6 Flash /   │ │ (Zod Schemas +    │  │
+ │  │  Gemini 3.1 Pro)      │ │  Gemini 3.5 Flash)    │ │  Type.OBJECT)     │  │
  │  └───────────────────────┘ └───────────────────────┘ └───────────────────┘  │
  │                                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────┘
