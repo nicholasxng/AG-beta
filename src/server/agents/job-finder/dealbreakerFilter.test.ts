@@ -272,5 +272,30 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
       expect(cryptoResult.isViolated).toBe(true);
       expect(cryptoResult.violations.some((v) => v.includes('cryptocurrency') || v.includes('web3'))).toBe(true);
     });
+
+    it('matches composed location exclusions (e.g. "Palo Alto, CA") and in-office requirements (B2)', () => {
+      const snapshot = createMockSnapshot();
+      snapshot.searchBrief.location.exclusions = [
+        { text: 'Palo Alto, CA', provenance: 'user' },
+        { text: 'In-Office Requirement', provenance: 'user' },
+      ];
+
+      const paloAltoCandidate = createMockCandidate({
+        title: 'Systems Engineer',
+        company: 'GoodCorp',
+        location: {
+          city: 'Palo Alto',
+          state: 'CA',
+          country: 'USA',
+          isRemote: false,
+          arrangement: 'onsite',
+        },
+      });
+
+      const result = evaluateDealbreakers(paloAltoCandidate, snapshot);
+      expect(result.isViolated).toBe(true);
+      expect(result.violations.some((v) => v.includes('Palo Alto') || v.includes('onsite'))).toBe(true);
+    });
   });
 });
+

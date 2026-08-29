@@ -10,6 +10,7 @@ import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchB
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
 import { SUPPORTED_MIME_TYPES, extractResumeWithGemini } from './lib/resume.ts';
+import { JobContextPayloadSchema, JobContextPayload } from '@/shared/types';
 
 export function formatProfileForClient(profile: any) {
   if (!profile) return null;
@@ -423,16 +424,31 @@ router.get('/stream/:threadId', async (req, res) => {
 // AGY-13 & AGY-16: Resume LangGraph thread with user message
 router.post('/message/:threadId', async (req, res) => {
   const { threadId } = req.params;
-  const { message } = req.body;
+  const { message, jobContext } = req.body;
 
   if (!message) {
     logger.warn('[Message] Message missing in request body', { threadId });
     return res.status(400).json({ error: 'message is required' });
   }
 
+  let validatedJobContext: JobContextPayload | null | undefined = undefined;
+  if (jobContext === null) {
+    validatedJobContext = null;
+  } else if (jobContext) {
+    const parseResult = JobContextPayloadSchema.safeParse(jobContext);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        error: 'Invalid jobContext payload',
+        details: parseResult.error.format(),
+      });
+    }
+    validatedJobContext = parseResult.data;
+  }
+
   logger.info('[Message] Resuming thread with message', {
     threadId,
     messageLength: message.length,
+    hasJobContext: !!validatedJobContext,
   });
 
   try {
@@ -452,11 +468,16 @@ router.post('/message/:threadId', async (req, res) => {
       {
         mode: 'onboarding',
         messages: [new HumanMessage({ content: message, id: messageId })],
+        ...(validatedJobContext !== undefined ? { job_context: validatedJobContext } : {}),
       },
       asNode,
     );
 
-    await saveChatMessageAdmin(threadId, { text: message, sender: 'user' });
+    await saveChatMessageAdmin(threadId, {
+      text: message,
+      sender: 'user',
+      jobContext: validatedJobContext,
+    });
 
     // AGY-130: Emit session_ended event for real-time Mem0 extraction
     emitSessionEnded(threadId, { message, messageId });
@@ -587,6 +608,7 @@ router.get('/history/:threadId', async (req, res) => {
         id: m.id || `history-${Date.now()}-${index}`,
         sender: m.sender,
         text: m.text,
+        ...(m.jobContext ? { jobContext: m.jobContext } : {}),
       }));
       return res.json({ messages: formattedMessages });
     }

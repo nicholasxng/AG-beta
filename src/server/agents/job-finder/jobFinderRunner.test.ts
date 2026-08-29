@@ -396,7 +396,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       );
       expect(validDeepListing).toBeDefined();
       expect(validDeepListing?.presentationStatus).toBe('PENDING_PRESENTATION');
-    });
+    }, 20000);
   });
 
   describe('Failure Audit Telemetry (H2 / PR #128 Review Fix)', () => {

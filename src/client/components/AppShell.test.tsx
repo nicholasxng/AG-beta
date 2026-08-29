@@ -23,6 +23,8 @@ vi.mock('../hooks/usePanelResize', () => ({
   usePanelResize: vi.fn().mockReturnValue({ panelWidth: 400, handleDragStart: vi.fn() }),
 }));
 
+import { chatStore } from '../lib/ChatStore';
+
 // Mock child components that might have complex rendering or hooks
 vi.mock('./LoginScreen', () => ({
   LoginScreen: () => <div data-testid="login-screen">Login</div>,
@@ -34,7 +36,52 @@ vi.mock('./ChatInterface', () => ({
 
 vi.mock('./views/InboxView', () => ({ InboxView: () => <div data-testid="inbox-view">Inbox</div> }));
 vi.mock('./views/ProfileView', () => ({ ProfileView: () => <div data-testid="profile-view">Profile</div> }));
-vi.mock('./views/JobsView', () => ({ JobsView: () => <div data-testid="jobs-view">Jobs</div> }));
+vi.mock('./views/JobsView', () => ({
+  JobsView: ({ onDiscussWithAtlas }: any) => (
+    <div data-testid="jobs-view">
+      <button
+        data-testid="mock-discuss-btn"
+        onClick={() =>
+          onDiscussWithAtlas?.({
+            identityHash: 'job-123',
+            title: 'Founding Engineer',
+            company: 'Vercel',
+            compositeScore: 95,
+          })
+        }
+      >
+        Discuss
+      </button>
+      <button
+        data-testid="mock-discuss-real-job-btn"
+        onClick={() =>
+          onDiscussWithAtlas?.({
+            identityHash: 'real-stripe-456',
+            title: 'Staff Backend Engineer',
+            company: 'Stripe',
+            location: {
+              city: 'Seattle',
+              state: 'WA',
+              country: 'USA',
+              isRemote: true,
+            },
+            publishedSalary: {
+              raw: '$220,000 - $260,000',
+            },
+            descriptionText: 'Build the core payment infrastructure that powers internet commerce globally...',
+            scoringDetails: {
+              dimensions: {
+                roleAlignment: { score: 18, weightUsed: 20, rationale: 'Deep distributed systems background', evidenceFieldRefs: [] },
+              },
+            },
+          })
+        }
+      >
+        Discuss Real Job
+      </button>
+    </div>
+  ),
+}));
 vi.mock('./views/DocumentsView', () => ({ DocumentsView: () => <div data-testid="documents-view">Documents</div> }));
 vi.mock('./views/PartnerView', () => ({ PartnerView: () => <div data-testid="partner-view">Partner</div> }));
 
@@ -117,5 +164,86 @@ describe('AppShell', () => {
     expect(window.confirm).toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
     expect(window.location.reload).not.toHaveBeenCalled();
+  });
+
+  it('wires onDiscussWithAtlas to un-maximize jobs view and prime chatStore with jobContext (US3 / T019)', () => {
+    chatStore.reset();
+    render(<AppShell />);
+
+    // Click Jobs navigation tab to render JobsView
+    const jobsTab = screen.getByText('Jobs');
+    fireEvent.click(jobsTab);
+
+    // Trigger onDiscussWithAtlas from JobsView
+    const discussBtn = screen.getByTestId('mock-discuss-btn');
+    fireEvent.click(discussBtn);
+
+    const state = chatStore.getState();
+    expect(state.pendingHandoff).toBeDefined();
+    expect(state.pendingHandoff?.jobContext.identityHash).toBe('job-123');
+    expect(state.pendingHandoff?.jobContext.title).toBe('Founding Engineer');
+    expect(state.pendingHandoff?.jobContext.company).toBe('Vercel');
+    expect(state.pendingHandoff?.jobContext.compositeScore).toBe(95);
+
+    const lastMsg = state.messages[state.messages.length - 1];
+    expect(lastMsg.sender).toBe('user');
+    expect(lastMsg.jobContext?.identityHash).toBe('job-123');
+    expect(lastMsg.text).toContain('Founding Engineer');
+    expect(lastMsg.text).toContain('Vercel');
+    expect(lastMsg.text).toContain('95% Artemis match');
+    expect(state.isStreaming).toBe(true);
+  });
+
+  it('correctly formats object location to string and resolves publishedSalary & descriptionText (B1 & M1)', () => {
+    chatStore.reset();
+    render(<AppShell />);
+
+    // Click Jobs navigation tab
+    const jobsTab = screen.getByText('Jobs');
+    fireEvent.click(jobsTab);
+
+    // Trigger handleDiscussWithAtlas via mock button with realJob
+    const discussBtn = screen.getByTestId('mock-discuss-real-job-btn');
+    fireEvent.click(discussBtn);
+
+    const state = chatStore.getState();
+    expect(state.pendingHandoff).toBeDefined();
+    expect(state.pendingHandoff?.jobContext.identityHash).toBe('real-stripe-456');
+    expect(state.pendingHandoff?.jobContext.title).toBe('Staff Backend Engineer');
+    expect(state.pendingHandoff?.jobContext.company).toBe('Stripe');
+    expect(state.pendingHandoff?.jobContext.location).toBe('Seattle, WA, USA (Remote)');
+    expect(state.pendingHandoff?.jobContext.salaryBand).toBe('$220,000 - $260,000');
+    expect(state.pendingHandoff?.jobContext.descriptionSnippet).toContain('Build the core payment infrastructure');
+    expect(state.pendingHandoff?.jobContext.keyRationales).toContain('Deep distributed systems background');
+    expect(state.pendingHandoff?.jobContext.compositeScore).toBeUndefined();
+
+    const lastMsg = state.messages[state.messages.length - 1];
+    expect(lastMsg.text).toContain('Staff Backend Engineer');
+    expect(lastMsg.text).not.toContain('Artemis match');
+    expect(state.isStreaming).toBe(true);
+  });
+
+  it('toggles sidebar between expanded and collapsed modes (AGY-183)', () => {
+    render(<AppShell />);
+
+    // Default expanded: Atlas title and full labels visible
+    expect(screen.getByText('Atlas')).toBeInTheDocument();
+    expect(screen.getByText('Inbox')).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', { name: /Collapse sidebar/i });
+    expect(toggleBtn).toBeInTheDocument();
+
+    // Collapse sidebar
+    fireEvent.click(toggleBtn);
+
+    // Collapsed: Atlas title and label text hidden
+    expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
+    expect(screen.queryByText('Inbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
+
+    // Expand sidebar back
+    fireEvent.click(screen.getByRole('button', { name: /Expand sidebar/i }));
+    expect(screen.getByText('Atlas')).toBeInTheDocument();
+    expect(screen.getByText('Inbox')).toBeInTheDocument();
   });
 });

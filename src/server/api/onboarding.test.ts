@@ -330,6 +330,53 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body.success).toBe(true);
     });
 
+    it('should update state with message and validated jobContext', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const validJobContext = {
+        identityHash: 'temporal-101',
+        title: 'Staff Engineer',
+        company: 'Temporal',
+        compositeScore: 90,
+      };
+
+      const response = await request(app)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Let us discuss this role', jobContext: validJobContext });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1' } },
+        expect.objectContaining({
+          job_context: validJobContext,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('should update state with job_context: null when jobContext: null is passed (m1 clear contract)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const response = await request(app)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'General questions now', jobContext: null });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1' } },
+        expect.objectContaining({
+          job_context: null,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('should return 400 when jobContext is invalid', async () => {
+      const response = await request(app)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'hello', jobContext: { badKey: 123 } });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Invalid jobContext payload');
+    });
+
     it('should handle errors', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       vi.mocked(createOnboardingWorkflow().updateState).mockRejectedValueOnce(new Error('Msg error'));
@@ -402,7 +449,43 @@ describe('Onboarding API Routes (AGY-22)', () => {
         sender: 'coach',
         text: 'hi there',
       });
+      expect(response.body.messages[1]).toMatchObject({
+        sender: 'coach',
+        text: 'hi there',
+      });
       expect(response.body.messages[1].id).toMatch(/^history-\d+-1$/);
+    });
+
+    it('should return jobContext when present in Firestore message history (M3)', async () => {
+      const { getChatHistoryAdmin } = await import('./lib/firestore-admin.ts');
+      vi.mocked(getChatHistoryAdmin).mockResolvedValueOnce([
+        {
+          id: 'msg-1',
+          sender: 'user',
+          text: "Let's discuss Temporal!",
+          timestamp: new Date().toISOString(),
+          jobContext: {
+            identityHash: 'hash-temp',
+            title: 'Staff Engineer',
+            company: 'Temporal',
+            compositeScore: 92,
+          },
+        } as any,
+      ]);
+
+      const response = await request(app).get('/api/onboarding/history/t1');
+      expect(response.status).toBe(200);
+      expect(response.body.messages[0]).toMatchObject({
+        id: 'msg-1',
+        sender: 'user',
+        text: "Let's discuss Temporal!",
+        jobContext: {
+          identityHash: 'hash-temp',
+          title: 'Staff Engineer',
+          company: 'Temporal',
+          compositeScore: 92,
+        },
+      });
     });
 
     it('should handle errors', async () => {

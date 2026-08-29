@@ -10,6 +10,14 @@ import { sessionEventEmitter, emitSessionEnded } from './events.ts';
 import { MemoryService } from './memoryService.ts';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth.ts';
 import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner.ts';
+import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService.ts';
+import {
+  TrackedJobApplicationPatchSchema,
+  ArchiveFeedbackSchema,
+  JobContextPayloadSchema,
+  JobContextPayload,
+} from '../../shared/types.ts';
+import logger from '../lib/logger.ts';
 
 const router = express.Router();
 
@@ -203,18 +211,46 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
   });
 }
 
-// Start Supervisor Workflow
+/**
+ * POST /api/chat — LangGraph Supervisor Workflow (Headless / Agentic Router)
+ *
+ * NOTE (Architecture & Route Boundary — See docs/adr/003-chat-route-dichotomy-and-headless-multiagent-boundary.md):
+ * - This endpoint invokes `SupervisorWorkflow` (`src/server/agents/account-partner/AccountPartner.ts`),
+ *   which runs the multi-agent supervisor (Researcher, Evaluator, HITL HumanReview, etc.).
+ * - It is designed and maintained for headless CLI scripts, agentic tool invocations, and E2E specs
+ *   (e.g., `e2e/quickstart.spec.ts`, `specs/AGY-113-agent-registry-router`).
+ * - In contrast, the interactive React web application (`AppShell` -> `ChatInterface` -> `useChatManager`)
+ *   interacts with the Atlas career coach via the conversational SSE streaming pipeline:
+ *   `POST /api/onboarding/message/:threadId` and `GET /api/onboarding/stream/:threadId`.
+ * - While both endpoints support typed `jobContext` validation (via `JobContextPayloadSchema`),
+ *   the web SPA does not call `/api/chat`. Any client-side testing of job consultation or chat flows
+ *   must exercise the `/api/onboarding/message/:threadId` route.
+ */
 router.post('/chat', async (req, res) => {
-  const { thread_id, message } = req.body;
+  const { thread_id, message, jobContext } = req.body;
   if (!thread_id || !message) {
     return res.status(400).json({ error: 'thread_id and message are required' });
+  }
+
+  let validatedJobContext: JobContextPayload | null | undefined = undefined;
+  if (jobContext === null) {
+    validatedJobContext = null;
+  } else if (jobContext) {
+    const parseResult = JobContextPayloadSchema.safeParse(jobContext);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        error: 'Invalid jobContext payload',
+        details: parseResult.error.format(),
+      });
+    }
+    validatedJobContext = parseResult.data;
   }
 
   try {
     await verifyThreadOwnership(req, thread_id);
     const config = { configurable: { thread_id } };
 
-    // Fetch long-term memory context
+    // Fetch relevant memories for the conversation
     let memoryContext = '';
     try {
       memoryContext = await MemoryService.search(thread_id, message);
@@ -222,12 +258,13 @@ router.post('/chat', async (req, res) => {
       console.warn('[Supervisor] Failed to fetch memory context', err.message);
     }
 
-    // Start or resume with the user's message.
+    // Start or resume with the user's message and active job context.
     let state = await SupervisorWorkflow.invoke(
       {
         mode: 'chat',
         messages: [new HumanMessage({ content: message, id: crypto.randomUUID() })],
         user_context: memoryContext,
+        job_context: validatedJobContext,
       },
       config,
     );
@@ -244,6 +281,12 @@ router.post('/chat', async (req, res) => {
     res.json({ success: true, ...state });
   } catch (error: any) {
     console.error('Chat Error:', error);
+    if (error.message === 'UNAUTHORIZED') {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
     res.status(500).json({ error: error.message });
   }
 });
@@ -345,6 +388,87 @@ router.post('/jobs/discover', async (req, res) => {
       success: false,
       error: error.message || 'Internal server error during discovery run',
     });
+  }
+});
+
+// ============================================================================
+// Job Application Pipeline Endpoints (Feature 009 / AGY-158 / AGY-167)
+// ============================================================================
+
+// List tracked jobs
+router.get('/jobs', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  try {
+    const rawJobs = await getTrackedJobs(userId);
+    const stageFilter = req.query.stage as string | undefined;
+    const includeArchived = req.query.includeArchived === 'true';
+
+    let filtered = rawJobs;
+    if (stageFilter && stageFilter !== 'all') {
+      filtered = filtered.filter((j) => j.stage === stageFilter);
+    } else if (!includeArchived && (!stageFilter || stageFilter === 'all')) {
+      filtered = filtered.filter((j) => j.stage !== 'archived');
+    }
+
+    res.json({
+      jobs: filtered,
+      total: filtered.length,
+    });
+  } catch (error: any) {
+    logger.error(`[GET /api/jobs] Error fetching jobs for ${userId}: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update tracked job
+router.patch('/jobs/:identityHash', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.params;
+
+  try {
+    const validatedPatch = TrackedJobApplicationPatchSchema.parse(req.body);
+    const updated = await updateJobListing(userId, identityHash, validatedPatch);
+    res.json(updated);
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Validation error', details: error.errors });
+    }
+    if (error.message === 'Job listing not found') {
+      return res.status(404).json({ error: 'Job listing not found' });
+    }
+    logger.error(`[PATCH /api/jobs/${identityHash}] Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Archive tracked job
+router.post('/jobs/:identityHash/archive', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.params;
+
+  try {
+    const feedback =
+      req.body && Object.keys(req.body).length > 0
+        ? ArchiveFeedbackSchema.parse(req.body)
+        : undefined;
+
+    const result = await archiveJobListing(userId, identityHash, feedback);
+    res.json({
+      success: result.success,
+      identityHash: result.identityHash,
+      memoryUpdated: result.memoryUpdated ?? false,
+      exclusionsAppended: result.exclusionsAppended ?? [],
+    });
+
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Validation error', details: error.errors });
+    }
+    if (error.message === 'Job listing not found') {
+      return res.status(404).json({ error: 'Job listing not found' });
+    }
+    logger.error(`[POST /api/jobs/${identityHash}/archive] Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
   }
 });
 

@@ -10,23 +10,57 @@ export interface NavItemProps {
   label: string;
   badge?: string;
   active?: boolean;
+  collapsed?: boolean;
   onClick: (id: string) => void;
 }
 
 // ⚡ Bolt: Memoize NavItem to prevent sidebar re-renders on activeView change
-export const NavItem = React.memo(function NavItem({ id, icon: Icon, label, badge, active, onClick }: NavItemProps) {
+export const NavItem = React.memo(function NavItem({
+  id,
+  icon: Icon,
+  label,
+  badge,
+  active,
+  collapsed = false,
+  onClick,
+}: NavItemProps) {
   return (
     <div
       onClick={() => onClick(id)}
-      className={`flex items-center justify-between px-3 py-[7px] rounded-md cursor-pointer transition-colors duration-200 ${active ? 'bg-brand-primary-container text-blue-700 dark:text-brand-on-primary-container font-medium' : 'text-gray-600 dark:text-brand-on-surface-variant hover:bg-gray-100 dark:hover:bg-brand-surface-container hover:text-gray-900 dark:hover:text-brand-on-surface'}`}
+      role="button"
+      tabIndex={0}
+      title={label}
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick(id);
+        }
+      }}
+      className={`relative flex items-center ${
+        collapsed ? 'justify-center p-2.5 my-0.5 rounded-lg' : 'justify-between px-3 py-[7px] rounded-md'
+      } cursor-pointer transition-all duration-200 ${
+        active
+          ? 'bg-brand-primary-container text-blue-700 dark:text-brand-on-primary-container font-medium'
+          : 'text-gray-600 dark:text-brand-on-surface-variant hover:bg-gray-100 dark:hover:bg-brand-surface-container hover:text-gray-900 dark:hover:text-brand-on-surface'
+      }`}
     >
-      <div className="flex items-center gap-3">
-        <span className={`${active ? 'text-brand-primary' : 'text-brand-outline group-hover:text-gray-500 dark:group-hover:text-brand-on-surface-variant'}`}>
+      <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
+        <span
+          className={`relative ${
+            active
+              ? 'text-brand-primary'
+              : 'text-brand-outline group-hover:text-gray-500 dark:group-hover:text-brand-on-surface-variant'
+          }`}
+        >
           <Icon size={18} />
+          {collapsed && badge && (
+            <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-blue-500 dark:bg-brand-primary ring-2 ring-brand-surface-low" />
+          )}
         </span>
-        <span className="text-[14px]">{label}</span>
+        {!collapsed && <span className="text-[14px] truncate">{label}</span>}
       </div>
-      {badge && (
+      {!collapsed && badge && (
         <div className="bg-blue-500 dark:bg-brand-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
           {badge}
         </div>

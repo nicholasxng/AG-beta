@@ -30,6 +30,7 @@ import {
   ChevronRight,
   CheckCircle2,
   ChevronLeft,
+  LogOut,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
@@ -41,7 +42,6 @@ import { AnimatePresence } from 'framer-motion';
 
 // AGY-59: Extracted subcomponents
 import { NavItem } from './sidebar/NavItem';
-import { RecentJobItem } from './sidebar/RecentJobItem';
 import { ChatInterface } from './ChatInterface';
 import { SearchBriefPane } from './SearchBriefPane';
 
@@ -52,7 +52,7 @@ import { JobsView } from './views/JobsView';
 import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
 
-import { Profile } from '../types';
+import { Profile, Message, JobContextPayload, TrackedJobApplication } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { syncLangGraphProfileApi } from '../lib/apiClient';
 import { saveUserProfile } from '../lib/firestore';
@@ -63,12 +63,49 @@ import { useProfileReset } from '../hooks/useProfileReset';
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
 type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
 
+export interface DiscussableJobInput {
+  identityHash: string;
+  title: string;
+  company: string;
+  location?: TrackedJobApplication['location'] | string;
+  publishedSalary?: { raw?: string };
+  targetSalary?: string;
+  salaryBand?: string;
+  scoringDetails?: TrackedJobApplication['scoringDetails'];
+  compositeScore?: number;
+  keyRequirements?: string[];
+  keyRationales?: string[];
+  backgroundFit?: TrackedJobApplication['backgroundFit'];
+  descriptionSnippet?: string;
+  descriptionText?: string;
+  description?: string;
+}
+
 export default function AppShell() {
   const { user, isAuthLoading, handleLogin, handleLogout } = useAuth();
   const workflowState = useContext(WorkflowStateContext);
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
 
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage?.getItem?.('atlas_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage?.setItem?.('atlas_sidebar_collapsed', String(next));
+      } catch {
+        // Safe in restricted environments
+      }
+      return next;
+    });
+  }, []);
 
   const handleSaveProfile = useCallback(
     async (newProfile: Profile) => {
@@ -129,8 +166,72 @@ export default function AppShell() {
   });
 
   const [activeView, setActiveView] = useState<ViewState>('inbox');
+  const [isJobsMaximized, setIsJobsMaximized] = useState(false);
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
+
+  const handleDiscussWithAtlas = useCallback((job: DiscussableJobInput) => {
+    // 1. Synchronously un-maximize jobs view to dock focus mode (<100ms UI dock)
+    setActiveView('jobs');
+    setIsJobsMaximized(false);
+
+    // 2. Build structured jobContext payload with real data provenance
+    const compositeScore = job.scoringDetails?.compositeScore ?? job.compositeScore ?? undefined;
+    const matchSuffix = compositeScore !== undefined ? ` (${compositeScore}% Artemis match)` : '';
+    const promptText = `Let's discuss the ${job.title} role at ${job.company}${matchSuffix}. How can I best position my experience and prepare for this role?`;
+    const messageId = `m-user-${Date.now()}`;
+
+    // Format human-readable location from either string or TrackedJobApplication.location object
+    let locationStr: string | undefined = undefined;
+    if (typeof job.location === 'string') {
+      locationStr = job.location;
+    } else if (job.location && typeof job.location === 'object') {
+      const parts = [job.location.city, job.location.state, job.location.country].filter(Boolean);
+      const locBase = parts.join(', ');
+      if (job.location.isRemote) {
+        locationStr = locBase ? `${locBase} (Remote)` : 'Remote';
+      } else if (job.location.arrangement) {
+        locationStr = locBase ? `${locBase} (${job.location.arrangement})` : job.location.arrangement;
+      } else {
+        locationStr = locBase || undefined;
+      }
+    }
+
+    // Extract rationales from scoringDetails.dimensions if explicit keyRationales absent
+    const rationalesFromDimensions = job.scoringDetails?.dimensions
+      ? Object.values(job.scoringDetails.dimensions)
+          .map((d: any) => d?.rationale)
+          .filter(Boolean)
+      : undefined;
+
+    const jobContext: JobContextPayload = {
+      identityHash: job.identityHash,
+      title: job.title,
+      company: job.company,
+      location: locationStr,
+      salaryBand: job.publishedSalary?.raw || job.salaryBand || job.targetSalary || undefined,
+      compositeScore,
+      keyRequirements: job.keyRequirements || undefined,
+      keyRationales: job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
+      backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
+      descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
+    };
+
+    const userMessage: Message = {
+      id: messageId,
+      sender: 'user',
+      text: promptText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      jobContext,
+    };
+
+    // 3. Synchronously prime chat store with message, pendingHandoff trigger, and isStreaming=true
+    chatStore.setState((prev) => ({
+      messages: [...prev.messages, userMessage],
+      pendingHandoff: { text: promptText, jobContext },
+      isStreaming: true, // Flag streaming immediately to guarantee no premature unfinished-turn triggers
+    }));
+  }, []);
 
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
@@ -177,7 +278,12 @@ export default function AppShell() {
   const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
   // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
-  const handleNavClick = useCallback((view: string) => setActiveView(view as ViewState), []);
+  const handleNavClick = useCallback((view: string) => {
+    setActiveView(view as ViewState);
+    if (view !== 'jobs') {
+      setIsJobsMaximized(false);
+    }
+  }, []);
 
   // AGY-61: Drag resize logic moved to usePanelResize hook
 
@@ -203,16 +309,31 @@ export default function AppShell() {
         )}
       </AnimatePresence>
 
-      {/* 1. LEFT COLUMN: Sidebar (Width ~260px) */}
-      <div className="w-[260px] flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto">
-        <div className="px-4 mb-6 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center">
-              <span className="text-white dark:text-brand-on-surface text-[10px] font-bold">A</span>
+      {/* 1. LEFT COLUMN: Sidebar (Width ~260px or 64px when collapsed) */}
+      <aside
+        className={`${
+          isSidebarCollapsed ? 'w-16' : 'w-[260px]'
+        } flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto overflow-x-hidden transition-[width] duration-200 ease-in-out select-none`}
+        aria-label="Main Navigation"
+      >
+        <div className={`mb-6 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+          {!isSidebarCollapsed && (
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
+                <span className="text-white dark:text-brand-on-surface text-[10px] font-bold">A</span>
+              </div>
+              <span className="font-semibold text-[15px] truncate">Atlas</span>
             </div>
-            <span className="font-semibold text-[15px]">Atlas</span>
-          </div>
-          <Layout size={18} className="text-brand-outline" />
+          )}
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="p-1.5 rounded-lg hover:bg-brand-surface-high text-brand-outline hover:text-brand-on-surface transition-colors focus:outline-none focus:ring-1 focus:ring-brand-primary cursor-pointer shrink-0"
+            title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <Layout size={18} />
+          </button>
         </div>
 
         <nav className="space-y-[2px] px-2 flex-1">
@@ -222,6 +343,7 @@ export default function AppShell() {
             label="Inbox"
             badge="3"
             active={activeView === 'inbox'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
           <NavItem
@@ -229,14 +351,23 @@ export default function AppShell() {
             icon={User}
             label="Profile"
             active={activeView === 'profile'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
-          <NavItem id="jobs" icon={Briefcase} label="Jobs" active={activeView === 'jobs'} onClick={handleNavClick} />
+          <NavItem
+            id="jobs"
+            icon={Briefcase}
+            label="Jobs"
+            active={activeView === 'jobs'}
+            collapsed={isSidebarCollapsed}
+            onClick={handleNavClick}
+          />
           <NavItem
             id="documents"
             icon={FileText}
             label="Documents"
             active={activeView === 'documents'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
           {/* AGY-60: Renamed "Coaching" → "Partner", icon GraduationCap → Users */}
@@ -245,64 +376,92 @@ export default function AppShell() {
             icon={Users}
             label="Partner"
             active={activeView === 'partner'}
+            collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
-
-          <div className="pt-6 pb-2 px-3 text-[11px] font-medium text-gray-500 dark:text-brand-on-surface-variant uppercase tracking-wider">
-            Recent jobs
-          </div>
-          <RecentJobItem company="Headway" title="Staff Technical ..." />
-          <RecentJobItem company="LinkedIn" title="Sr. Staff Technica..." />
-          <RecentJobItem company="ASAPP" title="Staff Technical Pro..." />
-          <RecentJobItem company="Sentry" title="Staff Technical Pro..." />
-          <RecentJobItem company="Roblox" title="Principal Technical ..." />
         </nav>
 
         {/* User Profile Area */}
-        <div className="mt-4 px-4 pt-4 border-t border-brand-outline-variant">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-brand-surface-highest overflow-hidden shrink-0">
-              {user?.photoURL && <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />}
+        <div className={`mt-4 pt-4 border-t border-brand-outline-variant ${isSidebarCollapsed ? 'px-2 flex flex-col items-center gap-2' : 'px-4'}`}>
+          {isSidebarCollapsed ? (
+            <div className="flex flex-col items-center gap-3">
+              <div
+                className="w-8 h-8 rounded-full bg-brand-surface-highest overflow-hidden shrink-0 cursor-pointer"
+                title={`${user?.displayName || 'User'} (${user?.email || ''})`}
+              >
+                {user?.photoURL ? (
+                  <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-[12px] font-bold text-brand-on-surface">
+                    {(user?.displayName || user?.email || 'U').charAt(0).toUpperCase()}
+                  </div>
+                )}
+              </div>
+              <button
+                onClick={handleLogout}
+                className="p-1.5 text-brand-outline hover:text-brand-on-surface hover:bg-brand-surface-high rounded transition-colors"
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
+                <LogOut size={16} />
+              </button>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[13px] font-semibold text-brand-on-surface truncate">{user?.displayName || 'User'}</div>
-              <div className="text-[12px] text-gray-500 dark:text-brand-on-surface-variant truncate">{user?.email || 'user@example.com'}</div>
-            </div>
-          </div>
-          <div className="flex gap-2 mt-3 mb-1">
-            <button
-              onClick={handleLogout}
-              className="text-[11px] font-medium text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-900 dark:hover:text-brand-on-surface bg-brand-surface-container hover:bg-brand-surface-high px-2 py-1 rounded transition-colors flex-1"
-            >
-              Sign Out
-            </button>
-            <button
-              onClick={handleResetProfile}
-              className="text-[11px] font-medium text-brand-error hover:text-red-800 dark:hover:text-brand-error bg-red-50 dark:bg-brand-error-container hover:bg-red-100 dark:hover:bg-brand-error-container/60 px-2 py-1 rounded transition-colors flex-1"
-            >
-              Reset Profile
-            </button>
-          </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-brand-surface-highest overflow-hidden shrink-0">
+                  {user?.photoURL && <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-semibold text-brand-on-surface truncate">{user?.displayName || 'User'}</div>
+                  <div className="text-[12px] text-gray-500 dark:text-brand-on-surface-variant truncate">{user?.email || 'user@example.com'}</div>
+                </div>
+              </div>
+              <div className="flex gap-2 mt-3 mb-1">
+                <button
+                  onClick={handleLogout}
+                  className="text-[11px] font-medium text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-900 dark:hover:text-brand-on-surface bg-brand-surface-container hover:bg-brand-surface-high px-2 py-1 rounded transition-colors flex-1"
+                >
+                  Sign Out
+                </button>
+                <button
+                  onClick={handleResetProfile}
+                  className="text-[11px] font-medium text-brand-error hover:text-red-800 dark:hover:text-brand-error bg-red-50 dark:bg-brand-error-container hover:bg-red-100 dark:hover:bg-brand-error-container/60 px-2 py-1 rounded transition-colors flex-1"
+                >
+                  Reset Profile
+                </button>
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      </aside>
 
-      {/* 2. CENTER COLUMN: Chat Interface */}
-      <ChatInterface
-        workflowThreadId={workflowThreadId || null}
-        profile={profile}
-        onProfileUpdate={handleProfileUpdate}
-        onViewJobs={handleViewJobs}
-        isHistoryLoading={isHistoryLoading}
-      />
+      {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs is maximized) */}
+      {!(activeView === 'jobs' && isJobsMaximized) && (
+        <>
+          <ChatInterface
+            workflowThreadId={workflowThreadId || null}
+            profile={profile}
+            onProfileUpdate={handleProfileUpdate}
+            onViewJobs={handleViewJobs}
+            isHistoryLoading={isHistoryLoading}
+          />
 
-      {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
+          {/* DRAG HANDLE — AGY-61: drag logic in usePanelResize */}
+          <div
+            className="w-1.5 cursor-col-resize hover:bg-blue-400 dark:hover:bg-brand-primary active:bg-blue-500 dark:active:bg-brand-primary transition-colors z-10 shrink-0"
+            onMouseDown={handleDragStart}
+          />
+        </>
+      )}
+
+      {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen or Focus Mode) */}
       <div
-        className="w-1.5 cursor-col-resize hover:bg-blue-400 dark:hover:bg-brand-primary active:bg-blue-500 dark:active:bg-brand-primary transition-colors z-10 shrink-0"
-        onMouseDown={handleDragStart}
-      />
-
-      {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen) */}
-      <div className="bg-brand-surface-low h-full overflow-y-auto shrink-0" style={{ width: rightPanelWidth }}>
+        className={`bg-brand-surface-low h-full overflow-y-auto ${
+          activeView === 'jobs' && isJobsMaximized ? 'flex-1 w-full' : 'shrink-0'
+        }`}
+        style={activeView === 'jobs' && isJobsMaximized ? undefined : { width: rightPanelWidth }}
+      >
         <div className="h-full">
           {activeView === 'inbox' && <SearchBriefPane brief={profile.searchBrief} />}
           {activeView === 'profile' && (
@@ -314,7 +473,13 @@ export default function AppShell() {
               threadId={workflowThreadId}
             />
           )}
-          {activeView === 'jobs' && <JobsView />}
+          {activeView === 'jobs' && (
+            <JobsView
+              isMaximized={isJobsMaximized}
+              onToggleMaximize={() => setIsJobsMaximized((prev) => !prev)}
+              onDiscussWithAtlas={handleDiscussWithAtlas}
+            />
+          )}
           {activeView === 'documents' && <SearchBriefPane brief={profile.searchBrief} />}
           {activeView === 'partner' && <PartnerView />}
         </div>

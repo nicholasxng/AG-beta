@@ -17,6 +17,7 @@ import {
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
 import { isMockEnv } from '../../config/env';
+import { JobContextPayload } from '@/shared/types';
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
@@ -86,6 +87,10 @@ export const OnboardingStateAnnotation = Annotation.Root({
   user_context: Annotation<string>({
     reducer: (x, y) => y ?? x,
     default: () => '',
+  }),
+  job_context: Annotation<JobContextPayload | null>({
+    reducer: (x, y) => (y === null ? null : (y ?? x ?? null)),
+    default: () => null,
   }),
   human_feedback: Annotation<{ action: string; payload?: any } | null>({
     reducer: (x, y) => (y === null ? null : (y ?? x)),
@@ -1189,9 +1194,45 @@ Modified scalars: ${JSON.stringify(modifiedScalars)}`;
 
     const userContextStr = state.user_context ? `\n\nUser Context / Feedback:\n${state.user_context}\n` : '';
 
+    let jobContextStr = '';
+    if (state.job_context) {
+      const jc = state.job_context;
+      const strengthsStr = jc.backgroundFit?.strengths?.length
+        ? `\n- Candidate Strengths / Overlaps:\n${jc.backgroundFit.strengths.map((s) => `  * ${s}`).join('\n')}`
+        : '';
+      const gapsStr = jc.backgroundFit?.gaps?.length
+        ? `\n- Growth Areas / Potential Gaps:\n${jc.backgroundFit.gaps.map((g) => `  * ${g}`).join('\n')}`
+        : '';
+      const reqsStr = jc.keyRequirements?.length
+        ? `\n- Key Role Requirements:\n${jc.keyRequirements.map((r) => `  * ${r}`).join('\n')}`
+        : '';
+      const rationalesStr = jc.keyRationales?.length
+        ? `\n- Scoring Rationales:\n${jc.keyRationales.map((r) => `  * ${r}`).join('\n')}`
+        : '';
+
+      jobContextStr = `\n\n<ACTIVE_JOB_CONTEXT>
+The candidate is actively consulting with you about a specific job posting:
+- Role Title: ${jc.title}
+- Company: ${jc.company}
+${jc.location ? `- Location: ${jc.location}` : ''}
+${jc.salaryBand ? `- Salary Band: ${jc.salaryBand}` : ''}
+${jc.compositeScore !== undefined ? `- Artemis Fit Score: ${jc.compositeScore}/100` : ''}
+${reqsStr}
+${rationalesStr}
+${strengthsStr}
+${gapsStr}
+${jc.descriptionSnippet ? `- Role Description Snippet:\n  "${jc.descriptionSnippet}"` : ''}
+
+INSTRUCTIONS FOR CONSULTING ON ACTIVE JOB:
+1. Directly acknowledge and reference this specific role, company, and candidate match profile.
+2. Ground your advice in the role requirements, strengths, and potential growth areas.
+3. Be proactive: offer strategic interview advice, resume tailoring suggestions, or positioning talking points.
+</ACTIVE_JOB_CONTEXT>\n`;
+    }
+
     const prompt = `You are an expert Account Partner at a recruiting firm. 
 The user's profile is complete and finalized.
-You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.${userContextStr}${emptySectionHint}
+You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.${userContextStr}${emptySectionHint}${jobContextStr}
 Keep it conversational, warm, and professional.
 
 CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:

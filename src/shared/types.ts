@@ -6,6 +6,7 @@ export interface Message {
   text: string;
   timestamp: string;
   isTyping?: boolean;
+  jobContext?: JobContextPayload;
 }
 
 export const TimelineItemZodSchema = z.object({
@@ -332,6 +333,12 @@ export const SeniorityLevelSchema = z.enum([
 
 export type SeniorityLevel = z.infer<typeof SeniorityLevelSchema>;
 
+export const BackgroundFitSchema = z.object({
+  strengths: z.array(z.string()),
+  gaps: z.array(z.string()),
+});
+export type BackgroundFit = z.infer<typeof BackgroundFitSchema>;
+
 export const DiscoveredJobListingSchema = z.object({
   identityHash: z.string(),
   candidateId: z.string(),
@@ -380,6 +387,7 @@ export const DiscoveredJobListingSchema = z.object({
     dealbreakerVectorApplied: z.array(z.string()).default([]),
     isQualified: z.boolean(),
     renormalizationLog: z.array(RenormalizationEntrySchema),
+    backgroundFit: BackgroundFitSchema.optional(),
   }),
   presentationStatus: z.enum([
     'PENDING_PRESENTATION',
@@ -390,3 +398,112 @@ export const DiscoveredJobListingSchema = z.object({
 });
 
 export type DiscoveredJobListing = z.infer<typeof DiscoveredJobListingSchema>;
+
+// ============================================================================
+// Phase 1: Tracked Job Application & Pipeline Schemas (AGY-158 / AGY-165)
+// ============================================================================
+
+export const PipelineStageSchema = z.enum([
+  'inbox',
+  'saved',
+  'applied',
+  'interviewing',
+  'offer',
+  'archived',
+]);
+export type PipelineStage = z.infer<typeof PipelineStageSchema>;
+
+export const InterviewRoundSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  date: z.string().optional(),
+  interviewerName: z.string().optional(),
+  status: z.enum(['scheduled', 'completed', 'cancelled', 'pending']),
+  notes: z.string().optional(),
+});
+export type InterviewRound = z.infer<typeof InterviewRoundSchema>;
+
+export const ApplicationChecklistItemSchema = z.object({
+  id: z.string(),
+  task: z.string(),
+  completed: z.boolean(),
+});
+export type ApplicationChecklistItem = z.infer<typeof ApplicationChecklistItemSchema>;
+
+export const ArchiveReasonChipSchema = z.enum([
+  'location',
+  'comp',
+  'tech',
+  'company',
+  'level',
+  'closed',
+  'culture',
+]);
+export type ArchiveReasonChip = z.infer<typeof ArchiveReasonChipSchema>;
+
+export const ArchiveFeedbackSchema = z.object({
+  reasonChips: z.array(ArchiveReasonChipSchema),
+  note: z.string().optional(),
+  updateMemory: z.boolean().default(true),
+  permanentDelete: z.boolean().default(false),
+});
+export type ArchiveFeedback = z.infer<typeof ArchiveFeedbackSchema>;
+
+export const JobContextPayloadSchema = z.object({
+  identityHash: z.string().max(256),
+  title: z.string().max(256),
+  company: z.string().max(256),
+  location: z.union([
+    z.string().max(256),
+    z.object({
+      city: z.string().max(128).optional(),
+      state: z.string().max(128).optional(),
+      country: z.string().max(128).optional(),
+      isRemote: z.boolean().optional(),
+      arrangement: z.enum(['remote', 'hybrid', 'onsite']).optional(),
+    }).transform((loc) => {
+      const parts = [loc.city, loc.state, loc.country].filter(Boolean);
+      const base = parts.join(', ');
+      if (loc.isRemote) return base ? `${base} (Remote)` : 'Remote';
+      if (loc.arrangement) return base ? `${base} (${loc.arrangement})` : loc.arrangement;
+      return base || undefined;
+    }),
+  ]).optional(),
+  salaryBand: z.string().max(128).optional(),
+  compositeScore: z.number().optional(),
+  keyRequirements: z.array(z.string().max(500)).max(20).optional(),
+  keyRationales: z.array(z.string().max(500)).max(20).optional(),
+  backgroundFit: BackgroundFitSchema.optional(),
+  descriptionSnippet: z.string().max(2000).optional(),
+});
+export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
+
+export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
+  stage: PipelineStageSchema.default('inbox'),
+  appliedDate: z.string().optional(),
+  targetSalary: z.string().optional(),
+  userNotes: z.string().optional(),
+  interviews: z.array(InterviewRoundSchema).optional(),
+  checklist: z.array(ApplicationChecklistItemSchema).optional(),
+  contactName: z.string().optional(),
+  contactRole: z.string().optional(),
+  lastUpdated: z.string().optional(),
+  isUnread: z.boolean().optional(),
+  backgroundFit: BackgroundFitSchema.optional(),
+});
+export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
+
+export const TrackedJobApplicationPatchSchema = z.object({
+  stage: PipelineStageSchema.optional(),
+  presentationStatus: z.enum(['PENDING_PRESENTATION', 'PRESENTED', 'DISMISSED', 'APPLIED']).optional(),
+  appliedDate: z.string().optional(),
+  targetSalary: z.string().optional(),
+  userNotes: z.string().optional(),
+  interviews: z.array(InterviewRoundSchema).optional(),
+  checklist: z.array(ApplicationChecklistItemSchema).optional(),
+  contactName: z.string().optional(),
+  contactRole: z.string().optional(),
+  isUnread: z.boolean().optional(),
+  backgroundFit: BackgroundFitSchema.optional(),
+});
+export type TrackedJobApplicationPatch = z.infer<typeof TrackedJobApplicationPatchSchema>;

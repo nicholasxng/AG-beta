@@ -1,0 +1,358 @@
+openapi: 3.1.0
+info:
+  title: Artemis Job Tracker API
+  version: 1.0.0
+  description: REST API contracts for candidate job application pipeline management, stage transitions, copilot context handoff, and archive feedback distillation.
+
+paths:
+  /api/jobs:
+    get:
+      summary: List candidate tracked applications
+      description: Returns all discovered and tracked jobs for the authenticated candidate from Firestore.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: stage
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [inbox, saved, applied, interviewing, offer, archived, all]
+          description: Optional filter by pipeline stage. Defaults to all non-archived stages.
+        - name: includeArchived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Array of tracked job applications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [jobs, total]
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TrackedJobApplication'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/{identityHash}:
+    patch:
+      summary: Update job pipeline stage or candidate notes
+      description: Update stage transitions, candidate notes, interview rounds, or application checklist.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: identityHash
+          in: path
+          required: true
+          schema:
+            type: string
+          description: SHA-256 canonical hash of the job posting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stage:
+                  type: string
+                  enum: [inbox, saved, applied, interviewing, offer, archived]
+                presentationStatus:
+                  type: string
+                  enum: [PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED]
+                userNotes:
+                  type: string
+                targetSalary:
+                  type: string
+                appliedDate:
+                  type: string
+                interviews:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/InterviewRound'
+                checklist:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ApplicationChecklistItem'
+                contactName:
+                  type: string
+                contactRole:
+                  type: string
+                isUnread:
+                  type: boolean
+                backgroundFit:
+                  $ref: '#/components/schemas/BackgroundFit'
+      responses:
+        '200':
+          description: Job successfully updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackedJobApplication'
+        '400':
+          $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/{identityHash}/archive:
+    post:
+      summary: Archive or delete job application with candidate feedback
+      description: Moves job to archived status or deletes permanently, optionally appending negative preferences to SearchBrief and Mem0 memory.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: identityHash
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveFeedback'
+      responses:
+        '200':
+          description: Job archived and memory updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, identityHash, memoryUpdated]
+                properties:
+                  success:
+                    type: boolean
+                  identityHash:
+                    type: string
+                  memoryUpdated:
+                    type: boolean
+                  exclusionsAppended:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/schemas/ErrorResponse'
+
+  /api/chat:
+    post:
+      summary: Stream message to Atlas Copilot
+      description: Extended to support structured jobContext in turn input.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                threadId:
+                  type: string
+                jobContext:
+                  $ref: '#/components/schemas/JobContextPayload'
+      responses:
+        '200':
+          description: SSE response stream.
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    TrackedJobApplication:
+      type: object
+      required:
+        - identityHash
+        - candidateId
+        - title
+        - company
+        - location
+        - level
+        - applicationUrl
+        - canonicalUrl
+        - retrievedAt
+        - verifiedAt
+        - stage
+        - presentationStatus
+      properties:
+        identityHash:
+          type: string
+        candidateId:
+          type: string
+        title:
+          type: string
+        normalizedTitle:
+          type: string
+        company:
+          type: string
+        location:
+          type: object
+          properties:
+            city: { type: string }
+            state: { type: string }
+            country: { type: string }
+            isRemote: { type: boolean }
+            arrangement:
+              type: string
+              enum: [remote, hybrid, onsite]
+        publishedSalary:
+          type: object
+          properties:
+            raw: { type: string }
+            min: { type: number }
+            max: { type: number }
+            currency: { type: string }
+            period:
+              type: string
+              enum: [year, month, hour]
+        applicationUrl:
+          type: string
+        canonicalUrl:
+          type: string
+        retrievedAt:
+          type: string
+        verifiedAt:
+          type: string
+        source:
+          type: object
+          properties:
+            type: { type: string }
+            atsProvider: { type: string }
+            sourcePlatform: { type: string }
+        descriptionText:
+          type: string
+        level:
+          type: string
+          enum: [senior, staff, principal, lead, junior, mid, unspecified]
+        scoringDetails:
+          type: object
+        stage:
+          type: string
+          enum: [inbox, saved, applied, interviewing, offer, archived]
+        userNotes:
+          type: string
+        targetSalary:
+          type: string
+        appliedDate:
+          type: string
+        interviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterviewRound'
+        checklist:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationChecklistItem'
+        lastUpdated:
+          type: string
+        contactName:
+          type: string
+        contactRole:
+          type: string
+        isUnread:
+          type: boolean
+        backgroundFit:
+          $ref: '#/components/schemas/BackgroundFit'
+
+    BackgroundFit:
+      type: object
+      required: [strengths, gaps]
+      properties:
+        strengths:
+          type: array
+          items:
+            type: string
+        gaps:
+          type: array
+          items:
+            type: string
+
+    InterviewRound:
+      type: object
+      required: [id, name, status]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        date: { type: string }
+        interviewerName: { type: string }
+        status:
+          type: string
+          enum: [scheduled, completed, cancelled, pending]
+        notes: { type: string }
+
+    ApplicationChecklistItem:
+      type: object
+      required: [id, task, completed]
+      properties:
+        id: { type: string }
+        task: { type: string }
+        completed: { type: boolean }
+
+    ArchiveFeedback:
+      type: object
+      required: [reasonChips, updateMemory, permanentDelete]
+      properties:
+        reasonChips:
+          type: array
+          items:
+            type: string
+            enum: [location, comp, tech, company, level, closed, culture]
+        note: { type: string }
+        updateMemory: { type: boolean }
+        permanentDelete: { type: boolean }
+
+    JobContextPayload:
+      type: object
+      required: [identityHash, title, company]
+      properties:
+        identityHash: { type: string }
+        title: { type: string }
+        company: { type: string }
+        location: { type: string }
+        salaryBand: { type: string }
+        compositeScore: { type: number }
+        keyRequirements:
+          type: array
+          items: { type: string }
+        keyRationales:
+          type: array
+          items: { type: string }
+        backgroundFit:
+          type: object
+          properties:
+            strengths:
+              type: array
+              items: { type: string }
+            gaps:
+              type: array
+              items: { type: string }
+        descriptionSnippet: { type: string }
+
+    ErrorResponse:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string }
+        message: { type: string }

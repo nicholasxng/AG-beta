@@ -14,9 +14,16 @@ Atlas is a full-stack, Human-in-the-Loop (HITL) candidate intelligence platform.
        │                         │
        ▼                         ▼
  📝 Profile Canvas     ═════════► Strategic Search Brief & Narrative Synthesis
-       │
-       ▼
+       │                                     │
+       ▼                                     ▼
  🎯 Curated Match Board ◄═══════ Multi-Vector Criteria & Market Alignment
+       │                                     ▲
+       ▼                                     │ (Closed-Loop Exclusions)
+ 📋 [ARTEMIS JOB TRACKER] ───────────────────┘
+    • 5-Stage Optimistic Kanban (Inbox → Saved → Applied → Interviewing → Offer)
+    • Transparent 5D Fit Breakdown & Background Overlap
+    • One-Click "Discuss with Atlas" Copilot Handoff
+    • Closed-Loop Dealbreaker Distillation (SearchBrief + Mem0)
 ```
 
 - **Diagnostic Profiling**: Conversational Socratic extraction of technical architecture decisions, performance metrics, and cultural non-negotiables.
@@ -25,6 +32,9 @@ Atlas is a full-stack, Human-in-the-Loop (HITL) candidate intelligence platform.
 - **Long-Term Semantic Memory**: Integrated with Mem0 SaaS and Firestore checkpointers to retain candidate preferences across sessions.
 - **Autonomous Background Job Finder Agent (Artemis)**: Non-interactive background discovery supervised by Atlas. Queries direct ATS feeds (Greenhouse, Lever, Ashby) and Google Search Grounding to curate fresh, verified job opportunities.
 - **Evidentiary 5D Match Scoring & Deduplication**: Evaluates candidates across 5 dimensions (Role, Technical, Location, Compensation, Culture) with strict brief citations and SHA-256 canonical identity hashing (0% duplicate listings).
+- **Interactive Job Application Tracker (AGY-158)**: Live Kanban pipeline with optimistic drag-and-drop transitions, aging/unread indicators, application checklists, interview round scheduler, and private notes.
+- **Atlas Chat Copilot Handoff**: Instant split-screen consultation from any job card or drawer with structured `jobContext` automatically injected into Atlas's active prompt.
+- **Closed-Loop Dealbreaker Feedback**: Archiving rejected jobs distills dismissal reasons into `SearchBrief` exclusions and Mem0 memory, preventing duplicate bad recommendations in future Artemis discovery runs.
 
 ---
 
@@ -34,17 +44,18 @@ The codebase enforces a strict tripartite separation of concerns:
 
 ```
 src/
-├── client/          # React 19, Vite 6, Tailwind CSS v4, Framer Motion
+├── client/          # React 19, Vite 6, Tailwind CSS v4, Framer Motion, Zustand
 ├── server/          # Express API, LangGraph workflows, Job Finder Agent, FirestoreSaver
 └── shared/          # Domain models, types, and pure business algorithms
 ```
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Lucide icons |
+| **Frontend** | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Zustand, Lucide icons |
 | **Backend** | Express (`server.ts`), Google GenAI SDK, LangChain |
 | **Orchestration** | LangGraph (`StateGraph` + `FirestoreSaver`) + Background Agent Kit |
 | **Discovery** | Dual-channel: Direct ATS (Greenhouse, Lever, Ashby) + Google Search Grounding |
+| **Persistence** | Cloud Firestore (`user_profiles/{uid}/job_listings`), Firebase Admin SDK |
 | **Memory** | Cloud Firestore (thread state & checkpoints) + Mem0 SaaS (semantic memory) |
 | **Security** | Zod boot validation, Bearer token auth, PII search assertion, per-hop SSRF validation |
 | **QA** | Vitest (unit & integration) + Playwright (E2E journeys) |
@@ -90,7 +101,7 @@ npm run dev
 
 | Task | Command | Description |
 |---|---|---|
-| **Unit & Integration** | `npm test` | Runs 60 Vitest test suites (428+ tests) across client, server, and shared |
+| **Unit & Integration** | `npm test` | Runs 69 Vitest test suites (542 passed tests) across client, server, and shared |
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
 | **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding & chat flows) |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
@@ -99,6 +110,8 @@ npm run dev
 
 ## 📖 Documentation & Guides
 
+- [System Architecture (`docs/designs/system-architecture.md`)](./docs/designs/system-architecture.md) — Complete end-to-end topology, data flows, and invariants.
+- [Artemis Job Tracker Pipeline (`specs/AGY-158-artemis-jobs-tracker/spec.md`)](./specs/AGY-158-artemis-jobs-tracker/spec.md) — AGY-158 Feature Specification & Verification.
 - [Background Job Finder Agent (`specs/AGY-132-job-search-agent/spec.md`)](./specs/AGY-132-job-search-agent/spec.md) — AGY-132 Feature Specification and Architecture.
 - [Job Finder Quickstart & Testing (`specs/AGY-132-job-search-agent/quickstart.md`)](./specs/AGY-132-job-search-agent/quickstart.md) — Smoke runner, environment knobs, and drift pins.
 - [Design System (`DESIGN.md`)](./DESIGN.md) — Azure Minimalist UI specifications and typography rules.

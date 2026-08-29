@@ -6,12 +6,19 @@
  */
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import { Briefcase, Sparkles } from 'lucide-react';
 import { LoadingAnimation } from '../LoadingAnimation';
 import { Message } from '../../types';
 
 // ⚡ Bolt: Memoize chat messages to prevent O(n) re-renders on every streaming chunk
 export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message, showLoading: boolean }) => {
+  // Prevent ghost/empty coach bubbles from rendering if they have no text and are not loading
+  if (msg.sender === 'coach' && !msg.text && !showLoading) {
+    return null;
+  }
+
   const isOnlyLoading = !msg.text && showLoading;
+
 
   return (
     <div className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'} ${isOnlyLoading ? 'items-center' : 'items-start'}`}>
@@ -22,8 +29,49 @@ export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message,
       )}
       <div className={`max-w-[85%] ${msg.sender === 'user' ? 'bg-brand-surface-container px-5 py-3 rounded-2xl rounded-tr-sm' : isOnlyLoading ? 'flex items-center h-8' : 'py-1'}`}>
         {msg.sender === 'user' ? (
-          <div className="markdown-body">
-            <ReactMarkdown>{msg.text}</ReactMarkdown>
+          <div>
+            {msg.jobContext && (
+              <div
+                data-testid="context-handoff-card"
+                className="mb-3 p-3.5 bg-white dark:bg-brand-surface-high border border-brand-outline-variant/70 rounded-xl shadow-xs text-left"
+              >
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="w-5 h-5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <Briefcase size={12} />
+                    </div>
+                    <span className="text-[11px] font-bold tracking-wider uppercase text-blue-600 dark:text-blue-400">
+                      Active Job Consultation
+                    </span>
+                  </div>
+                  {msg.jobContext.compositeScore !== undefined && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shrink-0">
+                      <Sparkles size={10} />
+                      {msg.jobContext.compositeScore}% Match
+                    </span>
+                  )}
+                </div>
+
+                <div className="font-semibold text-[14px] text-gray-900 dark:text-brand-on-surface truncate">
+                  {msg.jobContext.title}
+                </div>
+                <div className="text-[12px] text-gray-600 dark:text-brand-on-surface-variant font-medium mt-0.5 truncate">
+                  {msg.jobContext.company}
+                  {msg.jobContext.location && ` • ${msg.jobContext.location}`}
+                  {msg.jobContext.salaryBand && ` • ${msg.jobContext.salaryBand}`}
+                </div>
+
+                {msg.jobContext.backgroundFit?.strengths && msg.jobContext.backgroundFit.strengths.length > 0 && (
+                  <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600 dark:text-brand-on-surface-variant flex items-center gap-1.5">
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">Key Strength:</span>
+                    <span className="truncate">{msg.jobContext.backgroundFit.strengths[0]}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="markdown-body">
+              <ReactMarkdown>{msg.text}</ReactMarkdown>
+            </div>
           </div>
         ) : (
           <div className={`text-gray-800 dark:text-brand-on-surface ${isOnlyLoading ? 'flex items-center h-full' : ''}`}>
@@ -47,6 +95,7 @@ export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message,
     prevProps.msg.id === nextProps.msg.id &&
     prevProps.msg.text === nextProps.msg.text &&
     prevProps.msg.sender === nextProps.msg.sender &&
+    prevProps.msg.jobContext === nextProps.msg.jobContext &&
     prevProps.showLoading === nextProps.showLoading
   );
 });
