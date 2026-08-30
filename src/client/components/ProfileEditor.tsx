@@ -19,12 +19,13 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
   const [isSaving, setIsSaving] = useState(false);
 
   // Sync jsonText when incoming profile changes, BUT only if user is not actively editing
-  const profileString = JSON.stringify(profile, null, 2);
+  const prevProfileRef = useRef(profile);
   useEffect(() => {
-    if (!isDirty) {
-      setJsonText(profileString);
+    if (!isDirty && prevProfileRef.current !== profile) {
+      setJsonText(JSON.stringify(profile, null, 2));
     }
-  }, [profileString, isDirty]);
+    prevProfileRef.current = profile;
+  }, [profile, isDirty]);
 
   // 🪨 Chisel: Extracted complex resume upload side-effects into useResumeUpload custom hook.
   const { fileInputRef, isUploading, handleFileChange } = useResumeUpload({
@@ -86,16 +87,25 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
     }
   };
 
-  // Safe search brief update: directly updates based on validated profile prop, without throwing on dirty raw JSON
+  // Safe search brief update: merges into current dirty JSON if valid, or falls back to profile prop
   const handleSearchBriefUpdate = useCallback(
     async (updatedSearchBrief: SearchBrief) => {
       try {
         setIsSaving(true);
         setError(null);
-        const newProfile = { ...profile, searchBrief: updatedSearchBrief };
-        if (!isDirty) {
-          setJsonText(JSON.stringify(newProfile, null, 2));
+        let baseProfile = profile;
+        if (isDirty) {
+          try {
+            const parsed = JSON.parse(jsonText);
+            if (parsed && typeof parsed === 'object') {
+              baseProfile = parsed as Profile;
+            }
+          } catch {
+            // Invalid in-progress JSON syntax, safely use latest valid profile prop
+          }
         }
+        const newProfile = { ...baseProfile, searchBrief: updatedSearchBrief };
+        setJsonText(JSON.stringify(newProfile, null, 2));
         await onSave(newProfile);
       } catch (err: any) {
         setError(`Cannot update search brief: ${err.message}`);

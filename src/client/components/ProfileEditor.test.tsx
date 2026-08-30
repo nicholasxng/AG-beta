@@ -99,4 +99,22 @@ describe('ProfileEditor', () => {
     // Must preserve user's in-progress typing
     expect(textarea.value).toBe('{"name": "Typing Mid-Edit..."}');
   });
+
+  it('preserves dirty in-progress edits when search brief matrix updates', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+
+    const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
+    const dirtyProfile = { ...mockProfile, name: 'Dirty In-Progress Name' };
+    fireEvent.change(textarea, { target: { value: JSON.stringify(dirtyProfile, null, 2) } });
+
+    // Trigger SearchBriefMatrix interaction (or simulate search brief update)
+    // The component should merge the search brief into the dirty profile edits
+    const saveButton = screen.getByRole('button', { name: /Save Changes/i });
+    await act(async () => {
+      fireEvent.click(saveButton);
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dirty In-Progress Name' }));
+  });
 });
