@@ -27,18 +27,23 @@ export const SignalPill = React.memo(
     removeIconSize = 12,
   }: SignalPillProps) {
     const baseClasses = customClasses
-      ? customClasses
-      : `inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border ${
+      ? `inline-flex items-center gap-1.5 max-w-full break-words whitespace-normal text-left ${customClasses}`
+      : `inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border max-w-full break-words whitespace-normal text-left ${
           isHardStop
-            ? 'bg-rose-50 border-rose-200 text-rose-800'
-            : 'bg-neutral-50 border-neutral-200 text-neutral-800'
+            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300'
+            : 'bg-neutral-50 dark:bg-brand-surface-container border-neutral-200 dark:border-brand-outline-variant text-neutral-800 dark:text-brand-on-surface'
         }`;
 
     return (
       <span className={baseClasses}>
         {text}
         {!isReadOnly && (
-          <button onClick={() => onRemove(section, subField, index)} className="hover:text-rose-600">
+          <button
+            type="button"
+            onClick={() => onRemove(section, subField, index)}
+            className="shrink-0 p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 hover:text-rose-600 transition-colors"
+            aria-label={`Remove ${text}`}
+          >
             <X size={removeIconSize} />
           </button>
         )}
