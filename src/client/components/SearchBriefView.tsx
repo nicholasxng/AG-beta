@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Plus, Lock, Sparkles } from 'lucide-react';
-import { SearchBrief, SearchBriefSignal, SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection } from '../types';
+import { SearchBrief, SearchBriefSignal, SearchBriefSection } from '../types';
 import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
 import { SignalPill } from './SignalPill';
 
@@ -210,11 +210,6 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
             <Lock size={12} /> AI Signals Locked During Chat
           </span>
         )}
-      </div>
-
-      {/* Description Callout */}
-      <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-brand-surface-container border border-neutral-200 dark:border-brand-outline-variant font-mono text-xs text-neutral-600 dark:text-brand-on-surface-variant leading-relaxed">
-        <span className="text-neutral-900 dark:text-brand-on-surface font-semibold">description:</span> The durable truth about what this candidate wants from their next role. Paragraphs carry the nuance, lists grade the fit; only Exclusions lines, the compensation Minimum, and the Target jobs Level floor are hard stops.
       </div>
 
       {/* Block 1: Overview Narrative */}
