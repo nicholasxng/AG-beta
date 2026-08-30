@@ -144,8 +144,8 @@ export const ChatInterface = React.memo(function ChatInterface({
     <div className="flex-1 flex flex-col bg-white dark:bg-brand-surface border-r border-gray-200 dark:border-brand-outline-variant min-w-[300px] h-full relative">
       
       {/* Chat Feed */}
-      <div className="flex-1 overflow-y-auto p-8 lg:p-12 pb-32">
-        <div className="max-w-[600px] mx-auto space-y-6 text-[15px] leading-[1.6] text-gray-800 dark:text-brand-on-surface">
+      <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:p-10 pb-36">
+        <div className="max-w-4xl mx-auto space-y-6 text-[15px] leading-[1.7] text-gray-800 dark:text-brand-on-surface">
           {messages.map((msg: Message, index: number) => (
             <ChatMessageItem
               key={msg.id || index}
@@ -206,7 +206,7 @@ export const ChatInterface = React.memo(function ChatInterface({
 
       {/* Input Area (Pinned to bottom) */}
       <div className="p-6 bg-gradient-to-t from-white dark:from-brand-surface via-white dark:via-brand-surface to-transparent sticky bottom-0">
-        <div className="max-w-[600px] mx-auto">
+        <div className="max-w-4xl mx-auto">
           {/* Suggestion Chips */}
           <SuggestionList />
 
