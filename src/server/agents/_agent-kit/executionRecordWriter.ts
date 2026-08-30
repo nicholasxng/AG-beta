@@ -1,5 +1,5 @@
 import { adminDb } from '../../api/lib/firestore-admin.js';
-import { ExecutionRecord, ExecutionAttempt } from '../job-finder/types.js';
+import { ExecutionRecord, ExecutionAttempt } from './types';
 
 export function getTodayDateStringUTC(): string {
   const now = new Date();
