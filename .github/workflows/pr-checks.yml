@@ -52,11 +52,15 @@ jobs:
 
       - name: Run test suite with Vitest & Coverage
         id: test
+        if: always() && steps.lint.outcome == 'success'
         run: npm run test:coverage -- --reporter=default --reporter=github --coverage.reporter=json-summary --coverage.reporter=text
 
       - name: Generate & Publish Presubmit Quality Report
-        if: always() && steps.lint.outcome != 'skipped'
+        if: always()
         uses: actions/github-script@v7
+        env:
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
         with:
           script: |
             const fs = require('fs');
@@ -66,70 +70,58 @@ jobs:
               if (fs.existsSync('coverage/coverage-summary.json')) {
                 const summary = JSON.parse(fs.readFileSync('coverage/coverage-summary.json', 'utf8'));
                 const total = summary.total;
-                const lines = total.lines.pct;
-                const stmts = total.statements.pct;
-                const funcs = total.functions.pct;
-                const branch = total.branches.pct;
+                const lines = total.lines ? total.lines.pct : 0;
+                const stmts = total.statements ? total.statements.pct : 0;
+                const funcs = total.functions ? total.functions.pct : 0;
+                const branch = total.branches ? total.branches.pct : 0;
 
-                coverageMd = `### 📊 Coverage Telemetry
-
-| Metric | Score | Covered / Total | Quality Target (80%) |
-|---|:---:|:---:|:---:|
-| **Line Coverage** | **${lines}%** | ${total.lines.covered} / ${total.lines.total} | ${lines >= 80 ? '✅ Pass' : '⚠️ Below Target'} |
-| **Statement Coverage** | **${stmts}%** | ${total.statements.covered} / ${total.statements.total} | ${stmts >= 80 ? '✅ Pass' : '⚠️ Below Target'} |
-| **Function Coverage** | **${funcs}%** | ${total.functions.covered} / ${total.functions.total} | ${funcs >= 75 ? '✅ Pass' : '⚠️ Below Target'} |
-| **Branch Coverage** | **${branch}%** | ${total.branches.covered} / ${total.branches.total} | ${branch >= 65 ? '✅ Pass' : '⚠️ Below Target'} |
-`;
+                coverageMd = `### 📊 Coverage Telemetry\n\n| Metric | Score | Covered / Total | Quality Target (80%) |\n|---|:---:|:---:|:---:|\n| **Line Coverage** | **${lines}%** | ${total.lines ? total.lines.covered : 0} / ${total.lines ? total.lines.total : 0} | ${lines >= 80 ? '✅ Pass' : '⚠️ Below Target'} |\n| **Statement Coverage** | **${stmts}%** | ${total.statements ? total.statements.covered : 0} / ${total.statements ? total.statements.total : 0} | ${stmts >= 80 ? '✅ Pass' : '⚠️ Below Target'} |\n| **Function Coverage** | **${funcs}%** | ${total.functions ? total.functions.covered : 0} / ${total.functions ? total.functions.total : 0} | ${funcs >= 75 ? '✅ Pass' : '⚠️ Below Target'} |\n| **Branch Coverage** | **${branch}%** | ${total.branches ? total.branches.covered : 0} / ${total.branches ? total.branches.total : 0} | ${branch >= 65 ? '✅ Pass' : '⚠️ Below Target'} |\n`;
               }
             } catch (err) {
               coverageMd = `> ⚠️ Coverage summary parsing encountered an error: ${err.message}`;
             }
 
-            const testOutcome = '${{ steps.test.outcome }}';
-            const lintOutcome = '${{ steps.lint.outcome }}';
+            const testOutcome = process.env.TEST_OUTCOME || 'skipped';
+            const lintOutcome = process.env.LINT_OUTCOME || 'skipped';
             const isAllGreen = testOutcome === 'success' && lintOutcome === 'success';
             const statusBadge = isAllGreen ? '🟢 **ALL CHECKS PASSED**' : '🔴 **CHECKS FAILED**';
+            const shaShort = context.sha ? context.sha.substring(0, 7) : '';
 
-            const report = `## 🧪 Atlas Presubmit Quality Report — ${statusBadge}
+            const report = `## 🧪 Atlas Presubmit Quality Report — ${statusBadge}\n\n| Stage | Status | Details |\n|---|:---:|---|\n| **TypeScript Compile & Lint** | ${lintOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | \`tsc --noEmit\` type verification |\n| **Vitest Test Suite** | ${testOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | Test suite executed |\n\n${coverageMd}\n\n---\n*Generated automatically by CI Presubmit Gate for commit \`${shaShort}\`.*`;
 
-| Stage | Status | Details |
-|---|:---:|---|
-| **TypeScript Compile & Lint** | ${lintOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | \`tsc --noEmit\` type verification |
-| **Vitest Test Suite** | ${testOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | 73 suites hermetically executed |
-
-${coverageMd}
-
----
-*Generated automatically by CI Presubmit Gate for commit \`${context.sha.substring(0, 7)}\`.*`;
-
-            // 1. Write to GitHub Step Summary (renders on GitHub Actions Run page)
+            // 1. Write to GitHub Step Summary
             const summaryFile = process.env.GITHUB_STEP_SUMMARY;
             if (summaryFile) {
               fs.appendFileSync(summaryFile, report);
             }
 
-            // 2. Post or Update Sticky PR Comment (if triggered on Pull Request)
-            if (context.eventName === 'pull_request' && context.issue && context.issue.number) {
-              const { data: comments } = await github.rest.issues.listComments({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-              });
+            // 2. Post or Update Sticky PR Comment (if on Pull Request)
+            const prNumber = context.payload.pull_request ? context.payload.pull_request.number : (context.issue ? context.issue.number : null);
+            if (prNumber) {
+              try {
+                const { data: comments } = await github.rest.issues.listComments({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: prNumber,
+                });
 
-              const botComment = comments.find(c => c.body && c.body.includes('Atlas Presubmit Quality Report'));
-              if (botComment) {
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: botComment.id,
-                  body: report,
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: context.issue.number,
-                  body: report,
-                });
+                const botComment = comments.find(c => c.body && c.body.includes('Atlas Presubmit Quality Report'));
+                if (botComment) {
+                  await github.rest.issues.updateComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: botComment.id,
+                    body: report,
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: prNumber,
+                    body: report,
+                  });
+                }
+              } catch (commentErr) {
+                console.log('Failed to post PR comment:', commentErr.message);
               }
             }
