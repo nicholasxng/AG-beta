@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars to customize for another GCP environment or project
+project_id         = "ai-career-agency-dev-2026"
+region             = "us-central1"
+service_name       = "ag-beta-service"
+custom_domain      = "atlas.nicholasng.me"
+scheduler_job_name = "Atlas-Artemis_job_fetch"
+scheduler_cron     = "0 3 * * *"
+scheduler_timezone = "America/Los_Angeles"

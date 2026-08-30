@@ -118,3 +118,4 @@ npm run dev
 - [Design System (`DESIGN.md`)](./DESIGN.md) — Azure Minimalist UI specifications and typography rules.
 - [Agent Guidelines (`AGENTS.md`)](./AGENTS.md) — Engineering principles, test strategy, and skill maps.
 - [GCP Cloud Run Deployment (`docs/deployment/gcp-cloud-run.md`)](./docs/deployment/gcp-cloud-run.md) — Container build, Cloud Build pipeline, and production operations runbook.
+- [GCP Infrastructure as Code / Terraform Blueprint (`terraform/README.md`)](./terraform/README.md) — Declarative Terraform blueprint for disaster recovery and cloud resource recreation.

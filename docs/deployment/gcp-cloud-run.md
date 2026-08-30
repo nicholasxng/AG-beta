@@ -491,7 +491,7 @@ steps:
       - '--max-instances=3'
       - '--timeout=900'
       - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest'
+      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest'
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
@@ -499,6 +499,27 @@ images:
 
 options:
   logging: CLOUD_LOGGING_ONLY
+```
+
+---
+
+## 🏗️ Infrastructure as Code (Terraform Blueprint)
+
+The entire GCP cloud footprint is codified as an Infrastructure-as-Code (IaC) disaster recovery blueprint in the [`terraform/`](../../terraform/README.md) directory.
+
+### Codified Resources:
+* **Cloud Run (v2)**: `ag-beta-service` (CPU, RAM, 0–3 scaling, timeout, env vars, secret mounts, domain mapping).
+* **Cloud Scheduler**: `Atlas-Artemis_job_fetch` (cron `0 3 * * *` PDT, HTTP target, headers, retry policy).
+* **Secret Manager**: Containers & IAM bindings for all 4 secrets.
+* **Artifact Registry**: `ag-beta-repo` with 2-image retention policy (`keep-latest-two`).
+
+### Disaster Recovery:
+If the GCP project or services ever need to be recreated from scratch:
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+terraform init
+terraform apply
 ```
 
 ---
@@ -514,21 +535,25 @@ If you wish to decommission or completely remove all deployment resources, run t
 export PROJECT_ID="ai-career-agency-dev-2026"
 export REGION="us-central1"
 
-# 1. Delete the Cloud Run service
+# 1. Delete the Cloud Scheduler job
+gcloud scheduler jobs delete Atlas-Artemis_job_fetch --location=$REGION --quiet
+
+# 2. Delete the Cloud Run service
 gcloud run services delete ag-beta-service --region=$REGION --quiet
 
-# 2. Delete the Artifact Registry Docker repository and all stored container images
+# 3. Delete the Artifact Registry Docker repository and all stored container images
 gcloud artifacts repositories delete ag-beta-repo --location=$REGION --quiet
 
-# 3. Delete the Secret Manager secrets
+# 4. Delete the Secret Manager secrets
 gcloud secrets delete GEMINI_API_KEY --quiet
 gcloud secrets delete MEM0_ATLAS_API_KEY --quiet
 gcloud secrets delete GEMINI_GROUNDING_API_KEY --quiet
+gcloud secrets delete SCHEDULER_SECRET --quiet
 
-# 4. Delete Cloud Build trigger (if one was registered)
+# 5. Delete Cloud Build trigger (if one was registered)
 gcloud builds triggers delete ag-beta-push-trigger --region=$REGION --quiet 2>/dev/null || true
 
-# 5. Remove local cloudbuild.yaml (optional)
+# 6. Remove local cloudbuild.yaml (optional)
 rm -f cloudbuild.yaml
 ```
 
