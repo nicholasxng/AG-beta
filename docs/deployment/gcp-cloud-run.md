@@ -380,6 +380,27 @@ When Cloud Scheduler triggers the discovery endpoint without a specific `candida
    ```
    *(Or in GCP Console $\rightarrow$ **Cloud Scheduler** $\rightarrow$ **+ Create Job**).*
 
+   > [!TIP]
+   > **GCP Console UI Gotcha — Frequency / Cron Syntax**:
+   > In the GCP Cloud Scheduler console, the input label reads:
+   > `Frequency (Day 0-6, SUN-SAT, or 7 for Sunday) *`
+   > 
+   > This label can look like it is asking for a weekly recurrence, but it is standard 5-part unix-cron where the parenthetical merely notes the allowed values for the **5th field**:
+   > ```text
+   >  0     10     *     *     *
+   >  │      │     │     │     │
+   >  │      │     │     │     └─ Day of week: * (Every day, Mon–Sun)
+   >  │      │     │     └─────── Month: * (Every month)
+   >  │      │     └───────────── Day of month: * (Every day of the month)
+   >  │      └─────────────────── Hour: 10 (10 AM)
+   >  └────────────────────────── Minute: 0
+   > ```
+   > You can verify this in the grey summary box immediately below the input:
+   > - `• Minute and Hour:`
+   >   - `• At 10:00 AM`
+   >
+   > The absence of any day-of-week restriction confirms it runs **every day at 10:00 AM**.
+
 4. **Testing Discovery Execution**:
    Click **Force a run** in the Cloud Scheduler console or send a manual `curl`:
    ```bash
