@@ -1,13 +1,13 @@
-import { adminDb } from './lib/firestore-admin.ts';
+import { adminDb } from './lib/firestore-admin';
 import {
   TrackedJobApplication,
   TrackedJobApplicationPatch,
   TrackedJobApplicationPatchSchema,
   ArchiveFeedback,
   ArchiveFeedbackSchema,
-} from '../../shared/types.ts';
-import logger from '../lib/logger.ts';
-import { distillFeedback } from './feedbackDistiller.ts';
+} from '../../shared/types';
+import logger from '../lib/logger';
+import { distillFeedback } from './feedbackDistiller';
 
 export async function getTrackedJobs(userId: string): Promise<TrackedJobApplication[]> {
   if (!userId || userId.trim() === '') {

@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { runJobDiscovery } from './jobFinderRunner.js';
-import { adminDb } from '../../api/lib/firestore-admin.js';
-import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter.js';
-import { acquireLeaseLock } from '../_agent-kit/leaseLock.js';
-import { jobFinderContextSource } from './contextSource.js';
+import { runJobDiscovery } from './jobFinderRunner';
+import { adminDb } from '../../api/lib/firestore-admin';
+import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter';
+import { acquireLeaseLock } from '../_agent-kit/leaseLock';
+import { jobFinderContextSource } from './contextSource';
 
-vi.mock('../../lib/llm.js', () => ({
+vi.mock('../../lib/llm', () => ({
   callLLM: vi.fn().mockResolvedValue(
     JSON.stringify({
       evaluations: Array.from({ length: 10 }, (_, i) => ({
@@ -29,7 +29,7 @@ vi.mock('../../lib/llm.js', () => ({
   }),
 }));
 
-vi.mock('./adapters/googleSearchProvider.js', () => ({
+vi.mock('./adapters/googleSearchProvider', () => ({
   executeSearchGroundingDiscovery: vi.fn().mockResolvedValue([]),
   extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
   extractCandidatesFromGroundingChunks: vi.fn().mockReturnValue([]),
@@ -324,7 +324,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
         },
       });
 
-      const { executeSearchGroundingDiscovery } = await import('./adapters/googleSearchProvider.js');
+      const { executeSearchGroundingDiscovery } = await import('./adapters/googleSearchProvider');
       vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
         {
           company: 'Netflix',

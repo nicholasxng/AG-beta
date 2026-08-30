@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { SeniorityLevel } from '../../../shared/types.js';
+import { SeniorityLevel } from '../../../shared/types';
 
 /**
  * Normalizes company names by lowercasing, stripping punctuation and removing corporate legal entity suffixes.

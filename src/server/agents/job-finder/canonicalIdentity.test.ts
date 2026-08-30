@@ -6,7 +6,7 @@ import {
   parseLocationString,
   normalizeReqOrUrl,
   computeCanonicalIdentityHash,
-} from './canonicalIdentity.js';
+} from './canonicalIdentity';
 
 describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AGY-146)', () => {
   describe('normalizeCompany', () => {

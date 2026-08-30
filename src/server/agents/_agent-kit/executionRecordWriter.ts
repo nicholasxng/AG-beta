@@ -1,4 +1,4 @@
-import { adminDb } from '../../api/lib/firestore-admin.js';
+import { adminDb } from '../../api/lib/firestore-admin';
 import { ExecutionRecord, ExecutionAttempt } from './types';
 
 export function getTodayDateStringUTC(): string {

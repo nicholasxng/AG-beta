@@ -1,4 +1,4 @@
-import { DiscoveredJobListing, SeniorityLevel, SearchBrief, ResumeData } from '../../../shared/types.js';
+import { DiscoveredJobListing, SeniorityLevel, SearchBrief, ResumeData } from '../../../shared/types';
 
 export interface ListingCandidate {
   identityHash?: string;

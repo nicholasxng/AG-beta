@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { acquireLeaseLock, releaseLeaseLock } from './leaseLock.js';
-import { adminDb } from '../../api/lib/firestore-admin.js';
+import { acquireLeaseLock, releaseLeaseLock } from './leaseLock';
+import { adminDb } from '../../api/lib/firestore-admin';
 
 describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
   const candidateId = 'test-candidate-123';

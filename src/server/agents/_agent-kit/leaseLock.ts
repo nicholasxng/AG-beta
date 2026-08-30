@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { adminDb } from '../../api/lib/firestore-admin.js';
+import { adminDb } from '../../api/lib/firestore-admin';
 import { LeaseLock } from './types';
 
 export interface LockAcquireResult {

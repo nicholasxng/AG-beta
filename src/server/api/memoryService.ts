@@ -1,4 +1,4 @@
-import logger from '../lib/logger.ts';
+import logger from '../lib/logger';
 
 const MEM0_API_URL = 'https://api.mem0.ai/v1/memories';
 

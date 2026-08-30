@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { recordExecutionAttempt, getExecutionRecord } from './executionRecordWriter.js';
-import { adminDb } from '../../api/lib/firestore-admin.js';
+import { recordExecutionAttempt, getExecutionRecord } from './executionRecordWriter';
+import { adminDb } from '../../api/lib/firestore-admin';
 import { ExecutionAttempt } from './types';
 
 describe('ExecutionRecordWriter (T012 / T013 / AGY-141)', () => {

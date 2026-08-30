@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDealbreakers } from './dealbreakerFilter.js';
-import { CandidateContextSnapshot, ListingCandidate } from './types.js';
+import { evaluateDealbreakers } from './dealbreakerFilter';
+import { CandidateContextSnapshot, ListingCandidate } from './types';
 
 describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY-152)', () => {
   const createMockSnapshot = (overrides?: Partial<CandidateContextSnapshot>): CandidateContextSnapshot => ({

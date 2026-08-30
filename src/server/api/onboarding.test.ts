@@ -56,7 +56,7 @@ vi.mock('@google/genai', async (importOriginal) => {
 process.env.GEMINI_API_KEY = 'test-api-key';
 
 // Mock the Firebase Admin SDK functions
-vi.mock('./lib/firestore-admin.ts', () => {
+vi.mock('./lib/firestore-admin', () => {
   const batchMock = {
     delete: vi.fn(),
     commit: vi.fn().mockResolvedValue(undefined),
@@ -457,7 +457,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should return jobContext when present in Firestore message history (M3)', async () => {
-      const { getChatHistoryAdmin } = await import('./lib/firestore-admin.ts');
+      const { getChatHistoryAdmin } = await import('./lib/firestore-admin');
       vi.mocked(getChatHistoryAdmin).mockResolvedValueOnce([
         {
           id: 'msg-1',
@@ -516,7 +516,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle unauthenticated requests', async () => {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'development';
-      const { adminAuth } = await import('./lib/firestore-admin.ts');
+      const { adminAuth } = await import('./lib/firestore-admin');
       vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('UNAUTHORIZED'));
 
       const response = await request(app).post('/api/onboarding/reset').send({ threadId: 'unauth-user' });
@@ -536,7 +536,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
     it('should return hasActiveSession false if no profile or checkpoint exists', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
-      const { adminStorage } = await import('./lib/firestore-admin.ts');
+      const { adminStorage } = await import('./lib/firestore-admin');
       const workflowMock = createOnboardingWorkflow();
       workflowMock.getState = vi.fn().mockResolvedValue({ values: { profile: null } });
       vi.mocked(adminStorage!.bucket).mockReturnValueOnce({
@@ -551,7 +551,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle unauthenticated state requests', async () => {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'development';
-      const { adminAuth } = await import('./lib/firestore-admin.ts');
+      const { adminAuth } = await import('./lib/firestore-admin');
       vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('UNAUTHORIZED'));
 
       const response = await request(app).get('/api/onboarding/state');
@@ -563,7 +563,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
   describe('mirrorUserProfileIfIncomplete', () => {
     it('should write stub to user_profiles if doc does not exist', async () => {
       const { mirrorUserProfileIfIncomplete } = await import('./onboarding');
-      const { adminDb } = await import('./lib/firestore-admin.ts');
+      const { adminDb } = await import('./lib/firestore-admin');
       const setMock = vi.fn().mockResolvedValue(undefined);
       vi.mocked(adminDb.collection).mockReturnValueOnce({
         doc: vi.fn().mockReturnValue({
@@ -578,7 +578,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
     it('should not clobber if profile is already COMPLETE', async () => {
       const { mirrorUserProfileIfIncomplete } = await import('./onboarding');
-      const { adminDb } = await import('./lib/firestore-admin.ts');
+      const { adminDb } = await import('./lib/firestore-admin');
       const setMock = vi.fn().mockResolvedValue(undefined);
       vi.mocked(adminDb.collection).mockReturnValueOnce({
         doc: vi.fn().mockReturnValue({

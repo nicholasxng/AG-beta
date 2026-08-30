@@ -2,8 +2,8 @@
  * 🪨 Chisel: Resume utilities for onboarding API.
  * Extracted from src/server/api/onboarding.ts to enforce single responsibility.
  */
-import logger from '../../lib/logger.ts';
-import { callLLM } from '../../lib/llm.ts';
+import logger from '../../lib/logger';
+import { callLLM } from '../../lib/llm';
 
 // Supported MIME types for multimodal document ingestion (FR-003)
 export const SUPPORTED_MIME_TYPES: Record<string, string> = {

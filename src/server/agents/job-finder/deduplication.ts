@@ -1,7 +1,7 @@
-import { adminDb } from '../../api/lib/firestore-admin.js';
-import { ListingCandidate } from './types.js';
-import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity.js';
-import logger from '../../lib/logger.js';
+import { adminDb } from '../../api/lib/firestore-admin';
+import { ListingCandidate } from './types';
+import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity';
+import logger from '../../lib/logger';
 
 export interface UnreturnedCandidateResult {
   candidate: ListingCandidate;

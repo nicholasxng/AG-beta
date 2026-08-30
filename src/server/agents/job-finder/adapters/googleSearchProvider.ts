@@ -1,9 +1,9 @@
-import { callLLM, callLLMWithResponse, LLMResponseResult } from '../../../lib/llm.js';
-import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
-import { assertNoPIIOrThrow } from '../piiAssertion.js';
-import { CandidateContextSnapshot, ListingCandidate } from '../types.js';
-import { isJobAggregatorUrl, isGenericCareersLandingPage } from '../../../lib/link_checker.js';
-import logger from '../../../lib/logger.js';
+import { callLLM, callLLMWithResponse, LLMResponseResult } from '../../../lib/llm';
+import { normalizeTitle, parseLocationString } from '../canonicalIdentity';
+import { assertNoPIIOrThrow } from '../piiAssertion';
+import { CandidateContextSnapshot, ListingCandidate } from '../types';
+import { isJobAggregatorUrl, isGenericCareersLandingPage } from '../../../lib/link_checker';
+import logger from '../../../lib/logger';
 
 export interface GroundingChunk {
   web?: {

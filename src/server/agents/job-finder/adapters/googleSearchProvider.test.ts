@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { executeSearchGroundingDiscovery } from './googleSearchProvider.js';
+import { executeSearchGroundingDiscovery } from './googleSearchProvider';
 import searchGroundingFixture from '../fixtures/search-grounding.json';
 
 describe('Google Search Grounding Provider (T034 / US4 / AGY-150)', () => {
