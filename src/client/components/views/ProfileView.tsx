@@ -58,7 +58,7 @@ export const ProfileView = React.memo(function ProfileView({
           profile={profile}
           onSave={onSaveProfile}
           isReadOnly={isChatActive}
-          threadId={threadId}
+          threadId={threadId || user?.uid}
           userId={user?.uid}
         />
       )}

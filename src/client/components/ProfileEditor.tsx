@@ -12,11 +12,25 @@ interface ProfileEditorProps {
   userId?: string;
 }
 
+const resolveSummary = (p: Profile) => {
+  if (p.extractedSummary && p.extractedSummary !== 'Awaiting resume ingestion to build your strategic narrative.') {
+    return p.extractedSummary;
+  }
+  if (Array.isArray(p.experience) && p.experience[0]?.aiNote) {
+    return p.experience[0].aiNote;
+  }
+  const exp = p.experience as unknown;
+  if (typeof exp === 'string' && exp.trim()) {
+    return exp;
+  }
+  return p.extractedSummary || '';
+};
+
 export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, userId }: ProfileEditorProps) {
   // Visual Form Draft State
   const [draftName, setDraftName] = useState(profile.name || '');
   const [draftRole, setDraftRole] = useState(profile.nextRole || '');
-  const [draftSummary, setDraftSummary] = useState(profile.extractedSummary || '');
+  const [draftSummary, setDraftSummary] = useState(resolveSummary(profile));
   const [draftSkills, setDraftSkills] = useState<string[]>(profile.skills || []);
   const [newSkillInput, setNewSkillInput] = useState('');
 
@@ -32,7 +46,7 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
     if (!isDirty) {
       setDraftName(profile.name || '');
       setDraftRole(profile.nextRole || '');
-      setDraftSummary(profile.extractedSummary || '');
+      setDraftSummary(resolveSummary(profile));
       setDraftSkills(profile.skills || []);
       setJsonText(JSON.stringify(profile, null, 2));
     }

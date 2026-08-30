@@ -68,27 +68,25 @@ export function validateStorageUrl(urlStr: string): void {
     throw new Error('INVALID_STORAGE_URL: Invalid URL format');
   }
 
-  if (parsedUrl.protocol !== 'https:') {
-    throw new Error('INVALID_STORAGE_URL: Storage URL must use HTTPS');
-  }
-
   const allowedHosts = ['firebasestorage.googleapis.com', 'storage.googleapis.com'];
   if (!allowedHosts.includes(parsedUrl.hostname)) {
     throw new Error(`INVALID_STORAGE_URL: Storage URL host ${parsedUrl.hostname} is not permitted`);
   }
 }
 
-export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
+export async function mirrorUserProfileIfIncomplete(uid: string, profile: any, options?: { force?: boolean }) {
   if (!adminDb || process.env.E2E_MOCK_FIRESTORE === 'true' || !profile) return;
   try {
     const docRef = adminDb.collection('user_profiles').doc(uid);
-    const existingSnap = await docRef.get();
-    if (existingSnap.exists) {
-      const existingData = existingSnap.data();
-      // No-clobber guard: if already COMPLETE, do not overwrite with in-progress profile
-      if (existingData?.status === 'COMPLETE') {
-        logger.info('[MirrorWrite] Skipped: existing profile is already COMPLETE', { uid });
-        return;
+    if (!options?.force && profile.status === 'VERIFYING') {
+      const existingSnap = await docRef.get();
+      if (existingSnap.exists) {
+        const existingData = existingSnap.data();
+        // No-clobber guard: if already COMPLETE, do not overwrite with in-progress profile
+        if (existingData?.status === 'COMPLETE') {
+          logger.info('[MirrorWrite] Skipped: existing profile is already COMPLETE', { uid });
+          return;
+        }
       }
     }
     await docRef.set(
@@ -318,6 +316,8 @@ router.post('/replace-resume', express.json(), async (req, res) => {
     });
 
     await saveChatMessageAdmin(threadId, { text: assistantMsgText, sender: 'coach' });
+
+    await mirrorUserProfileIfIncomplete(threadId, mergedProfile, { force: true });
 
     logger.info('[ReplaceResume] Successfully merged and updated profile', { threadId });
     res.json({ success: true, profile: formatProfileForClient(mergedProfile), messages: responseMessages });
