@@ -112,114 +112,29 @@ export const ProfileView = React.memo(function ProfileView({
 
   return (
     <div className="p-8 font-['Epilogue',sans-serif]">
-      <div className="flex items-center justify-between mb-8">
+      <div className="relative flex items-center justify-between mb-8">
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-semibold text-brand-on-surface">Profile</h2>
           <Info size={16} className="text-brand-outline" />
         </div>
-        <div className="flex items-center gap-4">
-          {/* Interactive Score Badge & Breakdown Popover */}
-          <div className="relative">
-            <button
-              type="button"
-              data-testid="profile-strength-badge"
-              onClick={() => setShowScoreBreakdown((prev) => !prev)}
-              className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[13px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-              aria-expanded={showScoreBreakdown}
-              aria-haspopup="dialog"
-            >
-              <span>Profile strength: {strengthLabel} ({score}/100)</span>
-              <ChevronDown
-                size={14}
-                className={`transition-transform duration-200 ${showScoreBreakdown ? 'rotate-180' : ''}`}
-              />
-            </button>
+        <div className="flex items-center gap-3 sm:gap-4">
+          {/* Interactive Score Badge Button */}
+          <button
+            type="button"
+            data-testid="profile-strength-badge"
+            onClick={() => setShowScoreBreakdown((prev) => !prev)}
+            className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[13px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            aria-expanded={showScoreBreakdown}
+            aria-haspopup="dialog"
+          >
+            <span>Profile strength: {strengthLabel} ({score}/100)</span>
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-200 ${showScoreBreakdown ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-            {showScoreBreakdown && (
-              <div
-                ref={popoverRef}
-                role="dialog"
-                aria-label="Profile Strength Breakdown"
-                data-testid="profile-strength-breakdown-popover"
-                className="absolute right-0 top-full mt-2 w-80 sm:w-96 p-4 rounded-xl bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant shadow-xl z-50"
-              >
-                <div className="flex items-center justify-between border-b border-gray-100 dark:border-brand-outline-variant pb-3 mb-3">
-                  <div>
-                    <h4 className="text-sm font-bold text-brand-on-surface">Strength Breakdown</h4>
-                    <p className="text-xs text-gray-500 dark:text-brand-on-surface-variant">
-                      Track profile completeness and matching signals
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowScoreBreakdown(false)}
-                    className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-brand-on-surface"
-                    aria-label="Close popover"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {scoreBreakdown.map((item) => {
-                    const percentage = Math.round((item.score / item.maxScore) * 100);
-                    const isComplete = item.score === item.maxScore;
-                    return (
-                      <div key={item.id} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs font-medium">
-                          <span className="text-brand-on-surface">{item.name}</span>
-                          <span
-                            className={
-                              isComplete
-                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-                                : 'text-gray-500 dark:text-brand-on-surface-variant'
-                            }
-                          >
-                            {item.score}/{item.maxScore} pts
-                          </span>
-                        </div>
-                        <div className="w-full h-1.5 bg-gray-100 dark:bg-brand-surface-container rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              isComplete
-                                ? 'bg-emerald-500'
-                                : item.score > 0
-                                  ? 'bg-brand-primary'
-                                  : 'bg-gray-300 dark:bg-brand-outline'
-                            }`}
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                        {item.tip && (
-                          <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 px-2 py-0.5 rounded text-left mt-0.5">
-                            💡 {item.tip}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-brand-outline-variant flex items-center justify-between">
-                  <span className="text-xs font-semibold text-brand-on-surface">
-                    Total: <span className="text-brand-primary">{score}/100</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowScoreBreakdown(false);
-                      setActiveTab('editor');
-                    }}
-                    className="text-xs text-brand-primary hover:text-blue-700 font-medium underline flex items-center gap-1"
-                  >
-                    Open Editor to adjust →
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg">
+          <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg shrink-0">
             <button
               onClick={() => setActiveTab('summary')}
               className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
@@ -234,6 +149,90 @@ export const ProfileView = React.memo(function ProfileView({
             </button>
           </div>
         </div>
+
+        {/* Popover anchored to header container so it fits cleanly in any panel width */}
+        {showScoreBreakdown && (
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-label="Profile Strength Breakdown"
+            data-testid="profile-strength-breakdown-popover"
+            className="absolute right-0 top-full mt-2 w-80 sm:w-84 max-w-[calc(100%-1rem)] p-4 rounded-xl bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-brand-outline-variant pb-3 mb-3">
+              <div>
+                <h4 className="text-sm font-bold text-brand-on-surface">Strength Breakdown</h4>
+                <p className="text-xs text-gray-500 dark:text-brand-on-surface-variant">
+                  Track profile completeness and matching signals
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowScoreBreakdown(false)}
+                className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-brand-on-surface"
+                aria-label="Close popover"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {scoreBreakdown.map((item) => {
+                const percentage = Math.round((item.score / item.maxScore) * 100);
+                const isComplete = item.score === item.maxScore;
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-medium">
+                      <span className="text-brand-on-surface">{item.name}</span>
+                      <span
+                        className={
+                          isComplete
+                            ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                            : 'text-gray-500 dark:text-brand-on-surface-variant'
+                        }
+                      >
+                        {item.score}/{item.maxScore} pts
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 bg-gray-100 dark:bg-brand-surface-container rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isComplete
+                            ? 'bg-emerald-500'
+                            : item.score > 0
+                              ? 'bg-brand-primary'
+                              : 'bg-gray-300 dark:bg-brand-outline'
+                        }`}
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                    {item.tip && (
+                      <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 px-2 py-0.5 rounded text-left mt-0.5">
+                        💡 {item.tip}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-gray-100 dark:border-brand-outline-variant flex items-center justify-between">
+              <span className="text-xs font-semibold text-brand-on-surface">
+                Total: <span className="text-brand-primary">{score}/100</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowScoreBreakdown(false);
+                  setActiveTab('editor');
+                }}
+                className="text-xs text-brand-primary hover:text-blue-700 font-medium underline flex items-center gap-1"
+              >
+                Open Editor to adjust →
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {activeTab === 'summary' ? (
