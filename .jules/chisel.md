@@ -79,3 +79,7 @@
 
 **Learning:** `SearchBriefPane.tsx` had complex inline state (`highlightedSections`) and an effects hook mixing DOM timing (`setTimeout`) and business logic to highlight sections reactively.
 **Action:** Always extract complex reactive side-effects out of large layout components into dedicated custom hooks (e.g. `useBriefHighlight.ts`). Ensure to include documentation comments inside newly created files.
+## 2026-08-30 - Extract AddSignalInput out of SearchBriefView
+
+**Learning:** `SearchBriefView.tsx` had an inline component definition for `AddSignalInput` causing it to be quite large and bloat the file.
+**Action:** Extracted the inline `AddSignalInput` component from `SearchBriefView.tsx` to enforce single responsibility and simplify the main layout component. Adhere strictly to not including dirty modifications to `package-lock.json` and cleaning up any automation scripts.
