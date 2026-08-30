@@ -5,11 +5,15 @@
  * This is a FUNCTIONAL view (not "Coming Soon") as it is part of
  * the core onboarding flow (User Story 1).
  */
-import React, { useState, useMemo } from 'react';
-import { Info, Briefcase } from 'lucide-react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { Info, ChevronDown, X } from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
 import type { Profile } from '../../types';
-import { calculateProfileReadiness, getProfileStrengthLabel } from '@/shared/lib/profileScorer';
+import {
+  calculateProfileReadiness,
+  getProfileStrengthLabel,
+  getProfileScoreBreakdown,
+} from '@/shared/lib/profileScorer';
 
 interface ProfileViewProps {
   profile: Profile;
@@ -31,6 +35,24 @@ export const ProfileView = React.memo(function ProfileView({
   threadId,
 }: ProfileViewProps) {
   const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
+  const [showScoreBreakdown, setShowScoreBreakdown] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  // Close score popover on click outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
+        setShowScoreBreakdown(false);
+      }
+    };
+    if (showScoreBreakdown) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showScoreBreakdown]);
 
   // Derive score via hybrid approach: stored score takes priority if > 0, otherwise compute dynamically
   const { score, strengthLabel } = useMemo(() => {
@@ -41,6 +63,8 @@ export const ProfileView = React.memo(function ProfileView({
       strengthLabel: getProfileStrengthLabel(effective),
     };
   }, [profile]);
+
+  const scoreBreakdown = useMemo(() => getProfileScoreBreakdown(profile), [profile]);
 
   // Bio fallback cascade: extractedSummary (if valid) -> searchBrief overview -> placeholder
   const bioText = useMemo(() => {
@@ -70,8 +94,21 @@ export const ProfileView = React.memo(function ProfileView({
     return profile.searchBrief?.location?.narrative?.text || 'Location Flexible';
   }, [profile.searchBrief?.location]);
 
-  const currentCompany = Array.isArray(profile.experience) ? profile.experience[0]?.company : undefined;
-  const currentRole = Array.isArray(profile.experience) ? profile.experience[0]?.role : undefined;
+  // Filter out internal extraction placeholders ('Extracted Experience', 'Analyzed from Resume')
+  const rawRole = Array.isArray(profile.experience) ? profile.experience[0]?.role : undefined;
+  const isValidRole = rawRole && rawRole !== 'Extracted Experience' && rawRole.trim().length > 0;
+  const displayRole = isValidRole
+    ? rawRole
+    : profile.nextRole && profile.nextRole.trim().length > 0
+      ? profile.nextRole
+      : profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text || 'Career Profile';
+
+  const rawCompany = Array.isArray(profile.experience) ? profile.experience[0]?.company : undefined;
+  const isValidCompany =
+    rawCompany &&
+    rawCompany !== 'Analyzed from Resume' &&
+    rawCompany !== 'Selective' &&
+    rawCompany.trim().length > 0;
 
   return (
     <div className="p-8 font-['Epilogue',sans-serif]">
@@ -81,12 +118,107 @@ export const ProfileView = React.memo(function ProfileView({
           <Info size={16} className="text-brand-outline" />
         </div>
         <div className="flex items-center gap-4">
-          <div
-            data-testid="profile-strength-badge"
-            className="bg-brand-primary-container text-brand-primary dark:text-blue-300 text-[13px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant"
-          >
-            Profile strength: {strengthLabel} ({score}/100)
+          {/* Interactive Score Badge & Breakdown Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="profile-strength-badge"
+              onClick={() => setShowScoreBreakdown((prev) => !prev)}
+              className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[13px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+              aria-expanded={showScoreBreakdown}
+              aria-haspopup="dialog"
+            >
+              <span>Profile strength: {strengthLabel} ({score}/100)</span>
+              <ChevronDown
+                size={14}
+                className={`transition-transform duration-200 ${showScoreBreakdown ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {showScoreBreakdown && (
+              <div
+                ref={popoverRef}
+                role="dialog"
+                aria-label="Profile Strength Breakdown"
+                data-testid="profile-strength-breakdown-popover"
+                className="absolute right-0 top-full mt-2 w-80 sm:w-96 p-4 rounded-xl bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant shadow-xl z-50"
+              >
+                <div className="flex items-center justify-between border-b border-gray-100 dark:border-brand-outline-variant pb-3 mb-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-brand-on-surface">Strength Breakdown</h4>
+                    <p className="text-xs text-gray-500 dark:text-brand-on-surface-variant">
+                      Track profile completeness and matching signals
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowScoreBreakdown(false)}
+                    className="p-1 rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-brand-on-surface"
+                    aria-label="Close popover"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {scoreBreakdown.map((item) => {
+                    const percentage = Math.round((item.score / item.maxScore) * 100);
+                    const isComplete = item.score === item.maxScore;
+                    return (
+                      <div key={item.id} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span className="text-brand-on-surface">{item.name}</span>
+                          <span
+                            className={
+                              isComplete
+                                ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+                                : 'text-gray-500 dark:text-brand-on-surface-variant'
+                            }
+                          >
+                            {item.score}/{item.maxScore} pts
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-gray-100 dark:bg-brand-surface-container rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isComplete
+                                ? 'bg-emerald-500'
+                                : item.score > 0
+                                  ? 'bg-brand-primary'
+                                  : 'bg-gray-300 dark:bg-brand-outline'
+                            }`}
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                        {item.tip && (
+                          <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 px-2 py-0.5 rounded text-left mt-0.5">
+                            💡 {item.tip}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-brand-outline-variant flex items-center justify-between">
+                  <span className="text-xs font-semibold text-brand-on-surface">
+                    Total: <span className="text-brand-primary">{score}/100</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowScoreBreakdown(false);
+                      setActiveTab('editor');
+                    }}
+                    className="text-xs text-brand-primary hover:text-blue-700 font-medium underline flex items-center gap-1"
+                  >
+                    Open Editor to adjust →
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+
           <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg">
             <button
               onClick={() => setActiveTab('summary')}
@@ -113,12 +245,17 @@ export const ProfileView = React.memo(function ProfileView({
                   {profile.name || user?.displayName || 'User Profile'}
                 </h1>
                 <p className="text-[16px] text-gray-500 dark:text-brand-on-surface-variant">
-                  {currentRole || profile.nextRole || 'Career Profile'}
+                  {displayRole}
                 </p>
               </div>
-              <div className="w-16 h-16 rounded-full bg-brand-surface-highest dark:bg-brand-surface-container overflow-hidden shadow-inner flex items-center justify-center text-xl font-bold text-gray-700 dark:text-brand-on-surface">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+              <div className="w-16 h-16 rounded-full bg-brand-surface-highest dark:bg-brand-surface-container overflow-hidden shadow-inner flex items-center justify-center text-xl font-bold text-gray-700 dark:text-brand-on-surface shrink-0">
+                {user?.photoURL && !avatarError ? (
+                  <img
+                    src={user.photoURL}
+                    alt=""
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   (profile.name?.trim() || user?.displayName?.trim() || 'U').charAt(0).toUpperCase()
                 )}
@@ -126,9 +263,9 @@ export const ProfileView = React.memo(function ProfileView({
             </div>
             <div className="flex items-center gap-2 text-[13px] text-gray-500 dark:text-brand-on-surface-variant mt-4">
               <span>{displayLocation}</span>
-              {currentCompany && (
+              {isValidCompany && (
                 <span className="inline-flex items-center gap-1.5 bg-brand-surface-container text-brand-on-surface border border-brand-outline-variant px-2.5 py-0.5 rounded-full font-medium text-xs">
-                  <div className="w-1.5 h-1.5 rounded-full bg-brand-primary"></div> {currentCompany}
+                  <div className="w-1.5 h-1.5 rounded-full bg-brand-primary"></div> {rawCompany}
                 </span>
               )}
             </div>
@@ -161,41 +298,6 @@ export const ProfileView = React.memo(function ProfileView({
                   <span className="text-xs text-gray-400 dark:text-brand-outline">No skills listed yet.</span>
                 )}
               </div>
-            </section>
-
-            <section>
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-[15px] font-semibold text-brand-on-surface">
-                  Where {profile.name || user?.displayName || 'you have'} worked
-                </h3>
-              </div>
-
-              {Array.isArray(profile.experience) && profile.experience.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {profile.experience.map((exp, idx) => (
-                    <div
-                      key={exp.id || idx}
-                      className="p-4 rounded-xl border border-gray-200 dark:border-brand-outline-variant bg-brand-surface-lowest dark:bg-brand-surface flex items-start gap-3.5 shadow-xs"
-                    >
-                      <div className="w-10 h-10 rounded-lg bg-brand-primary-container text-brand-primary flex items-center justify-center shrink-0 font-bold text-sm">
-                        {(exp.company || 'C').charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-sm font-semibold text-brand-on-surface truncate">{exp.role || 'Role'}</h4>
-                        <p className="text-xs text-gray-500 dark:text-brand-on-surface-variant truncate">
-                          {exp.company || 'Company'}
-                        </p>
-                        <p className="text-[11px] text-gray-400 dark:text-brand-outline mt-1">{exp.period || 'Past'}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-6 rounded-xl border border-dashed border-gray-200 dark:border-brand-outline-variant text-center text-xs text-gray-500 dark:text-brand-on-surface-variant flex flex-col items-center justify-center gap-2">
-                  <Briefcase size={24} className="text-gray-400 dark:text-brand-outline" />
-                  <span>No experience records found. Upload a resume or add experiences in the editor.</span>
-                </div>
-              )}
             </section>
           </div>
         </>

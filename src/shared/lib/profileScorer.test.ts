@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { calculateProfileReadiness, getProfileStrengthLabel } from './profileScorer';
+import {
+  calculateProfileReadiness,
+  getProfileStrengthLabel,
+  getProfileScoreBreakdown,
+} from './profileScorer';
 import { Profile } from '../types';
 
 describe('profileScorer', () => {
@@ -75,5 +79,27 @@ describe('profileScorer', () => {
     expect(getProfileStrengthLabel(75)).toBe('Strong');
     expect(getProfileStrengthLabel(50)).toBe('Good');
     expect(getProfileStrengthLabel(20)).toBe('Building');
+  });
+
+  it('returns structured score breakdown with tips for missing components', () => {
+    const partialProfile: Partial<Profile> = {
+      skills: ['React', 'TypeScript'],
+      extractedSummary: 'Accomplished engineering leader.',
+    };
+
+    const breakdown = getProfileScoreBreakdown(partialProfile);
+    expect(breakdown).toHaveLength(6);
+
+    const bioDim = breakdown.find((d) => d.id === 'bio');
+    expect(bioDim?.score).toBe(20);
+    expect(bioDim?.tip).toBeUndefined();
+
+    const skillsDim = breakdown.find((d) => d.id === 'skills');
+    expect(skillsDim?.score).toBe(10);
+    expect(skillsDim?.tip).toBeDefined();
+
+    const expDim = breakdown.find((d) => d.id === 'experience');
+    expect(expDim?.score).toBe(0);
+    expect(expDim?.tip).toContain('Add 2 or more verified career milestones');
   });
 });

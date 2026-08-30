@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { ProfileView } from './ProfileView';
 import { Profile } from '../../types';
@@ -42,24 +42,32 @@ describe('ProfileView', () => {
     },
   };
 
-  it('renders real experience milestones instead of mock dummy placeholders', () => {
+  it('filters out dummy extraction placeholders and displays real candidate role and company', () => {
+    const dummyExperienceProfile: Profile = {
+      ...mockProfile,
+      experience: [
+        { id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present' },
+      ],
+      nextRole: 'Senior Technical Program Manager',
+    };
+
     render(
       <ProfileView
-        profile={mockProfile}
+        profile={dummyExperienceProfile}
         user={{ displayName: 'Nicholas Ng' }}
         onSaveProfile={vi.fn()}
         isChatActive={false}
       />,
     );
 
-    // Verify company roles and names are present
-    expect(screen.getAllByText('Senior TPM').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Google').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Staff TPM')).toBeInTheDocument();
-    expect(screen.getByText('Meta')).toBeInTheDocument();
+    // Verify it displayed nextRole instead of 'Extracted Experience'
+    expect(screen.getByText('Senior Technical Program Manager')).toBeInTheDocument();
+    expect(screen.queryByText('Extracted Experience')).not.toBeInTheDocument();
+    expect(screen.queryByText('Analyzed from Resume')).not.toBeInTheDocument();
 
-    // Verify mock company "A" logo is NOT rendered
-    expect(screen.queryByText('See all experiences')).not.toBeInTheDocument();
+    // Verify 'Where you have worked' section is completely removed
+    expect(screen.queryByText(/Where Nicholas Ng worked/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Where you have worked/i)).not.toBeInTheDocument();
   });
 
   it('falls back to searchBrief.overview.text when extractedSummary is the default placeholder', () => {
@@ -90,7 +98,7 @@ describe('ProfileView', () => {
     expect(screen.getByText('San Francisco, CA • Remote')).toBeInTheDocument();
   });
 
-  it('computes dynamic profile strength when readinessScore is 0', () => {
+  it('computes dynamic profile strength and opens dimensional breakdown popover on click', () => {
     render(
       <ProfileView
         profile={mockProfile}
@@ -102,6 +110,17 @@ describe('ProfileView', () => {
 
     const badge = screen.getByTestId('profile-strength-badge');
     expect(badge).toHaveTextContent(/Profile strength: (Strong|Exceptional) \([7-9][0-9]\/100\)/);
+
+    // Popover is initially closed
+    expect(screen.queryByTestId('profile-strength-breakdown-popover')).not.toBeInTheDocument();
+
+    // Click badge to open popover
+    fireEvent.click(badge);
+    expect(screen.getByTestId('profile-strength-breakdown-popover')).toBeInTheDocument();
+    expect(screen.getByText('Strength Breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Bio & Executive Narrative')).toBeInTheDocument();
+    expect(screen.getByText('Core Skills')).toBeInTheDocument();
+    expect(screen.getByText('Compensation Calibration')).toBeInTheDocument();
   });
 
   it('safely handles empty name strings for avatar initial without crashing', () => {
