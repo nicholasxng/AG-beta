@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { HelpCircle, CheckCircle } from 'lucide-react';
 import { JobMatch, Profile } from '../types';
+import { calculateProfileReadiness } from '@/shared/lib/profileScorer';
 
 interface MissingInfoCardProps {
   selectedMatch: JobMatch | undefined;
@@ -57,10 +58,15 @@ export default function MissingInfoCard({
         newSkillsFound.forEach((s) => {
           if (!mergedSkills.includes(s)) mergedSkills.push(s);
         });
+        // Use stored score if positive, otherwise fall back to computed readiness baseline
+        const baseScore =
+          prev.readinessScore && prev.readinessScore > 0
+            ? prev.readinessScore
+            : calculateProfileReadiness(prev);
         return {
           ...prev,
           skills: mergedSkills,
-          readinessScore: Math.min(100, prev.readinessScore + 3),
+          readinessScore: Math.min(100, baseScore + 3),
         };
       });
     }

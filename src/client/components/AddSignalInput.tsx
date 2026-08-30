@@ -21,8 +21,8 @@ export const AddSignalInput = React.memo(function AddSignalInput({
   onCancel,
   placeholder,
   saveText = 'Save',
-  containerClassName = 'flex items-center gap-2 mt-2',
-  inputClassName = 'text-xs p-1.5 rounded border border-neutral-300 flex-1 focus:ring-1 focus:ring-blue-500',
+  containerClassName = 'flex items-center gap-2 mt-2 max-w-full',
+  inputClassName = 'text-xs p-2 rounded-lg border border-neutral-300 dark:border-brand-outline-variant bg-white dark:bg-brand-surface text-neutral-900 dark:text-brand-on-surface flex-1 focus:ring-1 focus:ring-brand-primary',
 }: AddSignalInputProps) {
   const [value, setValue] = React.useState('');
   return (
@@ -36,11 +36,19 @@ export const AddSignalInput = React.memo(function AddSignalInput({
         className={inputClassName}
         autoFocus
       />
-      <button onClick={() => onSave(section, subField, value)} className={saveText === 'OK' ? "px-1.5 py-1 text-xs bg-blue-600 text-white rounded" : "px-2 py-1 text-xs bg-blue-600 text-white rounded font-medium"}>
+      <button
+        type="button"
+        onClick={() => onSave(section, subField, value)}
+        className="px-2.5 py-1 text-xs bg-brand-primary hover:bg-blue-700 text-white rounded-lg font-medium transition-colors shadow-xs shrink-0"
+      >
         {saveText}
       </button>
       {onCancel && (
-        <button onClick={onCancel} className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-800">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-2 py-1 text-xs text-neutral-500 dark:text-brand-on-surface-variant hover:text-neutral-800 dark:hover:text-brand-on-surface transition-colors shrink-0"
+        >
           Cancel
         </button>
       )}

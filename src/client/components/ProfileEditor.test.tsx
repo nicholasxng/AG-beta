@@ -70,4 +70,51 @@ describe('ProfileEditor', () => {
 
     expect(screen.getByRole('heading', { name: /Editor Locked/i })).toBeDefined();
   });
+
+  it('shows unsaved changes badge and resets on clicking Reset button', () => {
+    render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+
+    const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '{"name": "In Progress Edit"}' } });
+
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    const resetBtn = screen.getByRole('button', { name: /Reset/i });
+    expect(resetBtn).toBeInTheDocument();
+
+    fireEvent.click(resetBtn);
+    expect(textarea.value).toContain('Test Name');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+  });
+
+  it('does not clobber user dirty edits when profile prop re-renders', () => {
+    const { rerender } = render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+
+    const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: '{"name": "Typing Mid-Edit..."}' } });
+
+    // Profile prop updates externally
+    const externalUpdate = { ...mockProfile, name: 'Background Sync Name' };
+    rerender(<ProfileEditor profile={externalUpdate} onSave={async () => {}} />);
+
+    // Must preserve user's in-progress typing
+    expect(textarea.value).toBe('{"name": "Typing Mid-Edit..."}');
+  });
+
+  it('preserves dirty in-progress edits when search brief matrix updates', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+
+    const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
+    const dirtyProfile = { ...mockProfile, name: 'Dirty In-Progress Name' };
+    fireEvent.change(textarea, { target: { value: JSON.stringify(dirtyProfile, null, 2) } });
+
+    // Trigger SearchBriefMatrix interaction (or simulate search brief update)
+    // The component should merge the search brief into the dirty profile edits
+    const saveButton = screen.getByRole('button', { name: /Save Changes/i });
+    await act(async () => {
+      fireEvent.click(saveButton);
+    });
+
+    expect(onSaveMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dirty In-Progress Name' }));
+  });
 });

@@ -1,0 +1,139 @@
+import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { ProfileView } from './ProfileView';
+import { Profile } from '../../types';
+
+describe('ProfileView', () => {
+  const mockProfile: Profile = {
+    name: 'Nicholas Ng',
+    extractedSummary: 'Awaiting resume ingestion to build your strategic narrative.', // Default placeholder
+    skills: ['TypeScript', 'System Architecture', 'React'],
+    experience: [
+      { id: '1', role: 'Senior TPM', company: 'Google', period: '2022 - Present' },
+      { id: '2', role: 'Staff TPM', company: 'Meta', period: '2019 - 2022' },
+    ],
+    readinessScore: 0,
+    searchBrief: {
+      schemaVersion: 2,
+      overview: {
+        text: 'Nicholas Ng is a highly accomplished Senior Technical Program Manager with deep AI infra background.',
+        provenance: 'ai',
+      },
+      targetSectors: { ideal: [], openTo: [], exclusions: [] },
+      targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+      targetJobs: {
+        exampleRoleTitles: [{ text: 'Senior TPM', provenance: 'user' }],
+        levelFloor: { value: 'Staff', provenance: 'user' },
+        exclusions: [],
+      },
+      location: {
+        mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }, { text: 'Remote', provenance: 'user' }],
+        wouldLike: [],
+        exclusions: [],
+      },
+      compensation: {
+        minimum: { value: '$220,000', provenance: 'user' },
+        expected: [],
+      },
+      skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+      fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+    },
+  };
+
+  it('filters out dummy extraction placeholders and displays real candidate role and company', () => {
+    const dummyExperienceProfile: Profile = {
+      ...mockProfile,
+      experience: [
+        { id: '1', role: 'Extracted Experience', company: 'Analyzed from Resume', period: 'Past - Present' },
+      ],
+      nextRole: 'Senior Technical Program Manager',
+    };
+
+    render(
+      <ProfileView
+        profile={dummyExperienceProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    // Verify it displayed nextRole instead of 'Extracted Experience'
+    expect(screen.getByText('Senior Technical Program Manager')).toBeInTheDocument();
+    expect(screen.queryByText('Extracted Experience')).not.toBeInTheDocument();
+    expect(screen.queryByText('Analyzed from Resume')).not.toBeInTheDocument();
+
+    // Verify 'Where you have worked' section is completely removed
+    expect(screen.queryByText(/Where Nicholas Ng worked/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Where you have worked/i)).not.toBeInTheDocument();
+  });
+
+  it('falls back to searchBrief.overview.text when extractedSummary is the default placeholder', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    const bioElement = screen.getByTestId('profile-bio-text');
+    expect(bioElement).toHaveTextContent('Nicholas Ng is a highly accomplished Senior Technical Program Manager');
+    expect(bioElement).not.toHaveTextContent('Awaiting resume ingestion');
+  });
+
+  it('displays dynamic locations joined from searchBrief.location.mustHave', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByText('San Francisco, CA • Remote')).toBeInTheDocument();
+  });
+
+  it('computes dynamic profile strength and opens dimensional breakdown popover on click', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    const badge = screen.getByTestId('profile-strength-badge');
+    expect(badge).toHaveTextContent(/Profile strength: (Strong|Exceptional) \([7-9][0-9]\/100\)/);
+
+    // Popover is initially closed
+    expect(screen.queryByTestId('profile-strength-breakdown-popover')).not.toBeInTheDocument();
+
+    // Click badge to open popover
+    fireEvent.click(badge);
+    expect(screen.getByTestId('profile-strength-breakdown-popover')).toBeInTheDocument();
+    expect(screen.getByText('Strength Breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Bio & Executive Narrative')).toBeInTheDocument();
+    expect(screen.getByText('Core Skills')).toBeInTheDocument();
+    expect(screen.getByText('Compensation Calibration')).toBeInTheDocument();
+  });
+
+  it('safely handles empty name strings for avatar initial without crashing', () => {
+    const emptyNameProfile = { ...mockProfile, name: '' };
+    render(
+      <ProfileView
+        profile={emptyNameProfile}
+        user={{ displayName: '' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByText('U')).toBeInTheDocument();
+  });
+});

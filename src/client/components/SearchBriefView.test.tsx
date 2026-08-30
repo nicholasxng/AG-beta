@@ -100,4 +100,17 @@ describe('SearchBriefView', () => {
     const updated = onUpdate.mock.calls[0][0] as SearchBrief;
     expect(updated.targetSectors.exclusions).toEqual([]);
   });
+
+  it('renders all 4 Fit Calibration category rows with their labels and signals', () => {
+    const onUpdate = vi.fn();
+    render(<SearchBriefView searchBrief={mockBrief} onUpdateSearchBrief={onUpdate} />);
+
+    expect(screen.getByText('Excellent Fit')).toBeInTheDocument();
+    expect(screen.getByText('Good Fit')).toBeInTheDocument();
+    expect(screen.getByText('Borderline')).toBeInTheDocument();
+    expect(screen.getByText('Not a Fit (Hard Stop)')).toBeInTheDocument();
+
+    expect(screen.getByText('High engineering autonomy')).toBeInTheDocument();
+    expect(screen.getByText('Heavy bureaucracy / micromanagement')).toBeInTheDocument();
+  });
 });
