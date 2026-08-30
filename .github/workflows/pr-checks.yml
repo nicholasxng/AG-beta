@@ -52,7 +52,7 @@ jobs:
 
       - name: Run test suite with Vitest & Coverage
         id: test
-        run: npm run test:coverage -- --reporter=default --reporter=github --coverage.reporter=json-summary --coverage.reporter=text
+        run: npm run test:coverage -- --reporter=default --reporter=github-actions --coverage.reporter=json-summary --coverage.reporter=text
 
       - name: Generate & Publish Presubmit Quality Report
         if: always() && steps.lint.outcome != 'skipped'
