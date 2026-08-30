@@ -45,8 +45,15 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       const merged = { ...current, ...updated };
       setJsonText(JSON.stringify(merged, null, 2));
     } catch {
-      // If raw JSON was currently invalid, build from profile prop
-      const merged = { ...profile, ...updated };
+      // If raw JSON was currently invalid, merge against latest visual form draft
+      const merged = {
+        ...profile,
+        name: draftName,
+        nextRole: draftRole,
+        extractedSummary: draftSummary,
+        skills: draftSkills,
+        ...updated,
+      };
       setJsonText(JSON.stringify(merged, null, 2));
     }
   };

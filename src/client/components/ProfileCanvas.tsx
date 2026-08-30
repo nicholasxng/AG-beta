@@ -7,18 +7,29 @@ interface ProfileCanvasProps {
 }
 
 export function ProfileCanvas({ profile }: ProfileCanvasProps) {
-  if (profile.status === 'PENDING' && !profile.name && !profile.skills?.length && !profile.extractedSummary) {
-    return (
-      <div className="flex flex-col items-center justify-center p-12 bg-brand-surface-lowest border border-dashed border-brand-outline-variant rounded-2xl text-center">
-        <div className="w-12 h-12 rounded-full bg-brand-primary-container flex items-center justify-center text-brand-primary mb-3">
-          <Briefcase size={22} />
+  const hasExtractedData = Boolean(
+    profile.extractedSummary ||
+    (profile.skills && profile.skills.length > 0) ||
+    (profile.experience && (typeof profile.experience === 'string' ? profile.experience.trim().length > 0 : profile.experience.length > 0)) ||
+    profile.nextRole ||
+    profile.intangibles ||
+    profile.motivations
+  );
+
+  if (!hasExtractedData || profile.status === 'PENDING') {
+    if (!hasExtractedData) {
+      return (
+        <div className="flex flex-col items-center justify-center p-12 bg-brand-surface-lowest border border-dashed border-brand-outline-variant rounded-2xl text-center">
+          <div className="w-12 h-12 rounded-full bg-brand-primary-container flex items-center justify-center text-brand-primary mb-3">
+            <Briefcase size={22} />
+          </div>
+          <h3 className="text-base font-semibold text-brand-on-surface mb-1">No Profile Extracted Yet</h3>
+          <p className="text-sm text-brand-on-surface-variant max-w-md">
+            Upload your resume or chat with your Account Partner to automatically extract your skills, experience, and career motivations.
+          </p>
         </div>
-        <h3 className="text-base font-semibold text-brand-on-surface mb-1">No Profile Extracted Yet</h3>
-        <p className="text-sm text-brand-on-surface-variant max-w-md">
-          Upload your resume or chat with your Account Partner to automatically extract your skills, experience, and career motivations.
-        </p>
-      </div>
-    );
+      );
+    }
   }
 
   return (
