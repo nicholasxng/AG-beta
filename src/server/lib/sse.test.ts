@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { withSSE } from './sse.ts';
+import { withSSE } from './sse';
 import type { Response } from 'express';
-import logger from './logger.ts';
+import logger from './logger';
 
-vi.mock('./logger.ts', () => ({
+vi.mock('./logger', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),

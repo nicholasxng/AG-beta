@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import routes from './routes.ts';
-import * as jobTrackerService from './jobTrackerService.ts';
+import routes from './routes';
+import * as jobTrackerService from './jobTrackerService';
 
 // Mock dependencies
-vi.mock('./jobTrackerService.ts');
-vi.mock('./auth.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./auth.ts')>();
+vi.mock('./jobTrackerService');
+vi.mock('./auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./auth')>();
   return {
     ...actual,
     requireAuth: (req: any, res: any, next: any) => {

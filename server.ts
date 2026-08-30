@@ -1,13 +1,13 @@
 import 'dotenv/config';
-import './src/server/config/env.ts';
+import './src/server/config/env';
 import express from 'express';
 import path from 'path';
-import apiRoutes from './src/server/api/routes.ts';
+import apiRoutes from './src/server/api/routes';
 import morgan from 'morgan';
 
-import logger from './src/server/lib/logger.ts';
-import { setupEventListeners } from './src/server/api/events.ts';
-import { initDailyJobDiscoveryScheduler } from './src/server/agents/job-finder/scheduler.ts';
+import logger from './src/server/lib/logger';
+import { setupEventListeners } from './src/server/api/events';
+import { initDailyJobDiscoveryScheduler } from './src/server/agents/job-finder/scheduler';
 
 // Process-level safety net for unhandled asynchronous rejections (e.g. dropped upstream LLM sockets)
 process.on('unhandledRejection', (reason: any) => {

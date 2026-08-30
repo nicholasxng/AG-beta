@@ -2,7 +2,7 @@ import { createWorkflow } from '../agents/workflow';
 import { isLinkTrulyActive } from '../lib/link_checker';
 import type { Job } from '../types';
 import type { LLMConfig } from '../lib/llm';
-import logger from '../lib/logger.ts';
+import logger from '../lib/logger';
 
 type ChunkHandler = (chunk: string) => void;
 

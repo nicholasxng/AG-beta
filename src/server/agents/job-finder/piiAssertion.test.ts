@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { assertNoPII, assertNoPIIOrThrow, PiiAssertionError } from './piiAssertion.js';
-import { CandidateContextSnapshot } from './types.js';
+import { assertNoPII, assertNoPIIOrThrow, PiiAssertionError } from './piiAssertion';
+import { CandidateContextSnapshot } from './types';
 
 describe('Outbound Search Query PII Pre-Flight Assertion Validator (T044 / US5 / AGY-153)', () => {
   const createMockSnapshot = (): CandidateContextSnapshot => ({

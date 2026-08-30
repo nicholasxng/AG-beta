@@ -1,4 +1,4 @@
-import { ListingCandidate } from './types.js';
+import { ListingCandidate } from './types';
 
 export const DEFAULT_MAX_AGE_DAYS = 30;
 

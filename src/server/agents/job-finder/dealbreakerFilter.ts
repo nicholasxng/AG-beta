@@ -1,4 +1,4 @@
-import { CandidateContextSnapshot, ListingCandidate } from './types.js';
+import { CandidateContextSnapshot, ListingCandidate } from './types';
 
 export interface DealbreakerEvaluationResult {
   isViolated: boolean;

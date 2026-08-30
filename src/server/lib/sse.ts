@@ -1,5 +1,5 @@
 import { Response } from 'express';
-import logger from './logger.ts';
+import logger from './logger';
 
 export function withSSE(res: Response, handler: (onChunk: (chunk: string) => void) => Promise<any>) {
   res.setHeader('Content-Type', 'text/event-stream');

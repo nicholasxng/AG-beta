@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchLeverJobs } from './leverAdapter.js';
+import { fetchLeverJobs } from './leverAdapter';
 import leverFixture from '../fixtures/lever.json';
 
 describe('Lever ATS Adapter (T032 / US4 / AGY-150)', () => {

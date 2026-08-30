@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
-import { adminDb } from './lib/firestore-admin.js';
-import { MemoryService } from './memoryService.js';
-import logger from '../lib/logger.js';
+import { adminDb } from './lib/firestore-admin';
+import { MemoryService } from './memoryService';
+import logger from '../lib/logger';
 
 import crypto from 'crypto';
 

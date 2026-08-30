@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isListingFresh, filterFreshCandidates } from './freshnessFilter.js';
-import { ListingCandidate } from './types.js';
+import { isListingFresh, filterFreshCandidates } from './freshnessFilter';
+import { ListingCandidate } from './types';
 
 describe('30-Day Freshness Filter & Provenance Tracker (T035 / US4 / AGY-151)', () => {
   const now = new Date('2026-08-24T12:00:00Z').getTime();

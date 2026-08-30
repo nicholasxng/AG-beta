@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchGreenhouseJobs } from './greenhouseAdapter.js';
+import { fetchGreenhouseJobs } from './greenhouseAdapter';
 import greenhouseFixture from '../fixtures/greenhouse.json';
 
 describe('Greenhouse ATS Adapter (T031 / US4 / AGY-150)', () => {

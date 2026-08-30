@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveAtsBoardToken, ATS_COMPANY_ALIASES } from './atsTokenResolver.js';
+import { resolveAtsBoardToken, ATS_COMPANY_ALIASES } from './atsTokenResolver';
 
 describe('ATS Board Token Resolver', () => {
   it('resolves known company aliases cleanly', () => {

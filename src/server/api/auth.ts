@@ -1,6 +1,6 @@
 import express from 'express';
-import { adminAuth } from './lib/firestore-admin.ts';
-import { isMockEnv } from '../config/env.ts';
+import { adminAuth } from './lib/firestore-admin';
+import { isMockEnv } from '../config/env';
 export { isMockEnv };
 
 export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string): Promise<string> {

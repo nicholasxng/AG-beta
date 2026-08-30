@@ -1,0 +1,48 @@
+name: CI Presubmit Tests
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+# Automatically cancel prior in-progress runs on the same branch/PR to save build minutes
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint & Test Suite (Vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      NODE_ENV: test
+      GEMINI_API_KEY: test-key
+      GEMINI_PRIMARY_MODEL: gemini-3.7-flash
+      GEMINI_FALLBACK_MODEL: gemini-3.6-flash
+      GEMINI_GROUNDING_MODEL: gemini-3.7-flash
+      GEMINI_GROUNDING_API_KEY: test-key
+      GOOGLE_API_KEY: test-key
+      MEM0_ATLAS_API_KEY: test-key
+      SCHEDULER_SECRET: test-key
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Type check & lint
+        run: npm run lint
+
+      - name: Run test suite with Vitest
+        run: npm test

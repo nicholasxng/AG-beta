@@ -1,7 +1,7 @@
-import { runJobDiscovery } from './jobFinderRunner.js';
-import { findActiveCandidatesWithBriefs } from './contextSource.js';
-import { getJobDiscoveryConfig } from '../../config/env.js';
-import logger from '../../lib/logger.js';
+import { runJobDiscovery } from './jobFinderRunner';
+import { findActiveCandidatesWithBriefs } from './contextSource';
+import { getJobDiscoveryConfig } from '../../config/env';
+import logger from '../../lib/logger';
 
 let intervalHandle: NodeJS.Timeout | null = null;
 

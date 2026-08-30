@@ -1,7 +1,7 @@
 import { StateGraph, Annotation, MemorySaver } from '@langchain/langgraph';
-import { callLLM, LLMConfig } from '../lib/llm.ts';
-import { RECRUITING_AGENT_PROMPT, RESUME_WRITER_PROMPT, APPLICATION_AGENT_PROMPT } from './prompts.ts';
-import { Job, Assessment, ApplicationMapping } from '../types.ts';
+import { callLLM, LLMConfig } from '../lib/llm';
+import { RECRUITING_AGENT_PROMPT, RESUME_WRITER_PROMPT, APPLICATION_AGENT_PROMPT } from './prompts';
+import { Job, Assessment, ApplicationMapping } from '../types';
 import { z } from 'zod';
 import { Type } from '@google/genai';
 

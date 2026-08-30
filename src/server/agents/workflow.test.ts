@@ -17,7 +17,7 @@ import { MemorySaver } from '@langchain/langgraph';
 // ---------------------------------------------------------------------------
 // Mock callLLM to simulate various LLM behaviors
 // ---------------------------------------------------------------------------
-vi.mock('../lib/llm.ts', () => ({
+vi.mock('../lib/llm', () => ({
   callLLM: vi.fn(),
 }));
 

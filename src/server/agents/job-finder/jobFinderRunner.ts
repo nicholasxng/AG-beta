@@ -1,22 +1,22 @@
-import { adminDb } from '../../api/lib/firestore-admin.js';
-import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock.js';
+import { adminDb } from '../../api/lib/firestore-admin';
+import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
 import {
   getExecutionRecord,
   getTodayDateStringUTC,
   recordExecutionAttempt,
-} from '../_agent-kit/executionRecordWriter.js';
-import { jobFinderContextSource } from './contextSource.js';
-import { filterUnreturnedCandidates } from './deduplication.js';
-import { evaluateListingCandidatesBatched } from './scoringEngine.js';
-import { evaluateDealbreakers } from './dealbreakerFilter.js';
-import { assertNoPII } from './piiAssertion.js';
-import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter.js';
-import { fetchLeverJobs } from './adapters/leverAdapter.js';
-import { fetchAshbyJobs } from './adapters/ashbyAdapter.js';
-import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider.js';
-import { filterFreshCandidates } from './freshnessFilter.js';
-import { checkLinkDisposition, isJobAggregatorUrl, isGenericCareersLandingPage } from '../../lib/link_checker.js';
-import { isMockEnv, getJobDiscoveryConfig } from '../../config/env.js';
+} from '../_agent-kit/executionRecordWriter';
+import { jobFinderContextSource } from './contextSource';
+import { filterUnreturnedCandidates } from './deduplication';
+import { evaluateListingCandidatesBatched } from './scoringEngine';
+import { evaluateDealbreakers } from './dealbreakerFilter';
+import { assertNoPII } from './piiAssertion';
+import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter';
+import { fetchLeverJobs } from './adapters/leverAdapter';
+import { fetchAshbyJobs } from './adapters/ashbyAdapter';
+import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
+import { filterFreshCandidates } from './freshnessFilter';
+import { checkLinkDisposition, isJobAggregatorUrl, isGenericCareersLandingPage } from '../../lib/link_checker';
+import { isMockEnv, getJobDiscoveryConfig } from '../../config/env';
 import {
   CandidateContextSnapshot,
   ExecutionAttempt,
@@ -24,9 +24,9 @@ import {
   JobDiscoveryResult,
   ListingCandidate,
   LoopTraceStep,
-} from './types.js';
-import { DiscoveredJobListing } from '../../../shared/types.js';
-import logger from '../../lib/logger.js';
+} from './types';
+import { DiscoveredJobListing } from '../../../shared/types';
+import logger from '../../lib/logger';
 
 export const AGENT_ID = 'job-finder';
 export const AGENT_VERSION = '1.0.0';
