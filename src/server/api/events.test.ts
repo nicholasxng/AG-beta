@@ -1,24 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EventEmitter } from 'events';
-import { adminDb } from './lib/firestore-admin.js';
-import { MemoryService } from './memoryService.js';
-import { sessionEventEmitter, setupEventListeners } from './events.js';
-import logger from '../lib/logger.js';
+import { adminDb } from './lib/firestore-admin';
+import { MemoryService } from './memoryService';
+import { sessionEventEmitter, setupEventListeners } from './events';
+import logger from '../lib/logger';
 
-vi.mock('./lib/firestore-admin.js', () => ({
+vi.mock('./lib/firestore-admin', () => ({
   adminDb: {
     runTransaction: vi.fn(),
     collection: vi.fn(),
   },
 }));
 
-vi.mock('./memoryService.js', () => ({
+vi.mock('./memoryService', () => ({
   MemoryService: {
     add: vi.fn(),
   },
 }));
 
-vi.mock('../lib/logger.js', () => ({
+vi.mock('../lib/logger', () => ({
   default: {
     info: vi.fn(),
     error: vi.fn(),

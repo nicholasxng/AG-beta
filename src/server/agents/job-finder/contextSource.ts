@@ -1,10 +1,10 @@
-import { adminDb } from '../../api/lib/firestore-admin.js';
-import { ContextSource } from '../_agent-kit/types.js';
-import { CandidateContextSnapshot } from './types.js';
-import { createEmptySearchBrief } from '../../../shared/lib/mergeSearchBrief.js';
-import { SearchBrief, ResumeData } from '../../../shared/types.js';
-import logger from '../../lib/logger.js';
-import { MemoryService } from '../../api/memoryService.js';
+import { adminDb } from '../../api/lib/firestore-admin';
+import { ContextSource } from '../_agent-kit/types';
+import { CandidateContextSnapshot } from './types';
+import { createEmptySearchBrief } from '../../../shared/lib/mergeSearchBrief';
+import { SearchBrief, ResumeData } from '../../../shared/types';
+import logger from '../../lib/logger';
+import { MemoryService } from '../../api/memoryService';
 
 export class JobFinderContextSource implements ContextSource<CandidateContextSnapshot> {
   /**

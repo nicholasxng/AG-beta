@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema } from './prompts.js';
-import { evaluateListingCandidatesBatched } from './scoringEngine.js';
-import { CandidateContextSnapshot, ListingCandidate } from './types.js';
+import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema } from './prompts';
+import { evaluateListingCandidatesBatched } from './scoringEngine';
+import { CandidateContextSnapshot, ListingCandidate } from './types';
 
 describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AGY-149)', () => {
   const mockContext: CandidateContextSnapshot = {

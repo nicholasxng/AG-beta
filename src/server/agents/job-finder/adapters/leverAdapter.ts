@@ -1,7 +1,7 @@
-import { normalizeTitle, parseLocationString } from '../canonicalIdentity.js';
-import { resolveAtsBoardToken } from './atsTokenResolver.js';
-import { ListingCandidate } from '../types.js';
-import logger from '../../../lib/logger.js';
+import { normalizeTitle, parseLocationString } from '../canonicalIdentity';
+import { resolveAtsBoardToken } from './atsTokenResolver';
+import { ListingCandidate } from '../types';
+import logger from '../../../lib/logger';
 
 export interface LeverJob {
   id: string;

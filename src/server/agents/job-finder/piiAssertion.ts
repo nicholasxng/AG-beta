@@ -1,4 +1,4 @@
-import { CandidateContextSnapshot } from './types.js';
+import { CandidateContextSnapshot } from './types';
 
 export class PiiAssertionError extends Error {
   public readonly violations: string[];

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CandidateContextSnapshot, ListingCandidate } from './types.js';
+import { CandidateContextSnapshot, ListingCandidate } from './types';
 
 export const ScoredDimensionZodSchema = z.object({
   score: z.number().min(0).max(20),

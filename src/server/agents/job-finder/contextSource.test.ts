@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { jobFinderContextSource, findActiveCandidatesWithBriefs } from './contextSource.js';
-import { adminDb } from '../../api/lib/firestore-admin.js';
-import { MemoryService } from '../../api/memoryService.js';
+import { jobFinderContextSource, findActiveCandidatesWithBriefs } from './contextSource';
+import { adminDb } from '../../api/lib/firestore-admin';
+import { MemoryService } from '../../api/memoryService';
 
-vi.mock('../../api/memoryService.js', () => ({
+vi.mock('../../api/memoryService', () => ({
   MemoryService: {
     getCareerMemories: vi.fn(),
     search: vi.fn(),

@@ -4,7 +4,7 @@ import {
   updateJobListing,
   archiveJobListing,
 } from './jobTrackerService';
-import { ArchiveFeedback } from '../../shared/types.ts';
+import { ArchiveFeedback } from '../../shared/types';
 import { distillFeedback } from './feedbackDistiller';
 import { adminDb } from './lib/firestore-admin';
 

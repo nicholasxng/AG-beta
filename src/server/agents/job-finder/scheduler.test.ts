@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { checkAndTriggerDiscovery, initDailyJobDiscoveryScheduler, stopDailyJobDiscoveryScheduler } from './scheduler.js';
-import * as runnerMod from './jobFinderRunner.js';
+import { checkAndTriggerDiscovery, initDailyJobDiscoveryScheduler, stopDailyJobDiscoveryScheduler } from './scheduler';
+import * as runnerMod from './jobFinderRunner';
 
 describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
   const candidateId = 'test-scheduler-candidate';
@@ -45,7 +45,7 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
 
   it('executes multi-candidate sweep when candidateId and ADMIN_UID are omitted (AGY-184 / T072)', async () => {
     delete process.env.ADMIN_UID;
-    const ctxMod = await import('./contextSource.js');
+    const ctxMod = await import('./contextSource');
     const briefSpy = vi.spyOn(ctxMod, 'findActiveCandidatesWithBriefs').mockResolvedValueOnce(['sweep-user-1', 'sweep-user-2']);
     const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockResolvedValue({
       candidateId: 'sweep-user',

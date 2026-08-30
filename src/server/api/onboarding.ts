@@ -2,14 +2,14 @@ import express, { Response } from 'express';
 import { AccountPartnerWorkflow } from '../agents/onboardingWorkflow';
 import { HumanMessage } from '@langchain/core/messages';
 
-import logger from '../lib/logger.ts';
-import { withSSE } from '../lib/sse.ts';
-import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin.ts';
-import { sessionEventEmitter, emitSessionEnded } from './events.ts';
+import logger from '../lib/logger';
+import { withSSE } from '../lib/sse';
+import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
+import { sessionEventEmitter, emitSessionEnded } from './events';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
-import { SUPPORTED_MIME_TYPES, extractResumeWithGemini } from './lib/resume.ts';
+import { SUPPORTED_MIME_TYPES, extractResumeWithGemini } from './lib/resume';
 import { JobContextPayloadSchema, JobContextPayload } from '@/shared/types';
 
 export function formatProfileForClient(profile: any) {
@@ -53,8 +53,8 @@ export function formatProfileForClient(profile: any) {
   return clone;
 }
 
-import { verifyThreadOwnership } from './auth.ts';
-import { isMockEnv } from '../config/env.ts';
+import { verifyThreadOwnership } from './auth';
+import { isMockEnv } from '../config/env';
 export { verifyThreadOwnership, isMockEnv };
 
 export function validateStorageUrl(urlStr: string): void {

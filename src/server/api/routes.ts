@@ -2,23 +2,23 @@ import express, { Response } from 'express';
 import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import { HumanMessage } from '@langchain/core/messages';
-import { WorkflowService } from './WorkflowService.ts';
-import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner.ts';
-import { withSSE } from '../lib/sse.ts';
-import onboardingRoutes from './onboarding.ts';
-import { sessionEventEmitter, emitSessionEnded } from './events.ts';
-import { MemoryService } from './memoryService.ts';
-import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth.ts';
-import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner.ts';
-import { findActiveCandidatesWithBriefs } from '../agents/job-finder/contextSource.ts';
-import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService.ts';
+import { WorkflowService } from './WorkflowService';
+import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner';
+import { withSSE } from '../lib/sse';
+import onboardingRoutes from './onboarding';
+import { sessionEventEmitter, emitSessionEnded } from './events';
+import { MemoryService } from './memoryService';
+import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth';
+import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner';
+import { findActiveCandidatesWithBriefs } from '../agents/job-finder/contextSource';
+import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService';
 import {
   TrackedJobApplicationPatchSchema,
   ArchiveFeedbackSchema,
   JobContextPayloadSchema,
   JobContextPayload,
-} from '../../shared/types.ts';
-import logger from '../lib/logger.ts';
+} from '../../shared/types';
+import logger from '../lib/logger';
 
 const router = express.Router();
 
@@ -206,7 +206,7 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
 
   router.get('/test/db/:collection/:doc/:subcollection', requireAuth, async (req, res) => {
     const { collection, doc, subcollection } = req.params;
-    const adminDb = (await import('./lib/firestore-admin.ts')).adminDb;
+    const adminDb = (await import('./lib/firestore-admin')).adminDb;
     const snapshot = await adminDb.collection(collection).doc(doc).collection(subcollection).get();
     res.json({ empty: snapshot.empty, count: snapshot.docs?.length || 0 });
   });

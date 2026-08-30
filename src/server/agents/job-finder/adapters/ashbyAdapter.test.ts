@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchAshbyJobs } from './ashbyAdapter.js';
+import { fetchAshbyJobs } from './ashbyAdapter';
 import ashbyFixture from '../fixtures/ashby.json';
 
 describe('Ashby ATS Adapter (T033 / US4 / AGY-150)', () => {

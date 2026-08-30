@@ -1,9 +1,9 @@
 import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
-import logger from '../../lib/logger.ts';
-import { isMockEnv } from '../../config/env.ts';
-import { mockAdminDb, mockAdminAuth } from './firestore-mock.ts';
+import logger from '../../lib/logger';
+import { isMockEnv } from '../../config/env';
+import { mockAdminDb, mockAdminAuth } from './firestore-mock';
 
 const useMock = isMockEnv();
 

@@ -3,7 +3,7 @@
 
 import dns from 'dns';
 import { promisify } from 'util';
-import { isMockEnv } from '../config/env.ts';
+import { isMockEnv } from '../config/env';
 
 const lookupAsync = promisify(dns.lookup);
 

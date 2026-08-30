@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { adminDb } from '../../api/lib/firestore-admin.js';
-import { filterUnreturnedCandidates, isJobAlreadyReturned } from './deduplication.js';
-import { computeCanonicalIdentityHash, parseLocationString } from './canonicalIdentity.js';
-import { ListingCandidate } from './types.js';
+import { adminDb } from '../../api/lib/firestore-admin';
+import { filterUnreturnedCandidates, isJobAlreadyReturned } from './deduplication';
+import { computeCanonicalIdentityHash, parseLocationString } from './canonicalIdentity';
+import { ListingCandidate } from './types';
 
 describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 / AGY-147)', () => {
   const candidateId = 'test-dedup-candidate-123';

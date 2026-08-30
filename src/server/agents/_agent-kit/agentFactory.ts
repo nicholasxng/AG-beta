@@ -1,5 +1,5 @@
-import { AgentRunner, BaseAgentConfig, ContextSource, KnowledgeReturn } from './types.js';
-import { acquireLeaseLock, releaseLeaseLock } from './leaseLock.js';
+import { AgentRunner, BaseAgentConfig, ContextSource, KnowledgeReturn } from './types';
+import { acquireLeaseLock, releaseLeaseLock } from './leaseLock';
 
 export function createAgentRunner<TContext, TResult>(
   config: BaseAgentConfig,

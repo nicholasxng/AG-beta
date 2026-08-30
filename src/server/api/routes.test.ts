@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import routes from './routes.ts';
-import { WorkflowService } from './WorkflowService.ts';
-import * as supervisorMod from '../agents/account-partner/AccountPartner.ts';
+import routes from './routes';
+import { WorkflowService } from './WorkflowService';
+import * as supervisorMod from '../agents/account-partner/AccountPartner';
 
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
@@ -44,8 +44,8 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
 });
 
 // Mock dependencies
-vi.mock('./WorkflowService.ts');
-vi.mock('../agents/account-partner/AccountPartner.ts', () => ({
+vi.mock('./WorkflowService');
+vi.mock('../agents/account-partner/AccountPartner', () => ({
   SupervisorWorkflow: {
     getState: vi.fn().mockResolvedValue({ values: { user_context: '' }, next: ['casualChat'] }),
     updateState: vi.fn().mockResolvedValue(undefined),
@@ -354,7 +354,7 @@ describe('Express API Routes', () => {
     });
 
     it('returns 401 when verifyThreadOwnership throws UNAUTHORIZED (M5)', async () => {
-      const authMod = await import('./auth.ts');
+      const authMod = await import('./auth');
       const spy = vi.spyOn(authMod, 'verifyThreadOwnership').mockRejectedValueOnce(new Error('UNAUTHORIZED'));
 
       const res = await request(app).post('/api/chat').send({
@@ -368,7 +368,7 @@ describe('Express API Routes', () => {
     });
 
     it('returns 403 when verifyThreadOwnership throws FORBIDDEN (M5)', async () => {
-      const authMod = await import('./auth.ts');
+      const authMod = await import('./auth');
       const spy = vi.spyOn(authMod, 'verifyThreadOwnership').mockRejectedValueOnce(new Error('FORBIDDEN'));
 
       const res = await request(app).post('/api/chat').send({
@@ -478,7 +478,7 @@ describe('Express API Routes', () => {
       const cand1 = 'sweep-cand-route-1';
       const cand2 = 'sweep-cand-route-2';
 
-      const { adminDb } = await import('./lib/firestore-admin.ts');
+      const { adminDb } = await import('./lib/firestore-admin');
       await adminDb.doc(`user_profiles/${cand1}`).set({
         uid: cand1,
         searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] } },
@@ -514,7 +514,7 @@ describe('Express API Routes', () => {
       const candGood = 'sweep-cand-good';
       const candBad = 'sweep-cand-bad';
 
-      const { adminDb } = await import('./lib/firestore-admin.ts');
+      const { adminDb } = await import('./lib/firestore-admin');
       await adminDb.doc(`user_profiles/${candGood}`).set({
         uid: candGood,
         searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Software Engineer' }] } },
@@ -524,7 +524,7 @@ describe('Express API Routes', () => {
         searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Crash Engineer' }] } },
       });
 
-      const runnerMod = await import('../agents/job-finder/jobFinderRunner.ts');
+      const runnerMod = await import('../agents/job-finder/jobFinderRunner');
       const originalRun = runnerMod.runJobDiscovery;
       const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockImplementation(async (uid, opts) => {
         if (uid === candBad) {
