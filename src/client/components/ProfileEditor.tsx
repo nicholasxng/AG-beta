@@ -221,11 +221,11 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
       </div>
 
       {isReadOnly && (
-        <div className="bg-amber-50 dark:bg-brand-surface-container border border-amber-200 dark:border-brand-outline-variant rounded-xl p-4 flex items-start gap-3 mb-6">
-          <AlertCircle className="text-amber-600 dark:text-amber-300 shrink-0 mt-0.5" size={18} />
+        <div className="bg-brand-surface-container border border-brand-outline-variant rounded-xl p-4 flex items-start gap-3 mb-6">
+          <AlertCircle className="text-brand-on-surface-variant shrink-0 mt-0.5" size={18} />
           <div>
-            <h4 className="text-xs font-bold text-amber-900 dark:text-amber-200 uppercase tracking-wider mb-1">Editor Locked</h4>
-            <p className="text-xs text-amber-800 dark:text-amber-200">
+            <h4 className="text-xs font-bold text-brand-on-surface uppercase tracking-wider mb-1">Editor Locked</h4>
+            <p className="text-xs text-brand-on-surface-variant">
               The editor is currently locked because an active chat turn is streaming. Please wait for the turn to finish.
             </p>
           </div>
