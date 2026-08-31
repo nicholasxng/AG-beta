@@ -83,3 +83,7 @@
 
 **Learning:** `SearchBriefView.tsx` had an inline component definition for `AddSignalInput` causing it to be quite large and bloat the file.
 **Action:** Extracted the inline `AddSignalInput` component from `SearchBriefView.tsx` to enforce single responsibility and simplify the main layout component. Adhere strictly to not including dirty modifications to `package-lock.json` and cleaning up any automation scripts.
+## 2026-08-31 - Extract FitCalibrationBlock out of SearchBriefView
+
+**Learning:** `SearchBriefView.tsx` had a large inline component definition for the "Fit Calibration" section (Block 8) causing it to be quite large and bloat the file.
+**Action:** Extracted the inline `FitCalibrationBlock` component from `SearchBriefView.tsx` to enforce single responsibility and simplify the main layout component. Adhere strictly to not including dirty modifications to `package-lock.json` and cleaning up any automation scripts.

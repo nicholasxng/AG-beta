@@ -4,6 +4,8 @@ import { SearchBrief, SearchBriefSignal, SearchBriefSection } from '../types';
 import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
 import { SignalPill } from './SignalPill';
 import { AddSignalInput } from './AddSignalInput';
+import { FitCalibrationBlock } from './FitCalibrationBlock';
+
 
 interface SearchBriefViewProps {
   searchBrief?: SearchBrief;
@@ -439,57 +441,17 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
       </div>
 
       {/* Block 8: Fit Calibration (Full Width Stacked Rows) */}
-      <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-        <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Fit Calibration</h4>
-        <div className="flex flex-col gap-3">
-          {(['excellent', 'good', 'borderline', 'notAFit'] as const).map((sub) => (
-            <div
-              key={sub}
-              className="p-3.5 rounded-xl bg-neutral-50/70 dark:bg-brand-surface-low border border-neutral-200 dark:border-brand-outline-variant flex flex-col gap-2.5 overflow-hidden"
-            >
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${getSubFieldBadge(sub)}`}>
-                  {formatSubFieldLabel(sub)}
-                </span>
-                {!isReadOnly && (
-                  <button
-                    type="button"
-                    onClick={() => { setActiveInput({ section: 'fitCalibration', subField: sub }); }}
-                    className="text-xs text-brand-primary hover:text-blue-700 flex items-center gap-1 font-medium transition-colors"
-                  >
-                    <Plus size={13} /> Add
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5 max-w-full">
-                {(searchBrief?.fitCalibration?.[sub] || []).map((sig, idx) => (
-                  <SignalPill
-                    key={idx}
-                    text={sig.text}
-                    isHardStop={sub === 'notAFit'}
-                    isReadOnly={isReadOnly}
-                    section="fitCalibration"
-                    subField={sub}
-                    index={idx}
-                    onRemove={handleRemoveSignal}
-                    removeIconSize={11}
-                  />
-                ))}
-              </div>
-              {activeInput?.section === 'fitCalibration' && activeInput?.subField === sub && (
-                <AddSignalInput
-                  section="fitCalibration"
-                  subField={sub}
-                  onSave={handleAddSignal}
-                  onCancel={handleCancelInput}
-                  placeholder="Enter fit criteria..."
-                  saveText="Save"
-                />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      <FitCalibrationBlock
+        searchBrief={searchBrief}
+        isReadOnly={isReadOnly}
+        activeInput={activeInput}
+        setActiveInput={setActiveInput}
+        handleAddSignal={handleAddSignal}
+        handleRemoveSignal={handleRemoveSignal}
+        handleCancelInput={handleCancelInput}
+        getSubFieldBadge={getSubFieldBadge}
+        formatSubFieldLabel={formatSubFieldLabel}
+      />
     </div>
   );
 };
