@@ -11,7 +11,8 @@ interface SearchBriefPaneProps {
   className?: string;
 }
 
-export const SearchBriefPane: React.FC<SearchBriefPaneProps> = ({ brief, className = '' }) => {
+// ⚡ Bolt: Memoize SearchBriefPane to prevent expensive re-renders of the large markdown tree when parent tabs switch or unrelated global state updates
+export const SearchBriefPane = React.memo(function SearchBriefPane({ brief, className = '' }: SearchBriefPaneProps) {
   const [viewMode, setViewMode] = useState<'formatted' | 'raw'>('formatted');
   const { highlightedSections, getHighlightClass } = useBriefHighlight(brief);
 
@@ -312,4 +313,4 @@ export const SearchBriefPane: React.FC<SearchBriefPaneProps> = ({ brief, classNa
       </div>
     </div>
   );
-};
+});
