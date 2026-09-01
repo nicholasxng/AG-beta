@@ -151,8 +151,11 @@ paths:
 
   /api/chat:
     post:
-      summary: Stream message to Atlas Copilot
-      description: Extended to support structured jobContext in turn input.
+      summary: Send a message to Atlas Copilot
+      description: >-
+        Resumes the supervisor workflow with a user message and optional job
+        context. Returns a JSON envelope of the full LangGraph state (not an
+        SSE stream); see the agent-state contract for the shape of `state`.
       security:
         - BearerAuth: []
       requestBody:
@@ -161,17 +164,49 @@ paths:
           application/json:
             schema:
               type: object
-              required: [message]
+              required: [thread_id, message]
               properties:
+                thread_id:
+                  type: string
+                  description: ID of the conversation thread to resume.
                 message:
                   type: string
-                threadId:
-                  type: string
                 jobContext:
-                  $ref: '#/components/schemas/JobContextPayload'
+                  oneOf:
+                    - $ref: '#/components/schemas/JobContextPayload'
+                    - type: 'null'
+                  description: Structured job context to seed the copilot turn, or null to clear it.
       responses:
         '200':
-          description: SSE response stream.
+          description: >-
+            Chat turn completed. Body is `{ success: true, ...state }` where
+            `state` is the supervisor workflow state values (see agent-state contract).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success:
+                    type: boolean
+                  messages:
+                    type: array
+                    items:
+                      type: object
+                  profile:
+                    type: object
+                  needs_review:
+                    type: boolean
+                  mode:
+                    type: string
+        '400':
+          $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/schemas/ErrorResponse'
 
 components:
   securitySchemes:
