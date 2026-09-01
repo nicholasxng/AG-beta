@@ -152,7 +152,6 @@ export const ChatInterface = React.memo(function ChatInterface({
             {isStreaming ? 'Thinking…' : 'Ready'}
           </span>
         </div>
-        <span className="text-[11px] text-gray-300 dark:text-brand-outline font-mono hidden sm:block">gemini-2.5-flash</span>
       </div>
 
       {/* Chat Feed */}
