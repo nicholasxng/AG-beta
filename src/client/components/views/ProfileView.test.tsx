@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { ProfileView } from './ProfileView';
 import { Profile } from '../../types';
@@ -120,11 +120,12 @@ describe('ProfileView', () => {
 
     // Click badge to open popover
     fireEvent.click(badge);
-    expect(screen.getByTestId('profile-strength-breakdown-popover')).toBeInTheDocument();
-    expect(screen.getByText('Strength Breakdown')).toBeInTheDocument();
-    expect(screen.getByText('Bio & Executive Narrative')).toBeInTheDocument();
-    expect(screen.getByText('Core Skills')).toBeInTheDocument();
-    expect(screen.getByText('Compensation Calibration')).toBeInTheDocument();
+    const popover = screen.getByTestId('profile-strength-breakdown-popover');
+    expect(popover).toBeInTheDocument();
+    expect(within(popover).getByText('Strength Breakdown')).toBeInTheDocument();
+    expect(within(popover).getByText('Bio & Executive Narrative')).toBeInTheDocument();
+    expect(within(popover).getByText('Core Skills')).toBeInTheDocument();
+    expect(within(popover).getByText('Compensation Calibration')).toBeInTheDocument();
   });
 
   it('safely handles empty name strings for avatar initial without crashing', () => {
