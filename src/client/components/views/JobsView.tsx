@@ -220,9 +220,6 @@ export function JobsView({
                 {activeCount} Active
               </span>
             </div>
-            <p className="text-[13px] text-brand-on-surface-variant mt-1">
-              Artemis autonomous background discovery & application work tracker
-            </p>
           </div>
 
           {/* Action buttons */}
