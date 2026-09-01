@@ -6,7 +6,22 @@
  * the core onboarding flow (User Story 1).
  */
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Info, ChevronDown, X } from 'lucide-react';
+import {
+  Info,
+  ChevronDown,
+  X,
+  Briefcase,
+  Target,
+  Building2,
+  MapPin,
+  DollarSign,
+  Wrench,
+  Sparkles,
+  CheckCircle2,
+  HelpCircle,
+  XCircle,
+  ShieldCheck,
+} from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
 import type { Profile } from '../../types';
 import {
@@ -25,8 +40,6 @@ interface ProfileViewProps {
 
 const DEFAULT_BIO_PLACEHOLDER = 'Awaiting resume ingestion to build your strategic narrative.';
 
-// ⚡ Bolt: Memoize ProfileView to prevent unnecessary re-renders when parent state (like activeView or sidebar actions) changes.
-// We also ensure onSaveProfile passed down from AppShell is stable.
 export const ProfileView = React.memo(function ProfileView({
   profile,
   user,
@@ -110,6 +123,16 @@ export const ProfileView = React.memo(function ProfileView({
     rawCompany !== 'Selective' &&
     rawCompany.trim().length > 0;
 
+  const brief = profile.searchBrief;
+
+  // Fit calibration lists
+  const fitExcellent = brief?.fitCalibration?.excellent || [];
+  const fitGood = brief?.fitCalibration?.good || [];
+  const fitBorderline = brief?.fitCalibration?.borderline || [];
+  const fitNotAFit = brief?.fitCalibration?.notAFit || [];
+  const hasFitCalibration =
+    fitExcellent.length > 0 || fitGood.length > 0 || fitBorderline.length > 0 || fitNotAFit.length > 0;
+
   return (
     <div className="p-8 font-['Epilogue',sans-serif]">
       <div className="relative flex items-center justify-between mb-8">
@@ -150,7 +173,7 @@ export const ProfileView = React.memo(function ProfileView({
           </div>
         </div>
 
-        {/* Popover anchored to header container so it fits cleanly in any panel width */}
+        {/* Score breakdown popover */}
         {showScoreBreakdown && (
           <div
             ref={popoverRef}
@@ -235,15 +258,16 @@ export const ProfileView = React.memo(function ProfileView({
         )}
       </div>
 
-      {activeTab === 'summary' ? (
-        <>
-          <div className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 mb-10 shadow-sm relative overflow-hidden">
-            <div className="flex justify-between items-start mb-8">
+      {activeTab === 'summary' && (
+        <div className="space-y-8">
+          {/* 1. Header Identity Card */}
+          <div className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs relative overflow-hidden">
+            <div className="flex justify-between items-start mb-6">
               <div>
                 <h1 className="text-[22px] font-semibold text-brand-on-surface mb-1">
                   {profile.name || user?.displayName || 'User Profile'}
                 </h1>
-                <p className="text-[16px] text-gray-500 dark:text-brand-on-surface-variant">
+                <p className="text-[16px] text-gray-600 dark:text-brand-on-surface-variant font-medium">
                   {displayRole}
                 </p>
               </div>
@@ -260,8 +284,11 @@ export const ProfileView = React.memo(function ProfileView({
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[13px] text-gray-500 dark:text-brand-on-surface-variant mt-4">
-              <span>{displayLocation}</span>
+            <div className="flex items-center gap-2 text-[13px] text-gray-500 dark:text-brand-on-surface-variant flex-wrap">
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={13} className="text-brand-outline shrink-0" />
+                {displayLocation}
+              </span>
               {isValidCompany && (
                 <span className="inline-flex items-center gap-1.5 bg-brand-surface-container text-brand-on-surface border border-brand-outline-variant px-2.5 py-0.5 rounded-full font-medium text-xs">
                   <div className="w-1.5 h-1.5 rounded-full bg-brand-primary"></div> {rawCompany}
@@ -270,37 +297,272 @@ export const ProfileView = React.memo(function ProfileView({
             </div>
           </div>
 
-          <div className="space-y-10">
-            <section>
-              <h3 className="text-[15px] font-semibold text-brand-on-surface mb-4">Bio</h3>
-              <p
-                data-testid="profile-bio-text"
-                className="text-[14px] text-brand-on-surface-variant leading-relaxed whitespace-pre-wrap"
-              >
-                {bioText}
-              </p>
-            </section>
+          {/* 2. Executive Bio & Search Brief Overview */}
+          <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs">
+            <div className="flex items-center gap-2 mb-3">
+              <ShieldCheck size={16} className="text-brand-primary shrink-0" />
+              <h3 className="text-[15px] font-semibold text-brand-on-surface">Executive Narrative</h3>
+            </div>
+            <p
+              data-testid="profile-bio-text"
+              className="text-[14px] text-brand-on-surface-variant leading-relaxed whitespace-pre-wrap"
+            >
+              {bioText}
+            </p>
+          </section>
 
-            <section>
-              <h3 className="text-[15px] font-semibold text-brand-on-surface mb-4">Skills</h3>
-              <div className="flex flex-wrap gap-2">
-                {profile.skills && profile.skills.length > 0 ? (
-                  profile.skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="px-3 py-1 bg-brand-surface-container text-gray-700 dark:text-brand-on-surface rounded-full text-[13px]"
-                    >
-                      {skill}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-xs text-gray-400 dark:text-brand-outline">No skills listed yet.</span>
+          {/* 3. Target Roles & Seniority */}
+          {(brief?.targetJobs?.narrative?.text ||
+            (brief?.targetJobs?.exampleRoleTitles && brief.targetJobs.exampleRoleTitles.length > 0) ||
+            brief?.targetJobs?.levelFloor?.value) && (
+            <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <Target size={16} className="text-brand-primary shrink-0" />
+                <h3 className="text-[15px] font-semibold text-brand-on-surface">Target Roles & Seniority</h3>
+              </div>
+              {brief?.targetJobs?.narrative?.text && (
+                <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-4 whitespace-pre-wrap">
+                  {brief.targetJobs.narrative.text}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {brief?.targetJobs?.exampleRoleTitles?.map((r) => (
+                  <span
+                    key={r.text}
+                    className="px-3 py-1 bg-brand-primary-container text-blue-700 dark:text-blue-300 font-medium rounded-lg text-[13px] border border-blue-100 dark:border-brand-outline-variant"
+                  >
+                    {r.text}
+                  </span>
+                ))}
+                {brief?.targetJobs?.levelFloor?.value && (
+                  <span className="px-3 py-1 bg-brand-surface-container text-brand-on-surface rounded-lg text-[13px] font-semibold border border-brand-outline-variant">
+                    Level Floor: {brief.targetJobs.levelFloor.value}
+                  </span>
                 )}
               </div>
             </section>
-          </div>
-        </>
-      ) : (
+          )}
+
+          {/* 4. Target Sectors & Companies */}
+          {(brief?.targetSectors?.narrative?.text ||
+            brief?.targetCompanies?.narrative?.text ||
+            (brief?.targetCompanies?.wouldLike && brief.targetCompanies.wouldLike.length > 0) ||
+            (brief?.targetSectors?.ideal && brief.targetSectors.ideal.length > 0)) && (
+            <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2 mb-1">
+                <Building2 size={16} className="text-brand-primary shrink-0" />
+                <h3 className="text-[15px] font-semibold text-brand-on-surface">Target Sectors & Companies</h3>
+              </div>
+
+              {/* Sectors */}
+              {brief?.targetSectors?.narrative?.text && (
+                <div>
+                  <h4 className="text-[13px] font-semibold text-brand-on-surface uppercase tracking-wider text-gray-500 dark:text-brand-outline mb-1.5">
+                    Sectors
+                  </h4>
+                  <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-2.5 whitespace-pre-wrap">
+                    {brief.targetSectors.narrative.text}
+                  </p>
+                  {brief?.targetSectors?.ideal && brief.targetSectors.ideal.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {brief.targetSectors.ideal.map((s) => (
+                        <span
+                          key={s.text}
+                          className="px-2.5 py-0.5 bg-brand-surface-container text-brand-on-surface rounded-md text-[12px]"
+                        >
+                          {s.text}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Companies */}
+              {brief?.targetCompanies?.narrative?.text && (
+                <div className="pt-2 border-t border-gray-100 dark:border-brand-outline-variant">
+                  <h4 className="text-[13px] font-semibold text-brand-on-surface uppercase tracking-wider text-gray-500 dark:text-brand-outline mb-1.5">
+                    Target Companies
+                  </h4>
+                  <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-2.5 whitespace-pre-wrap">
+                    {brief.targetCompanies.narrative.text}
+                  </p>
+                  {brief?.targetCompanies?.wouldLike && brief.targetCompanies.wouldLike.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {brief.targetCompanies.wouldLike.map((c) => (
+                        <span
+                          key={c.text}
+                          className="px-2.5 py-0.5 bg-brand-primary-container text-blue-700 dark:text-blue-300 font-medium rounded-md text-[12px] border border-blue-100 dark:border-brand-outline-variant"
+                        >
+                          {c.text}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* 5. Location Preferences */}
+          {brief?.location?.narrative?.text && (
+            <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <MapPin size={16} className="text-brand-primary shrink-0" />
+                <h3 className="text-[15px] font-semibold text-brand-on-surface">Location & Work Style</h3>
+              </div>
+              <p className="text-[14px] text-brand-on-surface-variant leading-relaxed whitespace-pre-wrap mb-3">
+                {brief.location.narrative.text}
+              </p>
+              {brief?.location?.mustHave && brief.location.mustHave.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {brief.location.mustHave.map((l) => (
+                    <span
+                      key={l.text}
+                      className="px-2.5 py-1 bg-brand-surface-container text-brand-on-surface rounded-md text-[12px] font-medium"
+                    >
+                      {l.text}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* 6. Compensation Calibration */}
+          {(brief?.compensation?.narrative?.text || brief?.compensation?.minimum?.value) && (
+            <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs">
+              <div className="flex items-center gap-2 mb-3">
+                <DollarSign size={16} className="text-brand-primary shrink-0" />
+                <h3 className="text-[15px] font-semibold text-brand-on-surface">Compensation Calibration</h3>
+              </div>
+              {brief?.compensation?.narrative?.text && (
+                <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-3 whitespace-pre-wrap">
+                  {brief.compensation.narrative.text}
+                </p>
+              )}
+              {brief?.compensation?.minimum?.value && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-[13px] font-semibold">
+                  <span>Minimum Target: {brief.compensation.minimum.value}</span>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* 7. Technical Leadership & Skills Toolkit */}
+          <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs">
+            <div className="flex items-center gap-2 mb-3">
+              <Wrench size={16} className="text-brand-primary shrink-0" />
+              <h3 className="text-[15px] font-semibold text-brand-on-surface">
+                Technical Leadership & Program Toolkit
+              </h3>
+            </div>
+            {brief?.skillsAndTools?.narrative?.text && (
+              <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-4 whitespace-pre-wrap">
+                {brief.skillsAndTools.narrative.text}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {profile.skills && profile.skills.length > 0 ? (
+                profile.skills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="px-3 py-1 bg-brand-surface-container text-gray-700 dark:text-brand-on-surface rounded-full text-[13px]"
+                  >
+                    {skill}
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs text-gray-400 dark:text-brand-outline">No skills listed yet.</span>
+              )}
+            </div>
+          </section>
+
+          {/* 8. Fit & Culture Calibration Matrix */}
+          {hasFitCalibration && (
+            <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2 mb-1">
+                <Sparkles size={16} className="text-brand-primary shrink-0" />
+                <h3 className="text-[15px] font-semibold text-brand-on-surface">Fit & Culture Calibration</h3>
+              </div>
+
+              {/* Excellent */}
+              {fitExcellent.length > 0 && (
+                <div className="p-3.5 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60">
+                  <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300 font-semibold text-[13px] mb-2">
+                    <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>Excellent Match</span>
+                  </div>
+                  <ul className="space-y-1.5 text-[13px] text-emerald-900/90 dark:text-emerald-200 leading-relaxed">
+                    {fitExcellent.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-emerald-500 mt-1">•</span>
+                        <span>{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Good */}
+              {fitGood.length > 0 && (
+                <div className="p-3.5 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-800/60">
+                  <div className="flex items-center gap-1.5 text-blue-800 dark:text-blue-300 font-semibold text-[13px] mb-2">
+                    <CheckCircle2 size={14} className="text-blue-600 dark:text-blue-400" />
+                    <span>Good Match</span>
+                  </div>
+                  <ul className="space-y-1.5 text-[13px] text-blue-900/90 dark:text-blue-200 leading-relaxed">
+                    {fitGood.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-blue-500 mt-1">•</span>
+                        <span>{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Borderline */}
+              {fitBorderline.length > 0 && (
+                <div className="p-3.5 rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60">
+                  <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-semibold text-[13px] mb-2">
+                    <HelpCircle size={14} className="text-amber-600 dark:text-amber-400" />
+                    <span>Borderline / Trade-offs</span>
+                  </div>
+                  <ul className="space-y-1.5 text-[13px] text-amber-900/90 dark:text-amber-200 leading-relaxed">
+                    {fitBorderline.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-amber-500 mt-1">•</span>
+                        <span>{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Not a Fit */}
+              {fitNotAFit.length > 0 && (
+                <div className="p-3.5 rounded-lg bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-800/60">
+                  <div className="flex items-center gap-1.5 text-rose-800 dark:text-rose-300 font-semibold text-[13px] mb-2">
+                    <XCircle size={14} className="text-rose-600 dark:text-rose-400" />
+                    <span>Not a Fit (Hard Stop)</span>
+                  </div>
+                  <ul className="space-y-1.5 text-[13px] text-rose-900/90 dark:text-rose-200 leading-relaxed">
+                    {fitNotAFit.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-rose-500 mt-1">•</span>
+                        <span>{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'editor' && (
         <ProfileEditor
           profile={profile}
           onSave={onSaveProfile}

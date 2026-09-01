@@ -4,7 +4,7 @@
  *
  * This file now serves purely as a composition layer:
  * - Sidebar navigation (using extracted NavItem, RecentJobItem)
- * - Center chat column (using extracted SuggestionChip)
+ * - Center chat column
  * - Right context panel (routing to extracted view components)
  * - Drag-to-resize panel handle (via usePanelResize hook)
  *
@@ -43,7 +43,6 @@ import { AnimatePresence } from 'framer-motion';
 // AGY-59: Extracted subcomponents
 import { NavItem } from './sidebar/NavItem';
 import { ChatInterface } from './ChatInterface';
-import { SearchBriefPane } from './SearchBriefPane';
 
 // AGY-60: Extracted views
 import { InboxView } from './views/InboxView';
@@ -165,7 +164,7 @@ export default function AppShell() {
     workflowState: workflowState as any,
   });
 
-  const [activeView, setActiveView] = useState<ViewState>('inbox');
+  const [activeView, setActiveView] = useState<ViewState>('jobs');
   const [isJobsMaximized, setIsJobsMaximized] = useState(false);
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
@@ -318,11 +317,11 @@ export default function AppShell() {
       >
         <div className={`mb-6 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
           {!isSidebarCollapsed && (
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
-                <span className="text-white dark:text-brand-on-surface text-[10px] font-bold">A</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
+                <span className="text-white dark:text-brand-on-surface text-xs font-bold font-['Epilogue',sans-serif]">A</span>
               </div>
-              <span className="font-semibold text-[15px] truncate">Atlas</span>
+              <span className="font-['Epilogue',sans-serif] font-bold text-[18px] text-brand-on-surface tracking-tight truncate">Atlas</span>
             </div>
           )}
           <button
@@ -338,11 +337,18 @@ export default function AppShell() {
 
         <nav className="space-y-[2px] px-2 flex-1">
           <NavItem
-            id="inbox"
-            icon={Inbox}
-            label="Inbox"
-            badge="3"
-            active={activeView === 'inbox'}
+            id="jobs"
+            icon={Briefcase}
+            label="Jobs"
+            active={activeView === 'jobs'}
+            collapsed={isSidebarCollapsed}
+            onClick={handleNavClick}
+          />
+          <NavItem
+            id="partner"
+            icon={Users}
+            label="Partner"
+            active={activeView === 'partner'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -355,27 +361,20 @@ export default function AppShell() {
             onClick={handleNavClick}
           />
           <NavItem
-            id="jobs"
-            icon={Briefcase}
-            label="Jobs"
-            active={activeView === 'jobs'}
-            collapsed={isSidebarCollapsed}
-            onClick={handleNavClick}
-          />
-          <NavItem
             id="documents"
             icon={FileText}
             label="Documents"
+            badge="Soon"
             active={activeView === 'documents'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
-          {/* AGY-60: Renamed "Coaching" → "Partner", icon GraduationCap → Users */}
           <NavItem
-            id="partner"
-            icon={Users}
-            label="Partner"
-            active={activeView === 'partner'}
+            id="inbox"
+            icon={Inbox}
+            label="Inbox"
+            badge="Soon"
+            active={activeView === 'inbox'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -463,7 +462,7 @@ export default function AppShell() {
         style={activeView === 'jobs' && isJobsMaximized ? undefined : { width: rightPanelWidth }}
       >
         <div className="h-full">
-          {activeView === 'inbox' && <SearchBriefPane brief={profile.searchBrief} />}
+          {activeView === 'inbox' && <InboxView />}
           {activeView === 'profile' && (
             <ProfileView
               profile={profile}
@@ -480,7 +479,7 @@ export default function AppShell() {
               onDiscussWithAtlas={handleDiscussWithAtlas}
             />
           )}
-          {activeView === 'documents' && <SearchBriefPane brief={profile.searchBrief} />}
+          {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}
         </div>
       </div>

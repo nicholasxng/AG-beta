@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 
 import ReactMarkdown from 'react-markdown';
 import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
-import { SuggestionChip } from './chat/SuggestionChip';
-import { SuggestionList } from './chat/SuggestionList';
 import { LoadingAnimation } from './LoadingAnimation';
 import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '@/shared/lib/mergeSearchBrief';
 import { Message, Profile, UserProfile } from '../types';
@@ -142,7 +140,7 @@ export const ChatInterface = React.memo(function ChatInterface({
 
   return (
     <div className="flex-1 flex flex-col bg-white dark:bg-brand-surface border-r border-gray-200 dark:border-brand-outline-variant min-w-[300px] h-full relative">
-      
+
       {/* Chat Feed */}
       <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:p-10 pb-36">
         <div className="max-w-4xl mx-auto space-y-6 text-[15px] leading-[1.7] text-gray-800 dark:text-brand-on-surface">
@@ -207,9 +205,6 @@ export const ChatInterface = React.memo(function ChatInterface({
       {/* Input Area (Pinned to bottom) */}
       <div className="p-6 bg-gradient-to-t from-white dark:from-brand-surface via-white dark:via-brand-surface to-transparent sticky bottom-0">
         <div className="max-w-4xl mx-auto">
-          {/* Suggestion Chips */}
-          <SuggestionList />
-
           {/* Input Box */}
           <div className={`flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all ${
             !isStreaming ? 'glow-ring glow-ring--chatbox' : ''
