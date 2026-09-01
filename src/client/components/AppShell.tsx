@@ -320,10 +320,10 @@ export default function AppShell() {
       <aside
         className={`${
           isSidebarCollapsed ? 'w-16' : 'w-[260px]'
-        } flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto overflow-x-hidden transition-[width] duration-200 ease-in-out select-none`}
+        } flex flex-col justify-between border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto overflow-x-hidden transition-[width] duration-200 ease-in-out select-none`}
         aria-label="Main Navigation"
       >
-        <div className={`mb-6 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+        <div className={`h-12 shrink-0 flex items-center border-b border-brand-outline-variant mb-2 ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
           {!isSidebarCollapsed && (
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
@@ -343,7 +343,7 @@ export default function AppShell() {
           </button>
         </div>
 
-        <nav className="space-y-[2px] px-2 flex-1">
+        <nav className="space-y-[2px] px-2 flex-1 pt-2">
           <NavItem
             id="jobs"
             icon={Briefcase}
@@ -389,7 +389,7 @@ export default function AppShell() {
         </nav>
 
         {/* User Profile Area */}
-        <div className={`mt-4 pt-4 border-t border-brand-outline-variant ${isSidebarCollapsed ? 'px-2 flex flex-col items-center gap-2' : 'px-4'}`}>
+        <div className={`mt-4 pt-4 pb-4 border-t border-brand-outline-variant ${isSidebarCollapsed ? 'px-2 flex flex-col items-center gap-2' : 'px-4'}`}>
           {isSidebarCollapsed ? (
             <div className="flex flex-col items-center gap-3">
               <div

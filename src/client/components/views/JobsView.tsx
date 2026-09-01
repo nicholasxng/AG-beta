@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import {
-  Briefcase,
   Search,
   Sparkles,
   Maximize2,
@@ -207,55 +206,42 @@ export function JobsView({
 
   return (
     <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden">
-      {/* Top Header */}
-      <div className="p-6 border-b border-brand-outline-variant shrink-0 space-y-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center font-bold">
-                <Briefcase size={18} />
-              </div>
-              <h2 className="text-xl font-bold text-brand-on-surface">Job Pipeline</h2>
-              <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[12px] font-bold px-2.5 py-0.5 rounded-full">
-                {activeCount} Active
-              </span>
-            </div>
-            <p className="text-[13px] text-brand-on-surface-variant mt-1">
-              Artemis autonomous background discovery & application work tracker
-            </p>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={handleTriggerDiscovery}
-              disabled={isDiscovering}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all disabled:opacity-50"
-            >
-              <RefreshCw size={14} className={isDiscovering ? 'animate-spin text-brand-primary' : ''} />
-              {isDiscovering ? 'Scanning boards...' : 'Run Artemis Scan'}
-            </button>
-
-            {onToggleMaximize && (
-              <button
-                onClick={onToggleMaximize}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
-                title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
-              >
-                {isMaximized ? (
-                  <>
-                    <Minimize2 size={14} /> Dock Panel
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 size={14} /> Focus Mode
-                  </>
-                )}
-              </button>
-            )}
-          </div>
+      {/* Top Title Rail — h-12, aligned with sidebar and chat column headers */}
+      <div className="h-12 shrink-0 flex items-center justify-between px-5 border-b border-brand-outline-variant bg-white dark:bg-brand-surface">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-[14px] font-semibold text-brand-on-surface">Job Pipeline</h2>
+          <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2 py-0.5 rounded-full">
+            {activeCount} Active
+          </span>
         </div>
+        {/* Action buttons */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleTriggerDiscovery}
+            disabled={isDiscovering}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[12px] font-semibold transition-all disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={isDiscovering ? 'animate-spin text-brand-primary' : ''} />
+            {isDiscovering ? 'Scanning...' : 'Run Artemis'}
+          </button>
+          {onToggleMaximize && (
+            <button
+              onClick={onToggleMaximize}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[12px] font-semibold transition-colors"
+              title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
+            >
+              {isMaximized ? (
+                <><Minimize2 size={13} /> Dock</>
+              ) : (
+                <><Maximize2 size={13} /> Focus</>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
 
+      {/* Sub-header — search, filters, toasts */}
+      <div className="px-5 py-3 border-b border-brand-outline-variant shrink-0 space-y-3 bg-white dark:bg-brand-surface">
         {/* Pipeline Error or Discovery Toast */}
         {(pipelineError || discoveryNotification) && (
           <div
@@ -286,10 +272,10 @@ export function JobsView({
         )}
 
         {/* Search and Filters Bar */}
-        <div className="flex items-center justify-between gap-4 flex-wrap pt-1">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[180px] max-w-sm">
             <Search
-              size={15}
+              size={14}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-outline"
             />
             <input
@@ -297,15 +283,15 @@ export function JobsView({
               placeholder="Search by role or company..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 text-[13px] border border-brand-outline-variant rounded-lg bg-brand-surface-low focus:outline-none focus:border-brand-primary text-brand-on-surface"
+              className="w-full pl-8 pr-4 py-1.5 text-[12px] border border-brand-outline-variant rounded-lg bg-brand-surface-low focus:outline-none focus:border-brand-primary text-brand-on-surface"
             />
           </div>
 
           {/* Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               onClick={() => setFilterType('all')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors ${
                 filterType === 'all'
                   ? 'bg-brand-primary text-white'
                   : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
@@ -315,7 +301,7 @@ export function JobsView({
             </button>
             <button
               onClick={() => setFilterType('remote')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors ${
                 filterType === 'remote'
                   ? 'bg-brand-primary text-white'
                   : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
@@ -325,7 +311,7 @@ export function JobsView({
             </button>
             <button
               onClick={() => setFilterType('high_match')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors ${
                 filterType === 'high_match'
                   ? 'bg-brand-primary text-white'
                   : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
@@ -335,7 +321,7 @@ export function JobsView({
             </button>
             <button
               onClick={() => setFilterType('staff')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+              className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors ${
                 filterType === 'staff'
                   ? 'bg-brand-primary text-white'
                   : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
