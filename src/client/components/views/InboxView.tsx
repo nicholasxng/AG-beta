@@ -1,12 +1,12 @@
 /**
  * InboxView — Right-panel view for the Inbox tab.
- * Extracted from JackAndJillLayout.tsx per AGY-60.
+ * Coming Soon: Automated recruiter outreach, ATS status syncs, and digest alerts.
  *
- * NOTE: The rich mock content below is preserved behind a feature flag.
+ * NOTE: The rich mock content below is preserved for historical reference.
  * Set SHOW_MOCK_CONTENT = true to restore the original mock UI.
  */
 import React from 'react';
-import { Inbox, Info } from 'lucide-react';
+import { Inbox, Bell } from 'lucide-react';
 import { JobListItem } from '../jobs/JobListItem';
 
 const SHOW_MOCK_CONTENT = false;
@@ -19,9 +19,13 @@ export function InboxView() {
           <Inbox size={28} className="text-brand-outline" />
         </div>
         <h2 className="text-xl font-semibold text-brand-on-surface mb-2">Inbox</h2>
-        <p className="text-[14px] text-gray-500 dark:text-brand-on-surface-variant max-w-[300px] leading-relaxed">
-          Coming Soon — Your matched jobs and notifications will appear here once the pipeline is connected.
+        <p className="text-[14px] text-gray-500 dark:text-brand-on-surface-variant max-w-[320px] leading-relaxed">
+          Recruiter outreach, ATS status syncs, and intelligent digest alerts will arrive here once the pipeline is connected.
         </p>
+        <div className="mt-8 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-surface-container border border-brand-outline-variant text-[12px] text-brand-on-surface-variant font-medium">
+          <Bell size={13} className="text-brand-primary shrink-0" />
+          <span>Coming in a future milestone</span>
+        </div>
       </div>
     );
   }
@@ -31,7 +35,6 @@ export function InboxView() {
     <div className="p-8">
       <div className="flex items-center gap-2 mb-8">
         <h2 className="text-xl font-semibold text-brand-on-surface">Inbox</h2>
-        <Info size={16} className="text-brand-outline" />
       </div>
 
       <div className="mb-4 text-[13px] font-medium text-brand-on-surface">

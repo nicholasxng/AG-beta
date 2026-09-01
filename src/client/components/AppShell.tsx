@@ -165,7 +165,7 @@ export default function AppShell() {
     workflowState: workflowState as any,
   });
 
-  const [activeView, setActiveView] = useState<ViewState>('inbox');
+  const [activeView, setActiveView] = useState<ViewState>('jobs');
   const [isJobsMaximized, setIsJobsMaximized] = useState(false);
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
@@ -275,6 +275,13 @@ export default function AppShell() {
     }));
   }, []);
 
+  const handleSearchBriefUpdate = useCallback((updatedBrief: any) => {
+    setProfile((prev) => ({
+      ...prev,
+      searchBrief: updatedBrief,
+    }));
+  }, []);
+
   const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
   // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
@@ -338,11 +345,18 @@ export default function AppShell() {
 
         <nav className="space-y-[2px] px-2 flex-1">
           <NavItem
-            id="inbox"
-            icon={Inbox}
-            label="Inbox"
-            badge="3"
-            active={activeView === 'inbox'}
+            id="jobs"
+            icon={Briefcase}
+            label="Jobs"
+            active={activeView === 'jobs'}
+            collapsed={isSidebarCollapsed}
+            onClick={handleNavClick}
+          />
+          <NavItem
+            id="partner"
+            icon={Users}
+            label="Partner"
+            active={activeView === 'partner'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -355,27 +369,20 @@ export default function AppShell() {
             onClick={handleNavClick}
           />
           <NavItem
-            id="jobs"
-            icon={Briefcase}
-            label="Jobs"
-            active={activeView === 'jobs'}
-            collapsed={isSidebarCollapsed}
-            onClick={handleNavClick}
-          />
-          <NavItem
             id="documents"
             icon={FileText}
             label="Documents"
+            badge="Soon"
             active={activeView === 'documents'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
-          {/* AGY-60: Renamed "Coaching" → "Partner", icon GraduationCap → Users */}
           <NavItem
-            id="partner"
-            icon={Users}
-            label="Partner"
-            active={activeView === 'partner'}
+            id="inbox"
+            icon={Inbox}
+            label="Inbox"
+            badge="Soon"
+            active={activeView === 'inbox'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -463,12 +470,13 @@ export default function AppShell() {
         style={activeView === 'jobs' && isJobsMaximized ? undefined : { width: rightPanelWidth }}
       >
         <div className="h-full">
-          {activeView === 'inbox' && <SearchBriefPane brief={profile.searchBrief} />}
+          {activeView === 'inbox' && <InboxView />}
           {activeView === 'profile' && (
             <ProfileView
               profile={profile}
               user={user}
               onSaveProfile={handleSaveProfile}
+              onUpdateSearchBrief={handleSearchBriefUpdate}
               isChatActive={false}
               threadId={workflowThreadId}
             />
@@ -480,7 +488,7 @@ export default function AppShell() {
               onDiscussWithAtlas={handleDiscussWithAtlas}
             />
           )}
-          {activeView === 'documents' && <SearchBriefPane brief={profile.searchBrief} />}
+          {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}
         </div>
       </div>

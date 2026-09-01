@@ -8,7 +8,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Info, ChevronDown, X } from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
-import type { Profile } from '../../types';
+import { SearchBriefView } from '../SearchBriefView';
+import type { Profile, SearchBrief } from '../../types';
 import {
   calculateProfileReadiness,
   getProfileStrengthLabel,
@@ -19,6 +20,7 @@ interface ProfileViewProps {
   profile: Profile;
   user: any;
   onSaveProfile: (p: Profile) => Promise<void>;
+  onUpdateSearchBrief: (brief: SearchBrief) => void;
   isChatActive: boolean;
   threadId?: string | null;
 }
@@ -31,10 +33,11 @@ export const ProfileView = React.memo(function ProfileView({
   profile,
   user,
   onSaveProfile,
+  onUpdateSearchBrief,
   isChatActive,
   threadId,
 }: ProfileViewProps) {
-  const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'search_brief' | 'editor'>('summary');
   const [showScoreBreakdown, setShowScoreBreakdown] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -142,6 +145,12 @@ export const ProfileView = React.memo(function ProfileView({
               Summary
             </button>
             <button
+              onClick={() => setActiveTab('search_brief')}
+              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'search_brief' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+            >
+              Search Brief
+            </button>
+            <button
               onClick={() => setActiveTab('editor')}
               className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
@@ -235,7 +244,7 @@ export const ProfileView = React.memo(function ProfileView({
         )}
       </div>
 
-      {activeTab === 'summary' ? (
+      {activeTab === 'summary' && (
         <>
           <div className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 mb-10 shadow-sm relative overflow-hidden">
             <div className="flex justify-between items-start mb-8">
@@ -300,7 +309,17 @@ export const ProfileView = React.memo(function ProfileView({
             </section>
           </div>
         </>
-      ) : (
+      )}
+
+      {activeTab === 'search_brief' && (
+        <SearchBriefView
+          searchBrief={profile.searchBrief}
+          onUpdateSearchBrief={onUpdateSearchBrief}
+          isReadOnly={isChatActive}
+        />
+      )}
+
+      {activeTab === 'editor' && (
         <ProfileEditor
           profile={profile}
           onSave={onSaveProfile}

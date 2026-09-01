@@ -56,6 +56,7 @@ describe('ProfileView', () => {
         profile={dummyExperienceProfile}
         user={{ displayName: 'Nicholas Ng' }}
         onSaveProfile={vi.fn()}
+        onUpdateSearchBrief={vi.fn()}
         isChatActive={false}
       />,
     );
@@ -76,6 +77,7 @@ describe('ProfileView', () => {
         profile={mockProfile}
         user={{ displayName: 'Nicholas Ng' }}
         onSaveProfile={vi.fn()}
+        onUpdateSearchBrief={vi.fn()}
         isChatActive={false}
       />,
     );
@@ -91,6 +93,7 @@ describe('ProfileView', () => {
         profile={mockProfile}
         user={{ displayName: 'Nicholas Ng' }}
         onSaveProfile={vi.fn()}
+        onUpdateSearchBrief={vi.fn()}
         isChatActive={false}
       />,
     );
@@ -104,6 +107,7 @@ describe('ProfileView', () => {
         profile={mockProfile}
         user={{ displayName: 'Nicholas Ng' }}
         onSaveProfile={vi.fn()}
+        onUpdateSearchBrief={vi.fn()}
         isChatActive={false}
       />,
     );
@@ -130,6 +134,7 @@ describe('ProfileView', () => {
         profile={emptyNameProfile}
         user={{ displayName: '' }}
         onSaveProfile={vi.fn()}
+        onUpdateSearchBrief={vi.fn()}
         isChatActive={false}
       />,
     );

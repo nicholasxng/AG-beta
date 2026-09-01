@@ -24,6 +24,7 @@ export const NavItem = React.memo(function NavItem({
   collapsed = false,
   onClick,
 }: NavItemProps) {
+  const isSoonBadge = badge === 'Soon';
   return (
     <div
       onClick={() => onClick(id)}
@@ -54,16 +55,22 @@ export const NavItem = React.memo(function NavItem({
           }`}
         >
           <Icon size={18} />
-          {collapsed && badge && (
+          {collapsed && badge && !isSoonBadge && (
             <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-blue-500 dark:bg-brand-primary ring-2 ring-brand-surface-low" />
           )}
         </span>
         {!collapsed && <span className="text-[14px] truncate">{label}</span>}
       </div>
       {!collapsed && badge && (
-        <div className="bg-blue-500 dark:bg-brand-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
-          {badge}
-        </div>
+        isSoonBadge ? (
+          <div className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full border text-gray-400 dark:text-brand-on-surface-variant border-gray-200 dark:border-brand-outline-variant bg-transparent tracking-wide">
+            SOON
+          </div>
+        ) : (
+          <div className="bg-blue-500 dark:bg-brand-primary text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+            {badge}
+          </div>
+        )
       )}
     </div>
   );
