@@ -16,3 +16,6 @@
 ## 2023-10-27 - process.env modification in tests
 **Learning:** Do not attempt to backup and restore `process.env` in test setup/teardown by assigning the entire object. In Node, `process.env` is an accessor, and creating a reference to it, then trying to set it back, fails to properly isolate environment state between tests.
 **Action:** Always use Vitest's `vi.stubEnv('VAR_NAME', 'value')` within tests and `vi.unstubAllEnvs()` in `afterEach` to properly isolate environment state and avoid test leakage.
+## 2025-09-01 - Avoid scope creep with ONE candidate target
+**Learning:** Selecting more than one file/candidate for test generation violates the explicit ONE candidate target scope boundaries described in `AGENTS.md` and risks introducing unnecessary artifacts.
+**Action:** When acting as Coverage, pick exactly ONE candidate feature to test per run that touches a maximum of 3 files, improves coverage by at least 1-2%, and can be written in < 50 lines. Do not generate tests for multiple files across a single run.
