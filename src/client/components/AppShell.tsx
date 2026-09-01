@@ -4,7 +4,7 @@
  *
  * This file now serves purely as a composition layer:
  * - Sidebar navigation (using extracted NavItem, RecentJobItem)
- * - Center chat column (using extracted SuggestionChip)
+ * - Center chat column
  * - Right context panel (routing to extracted view components)
  * - Drag-to-resize panel handle (via usePanelResize hook)
  *
@@ -43,7 +43,6 @@ import { AnimatePresence } from 'framer-motion';
 // AGY-59: Extracted subcomponents
 import { NavItem } from './sidebar/NavItem';
 import { ChatInterface } from './ChatInterface';
-import { SearchBriefPane } from './SearchBriefPane';
 
 // AGY-60: Extracted views
 import { InboxView } from './views/InboxView';
@@ -275,13 +274,6 @@ export default function AppShell() {
     }));
   }, []);
 
-  const handleSearchBriefUpdate = useCallback((updatedBrief: any) => {
-    setProfile((prev) => ({
-      ...prev,
-      searchBrief: updatedBrief,
-    }));
-  }, []);
-
   const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
   // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
@@ -476,7 +468,6 @@ export default function AppShell() {
               profile={profile}
               user={user}
               onSaveProfile={handleSaveProfile}
-              onUpdateSearchBrief={handleSearchBriefUpdate}
               isChatActive={false}
               threadId={workflowThreadId}
             />

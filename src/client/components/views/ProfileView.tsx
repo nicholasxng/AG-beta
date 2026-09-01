@@ -23,7 +23,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
-import type { Profile, SearchBrief } from '../../types';
+import type { Profile } from '../../types';
 import {
   calculateProfileReadiness,
   getProfileStrengthLabel,
@@ -34,7 +34,6 @@ interface ProfileViewProps {
   profile: Profile;
   user: any;
   onSaveProfile: (p: Profile) => Promise<void>;
-  onUpdateSearchBrief: (brief: SearchBrief) => void;
   isChatActive: boolean;
   threadId?: string | null;
 }
@@ -45,7 +44,6 @@ export const ProfileView = React.memo(function ProfileView({
   profile,
   user,
   onSaveProfile,
-  onUpdateSearchBrief,
   isChatActive,
   threadId,
 }: ProfileViewProps) {
