@@ -87,6 +87,6 @@
 
 **Learning:** `SearchBriefView.tsx` had a large inline component definition for the "Fit Calibration" section (Block 8) causing it to be quite large and bloat the file.
 **Action:** Extracted the inline `FitCalibrationBlock` component from `SearchBriefView.tsx` to enforce single responsibility and simplify the main layout component. Adhere strictly to not including dirty modifications to `package-lock.json` and cleaning up any automation scripts.
-## 2025-02-27 - Custom Hook Extraction Pitfalls
+## 2026-09-01 - Custom Hook Extraction Pitfalls
 **Learning:** Extracting state management into a custom hook often carries over types (like `React.FormEvent`) that require an explicit `import React from 'react';` declaration in the new file, even if React primitives aren't used.
 **Action:** When creating new hooks, explicitly include `React` imports to prevent compiler errors from implicit types, and ensure all extracted logic matches the exact source implementation before applying diffs.
