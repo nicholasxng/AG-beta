@@ -325,11 +325,11 @@ export default function AppShell() {
       >
         <div className={`mb-6 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
           {!isSidebarCollapsed && (
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-6 h-6 rounded bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
-                <span className="text-white dark:text-brand-on-surface text-[10px] font-bold">A</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-black dark:bg-brand-surface-high flex items-center justify-center shrink-0">
+                <span className="text-white dark:text-brand-on-surface text-xs font-bold font-['Epilogue',sans-serif]">A</span>
               </div>
-              <span className="font-semibold text-[15px] truncate">Atlas</span>
+              <span className="font-['Epilogue',sans-serif] font-bold text-[18px] text-brand-on-surface tracking-tight truncate">Atlas</span>
             </div>
           )}
           <button
