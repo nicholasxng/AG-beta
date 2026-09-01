@@ -23,7 +23,6 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
-import { SearchBriefView } from '../SearchBriefView';
 import type { Profile, SearchBrief } from '../../types';
 import {
   calculateProfileReadiness,
@@ -50,7 +49,7 @@ export const ProfileView = React.memo(function ProfileView({
   isChatActive,
   threadId,
 }: ProfileViewProps) {
-  const [activeTab, setActiveTab] = useState<'summary' | 'search_brief' | 'editor'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
   const [showScoreBreakdown, setShowScoreBreakdown] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -166,12 +165,6 @@ export const ProfileView = React.memo(function ProfileView({
               className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
               Summary
-            </button>
-            <button
-              onClick={() => setActiveTab('search_brief')}
-              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'search_brief' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
-            >
-              Signals
             </button>
             <button
               onClick={() => setActiveTab('editor')}
@@ -569,14 +562,6 @@ export const ProfileView = React.memo(function ProfileView({
             </section>
           )}
         </div>
-      )}
-
-      {activeTab === 'search_brief' && (
-        <SearchBriefView
-          searchBrief={profile.searchBrief}
-          onUpdateSearchBrief={onUpdateSearchBrief}
-          isReadOnly={isChatActive}
-        />
       )}
 
       {activeTab === 'editor' && (
