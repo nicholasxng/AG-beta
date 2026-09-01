@@ -143,17 +143,6 @@ export const ChatInterface = React.memo(function ChatInterface({
   return (
     <div className="flex-1 flex flex-col bg-white dark:bg-brand-surface border-r border-gray-200 dark:border-brand-outline-variant min-w-[300px] h-full relative">
 
-      {/* Chat Column Header — 48px demarcation bar aligned with right panel headers */}
-      <div className="h-12 shrink-0 flex items-center justify-between px-5 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface">
-        <div className="flex items-center gap-2.5">
-          <div className={`w-2 h-2 rounded-full shrink-0 ${isStreaming ? 'bg-emerald-400 animate-pulse' : 'bg-gray-300 dark:bg-brand-outline'}`} />
-          <span className="text-[13px] font-medium text-brand-on-surface">Atlas Career Coach</span>
-          <span className="text-[11px] text-gray-400 dark:text-brand-on-surface-variant font-normal">
-            {isStreaming ? 'Thinking…' : 'Ready'}
-          </span>
-        </div>
-      </div>
-
       {/* Chat Feed */}
       <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:p-10 pb-36">
         <div className="max-w-4xl mx-auto space-y-6 text-[15px] leading-[1.7] text-gray-800 dark:text-brand-on-surface">

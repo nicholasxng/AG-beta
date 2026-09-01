@@ -6,7 +6,7 @@
  * the core onboarding flow (User Story 1).
  */
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { Info, ChevronDown, X } from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
 import { SearchBriefView } from '../SearchBriefView';
 import type { Profile, SearchBrief } from '../../types';
@@ -114,53 +114,52 @@ export const ProfileView = React.memo(function ProfileView({
     rawCompany.trim().length > 0;
 
   return (
-    <div className="flex flex-col h-full font-['Epilogue',sans-serif]">
-
-      {/* Top Title Rail — h-12, aligned with sidebar and chat column headers */}
-      <div className="h-12 shrink-0 flex items-center justify-between px-5 border-b border-brand-outline-variant bg-brand-surface-low dark:bg-brand-surface">
-        <h2 className="text-[14px] font-semibold text-brand-on-surface">Profile</h2>
-      </div>
-
-      {/* Sub-toolbar — score badge + tab switcher */}
-      <div className="relative flex items-center justify-between px-5 py-2.5 border-b border-brand-outline-variant bg-brand-surface-low dark:bg-brand-surface shrink-0">
-        {/* Interactive Score Badge Button */}
-        <button
-          type="button"
-          data-testid="profile-strength-badge"
-          onClick={() => setShowScoreBreakdown((prev) => !prev)}
-          className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[12px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-          aria-expanded={showScoreBreakdown}
-          aria-haspopup="dialog"
-        >
-          <span>Profile strength: {strengthLabel} ({score}/100)</span>
-          <ChevronDown
-            size={13}
-            className={`transition-transform duration-200 ${showScoreBreakdown ? 'rotate-180' : ''}`}
-          />
-        </button>
-
-        <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg shrink-0">
+    <div className="p-8 font-['Epilogue',sans-serif]">
+      <div className="relative flex items-center justify-between mb-8">
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl font-semibold text-brand-on-surface">Profile</h2>
+          <Info size={16} className="text-brand-outline" />
+        </div>
+        <div className="flex items-center gap-3 sm:gap-4">
+          {/* Interactive Score Badge Button */}
           <button
-            onClick={() => setActiveTab('summary')}
-            className={`px-3 py-1.5 text-[12px] font-medium rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+            type="button"
+            data-testid="profile-strength-badge"
+            onClick={() => setShowScoreBreakdown((prev) => !prev)}
+            className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[13px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            aria-expanded={showScoreBreakdown}
+            aria-haspopup="dialog"
           >
-            Summary
+            <span>Profile strength: {strengthLabel} ({score}/100)</span>
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-200 ${showScoreBreakdown ? 'rotate-180' : ''}`}
+            />
           </button>
-          <button
-            onClick={() => setActiveTab('search_brief')}
-            className={`px-3 py-1.5 text-[12px] font-medium rounded-md transition-colors ${activeTab === 'search_brief' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
-          >
-            Search Brief
-          </button>
-          <button
-            onClick={() => setActiveTab('editor')}
-            className={`px-3 py-1.5 text-[12px] font-medium rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
-          >
-            Editor
-          </button>
+
+          <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg shrink-0">
+            <button
+              onClick={() => setActiveTab('summary')}
+              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+            >
+              Summary
+            </button>
+            <button
+              onClick={() => setActiveTab('search_brief')}
+              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'search_brief' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+            >
+              Search Brief
+            </button>
+            <button
+              onClick={() => setActiveTab('editor')}
+              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+            >
+              Editor
+            </button>
+          </div>
         </div>
 
-        {/* Score breakdown popover — anchored to sub-toolbar */}
+        {/* Score breakdown popover */}
         {showScoreBreakdown && (
           <div
             ref={popoverRef}
@@ -244,9 +243,6 @@ export const ProfileView = React.memo(function ProfileView({
           </div>
         )}
       </div>
-
-      {/* Scrollable tab content */}
-      <div className="flex-1 overflow-y-auto p-8">
 
       {activeTab === 'summary' && (
         <>
@@ -332,7 +328,6 @@ export const ProfileView = React.memo(function ProfileView({
           userId={user?.uid}
         />
       )}
-      </div>
     </div>
   );
 });
