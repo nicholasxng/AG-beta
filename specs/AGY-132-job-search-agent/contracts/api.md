@@ -13,7 +13,7 @@ All discovery channels implement the `JobSourceAdapter` interface to normalize e
 
 ```typescript
 export interface JobSourceAdapter {
-  readonly provider: 'greenhouse' | 'lever' | 'ashby' | 'google_search';
+  readonly provider: 'greenhouse' | 'lever' | 'ashby' | 'google_search' | 'exa';
   
   fetchCandidates(params: {
     targetCompany?: { name: string; boardToken: string; atsProvider: string };
@@ -52,10 +52,20 @@ export interface JobSourceAdapter {
     - `publishedAt` $\rightarrow$ `publishedAt`
     - `compensation` $\rightarrow$ `publishedSalary`
 
-### Channel 2: Search-Grounded Discovery (`GoogleSearchProvider`)
-- Uses `@google/genai` with `tools: [{ google_search: {} }]`.
-- Sanitized Prompt Input: Built strictly from Search Brief `exampleRoleTitles`, `wantsToWorkWith`, `location.mustHave`, and `targetSectors.ideal`. Zero candidate PII.
-- Output: Extracted listings parsed and validated against `ListingCandidateZodSchema`.
+### Channel 2: Neural & Search-Grounded Discovery
+- **Exa Neural Search (`ExaAdapter` — Primary)**:
+  - `POST https://api.exa.ai/search`
+  - Config: `type: "neural"`, `category: "job posting"`, `includeDomains: ["boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com", "jobs.gem.com", "careers.workable.com"]`, `startPublishedDate: 30 days ago`.
+  - Ingestion Mapping:
+    - `id` $\rightarrow$ `reqId`
+    - `title` $\rightarrow$ `title`
+    - `url` $\rightarrow$ `applicationUrl`
+    - `publishedDate` $\rightarrow$ `publishedAt`
+    - `text` $\rightarrow$ `descriptionText`
+- **Google Search Grounding (`GoogleSearchProvider` — Fallback)**:
+  - Uses `@google/genai` with `tools: [{ google_search: {} }]`.
+  - Sanitized Prompt Input: Built strictly from Search Brief `exampleRoleTitles`, `wantsToWorkWith`, `location.mustHave`, and `targetSectors.ideal`. Zero candidate PII.
+  - Output: Extracted listings parsed and validated against `ListingCandidateZodSchema`.
 
 ---
 
@@ -86,6 +96,12 @@ export interface BatchedScoringRequest {
 export interface BatchedScoringResponse {
   evaluations: Array<{
     tempId: string;
+    companyMarketContext?: {
+      category?: string;       // e.g. "AI Cloud / GPU Orchestration"
+      fundingContext?: string; // e.g. "Raised $305M Series B ($3.3B valuation)"
+      hiringSignal?: string;   // e.g. "Scaling 0-to-1 product delivery team post-Series B"
+    };
+    advisorTake?: string[];    // 3 personalized synthesis bullets comparing candidate memories to role
     roleAlignment: { score: number; rationale: string; evidenceFieldRefs: string[] };
     technicalCompetencies: { score: number; rationale: string; evidenceFieldRefs: string[] };
     locationArrangement: { score: number; rationale: string; evidenceFieldRefs: string[] };

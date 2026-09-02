@@ -36,19 +36,23 @@ The following decisions were pre-resolved from expert architectural review of th
   - *Dedicated cron microservice / Redis BullMQ queue*: Overkill for single-user localhost deployment.
   - *Client-driven background fetch (browser-triggered)*: Fails when browser is closed, violating `FR-004` and `SC-007`.
 
-### Decision A4: Dual-Channel Discovery & Adapter Normalization
-- **Decision**: Implement two discovery channels normalizing into a single `ListingCandidate` Zod schema via a `JobSourceAdapter` interface:
+### Decision A4: Multi-Channel Discovery & Adapter Normalization
+- **Decision**: Implement a multi-channel discovery architecture normalizing into a single `ListingCandidate` Zod schema via a `JobSourceAdapter` interface:
   - **Channel 1 (Direct ATS JSON APIs, no HTML scraping)**:
     - Greenhouse: `https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true`
     - Lever: `https://api.lever.co/v0/postings/{company}?mode=json`
     - Ashby: `https://api.ashbyhq.com/posting-api/job-board/{organization}`
     - Search Brief gains a per-company `{atsProvider, boardToken}` mapping in `targetCompanies`.
-  - **Channel 2 (Search-Grounded Discovery)**:
-    - `@google/genai` with `google_search` grounding tool behind a narrow `SearchProvider` interface.
-- **Rationale**: Pre-resolved expert review. Direct ATS JSON endpoints provide structured, high-freshness postings with zero scraping fragility, while Google Search grounding provides long-tail recall across unlisted employers.
+  - **Channel 2 (Neural & Search-Grounded Discovery)**:
+    - **Primary**: Exa Neural Search (`exaAdapter.ts`) querying ATS domains (`boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com`, `jobs.gem.com`, `careers.workable.com`) with strict 30-day publish date filtering and automatic text extraction (~$0.005/search).
+    - **Fallback**: `@google/genai` with `google_search` grounding tool behind a narrow `SearchProvider` interface.
+  - **Market Context & Hiring Signal Extraction**:
+    - During batched evaluation, Gemini extracts company market category, funding stage, and specific hiring signals into `companyMarketContext`, alongside 3 personalized synthesis bullets in `advisorTake`.
+- **Rationale**: Pre-resolved expert review and verified live POC. Direct ATS JSON endpoints provide structured, high-freshness postings with zero scraping fragility for named dream companies. Exa Neural Search provides semantic recall across the entire universe of ATS subdomains with direct requisition URLs, eliminating aggregator spam and stale Google search snippets.
 - **Alternatives Considered**:
   - *General HTML web scrapers / Puppeteer*: Brittle, anti-bot challenge prone, maintenance heavy.
-  - *Third-party job search APIs (RapidAPI, SerpApi)*: Extra billing, vendor lock-in, and unnecessary when `@google/genai` grounding is already available in the project stack.
+  - *Third-party job search APIs (RapidAPI, SerpApi)*: High cost, rate limits, and returns generic aggregator portals.
+  - *Exa Agent API ($0.38/run)*: Evaluated and replaced with Raw Exa Search ($0.005/search) + local Gemini 3.7 Flash extraction to stay 100% within free tier quotas while producing identical structured intelligence.
 
 ### Decision A5: PII-Safe Outbound Queries
 - **Decision**: Outbound search queries MUST be constructed exclusively from sanitized Search Brief parameters (target titles, technical/domain skills, industry sectors, locations). A deterministic pre-flight assertion MUST reject queries containing candidate name, email, phone number, current employer strings, or private memory verbatims. The assertion check result is recorded in the execution record.

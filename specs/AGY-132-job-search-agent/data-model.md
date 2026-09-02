@@ -88,6 +88,12 @@ export interface DiscoveredJobListing {
   retrievedAt: string; // ISO 8601 string when discovery executed
   presentationStatus: 'PENDING_PRESENTATION' | 'PRESENTED' | 'DISMISSED' | 'APPLIED';
   descriptionText: string; // Captured text snippet persisted for presentation context
+  companyMarketContext?: {
+    category?: string; // e.g. "AI Cloud / GPU Orchestration"
+    fundingContext?: string; // e.g. "Raised $305M Series B ($3.3B valuation)"
+    hiringSignal?: string; // e.g. "Scaling 0-to-1 product delivery team post-Series B"
+  };
+  advisorTake?: string[]; // 3 personalized synthesis bullet points for the opportunity card
   scoringDetails: {
     compositeScore: number; // 0–100 Normalized Composite Score
     rawSumScore: number;

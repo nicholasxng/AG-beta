@@ -22,6 +22,7 @@ const envSchema = z.object({
   JOB_DISCOVERY_SCORE_THRESHOLD: z.coerce.number().min(0).max(100).default(70),
   SCHEDULER_SECRET: z.string().optional(),
   ADMIN_UID: z.string().optional().default('default-candidate'),
+  EXA_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
