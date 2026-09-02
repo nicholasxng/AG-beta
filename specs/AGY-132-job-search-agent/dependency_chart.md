@@ -54,7 +54,7 @@
    [X] AGY-157: Full Lint & Test Quality Gate Verification (T057)
           │
           ▼
-[ Phase 9: Convergence Remediation & Live Search Grounding — AGY-132 / AGY-150 ]
+[ Phase 9: Convergence Remediation & Multi-Candidate Sweep — AGY-132 / AGY-184 ]
    [X] T059: Environment-Gated Stub Elimination (Zero Synthetic Records in Prod)
    [X] T060: Bounded Multi-Step Agentic Discovery Loop & Telemetry Trace
    [X] T061: Dual-Channel Request Budgets & Provider Circuit Breaker
@@ -68,9 +68,28 @@
    [X] T069: Careers Landing Page & Aggregator URL Guards in Link Checker
    [X] T070: Cross-Channel Deduplication & Location Segment Inversion Normalization
    [X] T071: Test Suite Mock Isolation (clearMockStore) & Repo Artifact Hygiene
+   [X] T072: Multi-Candidate Account Sweep for Scheduled Job Discovery (AGY-184)
+          │
+          ▼
+[ Phase 10: Exa Neural ATS Discovery & Market Intelligence — AGY-137 / AGY-185–AGY-191 ]
+   [ ] T073: Extend DiscoveredJobListing Schema with Market Context & Advisor Take (AGY-185)
+   [ ] T074: Implement ExaAdapter Neural ATS Search with Golden Fixture & MSW Tests (AGY-186)
+          │
+          └─► [ ] T075: Wire ExaAdapter in JobFinderRunner with Google Search Fallback (AGY-187)
+          │
+   [ ] T076: Update Batched Scoring Prompt & Engine for Market Context & Advisor Take (AGY-188)
+          │
+          ├─────────────────────────────────────────┐
+          ▼                                         ▼
+   [ ] T077: Update KanbanCard & Drawer UI     [ ] T078: Implement Standalone Live CLI
+             for Market Context (AGY-189)                Smoke Script (AGY-190)
+          │                                         │
+          └────────────────────┬────────────────────┘
+                               ▼
+   [ ] T079: Full Regression Quality Gate & Drift Pin Verification (AGY-191)
 
 ========================================================================================
-                               ▼ ALL PHASES COMPLETE ▼
+                               ▼ IN PROGRESS: PHASE 10 ▼
 ========================================================================================
 ```
 
