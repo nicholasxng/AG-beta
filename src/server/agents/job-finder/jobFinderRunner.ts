@@ -14,6 +14,7 @@ import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter';
 import { fetchLeverJobs } from './adapters/leverAdapter';
 import { fetchAshbyJobs } from './adapters/ashbyAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
+import { executeExaDiscovery } from './adapters/exaAdapter';
 import { filterFreshCandidates } from './freshnessFilter';
 import { checkLinkDisposition, isJobAggregatorUrl, isGenericCareersLandingPage } from '../../lib/link_checker';
 import { isMockEnv, getJobDiscoveryConfig } from '../../config/env';
@@ -262,8 +263,8 @@ export async function ingestCandidateListings(
     queryTargetDesc = `Broadened roles: ${selectedRoles.join(', ')} | Loc: ${locationClause}`;
   }
 
-  if (selectedRoles.length > 0 && (!circuitBreaker || circuitBreaker.isAvailable('googleSearch'))) {
-    const rawQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com) ("${selectedRoles.join('" OR "')}") ("${locationClause}")`;
+  if (selectedRoles.length > 0) {
+    const rawQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com OR site:jobs.gem.com OR site:careers.workable.com) ("${selectedRoles.join('" OR "')}") ("${locationClause}")`;
     const piiCheck = assertNoPII(rawQuery, context);
 
     if (!piiCheck.passed) {
@@ -273,19 +274,52 @@ export async function ingestCandidateListings(
         violations: piiCheck.violations,
       });
     } else {
-      try {
-        const grounded = await executeSearchGroundingDiscovery(
-          selectedRoles,
-          [locationClause],
-          undefined,
-          context
-        );
-        candidates.push(...grounded);
-        queriesExecuted++;
-        circuitBreaker?.recordSuccess('googleSearch');
-      } catch (err: any) {
-        circuitBreaker?.recordFailure('googleSearch', err.status);
-        logger.warn('[JobFinderRunner] Search Grounding fetch error', { error: err.message });
+      let exaDiscoveredCount = 0;
+      const exaKey = process.env.EXA_API_KEY;
+
+      // 2A. Primary: Exa Neural ATS Search (if EXA_API_KEY is configured and circuit breaker allows)
+      if (exaKey && (!circuitBreaker || circuitBreaker.isAvailable('exa'))) {
+        try {
+          const exaCandidates = await executeExaDiscovery(
+            selectedRoles,
+            [locationClause],
+            context
+          );
+          queriesExecuted++;
+          if (exaCandidates.length > 0) {
+            candidates.push(...exaCandidates);
+            exaDiscoveredCount = exaCandidates.length;
+            circuitBreaker?.recordSuccess('exa');
+            logger.info('[JobFinderRunner] Ingested candidate listings from Exa Neural Search', {
+              count: exaDiscoveredCount,
+            });
+          }
+        } catch (err: any) {
+          circuitBreaker?.recordFailure('exa', err?.status);
+          logger.warn('[JobFinderRunner] Exa Neural Search failed, falling back to Google Search', {
+            error: err.message,
+          });
+        }
+      }
+
+      // 2B. Fallback: Google Search Grounding (if Exa produced 0 or was unconfigured/circuit-broken)
+      if (exaDiscoveredCount === 0 && (!circuitBreaker || circuitBreaker.isAvailable('googleSearch'))) {
+        try {
+          const grounded = await executeSearchGroundingDiscovery(
+            selectedRoles,
+            [locationClause],
+            undefined,
+            context
+          );
+          if (grounded.length > 0) {
+            candidates.push(...grounded);
+            queriesExecuted++;
+            circuitBreaker?.recordSuccess('googleSearch');
+          }
+        } catch (err: any) {
+          circuitBreaker?.recordFailure('googleSearch', err.status);
+          logger.warn('[JobFinderRunner] Search Grounding fetch error', { error: err.message });
+        }
       }
     }
   }

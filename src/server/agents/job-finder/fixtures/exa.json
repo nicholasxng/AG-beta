@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "id": "https://job-boards.greenhouse.io/togetherai/jobs/5135876007",
+      "url": "https://job-boards.greenhouse.io/togetherai/jobs/5135876007",
+      "title": "Together AI - Infrastructure Design Engineer",
+      "publishedDate": "2026-08-15T12:00:00.000Z",
+      "author": null,
+      "text": "Together AI is the leading AI cloud and model training & inference platform. We raised a $305M Series B in 2025 at a $3.3B valuation. We are hiring an Infrastructure Design Engineer in San Francisco, CA (Hybrid) to scale out cluster design post-round."
+    },
+    {
+      "id": "https://jobs.lever.co/anthropic/e08e4337-4c1f-8ba6-0ce2-ebb103d85ed4",
+      "url": "https://jobs.lever.co/anthropic/e08e4337-4c1f-8ba6-0ce2-ebb103d85ed4",
+      "title": "Anthropic - Technical Program Manager, Infrastructure",
+      "publishedDate": "2026-08-20T10:30:00.000Z",
+      "author": null,
+      "text": "Anthropic is an AI safety and research company. We are looking for a Technical Program Manager to lead compute infrastructure delivery. Location: San Francisco, CA or Remote."
+    },
+    {
+      "id": "https://jobs.ashbyhq.com/crusoe/0bf284c0-2747-42c6-8432-3fbf58c742c0",
+      "url": "https://jobs.ashbyhq.com/crusoe/0bf284c0-2747-42c6-8432-3fbf58c742c0",
+      "title": "Senior Staff Infrastructure Design Engineer - Crusoe",
+      "publishedDate": "2026-08-18T14:15:00.000Z",
+      "author": null,
+      "text": "Crusoe is building clean AI cloud infrastructure. Closed $600M Series D in 2024 at a $2.8B valuation. Looking for a Senior Staff Infrastructure Design Engineer for data center and AI cluster readiness."
+    }
+  ]
+}

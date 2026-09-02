@@ -9,6 +9,14 @@ export const ScoredDimensionZodSchema = z.object({
 
 export type ScoredDimension = z.infer<typeof ScoredDimensionZodSchema>;
 
+export const CompanyMarketContextZodSchema = z.object({
+  category: z.string().optional(),
+  fundingContext: z.string().optional(),
+  hiringSignal: z.string().optional(),
+});
+
+export type CompanyMarketContext = z.infer<typeof CompanyMarketContextZodSchema>;
+
 export const ListingEvaluationZodSchema = z.object({
   listingIndex: z.number(),
   dimensions: z.object({
@@ -18,6 +26,8 @@ export const ListingEvaluationZodSchema = z.object({
     compensationFit: ScoredDimensionZodSchema,
     culturalFit: ScoredDimensionZodSchema,
   }),
+  companyMarketContext: CompanyMarketContextZodSchema.optional(),
+  advisorTake: z.array(z.string()).optional(),
 });
 
 export type ListingEvaluation = z.infer<typeof ListingEvaluationZodSchema>;
@@ -154,6 +164,16 @@ ${JSON.stringify(serializedListings, null, 2)}
    - If \`careerMemories\` are present: Evaluate and cite \`careerMemories\`.
    - If \`careerMemories\` are absent/empty: Assign score 0 with empty \`evidenceFieldRefs: []\` (the scoring engine will proportionally drop and renormalize this dimension per A8).
 
+### MARKET INTELLIGENCE & ADVISOR TAKE INSTRUCTIONS:
+6. **companyMarketContext** (optional object):
+   - \`category\`: Business sector / industry vertical (e.g. "AI Cloud / GPU Compute", "Enterprise Security", "FinTech Infrastructure").
+   - \`fundingContext\`: Funding round, valuation, or public/bootstrapped status extracted from listing text or employer knowledge (e.g. "Raised $305M Series B ($3.3B valuation)").
+   - \`hiringSignal\`: Key organizational growth indicator (e.g. "Scaling out compute cluster engineering post-round").
+7. **advisorTake** (optional array of exactly 3 strings):
+   - 3 concise, highly personalized strategic take-aways for the candidate.
+   - Compare candidate's career memories / resume directly to this specific company and role.
+   - Highlight leverage points, risks, or interview positioning themes.
+
 ### RESPONSE FORMAT
 Respond ONLY with a valid JSON object matching this schema:
 \`\`\`json
@@ -187,7 +207,17 @@ Respond ONLY with a valid JSON object matching this schema:
           "rationale": "Autonomous culture aligns with career memories.",
           "evidenceFieldRefs": ["careerMemories"]
         }
-      }
+      },
+      "companyMarketContext": {
+        "category": "AI Cloud / GPU Compute",
+        "fundingContext": "Raised $305M Series B ($3.3B valuation)",
+        "hiringSignal": "Scaling out compute cluster engineering post-round"
+      },
+      "advisorTake": [
+        "Your prior track record scaling distributed compute directly matches their post-Series B buildout.",
+        "The team's growth pace provides strong scope for technical leadership and architectural autonomy.",
+        "Highlight your experience navigating vendor reliability and multi-datacenter latency in early chats."
+      ]
     }
   ]
 }

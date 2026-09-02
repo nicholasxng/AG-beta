@@ -417,4 +417,85 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       ]);
     });
   });
+
+  describe('Phase 10: Market Context & Advisor Take Extraction (T076 / AGY-188)', () => {
+    it('includes market context and advisor take instructions in buildBatchedScoringPrompt', () => {
+      const prompt = buildBatchedScoringPrompt(mockContext, [mockCandidates[0]]);
+      expect(prompt).toContain('companyMarketContext');
+      expect(prompt).toContain('fundingContext');
+      expect(prompt).toContain('hiringSignal');
+      expect(prompt).toContain('advisorTake');
+    });
+
+    it('extracts companyMarketContext and advisorTake into DiscoveredJobListing when returned by LLM', async () => {
+      const mockLLMResponse = JSON.stringify({
+        evaluations: [
+          {
+            listingIndex: 0,
+            dimensions: {
+              roleAlignment: { score: 18, rationale: 'Staff alignment', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+              technicalCompetencies: { score: 19, rationale: 'TS/Node platform', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+              locationArrangement: { score: 20, rationale: 'Remote', evidenceFieldRefs: ['location.mustHave'] },
+              compensationFit: { score: 18, rationale: 'Meets salary', evidenceFieldRefs: ['compensation.minimum'] },
+              culturalFit: { score: 18, rationale: 'Autonomous scale', evidenceFieldRefs: ['careerMemories'] },
+            },
+            companyMarketContext: {
+              category: 'AI Cloud / GPU Compute',
+              fundingContext: 'Raised $305M Series B ($3.3B valuation)',
+              hiringSignal: 'Scaling cluster design team post-round',
+            },
+            advisorTake: [
+              'Your prior track record scaling distributed compute directly matches their post-Series B buildout.',
+              'The team\'s growth pace provides strong scope for technical leadership and architectural autonomy.',
+              'Highlight your experience navigating vendor reliability in early interviews.',
+            ],
+          },
+        ],
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      const [listing] = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM
+      );
+
+      expect(listing.companyMarketContext).toBeDefined();
+      expect(listing.companyMarketContext?.category).toBe('AI Cloud / GPU Compute');
+      expect(listing.companyMarketContext?.fundingContext).toBe('Raised $305M Series B ($3.3B valuation)');
+      expect(listing.companyMarketContext?.hiringSignal).toBe('Scaling cluster design team post-round');
+
+      expect(listing.advisorTake).toBeDefined();
+      expect(listing.advisorTake).toHaveLength(3);
+      expect(listing.advisorTake?.[0]).toContain('distributed compute');
+    });
+
+    it('remains 100% backward compatible when LLM omits market context and advisor take', async () => {
+      const mockLLMResponse = JSON.stringify({
+        evaluations: [
+          {
+            listingIndex: 0,
+            dimensions: {
+              roleAlignment: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
+              technicalCompetencies: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
+              locationArrangement: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
+              compensationFit: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
+              culturalFit: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
+            },
+          },
+        ],
+      });
+
+      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      const [listing] = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM
+      );
+
+      expect(listing.companyMarketContext).toBeUndefined();
+      expect(listing.advisorTake).toBeUndefined();
+      expect(listing.scoringDetails.compositeScore).toBe(80);
+    });
+  });
 });

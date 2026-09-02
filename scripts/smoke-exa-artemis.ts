@@ -178,6 +178,21 @@ async function main() {
     console.log(`⭐ Composite Match Score: ${job.scoringDetails.compositeScore}/100 | Qualified: ${job.scoringDetails.isQualified ? 'YES' : 'NO'}`);
     console.log(`📍 Location: ${locStr || 'San Francisco/Remote'} | Level: ${job.level || 'unspecified'}`);
     console.log(`🔗 Link: ${job.applicationUrl}`);
+
+    if (job.companyMarketContext) {
+      console.log(`\n🏢 Company Market Intelligence:`);
+      if (job.companyMarketContext.category) console.log(`   • Sector:   ${job.companyMarketContext.category}`);
+      if (job.companyMarketContext.fundingContext) console.log(`   • Funding:  ${job.companyMarketContext.fundingContext}`);
+      if (job.companyMarketContext.hiringSignal) console.log(`   • Signal:   ${job.companyMarketContext.hiringSignal}`);
+    }
+
+    if (job.advisorTake && job.advisorTake.length > 0) {
+      console.log(`\n🎯 Executive Advisor Take:`);
+      job.advisorTake.forEach((b, i) => {
+        console.log(`   ${i + 1}. ${b}`);
+      });
+    }
+
     console.log(`\n📊 5-Dimension Fit Breakdown:`);
     console.log(`   • Role Alignment:         ${dims.roleAlignment.score}/20 (Weight: ${dims.roleAlignment.weightUsed}) — ${dims.roleAlignment.rationale}`);
     console.log(`   • Technical Competencies:  ${dims.technicalCompetencies.score}/20 (Weight: ${dims.technicalCompetencies.weightUsed}) — ${dims.technicalCompetencies.rationale}`);

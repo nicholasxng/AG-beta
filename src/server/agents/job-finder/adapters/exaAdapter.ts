@@ -45,6 +45,22 @@ export function extractCompanyFromUrl(url: string): string {
       }
     }
 
+    // Gem: jobs.gem.com/{company}/...
+    if (host.includes('gem.com')) {
+      const match = pathname.match(/^\/([^/]+)/);
+      if (match && match[1]) {
+        return capitalizeSlug(match[1]);
+      }
+    }
+
+    // Workable: careers.workable.com/{company}/... or apply.workable.com/{company}/...
+    if (host.includes('workable.com')) {
+      const match = pathname.match(/^\/([^/]+)/);
+      if (match && match[1]) {
+        return capitalizeSlug(match[1]);
+      }
+    }
+
     // Direct employer career domains
     const parts = host.split('.');
     if (parts.length >= 2) {

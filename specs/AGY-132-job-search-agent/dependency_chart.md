@@ -72,24 +72,24 @@
           │
           ▼
 [ Phase 10: Exa Neural ATS Discovery & Market Intelligence — AGY-137 / AGY-185–AGY-191 ]
-   [ ] T073: Extend DiscoveredJobListing Schema with Market Context & Advisor Take (AGY-185)
-   [ ] T074: Implement ExaAdapter Neural ATS Search with Golden Fixture & MSW Tests (AGY-186)
+   [X] T073: Extend DiscoveredJobListing Schema with Market Context & Advisor Take (AGY-185)
+   [X] T074: Implement ExaAdapter Neural ATS Search with Golden Fixture & MSW Tests (AGY-186)
           │
-          └─► [ ] T075: Wire ExaAdapter in JobFinderRunner with Google Search Fallback (AGY-187)
+          └─► [X] T075: Wire ExaAdapter in JobFinderRunner with Google Search Fallback (AGY-187)
           │
-   [ ] T076: Update Batched Scoring Prompt & Engine for Market Context & Advisor Take (AGY-188)
+   [X] T076: Update Batched Scoring Prompt & Engine for Market Context & Advisor Take (AGY-188)
           │
           ├─────────────────────────────────────────┐
           ▼                                         ▼
-   [ ] T077: Update KanbanCard & Drawer UI     [ ] T078: Implement Standalone Live CLI
+   [X] T077: Update KanbanCard & Drawer UI     [X] T078: Implement Standalone Live CLI
              for Market Context (AGY-189)                Smoke Script (AGY-190)
           │                                         │
           └────────────────────┬────────────────────┘
                                ▼
-   [ ] T079: Full Regression Quality Gate & Drift Pin Verification (AGY-191)
+   [X] T079: Full Regression Quality Gate & Drift Pin Verification (AGY-191)
 
 ========================================================================================
-                               ▼ IN PROGRESS: PHASE 10 ▼
+                               ▼ ALL PHASES COMPLETE ▼
 ========================================================================================
 ```
 

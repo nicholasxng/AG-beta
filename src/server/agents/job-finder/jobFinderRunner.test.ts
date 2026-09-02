@@ -4,6 +4,8 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter';
 import { acquireLeaseLock } from '../_agent-kit/leaseLock';
 import { jobFinderContextSource } from './contextSource';
+import { executeExaDiscovery } from './adapters/exaAdapter';
+import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 
 vi.mock('../../lib/llm', () => ({
   callLLM: vi.fn().mockResolvedValue(
@@ -34,6 +36,11 @@ vi.mock('./adapters/googleSearchProvider', () => ({
   extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
   extractCandidatesFromGroundingChunks: vi.fn().mockReturnValue([]),
   parseGroundedMarkdownResponse: vi.fn().mockReturnValue([]),
+}));
+
+vi.mock('./adapters/exaAdapter', () => ({
+  executeExaDiscovery: vi.fn().mockResolvedValue([]),
+  extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
 }));
 
 describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
@@ -435,6 +442,101 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(reacquireResult.acquired).toBe(true);
 
       hydrateSpy.mockRestore();
+    });
+  });
+
+  describe('Phase 10: Exa Neural ATS Integration & Fallback (T075 / AGY-187)', () => {
+    const exaCandidateId = 'cand-exa-test-303';
+    const exaToday = getTodayDateStringUTC();
+
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${exaCandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${exaCandidateId}/executions/${exaToday}`).delete();
+      const existingListings = await adminDb
+        .collection(`user_profiles/${exaCandidateId}/job_listings`)
+        .get();
+      const cleanBatch = adminDb.batch();
+      existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+      await cleanBatch.commit();
+
+      await adminDb.doc(`user_profiles/${exaCandidateId}`).set({
+        uid: exaCandidateId,
+        onboardingCompleted: true,
+        searchBrief: {
+          targetJobs: {
+            targetRole: { text: 'Infrastructure Engineer', provenance: 'user' },
+            exampleRoleTitles: [{ text: 'Infrastructure Engineer', provenance: 'user' }],
+          },
+          locations: {
+            mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }],
+            arrangement: { value: 'remote', provenance: 'user' },
+          },
+        },
+      });
+    });
+
+    it('queries Exa neural discovery as primary Channel 2 and records exa_neural_search in sourcesQueried', async () => {
+      const mockExaListing = {
+        company: 'Together AI',
+        title: 'Infrastructure Design Engineer',
+        normalizedTitle: 'infrastructure design engineer',
+        level: 'senior' as const,
+        url: 'https://job-boards.greenhouse.io/togetherai/jobs/5135876007',
+        canonicalUrl: 'https://job-boards.greenhouse.io/togetherai/jobs/5135876007',
+        location: { isRemote: true, arrangement: 'remote' as const },
+        descriptionText: 'Together AI infrastructure design engineer post-Series B.',
+        publishedAt: '2026-08-20T00:00:00.000Z',
+        retrievedAt: new Date().toISOString(),
+        source: {
+          type: 'SEARCH_GROUNDED' as const,
+          sourcePlatform: 'exa_neural_search',
+        },
+      };
+
+      vi.mocked(executeExaDiscovery).mockResolvedValueOnce([mockExaListing]);
+
+      const result = await runJobDiscovery(exaCandidateId, {
+        forceRun: true,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(executeExaDiscovery).toHaveBeenCalled();
+      expect(result.status).toBe('SUCCESS');
+      expect(result.sourcesQueried).toContain('exa_neural_search');
+      expect(result.persistedListings.some((l) => l.company === 'Together AI')).toBe(true);
+    });
+
+    it('falls back to Google Search Grounding when Exa fails', async () => {
+      vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa service unavailable'));
+
+      const mockGroundedListing = {
+        company: 'GoogleSearchCorp',
+        title: 'Senior Infrastructure Engineer',
+        normalizedTitle: 'senior infrastructure engineer',
+        level: 'senior' as const,
+        url: 'https://jobs.lever.co/googlesearchcorp/12345',
+        canonicalUrl: 'https://jobs.lever.co/googlesearchcorp/12345',
+        location: { isRemote: true },
+        descriptionText: 'Grounded infrastructure job description.',
+        publishedAt: '2026-08-25T00:00:00.000Z',
+        retrievedAt: new Date().toISOString(),
+        source: {
+          type: 'SEARCH_GROUNDED' as const,
+          sourcePlatform: 'google_search',
+        },
+      };
+
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([mockGroundedListing]);
+
+      const result = await runJobDiscovery(exaCandidateId, {
+        forceRun: true,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(executeExaDiscovery).toHaveBeenCalled();
+      expect(executeSearchGroundingDiscovery).toHaveBeenCalled();
+      expect(result.status).toBe('SUCCESS');
+      expect(result.sourcesQueried).toContain('google_search');
     });
   });
 });

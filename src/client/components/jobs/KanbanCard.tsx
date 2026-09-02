@@ -119,6 +119,39 @@ export const KanbanCard = React.memo(function KanbanCard({
           )}
         </div>
 
+        {/* Market Context Badges (Category & Funding Stage) */}
+        {job.companyMarketContext && (job.companyMarketContext.category || job.companyMarketContext.fundingContext) && (
+          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+            {job.companyMarketContext.category && (
+              <span
+                data-testid="market-category-badge"
+                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50/80 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40"
+              >
+                {job.companyMarketContext.category}
+              </span>
+            )}
+            {job.companyMarketContext.fundingContext && (
+              <span
+                data-testid="funding-context-badge"
+                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50/80 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900/40"
+              >
+                {job.companyMarketContext.fundingContext}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Advisor Take Lead Bullet Preview */}
+        {job.advisorTake && job.advisorTake.length > 0 && (
+          <div
+            data-testid="advisor-take-preview"
+            className="bg-brand-surface-low/50 dark:bg-brand-surface-high/30 p-2 rounded-lg text-[11px] text-brand-on-surface-variant border border-brand-outline-variant/50 line-clamp-2 italic"
+          >
+            <span className="font-semibold not-italic text-brand-primary mr-1">Advisor Take:</span>
+            {job.advisorTake[0]}
+          </div>
+        )}
+
         {/* Milestone or task preview */}
         {job.interviews && job.interviews.length > 0 && (
           <div className="flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 font-medium pt-0.5">

@@ -17,7 +17,8 @@
     "smoke:gemini": "tsx scripts/smoke-gemini.ts",
     "smoke:sse": "tsx scripts/smoke-sse.ts",
     "smoke:workflow": "tsx scripts/smoke-workflow.ts",
-    "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts"
+    "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts",
+    "smoke:exa": "tsx scripts/smoke-exa-artemis.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

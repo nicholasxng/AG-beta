@@ -555,4 +555,40 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     expect(screen.getByText(/Drive technical strategy and execution\./i)).toBeInTheDocument();
     expect(screen.getByText(/Partner with engineering teams\./i)).toBeInTheDocument();
   });
+
+  it('renders company market context badges and executive advisor take card (T077 / AGY-189)', () => {
+    const marketJob: TrackedJobApplication = {
+      ...mockJob,
+      companyMarketContext: {
+        category: 'AI Cloud / GPU Compute',
+        fundingContext: 'Raised $305M Series B ($3.3B valuation)',
+        hiringSignal: 'Scaling cluster design team post-round',
+      },
+      advisorTake: [
+        'Direct alignment with your compute cluster experience.',
+        'Strong Series B funding provides runway.',
+        'Focus on distributed systems in the technical round.',
+      ],
+    };
+
+    render(
+      <JobDetailDrawer
+        job={marketJob}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
+
+    // Badges in header
+    expect(screen.getByTestId('drawer-market-category')).toHaveTextContent('AI Cloud / GPU Compute');
+    expect(screen.getByTestId('drawer-funding-context')).toHaveTextContent('Raised $305M Series B ($3.3B valuation)');
+    expect(screen.getByTestId('drawer-hiring-signal')).toHaveTextContent('Scaling cluster design team post-round');
+
+    // Advisor Take card in Fit tab
+    expect(screen.getByTestId('drawer-advisor-take-card')).toBeInTheDocument();
+    expect(screen.getByText(/Direct alignment with your compute cluster experience\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Strong Series B funding provides runway\./i)).toBeInTheDocument();
+  });
 });

@@ -82,6 +82,9 @@ MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
 GEMINI_GROUNDING_API_KEY="your-gemini-grounding-api-key"
 GEMINI_GROUNDING_MODEL="gemini-3.6-flash"
 
+# Exa Neural Search (Primary Channel 2 discovery across major ATS domains)
+EXA_API_KEY="your-exa-api-key"
+
 # Job Discovery Configuration (Optional knobs, defaults shown)
 JOB_DISCOVERY_MAX_YIELD=10          # Max qualifying listings to persist per run (1–20, default: 10)
 JOB_DISCOVERY_SCORE_THRESHOLD=70   # Min match score to qualify (0–100, default: 70)
@@ -106,6 +109,7 @@ npm run dev
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
 | **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding & chat flows) |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
+| **Exa Smoke Runner** | `npm run smoke:exa` | Live CLI runner testing Exa neural discovery, link checker, dealbreakers & 5D scoring |
 
 ---
 
