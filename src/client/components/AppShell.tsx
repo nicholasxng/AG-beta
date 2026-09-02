@@ -169,6 +169,8 @@ export default function AppShell() {
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
 
+  const handleToggleJobsMaximize = useCallback(() => setIsJobsMaximized((prev) => !prev), []);
+
   const handleDiscussWithAtlas = useCallback((job: DiscussableJobInput) => {
     // 1. Synchronously un-maximize jobs view to dock focus mode (<100ms UI dock)
     setActiveView('jobs');
@@ -475,7 +477,7 @@ export default function AppShell() {
           {activeView === 'jobs' && (
             <JobsView
               isMaximized={isJobsMaximized}
-              onToggleMaximize={() => setIsJobsMaximized((prev) => !prev)}
+              onToggleMaximize={handleToggleJobsMaximize}
               onDiscussWithAtlas={handleDiscussWithAtlas}
             />
           )}

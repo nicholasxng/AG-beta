@@ -26,12 +26,7 @@ export interface JobsViewProps {
   initialJobs?: TrackedJobApplication[];
 }
 
-export function JobsView({
-  isMaximized = false,
-  onToggleMaximize,
-  onDiscussWithAtlas,
-  initialJobs,
-}: JobsViewProps) {
+export const JobsView = React.memo(function JobsView({ isMaximized = false, onToggleMaximize, onDiscussWithAtlas, initialJobs }: JobsViewProps) {
   const {
     jobs,
     isLoading,
@@ -51,10 +46,7 @@ export function JobsView({
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
 
   // Selected job instance
-  const selectedJob = useMemo(
-    () => jobs.find((j) => j.identityHash === selectedJobId) || null,
-    [jobs, selectedJobId],
-  );
+  const selectedJob = useMemo(() => jobs.find((j) => j.identityHash === selectedJobId) || null, [jobs, selectedJobId]);
 
   // Select job and clear unread indicator per FR-004
   const handleSelectJob = useCallback(
@@ -73,9 +65,7 @@ export function JobsView({
       try {
         await moveJobStage(jobId, newStage);
       } catch (err: any) {
-        setDiscoveryNotification(
-          `Failed to move job to ${newStage}. Changes have been rolled back.`,
-        );
+        setDiscoveryNotification(`Failed to move job to ${newStage}. Changes have been rolled back.`);
         setTimeout(() => setDiscoveryNotification(null), 5000);
       }
     },
@@ -122,13 +112,10 @@ export function JobsView({
             `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${result.exclusionsAppended.join(', ')}].`,
           );
         } else if (result?.memoryUpdated) {
-          setDiscoveryNotification(
-            `Archived ${job.company}! Atlas noted your feedback in long-term memory.`,
-          );
+          setDiscoveryNotification(`Archived ${job.company}! Atlas noted your feedback in long-term memory.`);
         } else {
           setDiscoveryNotification(`Archived ${job.company}.`);
         }
-
       } catch (err: any) {
         setDiscoveryNotification(`Failed to archive ${job.company}. Rolled back changes.`);
       } finally {
@@ -285,10 +272,7 @@ export function JobsView({
         {/* Search and Filters Bar */}
         <div className="flex items-center justify-between gap-4 flex-wrap pt-1">
           <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-outline"
-            />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-outline" />
             <input
               type="text"
               placeholder="Search by role or company..."
@@ -386,4 +370,4 @@ export function JobsView({
       />
     </div>
   );
-}
+});

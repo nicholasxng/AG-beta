@@ -11,7 +11,7 @@ import { JobListItem } from '../jobs/JobListItem';
 
 const SHOW_MOCK_CONTENT = false;
 
-export function InboxView() {
+export const InboxView = React.memo(function InboxView() {
   if (!SHOW_MOCK_CONTENT) {
     return (
       <div className="p-8 h-full flex flex-col items-center justify-center text-center">
@@ -20,7 +20,8 @@ export function InboxView() {
         </div>
         <h2 className="text-xl font-semibold text-brand-on-surface mb-2">Inbox</h2>
         <p className="text-[14px] text-gray-500 dark:text-brand-on-surface-variant max-w-[320px] leading-relaxed">
-          Recruiter outreach, ATS status syncs, and intelligent digest alerts will arrive here once the pipeline is connected.
+          Recruiter outreach, ATS status syncs, and intelligent digest alerts will arrive here once the pipeline is
+          connected.
         </p>
         <div className="mt-8 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-surface-container border border-brand-outline-variant text-[12px] text-brand-on-surface-variant font-medium">
           <Bell size={13} className="text-brand-primary shrink-0" />
@@ -66,4 +67,4 @@ export function InboxView() {
       </div>
     </div>
   );
-}
+});

@@ -10,7 +10,7 @@ import { Briefcase, User, Info } from 'lucide-react';
 import { PartnerTab } from '../partner/PartnerTab';
 import { PartnerCard } from '../partner/PartnerCard';
 
-export function PartnerView() {
+export const PartnerView = React.memo(function PartnerView() {
   return (
     <div className="p-8">
       <div className="flex items-center justify-between mb-8">
@@ -41,4 +41,4 @@ export function PartnerView() {
       </div>
     </div>
   );
-}
+});
