@@ -2,10 +2,11 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, renderHook } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { useJobFeed } from './useJobFeed';
 import type { User } from 'firebase/auth';
+import type { Job } from '../types';
 
 const mockUser = { uid: 'test-user' } as unknown as User;
 
@@ -97,5 +98,31 @@ describe('useJobFeed', () => {
 
     // allUnseenJobs is empty, so jobs becomes empty
     expect(screen.getByTestId('jobs-count').textContent).toBe('0');
+  });
+
+  it('initializes with empty jobs and returns required functions', () => {
+    const { result } = renderHook(() => useJobFeed());
+    expect(result.current.jobs).toEqual([]);
+    expect(result.current.allUnseenJobs).toEqual([]);
+    expect(typeof result.current.getJobId).toBe('function');
+  });
+
+  it('can set jobs directly', () => {
+    const { result } = renderHook(() => useJobFeed());
+    const mockJobs = [{ id: '1', title: 'Engineer' } as unknown as Job];
+
+    act(() => {
+      result.current.setJobs(mockJobs);
+    });
+
+    expect(result.current.jobs).toEqual(mockJobs);
+  });
+
+  it('getJobId delegates to shared utility', () => {
+    const { result } = renderHook(() => useJobFeed());
+    const mockJob = { company: 'Acme', title: 'Engineer' } as unknown as Job;
+
+    const id = result.current.getJobId(mockJob);
+    expect(id).toBe('acme-engineer');
   });
 });
