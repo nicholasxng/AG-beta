@@ -284,6 +284,8 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 - **Phase 6 (User Story 4 - Dual-Channel & Link Validation)**: Depends on Phase 5 completion — hooks external adapters, freshness, and link pre-validation into runner.
 - **Phase 7 (User Story 5 - Dealbreakers & Proportional Renormalization)**: Depends on Phase 6 completion — adds zero-LLM dealbreaker pre-filtering and PII assertion.
 - **Phase 8 (Polish & Drift Pins)**: Depends on Phases 1–7 — final quality verification and automated drift pins.
+- **Phase 9 (Convergence & Sweep)**: Depends on Phase 8 — agentic loop bounds, PII & grounding hardening, and multi-candidate account sweep (T059–T072).
+- **Phase 10 (Exa Neural ATS & Market Intelligence)**: Depends on Phase 9 — Exa neural ATS search, structured funding/market signals, and advisor take (T073–T079).
 
 ```text
 +-----------------------------------------------------------------------------+
@@ -337,6 +339,21 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 |  [T049, T058: CLI Smoke Runner]     [T050-T056: Architectural Pins 1-7]     |
 |  [T057: Full Lint & Test Gate]                                              |
 +-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|            PHASE 9: CONVERGENCE & MULTI-CANDIDATE SWEEP (AGY-184)           |
+|  [T059-T061: Bounded Agentic Loop]   [T062-T071: Hardened Search & Dedup]   |
+|  [T072: Multi-Candidate Account Sweep]                                      |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|         PHASE 10: EXA NEURAL ATS & MARKET INTELLIGENCE (AGY-185–AGY-191)    |
+|  [T073: Schema Market Context]      [T074: ExaAdapter ATS & Fixtures]       |
+|  [T075: Runner Multi-Channel Wire]  [T076: Batched Scoring & Advisor Take]  |
+|  [T077: Opportunity Card/Drawer UI] [T078: Smoke Runner] [T079: Quality Gate]|
++-----------------------------------------------------------------------------+
 ```
 
 ```mermaid
@@ -348,6 +365,19 @@ flowchart TD
     P5 --> P6[Phase 6: User Story 4 - Dual-Channel & Links]
     P6 --> P7[Phase 7: User Story 5 - Dealbreakers & PII]
     P7 --> P8[Phase 8: Polish & Drift Pins]
+    P8 --> P9[Phase 9: Convergence & Sweep]
+    P9 --> P10[Phase 10: Exa Neural ATS & Market Intelligence]
+
+    subgraph P10_Flow [Phase 10 Task Dependencies]
+        T073[T073: Shared Schema Extension] --> T075[T075: Runner Multi-Channel Wire]
+        T074[T074: ExaAdapter & Golden Fixture] --> T075
+        T073 --> T076[T076: Batched Scoring & Advisor Take]
+        T076 --> T077[T077: UI Opportunity Card & Drawer]
+        T075 --> T078[T078: Live CLI Smoke Runner]
+        T076 --> T078
+        T077 --> T079[T079: Full Regression Gate]
+        T078 --> T079
+    end
 ```
 
 ### Parallel Execution Opportunities
@@ -358,6 +388,7 @@ flowchart TD
 - **Phase 6 Adapters**: `T031`–`T035` tests and `T036`–`T040` adapter implementations can run in parallel.
 - **Phase 7 Dealbreakers & PII**: `T042`, `T043`, `T044`, `T045`, `T046` can run in parallel.
 - **Phase 8 Drift Pins**: `T050`–`T056` can run in parallel.
+- **Phase 10 Exa & Intelligence**: `T073` (Schema) and `T074` (ExaAdapter) can execute in parallel; `T077` (UI Card/Drawer) can run in parallel with `T078` (CLI Smoke script).
 
 ---
 
