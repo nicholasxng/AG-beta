@@ -31,7 +31,7 @@ export interface UseJobPipelineReturn {
 export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJobPipelineReturn {
   const [jobs, setJobs] = useState<TrackedJobApplication[]>(initialJobs);
   const jobsRef = useRef<TrackedJobApplication[]>(initialJobs);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(initialJobs.length === 0);
   const [error, setError] = useState<string | null>(null);
 
   // Keep jobsRef synchronously in sync with jobs state
@@ -41,7 +41,9 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
 
   const fetchJobs = useCallback(async () => {
     try {
-      setIsLoading(true);
+      if (jobsRef.current.length === 0) {
+        setIsLoading(true);
+      }
       setError(null);
       const data = await fetchTrackedJobsApi();
       const loaded = data.jobs || [];

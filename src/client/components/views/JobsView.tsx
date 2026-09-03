@@ -131,6 +131,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
   // Trigger Artemis Background Discovery
   const handleTriggerDiscovery = async () => {
+    if (isDiscovering || isLoading) return;
     setIsDiscovering(true);
     setDiscoveryNotification(null);
 
@@ -213,11 +214,12 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
           <div className="flex items-center gap-2.5">
             <button
               onClick={handleTriggerDiscovery}
-              disabled={isDiscovering}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all disabled:opacity-50"
+              disabled={isDiscovering || isLoading}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              title={isLoading ? 'Connecting to pipeline...' : 'Run Artemis Scan'}
             >
-              <RefreshCw size={14} className={isDiscovering ? 'animate-spin text-brand-primary' : ''} />
-              {isDiscovering ? 'Scanning boards...' : 'Run Artemis Scan'}
+              <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-brand-primary' : ''} />
+              {isDiscovering ? 'Scanning boards...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}
             </button>
 
             {onToggleMaximize && (
@@ -329,7 +331,16 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       </div>
 
       {/* Kanban Board Canvas */}
-      <div className="flex-1 overflow-x-auto p-6 bg-brand-surface-low/50">
+      <div className="flex-1 overflow-x-auto p-6 bg-brand-surface-low/50 relative">
+        {isLoading && jobs.length === 0 && (
+          <div
+            data-testid="pipeline-connecting-indicator"
+            className="absolute top-3 left-6 z-10 flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50/90 dark:bg-blue-950/80 border border-blue-200 dark:border-blue-800 text-[11px] font-medium text-blue-700 dark:text-blue-300 shadow-sm animate-pulse"
+          >
+            <RefreshCw size={11} className="animate-spin text-brand-primary" />
+            <span>Connecting to job pipeline...</span>
+          </div>
+        )}
         <div className="flex gap-5 h-full min-w-max pb-2">
           {PIPELINE_STAGES.map((stageConfig) => (
             <KanbanColumn

@@ -22,6 +22,8 @@ const envSchema = z.object({
   JOB_DISCOVERY_SCORE_THRESHOLD: z.coerce.number().min(0).max(100).default(70),
   SCHEDULER_SECRET: z.string().optional(),
   ADMIN_UID: z.string().optional().default('default-candidate'),
+  EXA_API_KEY: z.string().optional(),
+  ENABLE_DEV_BOOT_SWEEP: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -57,6 +59,7 @@ export function getJobDiscoveryConfig() {
     scoreThreshold: isNaN(scoreThreshold) ? 70 : scoreThreshold,
     schedulerSecret: process.env.SCHEDULER_SECRET,
     adminUid: process.env.ADMIN_UID || 'default-candidate',
+    enableDevBootSweep: process.env.ENABLE_DEV_BOOT_SWEEP === 'true',
   };
 }
 

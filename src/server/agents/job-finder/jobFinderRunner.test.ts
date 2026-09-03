@@ -4,6 +4,8 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter';
 import { acquireLeaseLock } from '../_agent-kit/leaseLock';
 import { jobFinderContextSource } from './contextSource';
+import { executeExaDiscovery } from './adapters/exaAdapter';
+import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 
 vi.mock('../../lib/llm', () => ({
   callLLM: vi.fn().mockResolvedValue(
@@ -34,6 +36,11 @@ vi.mock('./adapters/googleSearchProvider', () => ({
   extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
   extractCandidatesFromGroundingChunks: vi.fn().mockReturnValue([]),
   parseGroundedMarkdownResponse: vi.fn().mockReturnValue([]),
+}));
+
+vi.mock('./adapters/exaAdapter', () => ({
+  executeExaDiscovery: vi.fn().mockResolvedValue([]),
+  extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
 }));
 
 describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
@@ -435,6 +442,163 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(reacquireResult.acquired).toBe(true);
 
       hydrateSpy.mockRestore();
+    });
+  });
+
+  describe('Phase 10: Exa Neural ATS Integration & Fallback (T075 / AGY-187)', () => {
+    const exaCandidateId = 'cand-exa-test-303';
+    const exaToday = getTodayDateStringUTC();
+
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${exaCandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${exaCandidateId}/executions/${exaToday}`).delete();
+      const existingListings = await adminDb
+        .collection(`user_profiles/${exaCandidateId}/job_listings`)
+        .get();
+      const cleanBatch = adminDb.batch();
+      existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+      await cleanBatch.commit();
+
+      await adminDb.doc(`user_profiles/${exaCandidateId}`).set({
+        uid: exaCandidateId,
+        onboardingCompleted: true,
+        searchBrief: {
+          targetJobs: {
+            targetRole: { text: 'Infrastructure Engineer', provenance: 'user' },
+            exampleRoleTitles: [{ text: 'Infrastructure Engineer', provenance: 'user' }],
+          },
+          locations: {
+            mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }],
+            arrangement: { value: 'remote', provenance: 'user' },
+          },
+        },
+      });
+    });
+
+    it('queries Exa neural discovery as primary Channel 2 and records exa_neural_search in sourcesQueried', async () => {
+      const mockExaListing = {
+        company: 'Together AI',
+        title: 'Infrastructure Design Engineer',
+        normalizedTitle: 'infrastructure design engineer',
+        level: 'senior' as const,
+        url: 'https://job-boards.greenhouse.io/togetherai/jobs/5135876007',
+        canonicalUrl: 'https://job-boards.greenhouse.io/togetherai/jobs/5135876007',
+        location: { isRemote: true, arrangement: 'remote' as const },
+        descriptionText: 'Together AI infrastructure design engineer post-Series B.',
+        publishedAt: '2026-08-20T00:00:00.000Z',
+        retrievedAt: new Date().toISOString(),
+        source: {
+          type: 'NEURAL_SEARCH' as const,
+          sourcePlatform: 'exa_neural_search',
+        },
+      };
+
+      vi.mocked(executeExaDiscovery).mockResolvedValueOnce([mockExaListing]);
+
+      const result = await runJobDiscovery(exaCandidateId, {
+        forceRun: true,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(executeExaDiscovery).toHaveBeenCalled();
+      expect(result.status).toBe('SUCCESS');
+      expect(result.sourcesQueried).toContain('exa_neural_search');
+      const persistedTogether = result.persistedListings.find((l) => l.company === 'Together AI');
+      expect(persistedTogether).toBeDefined();
+      expect(persistedTogether?.source.type).toBe('NEURAL_SEARCH');
+    });
+
+    it('falls back to Google Search Grounding and records circuit breaker failure when Exa fails', async () => {
+      const exaError = new Error('Exa rate limit exceeded');
+      (exaError as any).status = 429;
+      vi.mocked(executeExaDiscovery).mockRejectedValueOnce(exaError);
+
+      const mockGroundedListing = {
+        company: 'GoogleSearchCorp',
+        title: 'Senior Infrastructure Engineer',
+        normalizedTitle: 'senior infrastructure engineer',
+        level: 'senior' as const,
+        url: 'https://jobs.lever.co/googlesearchcorp/12345',
+        canonicalUrl: 'https://jobs.lever.co/googlesearchcorp/12345',
+        location: { isRemote: true },
+        descriptionText: 'Grounded infrastructure job description.',
+        publishedAt: '2026-08-25T00:00:00.000Z',
+        retrievedAt: new Date().toISOString(),
+        source: {
+          type: 'SEARCH_GROUNDED' as const,
+          sourcePlatform: 'google_search',
+        },
+      };
+
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([mockGroundedListing]);
+
+      const result = await runJobDiscovery(exaCandidateId, {
+        forceRun: true,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(executeExaDiscovery).toHaveBeenCalled();
+      expect((result.diagnostics as any)?.circuitBreakerStatus?.['exa']).toEqual({
+        available: false,
+        failureCount: 1,
+      });
+      expect(executeSearchGroundingDiscovery).toHaveBeenCalled();
+      expect(result.status).toBe('SUCCESS');
+      expect(result.sourcesQueried).toContain('google_search');
+    });
+
+    it('restricts Exa discovery to iteration 1 to optimize API costs (T083 / AGY-193)', async () => {
+      vi.mocked(executeExaDiscovery).mockResolvedValueOnce([
+        {
+          company: 'Iteration1Corp',
+          title: 'Staff TPM',
+          normalizedTitle: 'staff tpm',
+          level: 'senior' as const,
+          url: 'https://jobs.lever.co/iter1/1',
+          canonicalUrl: 'https://jobs.lever.co/iter1/1',
+          location: { isRemote: true },
+          descriptionText: 'Iteration 1 description',
+          publishedAt: '2026-08-25T00:00:00.000Z',
+          retrievedAt: new Date().toISOString(),
+          source: {
+            type: 'NEURAL_SEARCH' as const,
+            sourcePlatform: 'exa_neural_search',
+          },
+        },
+      ]);
+
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'Iteration2Corp',
+          title: 'Staff TPM',
+          normalizedTitle: 'staff tpm',
+          level: 'senior' as const,
+          url: 'https://jobs.lever.co/iter2/2',
+          canonicalUrl: 'https://jobs.lever.co/iter2/2',
+          location: { isRemote: true },
+          descriptionText: 'Iteration 2 description',
+          publishedAt: '2026-08-25T00:00:00.000Z',
+          retrievedAt: new Date().toISOString(),
+          source: {
+            type: 'SEARCH_GROUNDED' as const,
+            sourcePlatform: 'google_search',
+          },
+        },
+      ]);
+
+      vi.mocked(executeExaDiscovery).mockClear();
+      vi.mocked(executeSearchGroundingDiscovery).mockClear();
+
+      await runJobDiscovery(exaCandidateId, {
+        forceRun: true,
+        maxIterations: 2,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      // Exa should only be called once on iteration 1
+      expect(executeExaDiscovery).toHaveBeenCalledTimes(1);
+      // Google search should be called on iteration 2
+      expect(executeSearchGroundingDiscovery).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -323,4 +323,46 @@ describe('JobsView', () => {
 
     expect(screen.queryByText(/Firestore connection timeout/i)).not.toBeInTheDocument();
   });
+
+  it('disables "Run Artemis Scan" and displays "Connecting..." while initial jobs fetch is pending (T081 / AGY-192)', async () => {
+    let resolveFetch: (val: any) => void = () => {};
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+
+    render(<JobsView />);
+
+    // Button should be disabled and show Connecting...
+    const scanButton = screen.getByRole('button', { name: /Connecting\.\.\./i });
+    expect(scanButton).toBeDisabled();
+    expect(screen.getByTestId('pipeline-connecting-indicator')).toBeInTheDocument();
+
+    // Clicking should be prevented
+    fireEvent.click(scanButton);
+    expect(apiClient.triggerJobDiscoveryApi).not.toHaveBeenCalled();
+
+    // Resolve fetch
+    resolveFetch({ jobs: MOCK_TRACKED_JOBS, total: MOCK_TRACKED_JOBS.length });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Run Artemis Scan/i })).toBeEnabled();
+    });
+    expect(screen.queryByTestId('pipeline-connecting-indicator')).not.toBeInTheDocument();
+  });
+
+  it('allows Focus Mode to toggle immediately even while initial jobs fetch is pending (T081 / AGY-192)', () => {
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockReturnValueOnce(
+      new Promise(() => {}),
+    );
+
+    const onToggle = vi.fn();
+    render(<JobsView isMaximized={false} onToggleMaximize={onToggle} />);
+
+    const toggleButton = screen.getByTitle('Expand full screen');
+    fireEvent.click(toggleButton);
+
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

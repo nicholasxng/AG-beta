@@ -81,6 +81,15 @@ resource "google_cloud_run_v2_service" "app" {
           }
         }
       }
+      env {
+        name = "EXA_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.app_secrets["EXA_API_KEY"].secret_id
+            version = "latest"
+          }
+        }
+      }
     }
   }
 

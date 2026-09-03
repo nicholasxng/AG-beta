@@ -38,7 +38,7 @@ export async function evaluateListingCandidatesBatched(
         geminiApiKey: apiKey,
         primaryModel: model,
         temperature: 0,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 16384,
         responseMimeType: 'application/json',
       });
 
@@ -228,6 +228,8 @@ export async function evaluateListingCandidatesBatched(
       retrievedAt: candidate.retrievedAt,
       verifiedAt: new Date().toISOString(),
       descriptionText: candidate.descriptionText,
+      companyMarketContext: evaluation?.companyMarketContext,
+      advisorTake: evaluation?.advisorTake,
       presentationStatus: 'PENDING_PRESENTATION',
       scoringDetails: {
         compositeScore,

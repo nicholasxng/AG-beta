@@ -23,6 +23,12 @@ JOB_DISCOVERY_DAILY_HOUR_UTC=10
 JOB_DISCOVERY_MAX_YIELD=10
 JOB_DISCOVERY_SCORE_THRESHOLD=70
 
+# Exa Neural Search (Primary Channel 2 discovery)
+EXA_API_KEY=your_exa_api_key
+
+# Dev Boot Sweep Gate (Prevent unprompted sweeps on dev boot; default: false)
+ENABLE_DEV_BOOT_SWEEP=false
+
 # Cloud Scheduler & Trigger Auth Knobs
 SCHEDULER_SECRET=your_cloud_scheduler_shared_secret
 ADMIN_UID=default-candidate
@@ -106,9 +112,12 @@ npx vitest run src/server/agents/job-finder/
 
 ## 4. Manual Smoke Testing (Local CLI)
 
-A standalone tsx smoke runner is provided for developer verification against mock/live sources:
+Standalone tsx smoke runners are provided for developer verification against mock/live sources:
 
 ```bash
-# Run local job discovery smoke test
+# 1. Run local Exa neural discovery smoke test (live Exa API + link check + Gemini scoring)
+npm run smoke:exa
+
+# 2. Run legacy job discovery smoke test with mock candidate
 npx tsx scripts/smoke-job-finder.ts --candidateId test-user-123 --mock
 ```

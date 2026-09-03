@@ -7,7 +7,8 @@ locals {
     "GEMINI_API_KEY",
     "MEM0_ATLAS_API_KEY",
     "GEMINI_GROUNDING_API_KEY",
-    "SCHEDULER_SECRET"
+    "SCHEDULER_SECRET",
+    "EXA_API_KEY"
   ]
 }
 

@@ -254,6 +254,15 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | [`AGY-137`](https://nicholas-ng.atlassian.net/browse/AGY-137) | **Story: US4 Dual-Channel Discovery, Link Validation & Freshness** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `9b380a7`, `25804fd` | DONE |
 | ↳ `AGY-150` | Direct ATS & Google Search Grounding Adapters (T031–T034, T036–T039) | 2026-08-24 | Completed T031–T034, T036–T039; adapters verified | DONE |
 | ↳ `AGY-151` | 30-Day Freshness Filter & Link Pre-Validation (T035, T040–T041) | 2026-08-24 | Completed T035, T040–T041; freshness and link taxonomy verified | DONE |
+| ↳ [`AGY-185`](https://nicholas-ng.atlassian.net/browse/AGY-185) | T073: Extend DiscoveredJobListing Schema with Market Context & Advisor Take | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| ↳ [`AGY-186`](https://nicholas-ng.atlassian.net/browse/AGY-186) | T074: Implement ExaAdapter Neural ATS Search with Golden Fixture & MSW Tests | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| ↳ [`AGY-187`](https://nicholas-ng.atlassian.net/browse/AGY-187) | T075: Wire ExaAdapter in JobFinderRunner with Google Search Fallback | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| ↳ [`AGY-188`](https://nicholas-ng.atlassian.net/browse/AGY-188) | T076: Update Batched Scoring Prompt & Engine for Market Context & Advisor Take | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| ↳ [`AGY-189`](https://nicholas-ng.atlassian.net/browse/AGY-189) | T077: Update KanbanCard & JobDetailDrawer UI for Market Context & Advisor Take | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| ↳ [`AGY-190`](https://nicholas-ng.atlassian.net/browse/AGY-190) | T078: Implement Standalone Live CLI Smoke Script (smoke-exa-artemis.ts) | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| ↳ [`AGY-191`](https://nicholas-ng.atlassian.net/browse/AGY-191) | T079: Full Regression Quality Gate & Drift Pin Verification (npm test & lint) | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| [`AGY-192`](https://nicholas-ng.atlassian.net/browse/AGY-192) | **Bug: In-process scheduler fires discovery sweep on dev boot; JobsView buttons lack hydration feedback** | 2026-09-02 | Branch `poc/artemis-exa-discovery` (T080–T081) | DONE |
+| [`AGY-193`](https://nicholas-ng.atlassian.net/browse/AGY-193) | **Task: Exa Cost Optimization: Cap numResults to 10 and restrict Exa queries to iteration 1** | 2026-09-02 | Branch `poc/artemis-exa-discovery` (T082–T083) | DONE |
 | [`AGY-138`](https://nicholas-ng.atlassian.net/browse/AGY-138) | **Story: US5 Adaptive Scoring, Dealbreakers & PII Protection** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `1e39e14`, `52eb25d` (T042–T048) | DONE |
 | ↳ `AGY-152` | Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045) | 2026-08-24 | Completed T042, T045; zero-LLM dealbreaker filter verified | DONE |
 | ↳ `AGY-153` | Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046) | 2026-08-24 | Completed T044, T046; PII pre-flight assertion validator verified | DONE |
@@ -277,6 +286,8 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 - **Phase 6 (User Story 4 - Dual-Channel & Link Validation)**: Depends on Phase 5 completion — hooks external adapters, freshness, and link pre-validation into runner.
 - **Phase 7 (User Story 5 - Dealbreakers & Proportional Renormalization)**: Depends on Phase 6 completion — adds zero-LLM dealbreaker pre-filtering and PII assertion.
 - **Phase 8 (Polish & Drift Pins)**: Depends on Phases 1–7 — final quality verification and automated drift pins.
+- **Phase 9 (Convergence & Sweep)**: Depends on Phase 8 — agentic loop bounds, PII & grounding hardening, and multi-candidate account sweep (T059–T072).
+- **Phase 10 (Exa Neural ATS & Market Intelligence)**: Depends on Phase 9 — Exa neural ATS search, structured funding/market signals, and advisor take (T073–T079).
 
 ```text
 +-----------------------------------------------------------------------------+
@@ -330,6 +341,21 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 |  [T049, T058: CLI Smoke Runner]     [T050-T056: Architectural Pins 1-7]     |
 |  [T057: Full Lint & Test Gate]                                              |
 +-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|            PHASE 9: CONVERGENCE & MULTI-CANDIDATE SWEEP (AGY-184)           |
+|  [T059-T061: Bounded Agentic Loop]   [T062-T071: Hardened Search & Dedup]   |
+|  [T072: Multi-Candidate Account Sweep]                                      |
++-----------------------------------------------------------------------------+
+                                       |
+                                       v
++-----------------------------------------------------------------------------+
+|         PHASE 10: EXA NEURAL ATS & MARKET INTELLIGENCE (AGY-185–AGY-191)    |
+|  [T073: Schema Market Context]      [T074: ExaAdapter ATS & Fixtures]       |
+|  [T075: Runner Multi-Channel Wire]  [T076: Batched Scoring & Advisor Take]  |
+|  [T077: Opportunity Card/Drawer UI] [T078: Smoke Runner] [T079: Quality Gate]|
++-----------------------------------------------------------------------------+
 ```
 
 ```mermaid
@@ -341,6 +367,19 @@ flowchart TD
     P5 --> P6[Phase 6: User Story 4 - Dual-Channel & Links]
     P6 --> P7[Phase 7: User Story 5 - Dealbreakers & PII]
     P7 --> P8[Phase 8: Polish & Drift Pins]
+    P8 --> P9[Phase 9: Convergence & Sweep]
+    P9 --> P10[Phase 10: Exa Neural ATS & Market Intelligence]
+
+    subgraph P10_Flow [Phase 10 Task Dependencies]
+        T073[T073: Shared Schema Extension] --> T075[T075: Runner Multi-Channel Wire]
+        T074[T074: ExaAdapter & Golden Fixture] --> T075
+        T073 --> T076[T076: Batched Scoring & Advisor Take]
+        T076 --> T077[T077: UI Opportunity Card & Drawer]
+        T075 --> T078[T078: Live CLI Smoke Runner]
+        T076 --> T078
+        T077 --> T079[T079: Full Regression Gate]
+        T078 --> T079
+    end
 ```
 
 ### Parallel Execution Opportunities
@@ -351,6 +390,7 @@ flowchart TD
 - **Phase 6 Adapters**: `T031`–`T035` tests and `T036`–`T040` adapter implementations can run in parallel.
 - **Phase 7 Dealbreakers & PII**: `T042`, `T043`, `T044`, `T045`, `T046` can run in parallel.
 - **Phase 8 Drift Pins**: `T050`–`T056` can run in parallel.
+- **Phase 10 Exa & Intelligence**: `T073` (Schema) and `T074` (ExaAdapter) can execute in parallel; `T077` (UI Card/Drawer) can run in parallel with `T078` (CLI Smoke script).
 
 ---
 
@@ -404,3 +444,29 @@ flowchart TD
 * **Process Improvements**:
   1. Always run multi-iteration live smoke discovery tests against real endpoints before certifying deduplication invariants.
   2. Maintain automated store cleanup in test runners as standard protocol for in-memory mocks.
+
+---
+
+## Phase 10: Exa Neural ATS Discovery & Market Intelligence Extraction (AGY-185–AGY-191)
+
+- [x] T073 [P] [[AGY-185](https://nicholas-ng.atlassian.net/browse/AGY-185)] Extend `DiscoveredJobListing` and `DiscoveredJobListingSchema` in `src/shared/types.ts` with optional `companyMarketContext` (`category`, `fundingContext`, `hiringSignal`) and `advisorTake` (3 personalized synthesis bullets comparing memories to role), ensuring 100% backward compatibility with existing tests.
+- [x] T074 [P] [[AGY-186](https://nicholas-ng.atlassian.net/browse/AGY-186)] Implement `ExaAdapter` in `src/server/agents/job-finder/adapters/exaAdapter.ts` with `src/server/agents/job-finder/fixtures/exa.json` golden fixture and MSW tests in `exaAdapter.test.ts`, querying neural ATS subdomains (`boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com`, `jobs.gem.com`, `careers.workable.com`) with 30-day publish date filter and text snippet extraction.
+- [x] T075 [[AGY-187](https://nicholas-ng.atlassian.net/browse/AGY-187)] Wire `ExaAdapter` as primary Channel 2 discovery source in `src/server/agents/job-finder/jobFinderRunner.ts` (with `GoogleSearchProvider` fallback when `EXA_API_KEY` is unset or fails), recording `'exa_neural_search'` in `sourcesQueried` and updating runner integration tests.
+- [x] T076 [[AGY-188](https://nicholas-ng.atlassian.net/browse/AGY-188)] Update `buildBatchedScoringPrompt`, `BatchedEvaluationResponseZodSchema`, and `evaluateListingCandidatesBatched` in `prompts.ts` and `scoringEngine.ts` to extract `companyMarketContext` (category, fundingContext, hiringSignal) and generate `advisorTake` (3 memory-aligned bullets), updating `scoringEngine.test.ts`.
+- [x] T077 [P] [[AGY-189](https://nicholas-ng.atlassian.net/browse/AGY-189)] Update `KanbanCard.tsx` and `JobDetailDrawer.tsx` to display `companyMarketContext` badges (category, funding stage, hiring signal) and `advisorTake` executive summary bullets, updating component tests in `src/client/components/jobs/`.
+- [x] T078 [[AGY-190](https://nicholas-ng.atlassian.net/browse/AGY-190)] Implement standalone live CLI smoke script `scripts/smoke-exa-artemis.ts` for end-to-end Exa neural search and Gemini scoring verification, and document `EXA_API_KEY` in `.env.example` and `README.md`.
+- [x] T079 [[AGY-191](https://nicholas-ng.atlassian.net/browse/AGY-191)] Full verification gate: run `npm run lint` and `npm test` across all 77 test suites to ensure zero regressions across all 7 architectural drift pins.
+
+---
+
+## Phase 11: Defect Remediation — Dev Boot Scheduler Sweep & JobsView Hydration Gate (AGY-192)
+
+- [x] T080 [[AGY-192](https://nicholas-ng.atlassian.net/browse/AGY-192)] In `src/server/agents/job-finder/scheduler.ts`, disable immediate multi-candidate boot sweep in local development / watch mode (`NODE_ENV !== 'production'`) unless `ENABLE_DEV_BOOT_SWEEP === 'true'`, preserving the standard daily interval timer and Cloud Scheduler HTTP trigger. Update unit tests in `scheduler.test.ts`.
+- [x] T081 [P] [[AGY-192](https://nicholas-ng.atlassian.net/browse/AGY-192)] In `src/client/components/views/JobsView.tsx`, update action buttons ('Run Artemis Scan' and 'Focus Mode') to handle initial connection and hydration states gracefully: disable 'Run Artemis Scan' when `isLoading || isDiscovering`, display a subtle connecting spinner/indicator during initial `GET /api/jobs` load, and ensure 'Focus Mode' responds instantly without waiting for pipeline data. Update `JobsView.test.tsx`.
+
+---
+
+## Phase 12: Cost Optimization — Exa Query Throttling & Result Tier Capping (AGY-193)
+
+- [x] T082 [[AGY-193](https://nicholas-ng.atlassian.net/browse/AGY-193)] In `src/server/agents/job-finder/adapters/exaAdapter.ts`, reduce default `numResults` from 15 to 10 to stay strictly within Exa's base pricing tier (eliminating >10 result surcharge and reducing page content scraping by 33%). Update unit tests in `exaAdapter.test.ts`.
+- [x] T083 [[AGY-193](https://nicholas-ng.atlassian.net/browse/AGY-193)] In `src/server/agents/job-finder/jobFinderRunner.ts`, restrict Exa Neural search query execution to `iteration === 1` per discovery run, delegating any subsequent iterations (if target yield is not yet met) to free direct ATS boards or Google Search Grounding to eliminate repetitive paid calls. Update `jobFinderRunner.test.ts`.

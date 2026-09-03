@@ -8,20 +8,22 @@
 
 This feature introduces an autonomous, non-interactive **Background Job Finder Agent** (persona codename **Artemis**, implemented under module [`src/server/agents/job-finder/`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/src/server/agents/job-finder)) supervised by Atlas. The agent executes on a daily schedule (and via on-demand HTTP triggers), hydrating the candidate's Search Brief, Mem0 career memories, and latest resume to discover up to 5 fresh, high-relevance job listings.
 
-Artemis is invoked headlessly via triggers only (local in-process interval + on-boot catch-up, and a `POST /api/jobs/discover` route for Cloud Scheduler). It is compiled as a standalone subgraph with its own `State` schema (supervisor-composable but NOT wired into Atlas's graph this feature). Atlas reads Artemis's persisted `PENDING_PRESENTATION` listings through the shared Firestore store for presentation — not through a graph edge.
+Artemis is invoked headlessly via triggers only (local in-process interval + on-boot catch-up gated by `ENABLE_DEV_BOOT_SWEEP` in dev, and a `POST /api/jobs/discover` route for Cloud Scheduler). It is compiled as a standalone subgraph with its own `State` schema (supervisor-composable but NOT wired into Atlas's graph this feature). Atlas reads Artemis's persisted `PENDING_PRESENTATION` listings through the shared Firestore store for presentation — not through a graph edge.
 
-The discovery pipeline implements a dual-channel architecture and a multi-stage deterministic processing flow:
-1. **Dual-Channel Discovery**:
-   - **Direct ATS Endpoints (JSON APIs, zero scraping)**: Greenhouse, Lever, and Ashby boards for target companies.
-   - **Search-Grounded Discovery**: Live web search queries via `@google/genai` search grounding for long-tail matches, protected by a strict PII assertion filter.
-2. **Deterministic Processing Pipeline**:
+The discovery pipeline implements a multi-channel architecture and a multi-stage deterministic processing flow:
+1. **Multi-Channel Discovery**:
+   - **Direct ATS Endpoints (JSON APIs, zero scraping)**: Greenhouse, Lever, and Ashby boards for target companies (`greenhouseAdapter.ts`, `leverAdapter.ts`, `ashbyAdapter.ts`).
+   - **Neural ATS Search Grounding (Exa.ai)**: High-precision semantic neural search across all major ATS domains (`exaAdapter.ts`), retrieving direct application requisitions with 30-day strict publish-date gating, capped at 10 results and restricted to iteration 1 for cost efficiency (~$0.017 per run).
+   - **Google Search-Grounded Discovery (`@google/genai`)**: Fallback search grounding across open company websites, protected by strict PII pre-flight assertions.
+2. **Deterministic Processing & Intelligence Pipeline**:
    - **Ingestion & Normalization**: Ingest raw payloads into `ListingCandidate` with lexical title/seniority level extraction.
+   - **Market Intelligence Extraction**: Structured extraction of company funding stage, market category, and specific hiring signals (`companyMarketContext`) alongside 3 personalized synthesis bullets (`advisorTake`).
    - **Freshness Gate**: Enforce 30-day freshness window (`publishedAt <= 30d`); undated postings (e.g. Greenhouse `updated_at`, undated search results) accepted as provisionally fresh if discovered in active run and verified reachable.
    - **Link Verification**: Pre-validate reachability using extended [`src/server/lib/link_checker.ts`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/src/server/lib/link_checker.ts) taxonomy, filtering `DEAD_ENDPOINT` (404/410) and `REDIRECTED_OR_STALE` (generic careers landing pages or missing title/company).
    - **Canonical Deduplication**: O(1) Firestore doc key existence check on `identityHash` across all historical states (`PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, `APPLIED`).
    - **Deterministic Dealbreaker Gate (Zero LLM)**: Drop listings violating Search Brief exclusions, location constraints, or negative memory dealbreakers.
    - **Batched LLM Scoring**: Batched structured-output calls in sub-chunks of 5 candidates ($\lceil n / 5 \rceil$, `temperature: 0`) evaluating surviving candidates across 5 equal-weight dimensions (Role, Technical, Location, Compensation, Culture) with proportional normalization for missing context ($\ge 70/100$ threshold).
-   - **Persistence**: Save top 5 qualifying listings as `PENDING_PRESENTATION` and record an additive execution attempt in Firestore.
+   - **Persistence**: Save top 5 qualifying listings as `PENDING_PRESENTATION` with market context and record an additive execution attempt in Firestore.
 
 As part of this feature, we establish `src/server/agents/_agent-kit/` as a reusable authoring foundation for future specialist agents (Resume Writer, Interview Coach).
 
@@ -130,7 +132,8 @@ src/
             │   ├── leverAdapter.test.ts
             │   ├── ashbyAdapter.ts          # Ashby JSON API connector
             │   ├── ashbyAdapter.test.ts
-            │   ├── googleSearchProvider.ts  # @google/genai search-grounded connector
+            │   ├── exaAdapter.ts            # Exa neural ATS search connector (Channel 2 primary)
+            │   ├── googleSearchProvider.ts  # @google/genai search-grounded connector (fallback)
             │   └── googleSearchProvider.test.ts
             │
             └── fixtures/                    # Golden JSON fixtures for MSW integration tests
@@ -140,7 +143,8 @@ src/
                 └── search-grounding.json
 
 scripts/
-└── smoke-job-finder.ts                      # [NEW] Standalone tsx smoke verification script
+├── smoke-job-finder.ts                      # Standalone tsx smoke verification script
+└── smoke-exa-artemis.ts                     # Standalone Exa neural discovery smoke script
 
 server.ts                                    # [MODIFY] Register local daily interval & on-boot catchup
 ```

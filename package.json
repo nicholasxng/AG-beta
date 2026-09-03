@@ -17,7 +17,8 @@
     "smoke:gemini": "tsx scripts/smoke-gemini.ts",
     "smoke:sse": "tsx scripts/smoke-sse.ts",
     "smoke:workflow": "tsx scripts/smoke-workflow.ts",
-    "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts"
+    "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts",
+    "smoke:exa": "tsx scripts/smoke-exa-artemis.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
@@ -31,6 +32,7 @@
     "@vitejs/plugin-react": "^5.0.4",
     "diff": "^9.0.0",
     "dotenv": "^17.2.3",
+    "exa-js": "^2.19.0",
     "express": "^4.21.2",
     "firebase": "^12.13.0",
     "firebase-admin": "^14.2.0",

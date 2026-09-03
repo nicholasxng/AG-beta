@@ -339,6 +339,13 @@ export const BackgroundFitSchema = z.object({
 });
 export type BackgroundFit = z.infer<typeof BackgroundFitSchema>;
 
+export const CompanyMarketContextSchema = z.object({
+  category: z.string().optional(),
+  fundingContext: z.string().optional(),
+  hiringSignal: z.string().optional(),
+});
+export type CompanyMarketContext = z.infer<typeof CompanyMarketContextSchema>;
+
 export const DiscoveredJobListingSchema = z.object({
   identityHash: z.string(),
   candidateId: z.string(),
@@ -357,7 +364,7 @@ export const DiscoveredJobListingSchema = z.object({
   canonicalUrl: z.string().url(),
   reqId: z.string().optional(),
   source: z.object({
-    type: z.enum(['DIRECT_ATS', 'SEARCH_GROUNDED']),
+    type: z.enum(['DIRECT_ATS', 'SEARCH_GROUNDED', 'NEURAL_SEARCH']),
     atsProvider: z.enum(['greenhouse', 'lever', 'ashby']).optional(),
     sourcePlatform: z.string(),
   }),
@@ -366,6 +373,8 @@ export const DiscoveredJobListingSchema = z.object({
   retrievedAt: z.string(),
   verifiedAt: z.string(),
   descriptionText: z.string(),
+  companyMarketContext: CompanyMarketContextSchema.optional(),
+  advisorTake: z.array(z.string()).optional(),
   publishedSalary: z.object({
     raw: z.string(),
     min: z.number().optional(),

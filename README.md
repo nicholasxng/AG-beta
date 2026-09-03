@@ -54,7 +54,7 @@ src/
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Zustand, Lucide icons |
 | **Backend** | Express (`server.ts`), Google GenAI SDK, LangChain |
 | **Orchestration** | LangGraph (`StateGraph` + `FirestoreSaver`) + Background Agent Kit |
-| **Discovery** | Dual-channel: Direct ATS (Greenhouse, Lever, Ashby) + Google Search Grounding |
+| **Discovery** | Multi-channel: Direct ATS (Greenhouse, Lever, Ashby) + Exa Neural ATS Search + Google Search Grounding |
 | **Persistence** | Cloud Firestore (`user_profiles/{uid}/job_listings`), Firebase Admin SDK |
 | **Memory** | Cloud Firestore (thread state & checkpoints) + Mem0 SaaS (semantic memory) |
 | **Security** | Zod boot validation, Bearer token auth, PII search assertion, per-hop SSRF validation |
@@ -82,12 +82,16 @@ MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
 GEMINI_GROUNDING_API_KEY="your-gemini-grounding-api-key"
 GEMINI_GROUNDING_MODEL="gemini-3.6-flash"
 
+# Exa Neural Search (Primary Channel 2 discovery across major ATS domains)
+EXA_API_KEY="your-exa-api-key"
+
 # Job Discovery Configuration (Optional knobs, defaults shown)
 JOB_DISCOVERY_MAX_YIELD=10          # Max qualifying listings to persist per run (1–20, default: 10)
 JOB_DISCOVERY_SCORE_THRESHOLD=70   # Min match score to qualify (0–100, default: 70)
 JOB_DISCOVERY_DAILY_HOUR_UTC=10    # UTC hour for daily scheduled discovery
 SCHEDULER_SECRET=""                # Shared secret for Cloud Scheduler & HTTP triggers
 ADMIN_UID="default-candidate"      # Fallback UID for local dev on-boot runs (production automatically sweeps all accounts)
+ENABLE_DEV_BOOT_SWEEP=false        # Optional: Set true to force discovery sweep on local server boot (default: false)
 ```
 
 ### 3. Development Server
@@ -102,10 +106,11 @@ npm run dev
 
 | Task | Command | Description |
 |---|---|---|
-| **Unit & Integration** | `npm test` | Runs 69 Vitest test suites (542 passed tests) across client, server, and shared |
+| **Unit & Integration** | `npm test` | Runs 77 Vitest test suites (644 passed tests) across client, server, and shared |
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
 | **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding & chat flows) |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
+| **Exa Smoke Runner** | `npm run smoke:exa` | Live CLI runner testing Exa neural discovery, link checker, dealbreakers & 5D scoring |
 
 ---
 
