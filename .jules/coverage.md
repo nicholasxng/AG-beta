@@ -4,3 +4,6 @@
 ## 2026-09-02 - profileScorer test coverage
 **Learning:** Adding test coverage for multi-branch fallback logic in data extraction functions requires reading the complete function to mock property variations like empty strings, null states, and differing array sizes accurately. The default `cat` or `sed -n` outputs are often truncated at 1000 characters.
 **Action:** Use `sed -n '<start>,<end>p' <file>` iteratively in 20-50 line chunks to read long, deep-nested conditional logic completely before drafting `plan.md` to avoid Groundedness Rule violations during planning. Always inject comments documenting what each test suite explicitly covers above `describe` blocks.
+## 2026-09-03 - profileScorer branch coverage
+**Learning:** Testing branch logic related to `Array.length` checks (like `length >= 5` vs `length >= 3` vs `length >= 1` vs `length === 0`) often requires multiple dedicated tests to ensure exhaustive branch traversal rather than a single test object.
+**Action:** Always generate explicit test cases for each specific array length boundary when dealing with conditional assignment based on list count.
