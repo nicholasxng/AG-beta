@@ -1,3 +1,6 @@
 ## 2026-09-01 - Avoid scope creep with ONE candidate target
 **Learning:** Selecting more than one file/candidate for test generation violates the explicit ONE candidate target scope boundaries described in `AGENTS.md` and risks introducing unnecessary artifacts.
 **Action:** When acting as Coverage, pick exactly ONE candidate feature to test per run that touches a maximum of 3 files, improves coverage by at least 1-2%, and can be written in < 50 lines. Do not generate tests for multiple files across a single run.
+## 2026-09-02 - profileScorer test coverage
+**Learning:** Adding test coverage for multi-branch fallback logic in data extraction functions requires reading the complete function to mock property variations like empty strings, null states, and differing array sizes accurately. The default `cat` or `sed -n` outputs are often truncated at 1000 characters.
+**Action:** Use `sed -n '<start>,<end>p' <file>` iteratively in 20-50 line chunks to read long, deep-nested conditional logic completely before drafting `plan.md` to avoid Groundedness Rule violations during planning. Always inject comments documenting what each test suite explicitly covers above `describe` blocks.
