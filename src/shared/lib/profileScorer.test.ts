@@ -190,4 +190,140 @@ describe('profileScorer', () => {
     const rolesDim = breakdown.find((d) => d.id === 'roles');
     expect(rolesDim?.score).toBe(15);
   });
+
+  // Tests: Location scoring based on mustHave preferences.
+  it('calculates points when searchBrief.location.mustHave is populated', () => {
+    const profile = {
+      searchBrief: {
+        schemaVersion: 2,
+        location: { mustHave: [{ text: 'NY', provenance: 'user' }], wouldLike: [], exclusions: [] },
+      }
+    } as any;
+    expect(calculateProfileReadiness(profile)).toBe(10);
+    const breakdown = getProfileScoreBreakdown(profile);
+    const locDim = breakdown.find((d) => d.id === 'location');
+    expect(locDim?.score).toBe(10);
+  });
+
+  // Tests: Skill scoring based on skills length being 5 or greater.
+  it('calculates points when skills length is 5 or greater', () => {
+    const profile = { skills: ['React', 'Node', 'Go', 'TS', 'AWS'] };
+    expect(calculateProfileReadiness(profile)).toBe(20);
+    const breakdown = getProfileScoreBreakdown(profile);
+    const skillsDim = breakdown.find((d) => d.id === 'skills');
+    expect(skillsDim?.score).toBe(20);
+  });
+
+  // Tests: Skill scoring based on skills length being 1 or 2.
+  it('calculates points when skills length is 1 or 2', () => {
+    const profile = { skills: ['React'] };
+    expect(calculateProfileReadiness(profile)).toBe(10);
+    const breakdown = getProfileScoreBreakdown(profile);
+    const skillsDim = breakdown.find((d) => d.id === 'skills');
+    expect(skillsDim?.score).toBe(10);
+  });
+
+  // Tests: Experience scoring when array length is greater than or equal to 2.
+  it('calculates points when experience array length is greater than or equal to 2', () => {
+    const profile = { experience: [
+      { id: '1', role: 'Dev', company: 'A', period: '2023 - 2024' },
+      { id: '2', role: 'Dev', company: 'B', period: '2022 - 2023' }
+    ] };
+    const breakdown = getProfileScoreBreakdown(profile as any);
+    const expDim = breakdown.find((d) => d.id === 'experience');
+    expect(expDim?.score).toBe(25);
+  });
+
+  // Tests: Location scoring handles empty mustHave/wouldLike correctly
+  it('handles empty mustHave/wouldLike correctly', () => {
+    const profile = {
+      searchBrief: {
+        schemaVersion: 2,
+        location: { mustHave: [], wouldLike: [], exclusions: [] },
+      }
+    } as any;
+    expect(calculateProfileReadiness(profile)).toBe(0);
+  });
+
+  // Tests: Skill scoring handles empty skills correctly
+  it('calculates points when skills length is 0', () => {
+    const profile = { skills: [] };
+    expect(calculateProfileReadiness(profile)).toBe(0);
+  });
+
+  // Tests: Experience scoring handles empty experience correctly
+  it('calculates score breakdown when experience length is 0', () => {
+    const profile = { experience: [] };
+    const breakdown = getProfileScoreBreakdown(profile as any);
+    const expDim = breakdown.find((d) => d.id === 'experience');
+    expect(expDim?.score).toBe(0);
+  });
+
+  // Tests: Skill scoring handles empty skills correctly in breakdown
+  it('calculates score breakdown when skills length is 0', () => {
+    const profile = { skills: [] };
+    const breakdown = getProfileScoreBreakdown(profile as any);
+    const skillsDim = breakdown.find((d) => d.id === 'skills');
+    expect(skillsDim?.score).toBe(0);
+  });
+
+  // Tests: Bio scoring handles overview text not being a string
+  it('calculates score when overview text is not a string', () => {
+    const profile = {
+      searchBrief: {
+        schemaVersion: 2,
+        overview: { text: null as any, provenance: 'ai' },
+      }
+    } as any;
+    expect(calculateProfileReadiness(profile)).toBe(0);
+  });
+
+  // Tests: Roles scoring handles targetJobs exampleRoleTitles being undefined
+  it('calculates score breakdown when targetJobs exampleRoleTitles is undefined', () => {
+    const profile = {
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: undefined as any, levelFloor: undefined, exclusions: [] },
+      }
+    } as any;
+    const breakdown = getProfileScoreBreakdown(profile as any);
+    const rolesDim = breakdown.find((d) => d.id === 'roles');
+    expect(rolesDim?.score).toBe(0);
+  });
+
+  // Tests: Experience scoring handles array of length 1 specifically.
+  it('calculates score when experience length is 1', () => {
+    const profile = { experience: [{ id: '1', role: 'Dev', company: 'A', period: '2023' }] };
+    expect(calculateProfileReadiness(profile)).toBe(15);
+  });
+
+  // Tests: Experience scoring handles array of length 1 specifically.
+  it('calculates score breakdown when experience length is 1', () => {
+    const profile = { experience: [{ id: '1', role: 'Dev', company: 'A', period: '2023' }] };
+    const breakdown = getProfileScoreBreakdown(profile as any);
+    const expDim = breakdown.find((d) => d.id === 'experience');
+    expect(expDim?.score).toBe(15);
+  });
+
+  // Tests: Bio scoring handles valid string searchBrief overview.
+  it('calculates points when searchBrief.overview.text is a valid string', () => {
+    const profile = {
+      searchBrief: {
+        schemaVersion: 2,
+        overview: { text: 'Great PM', provenance: 'ai' },
+      }
+    } as any;
+    expect(calculateProfileReadiness(profile)).toBe(20);
+  });
+
+  // Tests: Roles scoring handles valid targetJobs exampleRoleTitles.
+  it('calculates points when targetJobs exampleRoleTitles has elements', () => {
+    const profile = {
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'CEO', provenance: 'user' }], levelFloor: undefined, exclusions: [] },
+      }
+    } as any;
+    expect(calculateProfileReadiness(profile)).toBe(15);
+  });
 });
