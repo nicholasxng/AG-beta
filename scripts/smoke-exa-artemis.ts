@@ -114,7 +114,7 @@ async function main() {
     ['Senior Technical Program Manager', 'Staff Technical Program Manager', 'TPM Product Delivery'],
     ['San Francisco, CA', 'Remote'],
     contextSnapshot,
-    { numResults: 12, daysBack: 30 }
+    { numResults: 10, daysBack: 30 }
   );
 
   console.log(`✅ Ingested ${candidates.length} candidate postings from Exa.`);
