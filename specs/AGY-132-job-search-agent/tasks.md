@@ -261,6 +261,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | ↳ [`AGY-189`](https://nicholas-ng.atlassian.net/browse/AGY-189) | T077: Update KanbanCard & JobDetailDrawer UI for Market Context & Advisor Take | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
 | ↳ [`AGY-190`](https://nicholas-ng.atlassian.net/browse/AGY-190) | T078: Implement Standalone Live CLI Smoke Script (smoke-exa-artemis.ts) | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
 | ↳ [`AGY-191`](https://nicholas-ng.atlassian.net/browse/AGY-191) | T079: Full Regression Quality Gate & Drift Pin Verification (npm test & lint) | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
+| [`AGY-192`](https://nicholas-ng.atlassian.net/browse/AGY-192) | **Bug: In-process scheduler fires discovery sweep on dev boot; JobsView buttons lack hydration feedback** | 2026-09-02 | Branch `poc/artemis-exa-discovery` (T080–T081) | DONE |
 | [`AGY-138`](https://nicholas-ng.atlassian.net/browse/AGY-138) | **Story: US5 Adaptive Scoring, Dealbreakers & PII Protection** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `1e39e14`, `52eb25d` (T042–T048) | DONE |
 | ↳ `AGY-152` | Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045) | 2026-08-24 | Completed T042, T045; zero-LLM dealbreaker filter verified | DONE |
 | ↳ `AGY-153` | Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046) | 2026-08-24 | Completed T044, T046; PII pre-flight assertion validator verified | DONE |
@@ -454,3 +455,10 @@ flowchart TD
 - [x] T077 [P] [[AGY-189](https://nicholas-ng.atlassian.net/browse/AGY-189)] Update `KanbanCard.tsx` and `JobDetailDrawer.tsx` to display `companyMarketContext` badges (category, funding stage, hiring signal) and `advisorTake` executive summary bullets, updating component tests in `src/client/components/jobs/`.
 - [x] T078 [[AGY-190](https://nicholas-ng.atlassian.net/browse/AGY-190)] Implement standalone live CLI smoke script `scripts/smoke-exa-artemis.ts` for end-to-end Exa neural search and Gemini scoring verification, and document `EXA_API_KEY` in `.env.example` and `README.md`.
 - [x] T079 [[AGY-191](https://nicholas-ng.atlassian.net/browse/AGY-191)] Full verification gate: run `npm run lint` and `npm test` across all 77 test suites to ensure zero regressions across all 7 architectural drift pins.
+
+---
+
+## Phase 11: Defect Remediation — Dev Boot Scheduler Sweep & JobsView Hydration Gate (AGY-192)
+
+- [x] T080 [[AGY-192](https://nicholas-ng.atlassian.net/browse/AGY-192)] In `src/server/agents/job-finder/scheduler.ts`, disable immediate multi-candidate boot sweep in local development / watch mode (`NODE_ENV !== 'production'`) unless `ENABLE_DEV_BOOT_SWEEP === 'true'`, preserving the standard daily interval timer and Cloud Scheduler HTTP trigger. Update unit tests in `scheduler.test.ts`.
+- [x] T081 [P] [[AGY-192](https://nicholas-ng.atlassian.net/browse/AGY-192)] In `src/client/components/views/JobsView.tsx`, update action buttons ('Run Artemis Scan' and 'Focus Mode') to handle initial connection and hydration states gracefully: disable 'Run Artemis Scan' when `isLoading || isDiscovering`, display a subtle connecting spinner/indicator during initial `GET /api/jobs` load, and ensure 'Focus Mode' responds instantly without waiting for pipeline data. Update `JobsView.test.tsx`.

@@ -87,6 +87,11 @@
           └────────────────────┬────────────────────┘
                                ▼
    [X] T079: Full Regression Quality Gate & Drift Pin Verification (AGY-191)
+          │
+          ▼
+[ Phase 11: Defect Remediation (Dev Boot Scheduler Sweep & Hydration Gate) — AGY-192 ]
+   [X] T080: Disable Immediate Boot Sweep in Dev / Watch Mode (scheduler.ts)
+   [X] T081: Add Hydration & Connecting Loading State to Action Buttons (JobsView.tsx)
 
 ========================================================================================
                                ▼ ALL PHASES COMPLETE ▼

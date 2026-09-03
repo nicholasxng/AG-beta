@@ -74,10 +74,19 @@ export function initDailyJobDiscoveryScheduler(candidateId?: string): NodeJS.Tim
     targetHourUTC: config.dailyHourUtc,
   });
 
-  // 1. On-boot catch-up run (non-blocking)
-  checkAndTriggerDiscovery(targetUid).catch((err) => {
-    logger.error('[DiscoveryScheduler] On-boot catchup trigger error', { error: err?.message });
-  });
+  // 1. On-boot catch-up run (non-blocking in production, or when explicitly enabled in dev)
+  const shouldRunBootSweep =
+    process.env.NODE_ENV === 'production' || config.enableDevBootSweep;
+
+  if (shouldRunBootSweep) {
+    checkAndTriggerDiscovery(targetUid).catch((err) => {
+      logger.error('[DiscoveryScheduler] On-boot catchup trigger error', { error: err?.message });
+    });
+  } else {
+    logger.info(
+      '[DiscoveryScheduler] Skipping on-boot catchup sweep in development mode to conserve API quota (set ENABLE_DEV_BOOT_SWEEP=true to override)',
+    );
+  }
 
   // 2. Periodic interval check every 30 minutes
   if (intervalHandle) {
