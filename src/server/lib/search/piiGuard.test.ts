@@ -29,6 +29,13 @@ describe('piiGuard', () => {
     expect(() => assertNoPIIOrThrow(query, context)).not.toThrow();
   });
 
+  it('handles empty, whitespace, or non-string queries gracefully without violations', () => {
+    const context = createMockContext();
+    expect(assertNoPII('', context)).toEqual({ passed: true, violations: [] });
+    expect(assertNoPII('   ', context)).toEqual({ passed: true, violations: [] });
+    expect(assertNoPII(null as any, context)).toEqual({ passed: true, violations: [] });
+  });
+
   it('detects and rejects email addresses in queries', () => {
     const context = createMockContext();
     const query = 'software engineer openings contact jane.doe@example.com';

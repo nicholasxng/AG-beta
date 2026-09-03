@@ -113,16 +113,20 @@ for (const result of results) {
 ```typescript
 import { searchWithGoogleGrounding } from '../lib/search';
 
-const groundedResult = await searchWithGoogleGrounding(
-  'Find current news and funding rounds for Mistral AI in 2026',
-  {
-    model: 'gemini-2.5-flash',
-    temperature: 0,
-  }
-);
+try {
+  const groundedResult = await searchWithGoogleGrounding(
+    'Find current news and funding rounds for Mistral AI in 2026',
+    {
+      model: 'gemini-2.5-flash',
+      temperature: 0,
+    }
+  );
 
-console.log('Synthesis:', groundedResult.text);
-console.log('Cited Sources:', groundedResult.chunks.map(c => c.web?.uri));
+  console.log('Synthesis:', groundedResult.text);
+  console.log('Cited Sources:', groundedResult.chunks.map(c => c.web?.uri));
+} catch (err: any) {
+  console.warn('Grounding query failed:', err.message);
+}
 ```
 
 ### 4. Resilient Multi-Channel Failover with `ProviderCircuitBreaker`

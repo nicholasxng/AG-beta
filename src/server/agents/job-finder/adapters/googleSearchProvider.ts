@@ -1,4 +1,4 @@
-import { callLLMWithResponse, LLMConfig, LLMResponseResult } from '../../../lib/llm';
+import { callLLMWithResponse, LLMResponseResult } from '../../../lib/llm';
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity';
 import { assertNoPIIOrThrow } from '../piiAssertion';
 import { CandidateContextSnapshot, ListingCandidate } from '../types';

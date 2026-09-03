@@ -5,6 +5,10 @@ import type { GoogleSearchOptions, GroundingChunk, GroundingSearchResult } from 
 /**
  * Executes a Gemini prompt with Google Search Grounding enabled.
  * Extracts textual synthesis and structured grounding citation chunks.
+ *
+ * NOTE: Propagates underlying LLM/network errors to callers so that higher-level
+ * orchestrators can record circuit breaker failures or trigger fallbacks. Callers
+ * should wrap invocations in a try/catch boundary or circuit breaker guard.
  */
 export async function searchWithGoogleGrounding(
   prompt: string,

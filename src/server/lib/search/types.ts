@@ -10,10 +10,11 @@ export interface ExaSearchOptions {
    * Number of results to return.
    * Capped to 10 by default to remain strictly within Exa's base pricing tier ($7.00/1k requests).
    * Requesting >10 without allowMeteredOverage=true will log a warning and clamp to 10.
+   * Defaults to 10.
    */
   numResults?: number;
   /**
-   * Days back from current time to include results for (derived into startPublishedDate). Default 30.
+   * Days back from current time to include results for (derived into startPublishedDate). Defaults to 30.
    */
   daysBack?: number;
   /**
@@ -76,8 +77,18 @@ export interface GroundingChunk {
  * Options for Google Search Grounding queries.
  */
 export interface GoogleSearchOptions {
+  /**
+   * Gemini model to use for grounded generation.
+   * Defaults to GEMINI_GROUNDING_MODEL or GEMINI_PRIMARY_MODEL (e.g. 'gemini-2.5-flash').
+   */
   model?: string;
+  /**
+   * Optional system instruction prepended to the prompt.
+   */
   systemInstruction?: string;
+  /**
+   * Temperature for generation. Defaults to 0 for deterministic, factual retrieval.
+   */
   temperature?: number;
 }
 

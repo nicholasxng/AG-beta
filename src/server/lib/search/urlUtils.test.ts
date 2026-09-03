@@ -23,6 +23,7 @@ describe('urlUtils', () => {
   describe('extractCompanyFromUrl', () => {
     it('extracts company from Greenhouse URLs', () => {
       expect(extractCompanyFromUrl('https://boards.greenhouse.io/stripe/jobs/12345')).toBe('Stripe');
+      expect(extractCompanyFromUrl('https://boards.greenhouse.io/v1/boards/stripe/jobs/12345')).toBe('Stripe');
       expect(extractCompanyFromUrl('https://boards.greenhouse.io/scale-ai/jobs/67890')).toBe('Scale Ai');
     });
 
