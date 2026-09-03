@@ -1,9 +1,12 @@
-import Exa from 'exa-js';
+import type Exa from 'exa-js';
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity';
 import { assertNoPIIOrThrow } from '../piiAssertion';
 import { CandidateContextSnapshot, ListingCandidate } from '../types';
 import { isJobAggregatorUrl, isGenericCareersLandingPage } from '../../../lib/link_checker';
+import { searchWithExa, extractCompanyFromUrl } from '../../../lib/search';
 import logger from '../../../lib/logger';
+
+export { extractCompanyFromUrl };
 
 export interface ExaAdapterOptions {
   apiKey?: string;
@@ -12,83 +15,17 @@ export interface ExaAdapterOptions {
   customClient?: Exa;
 }
 
-/**
- * Extracts company name from an ATS or career link URL.
- */
-export function extractCompanyFromUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
-    const pathname = parsed.pathname;
-
-    // Greenhouse: boards.greenhouse.io/{company}/jobs/... or job-boards.greenhouse.io/{company}/jobs/...
-    if (host.includes('greenhouse.io')) {
-      const match = pathname.match(/^\/(?:v1\/boards\/)?([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Lever: jobs.lever.co/{company}/...
-    if (host.includes('lever.co')) {
-      const match = pathname.match(/^\/([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Ashby: jobs.ashbyhq.com/{company}/...
-    if (host.includes('ashbyhq.com')) {
-      const match = pathname.match(/^\/([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Gem: jobs.gem.com/{company}/...
-    if (host.includes('gem.com')) {
-      const match = pathname.match(/^\/([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Workable: careers.workable.com/{company}/... or apply.workable.com/{company}/...
-    if (host.includes('workable.com')) {
-      const match = pathname.match(/^\/([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Direct employer career domains
-    const parts = host.split('.');
-    if (parts.length >= 2) {
-      const meaningfulParts = parts.filter(
-        (p) => !['careers', 'jobs', 'www', 'apply', 'boards', 'com', 'org', 'io', 'ai', 'co', 'net', 'app'].includes(p)
-      );
-      if (meaningfulParts.length > 0) {
-        return capitalizeSlug(meaningfulParts[0]);
-      }
-    }
-  } catch {
-    // Ignore URL parse errors
-  }
-
-  return 'Direct Employer';
-}
-
-function capitalizeSlug(slug: string): string {
-  return slug
-    .replace(/[^a-zA-Z0-9]/g, ' ')
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
-}
+const ATS_DOMAINS = [
+  'boards.greenhouse.io',
+  'jobs.lever.co',
+  'jobs.ashbyhq.com',
+  'jobs.gem.com',
+  'careers.workable.com',
+];
 
 /**
  * Searches for active job listings across major ATS platforms using Exa's neural search engine.
+ * Delegates raw neural search and URL parsing to shared search tools.
  */
 export async function executeExaDiscovery(
   targetRoleTitles: string[],
@@ -96,14 +33,6 @@ export async function executeExaDiscovery(
   context?: CandidateContextSnapshot,
   options: ExaAdapterOptions = {}
 ): Promise<ListingCandidate[]> {
-  const apiKey = options.apiKey || process.env.EXA_API_KEY;
-  if (!apiKey) {
-    logger.warn('[ExaAdapter] EXA_API_KEY is not configured, skipping Exa search');
-    return [];
-  }
-
-  const exa = options.customClient || new Exa(apiKey);
-
   // Build sanitized query from target roles and locations
   let roles = targetRoleTitles.filter(Boolean);
   if (roles.length === 0 && context?.resume?.role) {
@@ -130,39 +59,29 @@ export async function executeExaDiscovery(
     assertNoPIIOrThrow(query, context);
   }
 
-  // Exa Cost Optimization (AGY-193): Cap at 10 results to stay in base tier ($7/1k)
-  const numResults = options.numResults || 10;
-  const daysBack = options.daysBack || 30;
-  const startPublishedDate = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString();
-
   try {
-    logger.info('[ExaAdapter] Executing Exa neural search', { query, numResults, startPublishedDate });
-
-    const searchResponse = await exa.searchAndContents(query, {
-      type: 'neural',
-      numResults,
-      includeDomains: [
-        'boards.greenhouse.io',
-        'jobs.lever.co',
-        'jobs.ashbyhq.com',
-        'jobs.gem.com',
-        'careers.workable.com',
-      ],
-      startPublishedDate,
-      text: {
-        maxCharacters: 3000,
-      },
+    logger.info('[ExaAdapter] Executing Exa neural search via shared search client', {
+      query,
+      numResults: options.numResults,
+      daysBack: options.daysBack,
     });
+
+    const searchResults = await searchWithExa(
+      query,
+      {
+        numResults: options.numResults,
+        daysBack: options.daysBack,
+        includeDomains: ATS_DOMAINS,
+      },
+      options.customClient,
+      options.apiKey
+    );
 
     const retrievedAt = new Date().toISOString();
     const candidates: ListingCandidate[] = [];
     const seenUrls = new Set<string>();
 
-    if (!searchResponse.results || !Array.isArray(searchResponse.results)) {
-      return [];
-    }
-
-    for (const result of searchResponse.results) {
+    for (const result of searchResults) {
       const url = result.url;
       if (!url || seenUrls.has(url) || isJobAggregatorUrl(url) || isGenericCareersLandingPage(url)) {
         continue;

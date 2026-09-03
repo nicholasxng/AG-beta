@@ -1,76 +1,16 @@
-import { callLLM, callLLMWithResponse, LLMResponseResult } from '../../../lib/llm';
+import { callLLMWithResponse, LLMResponseResult } from '../../../lib/llm';
 import { normalizeTitle, parseLocationString } from '../canonicalIdentity';
 import { assertNoPIIOrThrow } from '../piiAssertion';
 import { CandidateContextSnapshot, ListingCandidate } from '../types';
 import { isJobAggregatorUrl, isGenericCareersLandingPage } from '../../../lib/link_checker';
+import {
+  searchWithGoogleGrounding,
+  extractCompanyFromUrl,
+  type GroundingChunk,
+} from '../../../lib/search';
 import logger from '../../../lib/logger';
 
-export interface GroundingChunk {
-  web?: {
-    uri: string;
-    title: string;
-  };
-}
-
-/**
- * Extracts company name from an application or careers URL when not explicitly stated in prose.
- */
-export function extractCompanyFromUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
-    const pathname = parsed.pathname;
-
-    // Greenhouse: boards.greenhouse.io/{company}/jobs/... or job-boards.greenhouse.io/{company}/jobs/...
-    if (host.includes('greenhouse.io')) {
-      const match = pathname.match(/^\/(?:v1\/boards\/)?([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Lever: jobs.lever.co/{company}/...
-    if (host.includes('lever.co')) {
-      const match = pathname.match(/^\/([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Ashby: jobs.ashbyhq.com/{company}/...
-    if (host.includes('ashbyhq.com')) {
-      const match = pathname.match(/^\/([^/]+)/);
-      if (match && match[1]) {
-        return capitalizeSlug(match[1]);
-      }
-    }
-
-    // Direct employer career domains: careers.google.com -> Google, jobs.apple.com -> Apple, stripe.com -> Stripe
-    const parts = host.split('.');
-    if (parts.length >= 2) {
-      // Find candidate name from host (excluding generic prefixes like careers, jobs, www)
-      const meaningfulParts = parts.filter(
-        (p) => !['careers', 'jobs', 'www', 'apply', 'boards', 'com', 'org', 'io', 'ai', 'co', 'net', 'app'].includes(p)
-      );
-      if (meaningfulParts.length > 0) {
-        return capitalizeSlug(meaningfulParts[0]);
-      }
-    }
-  } catch {
-    // Ignore URL parse errors
-  }
-
-  return 'Direct Employer';
-}
-
-function capitalizeSlug(slug: string): string {
-  return slug
-    .replace(/[^a-zA-Z0-9]/g, ' ')
-    .split(' ')
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
-}
+export { extractCompanyFromUrl, type GroundingChunk };
 
 /**
  * Extracts candidate listings from structured Google Search grounding chunks.
@@ -437,26 +377,14 @@ For EACH verified open position matching these rules, format it strictly as:
   }
 
   try {
-    const rawResult = await llmCaller(prompt, {
-      geminiApiKey: process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key',
-      primaryModel: process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash',
-      temperature: 0,
-      tools: [{ googleSearch: {} }],
-    });
+    const groundedResult = await searchWithGoogleGrounding(prompt, {}, llmCaller);
 
     const retrievedAt = new Date().toISOString();
     const candidates: ListingCandidate[] = [];
     const seenUrls = new Set<string>();
 
-    let responseText = '';
-    let groundingChunks: GroundingChunk[] = [];
-
-    if (typeof rawResult === 'string') {
-      responseText = rawResult;
-    } else if (rawResult && typeof rawResult === 'object') {
-      responseText = rawResult.text || '';
-      groundingChunks = rawResult.groundingMetadata?.groundingChunks || [];
-    }
+    const responseText = groundedResult.text;
+    const groundingChunks = groundedResult.chunks;
 
     // Path 1: Extract from markdown prose & plain URLs
     if (responseText) {

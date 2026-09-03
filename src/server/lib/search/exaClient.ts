@@ -1,0 +1,96 @@
+import Exa from 'exa-js';
+import logger from '../logger';
+import type { ExaSearchOptions, ExaSearchResult } from './types';
+
+/**
+ * Pure Exa neural search client.
+ *
+ * Enforces:
+ * 1. Safe missing API key fallback (returns [] with warning log).
+ * 2. AGY-193 Cost Governance: Clamps numResults to 10 unless allowMeteredOverage=true.
+ * 3. 30-day default publish date recency ceiling.
+ * 4. Error propagation for ProviderCircuitBreaker tracking.
+ */
+export async function searchWithExa(
+  query: string,
+  options: ExaSearchOptions = {},
+  customClient?: Exa,
+  apiKeyOverride?: string
+): Promise<ExaSearchResult[]> {
+  const apiKey = apiKeyOverride || process.env.EXA_API_KEY;
+  if (!apiKey && !customClient) {
+    logger.warn('[ExaClient] EXA_API_KEY is not configured, skipping Exa search');
+    return [];
+  }
+
+  const exa = customClient || new Exa(apiKey);
+
+  // Financial Guardrail (AGY-193): Base tier ($7.00/1k) covers up to 10 results.
+  let numResults = options.numResults ?? 10;
+  if (numResults > 10 && !options.allowMeteredOverage) {
+    logger.warn(
+      '[ExaClient] Requested numResults exceeds base tier cap (10). Clamping to 10 to preserve AGY-193 cost governance.',
+      {
+        requested: numResults,
+        clamped: 10,
+      }
+    );
+    numResults = 10;
+  }
+
+  const daysBack = options.daysBack ?? 30;
+  const startPublishedDate = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString();
+
+  const searchConfig: any = {
+    type: options.type || 'neural',
+    numResults,
+    startPublishedDate,
+    text: {
+      maxCharacters: options.text?.maxCharacters ?? 3000,
+    },
+  };
+
+  if (options.useAutoprompt !== undefined) {
+    searchConfig.useAutoprompt = options.useAutoprompt;
+  }
+
+  if (options.includeDomains && options.includeDomains.length > 0) {
+    searchConfig.includeDomains = options.includeDomains;
+  }
+
+  if (options.excludeDomains && options.excludeDomains.length > 0) {
+    searchConfig.excludeDomains = options.excludeDomains;
+  }
+
+  if (options.category) {
+    searchConfig.category = options.category;
+  }
+
+  try {
+    const searchResponse = await exa.searchAndContents(query, searchConfig);
+    const results: ExaSearchResult[] = (searchResponse.results || []).map((r: any) => ({
+      id: r.id || r.url,
+      url: r.url,
+      title: r.title,
+      text: r.text,
+      publishedDate: r.publishedDate,
+      author: r.author,
+      score: r.score,
+    }));
+
+    logger.info('[ExaClient] Search executed successfully', {
+      query,
+      resultCount: results.length,
+      numResults,
+    });
+
+    return results;
+  } catch (err: any) {
+    logger.error('[ExaClient] Failed to execute Exa search', {
+      error: err.message,
+      query,
+      status: err.status || err.statusCode,
+    });
+    throw err;
+  }
+}

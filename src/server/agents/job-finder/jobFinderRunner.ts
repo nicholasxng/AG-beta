@@ -27,6 +27,7 @@ import {
   LoopTraceStep,
 } from './types';
 import { DiscoveredJobListing } from '../../../shared/types';
+import { ProviderCircuitBreaker } from '../../lib/search';
 import logger from '../../lib/logger';
 
 export const AGENT_ID = 'job-finder';
@@ -36,50 +37,7 @@ export const DEFAULT_MAX_ITERATIONS = 3;
 export const DEFAULT_MAX_QUERIES = 20;
 export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
 
-/**
- * Provider Circuit Breaker for resilience against rate limits and repeated provider failures (FR-007 / Plan A9).
- */
-export class ProviderCircuitBreaker {
-  private failures = new Map<string, number>();
-  private tripped = new Set<string>();
-  private readonly threshold: number;
-
-  constructor(threshold = 2) {
-    this.threshold = threshold;
-  }
-
-  isAvailable(provider: string): boolean {
-    return !this.tripped.has(provider);
-  }
-
-  recordSuccess(provider: string): void {
-    this.failures.set(provider, 0);
-  }
-
-  recordFailure(provider: string, status?: number): void {
-    const count = (this.failures.get(provider) || 0) + 1;
-    this.failures.set(provider, count);
-    if (status === 429 || count >= this.threshold) {
-      this.tripped.add(provider);
-      logger.warn(`[CircuitBreaker] Tripped for provider: ${provider}`, {
-        failureCount: count,
-        status,
-      });
-    }
-  }
-
-  getStatus(): Record<string, { available: boolean; failureCount: number }> {
-    const status: Record<string, { available: boolean; failureCount: number }> = {};
-    const allProviders = new Set([...this.failures.keys(), ...this.tripped.keys()]);
-    for (const p of allProviders) {
-      status[p] = {
-        available: this.isAvailable(p),
-        failureCount: this.failures.get(p) || 0,
-      };
-    }
-    return status;
-  }
-}
+export { ProviderCircuitBreaker };
 
 /**
  * Creates candidate mock listings for test/mock execution based on candidate context.
