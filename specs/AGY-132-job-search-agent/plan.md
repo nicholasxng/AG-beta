@@ -8,12 +8,12 @@
 
 This feature introduces an autonomous, non-interactive **Background Job Finder Agent** (persona codename **Artemis**, implemented under module [`src/server/agents/job-finder/`](file:///Users/nicholasng/.gemini/antigravity/worktrees/AG-beta/atlas_background_job_finder/src/server/agents/job-finder)) supervised by Atlas. The agent executes on a daily schedule (and via on-demand HTTP triggers), hydrating the candidate's Search Brief, Mem0 career memories, and latest resume to discover up to 5 fresh, high-relevance job listings.
 
-Artemis is invoked headlessly via triggers only (local in-process interval + on-boot catch-up, and a `POST /api/jobs/discover` route for Cloud Scheduler). It is compiled as a standalone subgraph with its own `State` schema (supervisor-composable but NOT wired into Atlas's graph this feature). Atlas reads Artemis's persisted `PENDING_PRESENTATION` listings through the shared Firestore store for presentation — not through a graph edge.
+Artemis is invoked headlessly via triggers only (local in-process interval + on-boot catch-up gated by `ENABLE_DEV_BOOT_SWEEP` in dev, and a `POST /api/jobs/discover` route for Cloud Scheduler). It is compiled as a standalone subgraph with its own `State` schema (supervisor-composable but NOT wired into Atlas's graph this feature). Atlas reads Artemis's persisted `PENDING_PRESENTATION` listings through the shared Firestore store for presentation — not through a graph edge.
 
 The discovery pipeline implements a multi-channel architecture and a multi-stage deterministic processing flow:
 1. **Multi-Channel Discovery**:
    - **Direct ATS Endpoints (JSON APIs, zero scraping)**: Greenhouse, Lever, and Ashby boards for target companies (`greenhouseAdapter.ts`, `leverAdapter.ts`, `ashbyAdapter.ts`).
-   - **Neural ATS Search Grounding (Exa.ai)**: High-precision semantic neural search across all major ATS domains (`exaAdapter.ts`), retrieving direct application requisitions with 30-day strict publish-date gating (`$0.005` per run).
+   - **Neural ATS Search Grounding (Exa.ai)**: High-precision semantic neural search across all major ATS domains (`exaAdapter.ts`), retrieving direct application requisitions with 30-day strict publish-date gating, capped at 10 results and restricted to iteration 1 for cost efficiency (~$0.017 per run).
    - **Google Search-Grounded Discovery (`@google/genai`)**: Fallback search grounding across open company websites, protected by strict PII pre-flight assertions.
 2. **Deterministic Processing & Intelligence Pipeline**:
    - **Ingestion & Normalization**: Ingest raw payloads into `ListingCandidate` with lexical title/seniority level extraction.
