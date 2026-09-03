@@ -488,7 +488,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
         publishedAt: '2026-08-20T00:00:00.000Z',
         retrievedAt: new Date().toISOString(),
         source: {
-          type: 'SEARCH_GROUNDED' as const,
+          type: 'NEURAL_SEARCH' as const,
           sourcePlatform: 'exa_neural_search',
         },
       };
@@ -503,11 +503,15 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(executeExaDiscovery).toHaveBeenCalled();
       expect(result.status).toBe('SUCCESS');
       expect(result.sourcesQueried).toContain('exa_neural_search');
-      expect(result.persistedListings.some((l) => l.company === 'Together AI')).toBe(true);
+      const persistedTogether = result.persistedListings.find((l) => l.company === 'Together AI');
+      expect(persistedTogether).toBeDefined();
+      expect(persistedTogether?.source.type).toBe('NEURAL_SEARCH');
     });
 
-    it('falls back to Google Search Grounding when Exa fails', async () => {
-      vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa service unavailable'));
+    it('falls back to Google Search Grounding and records circuit breaker failure when Exa fails', async () => {
+      const exaError = new Error('Exa rate limit exceeded');
+      (exaError as any).status = 429;
+      vi.mocked(executeExaDiscovery).mockRejectedValueOnce(exaError);
 
       const mockGroundedListing = {
         company: 'GoogleSearchCorp',
@@ -534,6 +538,10 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       });
 
       expect(executeExaDiscovery).toHaveBeenCalled();
+      expect((result.diagnostics as any)?.circuitBreakerStatus?.['exa']).toEqual({
+        available: false,
+        failureCount: 1,
+      });
       expect(executeSearchGroundingDiscovery).toHaveBeenCalled();
       expect(result.status).toBe('SUCCESS');
       expect(result.sourcesQueried).toContain('google_search');

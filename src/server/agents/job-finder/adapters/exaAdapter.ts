@@ -140,7 +140,6 @@ export async function executeExaDiscovery(
 
     const searchResponse = await exa.searchAndContents(query, {
       type: 'neural',
-      useAutoprompt: true,
       numResults,
       includeDomains: [
         'boards.greenhouse.io',
@@ -207,7 +206,7 @@ export async function executeExaDiscovery(
         publishedAt: result.publishedDate ? new Date(result.publishedDate).toISOString() : null,
         retrievedAt,
         source: {
-          type: 'SEARCH_GROUNDED',
+          type: 'NEURAL_SEARCH',
           sourcePlatform: 'exa_neural_search',
         },
       });
@@ -217,6 +216,6 @@ export async function executeExaDiscovery(
     return candidates;
   } catch (err: any) {
     logger.error('[ExaAdapter] Failed to execute Exa search', { error: err.message });
-    return [];
+    throw err;
   }
 }

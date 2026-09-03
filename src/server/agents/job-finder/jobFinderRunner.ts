@@ -781,6 +781,7 @@ export async function runJobDiscovery(
         isDegraded: context.isDegraded,
         totalIterations: loopTrace.length,
         loopTrace,
+        circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedValidatedListings.length === 0,
       },
     };

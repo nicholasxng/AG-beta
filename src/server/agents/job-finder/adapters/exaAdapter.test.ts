@@ -63,6 +63,7 @@ describe('Exa Neural Search Adapter (T074 / AGY-186)', () => {
       expect(first.publishedAt).toBe('2026-08-15T12:00:00.000Z');
       expect(first.descriptionText).toContain('$305M Series B');
       expect(first.source.sourcePlatform).toBe('exa_neural_search');
+      expect(first.source.type).toBe('NEURAL_SEARCH');
 
       const second = candidates[1];
       expect(second.company).toBe('Anthropic');
@@ -115,22 +116,22 @@ describe('Exa Neural Search Adapter (T074 / AGY-186)', () => {
       process.env.EXA_API_KEY = originalKey;
     });
 
-    it('returns empty array on search failure without crashing', async () => {
+    it('re-throws error on search failure so caller can record circuit breaker failure', async () => {
       const mockCustomClient = {
         searchAndContents: vi.fn().mockRejectedValue(new Error('Exa rate limit exceeded')),
       };
 
-      const candidates = await executeExaDiscovery(
-        ['Engineer'],
-        ['Remote'],
-        undefined,
-        {
-          apiKey: 'test-key',
-          customClient: mockCustomClient as any,
-        }
-      );
-
-      expect(candidates).toEqual([]);
+      await expect(
+        executeExaDiscovery(
+          ['Engineer'],
+          ['Remote'],
+          undefined,
+          {
+            apiKey: 'test-key',
+            customClient: mockCustomClient as any,
+          }
+        )
+      ).rejects.toThrow('Exa rate limit exceeded');
     });
 
     it('defaults numResults to 10 to stay within base pricing tier (T082 / AGY-193)', async () => {
