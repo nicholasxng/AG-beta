@@ -277,8 +277,8 @@ export async function ingestCandidateListings(
       let exaDiscoveredCount = 0;
       const exaKey = process.env.EXA_API_KEY;
 
-      // 2A. Primary: Exa Neural ATS Search (if EXA_API_KEY is configured and circuit breaker allows)
-      if (exaKey && (!circuitBreaker || circuitBreaker.isAvailable('exa'))) {
+      // 2A. Primary: Exa Neural ATS Search (Iteration 1 only to optimize search cost - AGY-193)
+      if (iteration === 1 && exaKey && (!circuitBreaker || circuitBreaker.isAvailable('exa'))) {
         try {
           const exaCandidates = await executeExaDiscovery(
             selectedRoles,
@@ -302,7 +302,7 @@ export async function ingestCandidateListings(
         }
       }
 
-      // 2B. Fallback: Google Search Grounding (if Exa produced 0 or was unconfigured/circuit-broken)
+      // 2B. Secondary / Fallback: Google Search Grounding (Iteration > 1 or Exa yielded 0 / unavailable)
       if (exaDiscoveredCount === 0 && (!circuitBreaker || circuitBreaker.isAvailable('googleSearch'))) {
         try {
           const grounded = await executeSearchGroundingDiscovery(

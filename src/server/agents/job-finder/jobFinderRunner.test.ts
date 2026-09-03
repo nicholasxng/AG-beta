@@ -538,5 +538,59 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(result.status).toBe('SUCCESS');
       expect(result.sourcesQueried).toContain('google_search');
     });
+
+    it('restricts Exa discovery to iteration 1 to optimize API costs (T083 / AGY-193)', async () => {
+      vi.mocked(executeExaDiscovery).mockResolvedValueOnce([
+        {
+          company: 'Iteration1Corp',
+          title: 'Staff TPM',
+          normalizedTitle: 'staff tpm',
+          level: 'senior' as const,
+          url: 'https://jobs.lever.co/iter1/1',
+          canonicalUrl: 'https://jobs.lever.co/iter1/1',
+          location: { isRemote: true },
+          descriptionText: 'Iteration 1 description',
+          publishedAt: '2026-08-25T00:00:00.000Z',
+          retrievedAt: new Date().toISOString(),
+          source: {
+            type: 'NEURAL_SEARCH' as const,
+            sourcePlatform: 'exa_neural_search',
+          },
+        },
+      ]);
+
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'Iteration2Corp',
+          title: 'Staff TPM',
+          normalizedTitle: 'staff tpm',
+          level: 'senior' as const,
+          url: 'https://jobs.lever.co/iter2/2',
+          canonicalUrl: 'https://jobs.lever.co/iter2/2',
+          location: { isRemote: true },
+          descriptionText: 'Iteration 2 description',
+          publishedAt: '2026-08-25T00:00:00.000Z',
+          retrievedAt: new Date().toISOString(),
+          source: {
+            type: 'SEARCH_GROUNDED' as const,
+            sourcePlatform: 'google_search',
+          },
+        },
+      ]);
+
+      vi.mocked(executeExaDiscovery).mockClear();
+      vi.mocked(executeSearchGroundingDiscovery).mockClear();
+
+      await runJobDiscovery(exaCandidateId, {
+        forceRun: true,
+        maxIterations: 2,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      // Exa should only be called once on iteration 1
+      expect(executeExaDiscovery).toHaveBeenCalledTimes(1);
+      // Google search should be called on iteration 2
+      expect(executeSearchGroundingDiscovery).toHaveBeenCalledTimes(1);
+    });
   });
 });

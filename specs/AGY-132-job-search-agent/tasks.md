@@ -262,6 +262,7 @@ As mandated by Constitution Rule IX, the phase engineer MUST complete this secti
 | ↳ [`AGY-190`](https://nicholas-ng.atlassian.net/browse/AGY-190) | T078: Implement Standalone Live CLI Smoke Script (smoke-exa-artemis.ts) | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
 | ↳ [`AGY-191`](https://nicholas-ng.atlassian.net/browse/AGY-191) | T079: Full Regression Quality Gate & Drift Pin Verification (npm test & lint) | 2026-09-02 | Branch `poc/artemis-exa-discovery` | DONE |
 | [`AGY-192`](https://nicholas-ng.atlassian.net/browse/AGY-192) | **Bug: In-process scheduler fires discovery sweep on dev boot; JobsView buttons lack hydration feedback** | 2026-09-02 | Branch `poc/artemis-exa-discovery` (T080–T081) | DONE |
+| [`AGY-193`](https://nicholas-ng.atlassian.net/browse/AGY-193) | **Task: Exa Cost Optimization: Cap numResults to 10 and restrict Exa queries to iteration 1** | 2026-09-02 | Branch `poc/artemis-exa-discovery` (T082–T083) | DONE |
 | [`AGY-138`](https://nicholas-ng.atlassian.net/browse/AGY-138) | **Story: US5 Adaptive Scoring, Dealbreakers & PII Protection** | 2026-08-24 | Branch `008-job-search-agent`, Commits: `1e39e14`, `52eb25d` (T042–T048) | DONE |
 | ↳ `AGY-152` | Deterministic Zero-LLM Dealbreaker Pre-Filter Gate (T042, T045) | 2026-08-24 | Completed T042, T045; zero-LLM dealbreaker filter verified | DONE |
 | ↳ `AGY-153` | Outbound Search Query PII Pre-Flight Assertion Validator (T044, T046) | 2026-08-24 | Completed T044, T046; PII pre-flight assertion validator verified | DONE |
@@ -462,3 +463,10 @@ flowchart TD
 
 - [x] T080 [[AGY-192](https://nicholas-ng.atlassian.net/browse/AGY-192)] In `src/server/agents/job-finder/scheduler.ts`, disable immediate multi-candidate boot sweep in local development / watch mode (`NODE_ENV !== 'production'`) unless `ENABLE_DEV_BOOT_SWEEP === 'true'`, preserving the standard daily interval timer and Cloud Scheduler HTTP trigger. Update unit tests in `scheduler.test.ts`.
 - [x] T081 [P] [[AGY-192](https://nicholas-ng.atlassian.net/browse/AGY-192)] In `src/client/components/views/JobsView.tsx`, update action buttons ('Run Artemis Scan' and 'Focus Mode') to handle initial connection and hydration states gracefully: disable 'Run Artemis Scan' when `isLoading || isDiscovering`, display a subtle connecting spinner/indicator during initial `GET /api/jobs` load, and ensure 'Focus Mode' responds instantly without waiting for pipeline data. Update `JobsView.test.tsx`.
+
+---
+
+## Phase 12: Cost Optimization — Exa Query Throttling & Result Tier Capping (AGY-193)
+
+- [x] T082 [[AGY-193](https://nicholas-ng.atlassian.net/browse/AGY-193)] In `src/server/agents/job-finder/adapters/exaAdapter.ts`, reduce default `numResults` from 15 to 10 to stay strictly within Exa's base pricing tier (eliminating >10 result surcharge and reducing page content scraping by 33%). Update unit tests in `exaAdapter.test.ts`.
+- [x] T083 [[AGY-193](https://nicholas-ng.atlassian.net/browse/AGY-193)] In `src/server/agents/job-finder/jobFinderRunner.ts`, restrict Exa Neural search query execution to `iteration === 1` per discovery run, delegating any subsequent iterations (if target yield is not yet met) to free direct ATS boards or Google Search Grounding to eliminate repetitive paid calls. Update `jobFinderRunner.test.ts`.

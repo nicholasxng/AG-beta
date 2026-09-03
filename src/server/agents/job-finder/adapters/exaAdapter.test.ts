@@ -132,5 +132,28 @@ describe('Exa Neural Search Adapter (T074 / AGY-186)', () => {
 
       expect(candidates).toEqual([]);
     });
+
+    it('defaults numResults to 10 to stay within base pricing tier (T082 / AGY-193)', async () => {
+      const mockCustomClient = {
+        searchAndContents: vi.fn().mockResolvedValue({ results: [] }),
+      };
+
+      await executeExaDiscovery(
+        ['Software Engineer'],
+        ['San Francisco'],
+        undefined,
+        {
+          apiKey: 'test-key',
+          customClient: mockCustomClient as any,
+        }
+      );
+
+      expect(mockCustomClient.searchAndContents).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          numResults: 10,
+        })
+      );
+    });
   });
 });

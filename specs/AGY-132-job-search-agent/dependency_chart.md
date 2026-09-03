@@ -92,6 +92,11 @@
 [ Phase 11: Defect Remediation (Dev Boot Scheduler Sweep & Hydration Gate) — AGY-192 ]
    [X] T080: Disable Immediate Boot Sweep in Dev / Watch Mode (scheduler.ts)
    [X] T081: Add Hydration & Connecting Loading State to Action Buttons (JobsView.tsx)
+          │
+          ▼
+[ Phase 12: Cost Optimization (Exa Result Capping & Query Throttling) — AGY-193 ]
+   [X] T082: Cap Exa numResults to 10 (Base Tier) (exaAdapter.ts)
+   [X] T083: Restrict Exa Neural Query to Iteration 1 (jobFinderRunner.ts)
 
 ========================================================================================
                                ▼ ALL PHASES COMPLETE ▼

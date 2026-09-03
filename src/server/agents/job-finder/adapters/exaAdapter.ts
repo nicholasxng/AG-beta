@@ -130,7 +130,8 @@ export async function executeExaDiscovery(
     assertNoPIIOrThrow(query, context);
   }
 
-  const numResults = options.numResults || 15;
+  // Exa Cost Optimization (AGY-193): Cap at 10 results to stay in base tier ($7/1k)
+  const numResults = options.numResults || 10;
   const daysBack = options.daysBack || 30;
   const startPublishedDate = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString();
 

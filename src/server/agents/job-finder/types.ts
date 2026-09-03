@@ -28,7 +28,7 @@ export interface ListingCandidate {
     period?: 'year' | 'month' | 'hour';
   };
   source: {
-    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED';
+    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'NEURAL_SEARCH';
     atsProvider?: 'greenhouse' | 'lever' | 'ashby';
     sourcePlatform: string;
   };
