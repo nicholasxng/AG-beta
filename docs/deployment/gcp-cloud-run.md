@@ -92,11 +92,13 @@ Store private API keys securely in Secret Manager so they are never exposed in c
 gcloud secrets create GEMINI_API_KEY --replication-policy="automatic"
 gcloud secrets create MEM0_ATLAS_API_KEY --replication-policy="automatic"
 gcloud secrets create GEMINI_GROUNDING_API_KEY --replication-policy="automatic"
+gcloud secrets create EXA_API_KEY --replication-policy="automatic"
 
 # 2. Add secret values (replace placeholders with your real keys)
 echo -n "<YOUR_GEMINI_API_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
 echo -n "<YOUR_MEM0_ATLAS_API_KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-
 echo -n "<YOUR_GEMINI_GROUNDING_API_KEY>" | gcloud secrets versions add GEMINI_GROUNDING_API_KEY --data-file=-
+echo -n "<YOUR_EXA_API_KEY>" | gcloud secrets versions add EXA_API_KEY --data-file=-
 ```
 
 ---
@@ -491,7 +493,7 @@ steps:
       - '--max-instances=3'
       - '--timeout=900'
       - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest'
+      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest'
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
@@ -510,7 +512,7 @@ The entire GCP cloud footprint is codified as an Infrastructure-as-Code (IaC) di
 ### Codified Resources:
 * **Cloud Run (v2)**: `ag-beta-service` (CPU, RAM, 0–3 scaling, timeout, env vars, secret mounts, domain mapping).
 * **Cloud Scheduler**: `Atlas-Artemis_job_fetch` (cron `0 3 * * *` PDT, HTTP target, headers, retry policy).
-* **Secret Manager**: Containers & IAM bindings for all 4 secrets.
+* **Secret Manager**: Containers & IAM bindings for all 5 secrets (`GEMINI_API_KEY`, `MEM0_ATLAS_API_KEY`, `GEMINI_GROUNDING_API_KEY`, `SCHEDULER_SECRET`, `EXA_API_KEY`).
 * **Artifact Registry**: `ag-beta-repo` with 2-image retention policy (`keep-latest-two`).
 
 ### Disaster Recovery:
@@ -549,6 +551,7 @@ gcloud secrets delete GEMINI_API_KEY --quiet
 gcloud secrets delete MEM0_ATLAS_API_KEY --quiet
 gcloud secrets delete GEMINI_GROUNDING_API_KEY --quiet
 gcloud secrets delete SCHEDULER_SECRET --quiet
+gcloud secrets delete EXA_API_KEY --quiet
 
 # 5. Delete Cloud Build trigger (if one was registered)
 gcloud builds triggers delete ag-beta-push-trigger --region=$REGION --quiet 2>/dev/null || true

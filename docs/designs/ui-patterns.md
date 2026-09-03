@@ -55,3 +55,33 @@ Rather than cluttering the profile header with complex multi-axis rating meters,
   2. Synthesized narrative overview from search brief (`searchBrief.overview.text`).
   3. Clean, neutral placeholder prompting the user to add a brief overview.
 * **Avatar Fallbacks:** Candidate profile images must always provide an `onError` fallback rendering the candidate's initial in high-contrast brand typography.
+
+---
+
+## 5. Job Pipeline & Application Tracker Patterns (Artemis)
+
+The Artemis Job Pipeline presents multi-channel discovered jobs in an interactive 5-column Kanban board with deep-dive analysis drawers.
+
+### 5.1 Connecting Hydration Gate & Double-Click Prevention
+* **The Problem:** When loading the Job Pipeline, background data fetching (`GET /api/jobs`) requires 1–2 seconds. If scan buttons are enabled before hydration completes, users perceive inactivity and double-click, triggering unintended parallel discovery runs.
+* **The Pattern:**
+  * **Unified Disabled State:** The "Run Artemis Scan" button is strictly disabled when `isDiscovering || isLoading`.
+  * **Visual State Label:** The button text transitions from `"Run Artemis Scan"` $\rightarrow$ `"Connecting..."` with an active SVG spinner while `isLoading` is true.
+  * **Defensive Early Return:** Click handlers execute an early return (`if (isDiscovering || isLoading) return;`) to eliminate race conditions.
+  * **Canvas Loading Pulse:** A subtle `.pipeline-connecting-indicator` pulse animation informs the user that backend connection is actively in progress.
+  * **Unblocked Viewport Controls:** Purely visual viewport toggles (such as **Focus Mode**) remain unblocked and instantly responsive during data hydration.
+
+### 5.2 Market Category & Funding Badges (`KanbanCard`)
+* **Visual Representation:** Jobs discovered via Exa or direct ATS feeds enrich each card with structured `companyMarketContext`.
+* **Badge Styling Contract:**
+  * **Category Badge:** `bg-blue-50 text-blue-700 border-blue-200` — Communicates domain sector (e.g., `DevTools / Cloud IDEs`, `Aviation Autonomy`, `AI Cybersecurity`).
+  * **Funding Stage Badge:** `bg-amber-50 text-amber-700 border-amber-200` — Communicates capitalization context (e.g., `Series A`, `Series B ($116M+)`, `Late-Stage Unicorn`, `Public (NYSE)`).
+  * **Containment Rule:** Badges must employ `text-xs px-2 py-0.5 rounded-md max-w-full truncate` to prevent column wrapping distortion on narrow Kanban viewports.
+
+### 5.3 Executive Advisor Take (`JobDetailDrawer` & Card Preview)
+* **Kanban Card Preview:** When `advisorTake` is present, the card renders the lead bullet as an italicized blockquote preview (`italic text-xs text-neutral-600 line-clamp-2 pl-2 border-l-2 border-primary-300`).
+* **Drawer Deep Fit Inspection:** Inside `JobDetailDrawer`, the **Artemis Fit** tab features a dedicated **Executive Advisor Take** card:
+  * Branded container with an advisor badge icon.
+  * 3 strategic, actionable bullet points comparing candidate background, technical sabbatical learnings, and career memories against the posting.
+  * Preserves full backward compatibility: if market intelligence is absent, the card cleanly collapses with zero layout artifacts.
+

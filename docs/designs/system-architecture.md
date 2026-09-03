@@ -38,8 +38,8 @@ Modeled after the [LangChain Component Architecture](https://docs.langchain.com/
  │                 (Find relevant info based on user queries)                  │
  │                                                                             │
  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
- │  │  Context Hydration    │ │ Search Brief Matrix   │ │ Account Partner   │  │
- │  │ (Mem0 -> UserContext) │ │ (Job Matching Eval)   │ │ Graph Extraction  │  │
+ │  │  Context Hydration    │ │ Exa Neural Discovery  │ │ Search Brief Eval │  │
+ │  │ (Mem0 -> UserContext) │ │ (ATS Subdomain Search)│ │ (5D Match Scoring) │  │
  │  └───────────────────────┘ └───────────────────────┘ └───────────────────┘  │
  │                                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────┘
@@ -227,3 +227,67 @@ The Artemis Job Pipeline bridges autonomous discovery, human visual workflow man
 3. **Closed-Loop Dealbreaker Training**:
    - **Deterministic Brief Exclusions**: Company, Location (city/onsite), and Skills/Tools route directly to `user_profiles/{uid}.searchBrief.rules.exclusions` and Artemis discovery filters.
    - **Semantic Nuance Training**: Compensation, Level, Culture, and freeform notes route to Mem0 long-term memory via `MemoryService.add()`, fail-open against network timeouts.
+
+---
+
+## 4. Artemis Autonomous Discovery Engine Architecture (`AGY-132` / `AGY-137`)
+
+The Artemis Job Discovery Engine autonomously searches, filters, validates, scores, and curates high-alignment career postings for active candidate profiles.
+
+### Multi-Channel Retrieval & Discovery Topology
+
+```text
+                                  [Candidate Search Brief]
+                                              │
+                                              ▼
+                             ┌─────────────────────────────────┐
+                             │    CandidateContextSnapshot     │
+                             │  (Roles, Locs, Exclusions, Mem) │
+                             └────────────────┬────────────────┘
+                                              │
+                     ┌────────────────────────┴────────────────────────┐
+                     │                                                 │
+          [Iteration 1 (Hybrid)]                          [Iteration 2+ (Targeted)]
+                     │                                                 │
+          ┌──────────┴──────────┐                                      │
+          ▼                     ▼                                      ▼
+┌──────────────────┐  ┌──────────────────┐                   ┌──────────────────┐
+│ Channel 1: ATS   │  │ Channel 2: Exa   │                   │ Direct ATS +     │
+│ Direct Scraping  │  │ Neural Search    │                   │ Google Search    │
+│ (Greenhouse,     │  │ (ATS subdomains, │                   │ Grounding        │
+│  Lever, Ashby)   │  │  30-day publish) │                   │ (5k queries free)│
+└─────────┬────────┘  └─────────┬────────┘                   └─────────┬────────┘
+          │                     │                                      │
+          └─────────────────────┼──────────────────────────────────────┘
+                                ▼
+                   ┌─────────────────────────┐
+                   │ Link Liveness Filter    │ (HEAD/GET check, drops 404s/redirect loops)
+                   └────────────┬────────────┘
+                                ▼
+                   ┌─────────────────────────┐
+                   │  Dealbreaker Evaluation │ (Zero-tolerance floor & exclusion filters)
+                   └────────────┬────────────┘
+                                ▼
+                   ┌─────────────────────────┐
+                   │ 5D Batched Scoring      │ (Gemini 3.7 Flash: Role, Skills, Culture,
+                   │ + Market Intelligence   │  Compensation, Location + Market Category,
+                   │ + Advisor Take          │  Funding Context & 3-Bullet Strategic Take)
+                   └────────────┬────────────┘
+                                ▼
+                   ┌─────────────────────────┐
+                   │  Firestore Persistence  │ (user_profiles/{uid}/job_listings)
+                   └─────────────────────────┘
+```
+
+### Key Engineering & Financial Guardrails
+
+1. **Dual-Channel Fallback Architecture**:
+   - **Primary Channel 2**: Exa Neural ATS Search (`exaAdapter.ts`) queries `boards.greenhouse.io`, `jobs.lever.co`, `jobs.ashbyhq.com`, `jobs.gem.com`, and `careers.workable.com` within a rolling 30-day publish window.
+   - **Resilience**: If Exa yields 0 listings, is rate-limited (429), or fails, `ProviderCircuitBreaker` trips and execution gracefully falls back to Google Search Grounding (`executeSearchGroundingDiscovery`).
+2. **Cost Governance & Financial Constraints**:
+   - **Base Pricing Tier Cap**: Search results capped at `numResults: 10` ($7.00/1k base pricing tier; $0.00 extra result surcharge).
+   - **Query Throttling**: Exa neural search executes **only on Iteration 1**. Iterations 2+ fall back to free direct ATS boards or Google Search Grounding (~79% cost reduction per run).
+   - **Dev Boot Guard**: On-boot discovery sweep skips automatically in non-production environments unless explicitly overridden by `ENABLE_DEV_BOOT_SWEEP=true`.
+3. **Market Intelligence & Executive Take**:
+   - Batched scoring prompt extracts `companyMarketContext` (`category`, `fundingContext`, `hiringSignal`), surfacing whether the employer is early-stage, growth-stage, a private unicorn, or a public firm.
+   - Generates an executive-level `advisorTake` (3 concise bullet points) synthesized from candidate career memories, target preferences, and resume history.
