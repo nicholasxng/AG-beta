@@ -68,25 +68,23 @@ export function initDailyJobDiscoveryScheduler(candidateId?: string): NodeJS.Tim
   }
 
   const config = getJobDiscoveryConfig();
+  if (!config.enableInProcessScheduler) {
+    logger.info(
+      '[DiscoveryScheduler] In-process scheduling disabled; Cloud Scheduler is the sole trigger (set ENABLE_IN_PROCESS_SCHEDULER=true to override)',
+    );
+    return null;
+  }
+
   const targetUid = candidateId || (process.env.ADMIN_UID ? config.adminUid : undefined);
   logger.info('[DiscoveryScheduler] Initializing in-process daily discovery scheduler', {
     targetUid: targetUid || 'ALL_ACTIVE_ACCOUNTS (SWEEP)',
     targetHourUTC: config.dailyHourUtc,
   });
 
-  // 1. On-boot catch-up run (non-blocking in production, or when explicitly enabled in dev)
-  const shouldRunBootSweep =
-    process.env.NODE_ENV === 'production' || config.enableDevBootSweep;
-
-  if (shouldRunBootSweep) {
-    checkAndTriggerDiscovery(targetUid).catch((err) => {
-      logger.error('[DiscoveryScheduler] On-boot catchup trigger error', { error: err?.message });
-    });
-  } else {
-    logger.info(
-      '[DiscoveryScheduler] Skipping on-boot catchup sweep in development mode to conserve API quota (set ENABLE_DEV_BOOT_SWEEP=true to override)',
-    );
-  }
+  // 1. On-boot catch-up run (runs only when in-process scheduler is explicitly enabled)
+  checkAndTriggerDiscovery(targetUid).catch((err) => {
+    logger.error('[DiscoveryScheduler] On-boot catchup trigger error', { error: err?.message });
+  });
 
   // 2. Periodic interval check every 30 minutes
   if (intervalHandle) {

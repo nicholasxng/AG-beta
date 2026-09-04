@@ -287,7 +287,7 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
 2. **Cost Governance & Financial Constraints**:
    - **Base Pricing Tier Cap**: Search results capped at `numResults: 10` ($7.00/1k base pricing tier; $0.00 extra result surcharge).
    - **Query Throttling**: Exa neural search executes **only on Iteration 1**. Iterations 2+ fall back to free direct ATS boards or Google Search Grounding (~79% cost reduction per run).
-   - **Dev Boot Guard**: On-boot discovery sweep skips automatically in non-production environments unless explicitly overridden by `ENABLE_DEV_BOOT_SWEEP=true`.
+   - **Scheduler Decoupling Guard**: In-process scheduler (boot sweep and 30-minute interval loop) is disabled across all environments by default unless explicitly overridden by `ENABLE_IN_PROCESS_SCHEDULER=true` (or legacy `ENABLE_DEV_BOOT_SWEEP=true`), ensuring Cloud Scheduler is the sole autonomous trigger in production.
 3. **Market Intelligence & Executive Take**:
    - Batched scoring prompt extracts `companyMarketContext` (`category`, `fundingContext`, `hiringSignal`), surfacing whether the employer is early-stage, growth-stage, a private unicorn, or a public firm.
    - Generates an executive-level `advisorTake` (3 concise bullet points) synthesized from candidate career memories, target preferences, and resume history.

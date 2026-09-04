@@ -92,7 +92,7 @@ JOB_DISCOVERY_SCORE_THRESHOLD=70   # Min match score to qualify (0–100, defaul
 JOB_DISCOVERY_DAILY_HOUR_UTC=10    # UTC hour for daily scheduled discovery
 SCHEDULER_SECRET=""                # Shared secret for Cloud Scheduler & HTTP triggers
 ADMIN_UID="default-candidate"      # Fallback UID for local dev on-boot runs (production automatically sweeps all accounts)
-ENABLE_DEV_BOOT_SWEEP=false        # Optional: Set true to force discovery sweep on local server boot (default: false)
+ENABLE_IN_PROCESS_SCHEDULER=false # Optional: Set true to enable standalone in-process scheduler and on-boot sweep (default: false)
 ```
 
 ### 3. Development Server
