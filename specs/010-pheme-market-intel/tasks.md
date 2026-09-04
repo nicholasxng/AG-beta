@@ -3,10 +3,11 @@
 **Input**: Design documents from `/specs/010-pheme-market-intel/` (`spec.md`, `plan.md`, `data-model.md`, `research.md`, `contracts/atlas-handoff.ts`, `contracts/api-routes.md`, `quickstart.md`, `checklists/requirements.md`)  
 **Feature Branch**: `010-pheme-market-intel`  
 **Constitution Authority**: `.specify/memory/constitution.md` (Principles I–IX)  
+**JIRA Epic**: [`AGY-204`](https://nicholas-ng.atlassian.net/browse/AGY-204)  
 
 ---
 
-## Format: `- [ ] [TaskID] [P?] [Story?] Description with file path`
+## Format: `- [ ] [ID] [JiraKey] [P?] [Story?] Description with file path`
 
 - **[P]**: Parallelizable task (different files, no blocking dependencies on incomplete tasks)
 - **[Story]**: User story identifier (`[US1]`, `[US2]`, `[US3]`) for story phases only
@@ -14,15 +15,15 @@
 
 ---
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 1: Setup (Shared Infrastructure) — `AGY-205` / `AGY-210`
 
 **Purpose**: Establish core data contracts, Zod validation schemas, environment variable validation, PII assertion guards, and test fixtures for market intelligence.
 
-- [ ] T001 [P] Define core domain types and Zod schemas (`MarketSignalSchema`, `ResearchMissionSchema`, `IntelligenceDossierSchema`, `CustomArticleInsightSchema`, `CurationTelemetrySchema`, `DossierFeedbackTelemetrySchema`) in `src/server/agents/market-pulse/types.ts`
-- [ ] T002 [P] Implement outbound query PII assertion module reusing `src/server/lib/search/piiGuard.ts` in `src/server/agents/market-pulse/piiAssertion.ts`
-- [ ] T003 [P] Configure Vitest unit tests for PII assertion and schema validation in `src/server/agents/market-pulse/piiAssertion.test.ts`
-- [ ] T004 [P] Register `ENABLE_PHEME_SCHEDULER` and operational settings in `envSchema` in `src/server/config/env.ts`
-- [ ] T005 [P] Define client-side TypeScript domain types and UI interfaces in `src/client/types/marketIntel.ts`
+- [ ] T001 [AGY-210] [P] Define core domain types and Zod schemas (`MarketSignalSchema`, `ResearchMissionSchema`, `IntelligenceDossierSchema`, `CustomArticleInsightSchema`, `CurationTelemetrySchema`, `DossierFeedbackTelemetrySchema`) in `src/server/agents/market-pulse/types.ts`
+- [ ] T002 [AGY-210] [P] Implement outbound query PII assertion module reusing `src/server/lib/search/piiGuard.ts` in `src/server/agents/market-pulse/piiAssertion.ts`
+- [ ] T003 [AGY-210] [P] Configure Vitest unit tests for PII assertion and schema validation in `src/server/agents/market-pulse/piiAssertion.test.ts`
+- [ ] T004 [AGY-210] [P] Register `ENABLE_PHEME_SCHEDULER` and operational settings in `envSchema` in `src/server/config/env.ts`
+- [ ] T005 [AGY-210] [P] Define client-side TypeScript domain types and UI interfaces in `src/client/types/marketIntel.ts`
 
 ### Phase 1 Retrospective
 - **Gaps / Discoveries**: 
@@ -32,19 +33,19 @@
 
 ---
 
-## Phase 2: Foundational (Blocking Prerequisites)
+## Phase 2: Foundational (Blocking Prerequisites) — `AGY-205` / `AGY-211`, `AGY-212`
 
 **Purpose**: Establish database security rules, composite query indexes, candidate context hydration, domain prompt templates, and the central `PhemeService` facade with lazy delegates.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T006 Update `firestore.rules` to permit authenticated candidate owner access to the 5 market intel subcollections (`market_signals`, `research_missions`, `intelligence_dossiers`, `custom_insights`, `market_telemetry`) in `firestore.rules`
-- [ ] T007 [P] Create `firestore.indexes.json` with composite indexes for active signals (`status == 'active'`, `retrievedAt DESC`), cross-sweep deduplication (`targetEntity`, `retrievedAt`), and pending research missions (`status IN ['queued', 'in_progress']`, `requestedAt ASC`) in `firestore.indexes.json`
-- [ ] T008 Implement candidate context hydration and sparse profile detection (FR-015) in `src/server/agents/market-pulse/contextSource.ts`
-- [ ] T009 [P] Implement unit tests for candidate context hydration and sparse brief halting in `src/server/agents/market-pulse/contextSource.test.ts`
-- [ ] T010 Implement domain prompt templates for the "So What?" relevance gate, source tier ranking, contradictory-signal handling, and 4-section dossier synthesis in `src/server/agents/market-pulse/prompts.ts`
-- [ ] T011 Implement central `PhemeService` facade with `getAtlasBriefingContext` and lazy/pluggable delegation for `missionWorker` and `distillationService` in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T012 [P] Implement unit tests for `PhemeService` facade with mocked delegates in `src/server/agents/market-pulse/phemeService.test.ts`
+- [ ] T006 [AGY-211] Update `firestore.rules` to permit authenticated candidate owner access to the 5 market intel subcollections (`market_signals`, `research_missions`, `intelligence_dossiers`, `custom_insights`, `market_telemetry`) in `firestore.rules`
+- [ ] T007 [AGY-211] [P] Create `firestore.indexes.json` with composite indexes for active signals (`status == 'active'`, `retrievedAt DESC`), cross-sweep deduplication (`targetEntity`, `retrievedAt`), and pending research missions (`status IN ['queued', 'in_progress']`, `requestedAt ASC`) in `firestore.indexes.json`
+- [ ] T008 [AGY-211] Implement candidate context hydration and sparse profile detection (FR-015) in `src/server/agents/market-pulse/contextSource.ts`
+- [ ] T009 [AGY-211] [P] Implement unit tests for candidate context hydration and sparse brief halting in `src/server/agents/market-pulse/contextSource.test.ts`
+- [ ] T010 [AGY-212] Implement domain prompt templates for the "So What?" relevance gate, source tier ranking, contradictory-signal handling, and 4-section dossier synthesis in `src/server/agents/market-pulse/prompts.ts`
+- [ ] T011 [AGY-212] Implement central `PhemeService` facade with `getAtlasBriefingContext` and lazy/pluggable delegation for `missionWorker` and `distillationService` in `src/server/agents/market-pulse/phemeService.ts`
+- [ ] T012 [AGY-212] [P] Implement unit tests for `PhemeService` facade with mocked delegates in `src/server/agents/market-pulse/phemeService.test.ts`
 
 **Checkpoint**: Core schemas, environment knobs, security rules, indexes, context hydration, and service facade validated; user story implementation can begin.
 
@@ -56,27 +57,27 @@
 
 ---
 
-## Phase 3: User Story 1 - Ambient Company & Curated Topic Intelligence with Direct Delivery (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Ambient Company & Curated Topic Intelligence with Direct Delivery (Priority: P1) 🎯 MVP — `AGY-206` / `AGY-213`, `AGY-214`, `AGY-215`
 
 **Goal**: Deliver autonomous background intelligence sweeps strictly scoped to target companies (weekly) and curated topics (monthly), with a "So What?" relevance gate, provenance counter, briefing card in `JobsView.tsx`, signal curation controls (dismiss / save-to-prep), pre-turn `market_context` state hydration, and `<ACTIVE_MARKET_PULSE>` prompt injection in Atlas `casualChatNode`.
 
 **Independent Test**: Trigger an ambient sweep (`POST /api/market-intel/sweep`) for a candidate with target companies, verify ≤5 signals appear in `GET /api/market-intel/briefing` with provenance count ("4 evaluated, 1 passed gate"), verify dismissing a signal mutes it permanently, and verify Atlas references active signals during chat turns.
 
 ### Tests for User Story 1
-- [ ] T013 [P] [US1] Implement unit test suite for ambient sweep runner, relevance gate filtering, deduplication, and contradictory signal handling in `src/server/agents/market-pulse/marketPulseRunner.test.ts`
-- [ ] T014 [P] [US1] Implement route contract tests for ambient briefing, dismiss, and save-to-prep endpoints in `src/server/api/routes.market-intel.test.ts`
+- [ ] T013 [AGY-213] [P] [US1] Implement unit test suite for ambient sweep runner, relevance gate filtering, deduplication, and contradictory signal handling in `src/server/agents/market-pulse/marketPulseRunner.test.ts`
+- [ ] T014 [AGY-213] [P] [US1] Implement route contract tests for ambient briefing, dismiss, and save-to-prep endpoints in `src/server/api/routes.market-intel.test.ts`
 
 ### Implementation for User Story 1
-- [ ] T015 [US1] Implement ambient sweep runner with lease locking, query execution, and provenance calculation in `src/server/agents/market-pulse/marketPulseRunner.ts`
-- [ ] T016 [US1] Implement cross-sweep deduplication against dismissed/saved signals and contradictory-signal confidence capping (`medium`/`unverified`) in `src/server/agents/market-pulse/marketPulseRunner.ts`
-- [ ] T017 [US1] Implement in-process ambient sweep interval scheduler for weekly and monthly cadences in `src/server/agents/market-pulse/scheduler.ts`
-- [ ] T018 [US1] Register ambient intelligence endpoints (`GET /api/market-intel/briefing`, `POST /api/market-intel/signals/:id/dismiss`, `POST /api/market-intel/signals/:id/save-to-prep`, `POST /api/market-intel/sweep`) in `src/server/api/routes.ts`
-- [ ] T019 [US1] Extend `OnboardingStateAnnotation` with `market_context` and inject `<ACTIVE_MARKET_PULSE>` block into `casualChatNode` in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T020 [US1] Wire pre-turn `market_context` state hydration via `PhemeService.getAtlasBriefingContext(uid)` into `POST /api/chat` before LangGraph workflow execution in `src/server/api/routes.ts`
-- [ ] T021 [P] [US1] Implement `useMarketBriefing` custom hook with optimistic dismiss/save-to-prep updates in `src/client/hooks/useMarketBriefing.ts`
-- [ ] T022 [P] [US1] Implement `SignalCurationMenu` component with dismiss reason chips and save-to-prep button in `src/client/components/market-intel/SignalCurationMenu.tsx`
-- [ ] T023 [US1] Implement `MarketBriefingCard` component with ≤5 signals, source tier badges, confidence pills, provenance counter, and sparse profile callout banner in `src/client/components/market-intel/MarketBriefingCard.tsx`
-- [ ] T024 [US1] Mount `MarketBriefingCard` directly above the Kanban board in `src/client/components/views/JobsView.tsx`
+- [ ] T015 [AGY-213] [US1] Implement ambient sweep runner with lease locking, query execution, and provenance calculation in `src/server/agents/market-pulse/marketPulseRunner.ts`
+- [ ] T016 [AGY-213] [US1] Implement cross-sweep deduplication against dismissed/saved signals and contradictory-signal confidence capping (`medium`/`unverified`) in `src/server/agents/market-pulse/marketPulseRunner.ts`
+- [ ] T017 [AGY-213] [US1] Implement in-process ambient sweep interval scheduler for weekly and monthly cadences in `src/server/agents/market-pulse/scheduler.ts`
+- [ ] T018 [AGY-214] [US1] Register ambient intelligence endpoints (`GET /api/market-intel/briefing`, `POST /api/market-intel/signals/:id/dismiss`, `POST /api/market-intel/signals/:id/save-to-prep`, `POST /api/market-intel/sweep`) in `src/server/api/routes.ts`
+- [ ] T019 [AGY-214] [US1] Extend `OnboardingStateAnnotation` with `market_context` and inject `<ACTIVE_MARKET_PULSE>` block into `casualChatNode` in `src/server/agents/account-partner/AccountPartner.ts`
+- [ ] T020 [AGY-214] [US1] Wire pre-turn `market_context` state hydration via `PhemeService.getAtlasBriefingContext(uid)` into `POST /api/chat` before LangGraph workflow execution in `src/server/api/routes.ts`
+- [ ] T021 [AGY-215] [P] [US1] Implement `useMarketBriefing` custom hook with optimistic dismiss/save-to-prep updates in `src/client/hooks/useMarketBriefing.ts`
+- [ ] T022 [AGY-215] [P] [US1] Implement `SignalCurationMenu` component with dismiss reason chips and save-to-prep button in `src/client/components/market-intel/SignalCurationMenu.tsx`
+- [ ] T023 [AGY-215] [US1] Implement `MarketBriefingCard` component with ≤5 signals, source tier badges, confidence pills, provenance counter, and sparse profile callout banner in `src/client/components/market-intel/MarketBriefingCard.tsx`
+- [ ] T024 [AGY-215] [US1] Mount `MarketBriefingCard` directly above the Kanban board in `src/client/components/views/JobsView.tsx`
 
 **Checkpoint**: User Story 1 (MVP) is fully functional and independently testable across backend sweeps, Atlas chat injection, and frontend briefing card.
 
@@ -88,26 +89,26 @@
 
 ---
 
-## Phase 4: User Story 2 - On-Demand Commissioned Research Missions (Priority: P2)
+## Phase 4: User Story 2 - On-Demand Commissioned Research Missions (Priority: P2) — `AGY-207` / `AGY-216`, `AGY-217`, `AGY-218`
 
 **Goal**: Deliver asynchronous deep-dive research missions commissioned via natural language in chat or API, executing background investigations using Exa and Google Grounding with intermediate `progressState` updates, producing structured 4-section intelligence dossiers (*Standard*, *Modern Edge*, *Traps*, *Positioning Playbook*), rendering in `DossierDrawer.tsx` with SC-006 rating footer, and supporting progressive disclosure in Atlas.
 
 **Independent Test**: Commission a mission via `POST /api/market-intel/missions` (or conversational inquiry "Investigate FinOps tooling for infra TPMs"), verify immediate 202 response with acknowledgment (<2s SLA), verify asynchronous progression from `queued` to `in_progress` (with `progressState` updates) to `completed`, verify compiled dossier contains 4 structured sections with citations, and verify feedback submission via `POST /api/market-intel/missions/:id/feedback`.
 
 ### Tests for User Story 2
-- [ ] T025 [P] [US2] Implement unit test suite for asynchronous research mission worker, state machine transitions, `progressState` updates, and search query routing in `src/server/agents/market-pulse/missionWorker.test.ts`
-- [ ] T026 [P] [US2] Implement route contract tests for mission commissioning, polling, and feedback endpoints in `src/server/api/routes.missions.test.ts`
+- [ ] T025 [AGY-216] [P] [US2] Implement unit test suite for asynchronous research mission worker, state machine transitions, `progressState` updates, and search query routing in `src/server/agents/market-pulse/missionWorker.test.ts`
+- [ ] T026 [AGY-216] [P] [US2] Implement route contract tests for mission commissioning, polling, and feedback endpoints in `src/server/api/routes.missions.test.ts`
 
 ### Implementation for User Story 2
-- [ ] T027 [US2] Implement 4-state asynchronous research mission worker (`queued` → `in_progress` → `completed` | `failed`) with lease locking and live `progressState` updates (e.g. "Searching engineering blogs (2/3)...") in `src/server/agents/market-pulse/missionWorker.ts`
-- [ ] T028 [US2] Implement multi-query intent routing to Exa (`company`, `research paper`) and Google Search Grounding with circuit breaker in `src/server/agents/market-pulse/missionWorker.ts`
-- [ ] T029 [US2] Implement 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*) and 30-day expiration stale flag in `src/server/agents/market-pulse/missionWorker.ts`
-- [ ] T030 [US2] Implement conversational intent classifier (`detectChatIntelligenceIntent`) for research mission keywords and plug into `PhemeService.commissionMission` in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T031 [US2] Integrate pre-turn chat intent pre-flight and non-blocking mission dispatch in `POST /api/chat` in `src/server/api/routes.ts`
-- [ ] T032 [US2] Implement progressive disclosure (FR-012) via lazy dossier lookup (`getDossierForTopicOrEntity`) and conversational stale-dossier refresh prompt ("Dossier is older than 30 days — would you like me to re-investigate?", FR-013) during chat turns in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T033 [US2] Register research mission endpoints (`POST /api/market-intel/missions`, `GET /api/market-intel/missions/:id`, `POST /api/market-intel/missions/:id/feedback`) in `src/server/api/routes.ts`
-- [ ] T034 [P] [US2] Implement `useResearchMission` custom hook for commissioning, polling active missions with `progressState`, and submitting feedback in `src/client/hooks/useResearchMission.ts`
-- [ ] T035 [US2] Implement `DossierDrawer` component with 4-section collapsible playbook viewer, citation links, stale-warning banner with one-click "Refresh Investigation" button (FR-013), and SC-006 rating footer (1–5 stars + downstream action tags) in `src/client/components/market-intel/DossierDrawer.tsx`
+- [ ] T027 [AGY-216] [US2] Implement 4-state asynchronous research mission worker (`queued` → `in_progress` → `completed` | `failed`) with lease locking and live `progressState` updates (e.g. "Searching engineering blogs (2/3)...") in `src/server/agents/market-pulse/missionWorker.ts`
+- [ ] T028 [AGY-216] [US2] Implement multi-query intent routing to Exa (`company`, `research paper`) and Google Search Grounding with circuit breaker in `src/server/agents/market-pulse/missionWorker.ts`
+- [ ] T029 [AGY-216] [US2] Implement 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*) and 30-day expiration stale flag in `src/server/agents/market-pulse/missionWorker.ts`
+- [ ] T030 [AGY-217] [US2] Implement conversational intent classifier (`detectChatIntelligenceIntent`) for research mission keywords and plug into `PhemeService.commissionMission` in `src/server/agents/market-pulse/phemeService.ts`
+- [ ] T031 [AGY-217] [US2] Integrate pre-turn chat intent pre-flight and non-blocking mission dispatch in `POST /api/chat` in `src/server/api/routes.ts`
+- [ ] T032 [AGY-217] [US2] Implement progressive disclosure (FR-012) via lazy dossier lookup (`getDossierForTopicOrEntity`) and conversational stale-dossier refresh prompt ("Dossier is older than 30 days — would you like me to re-investigate?", FR-013) during chat turns in `src/server/agents/account-partner/AccountPartner.ts`
+- [ ] T033 [AGY-218] [US2] Register research mission endpoints (`POST /api/market-intel/missions`, `GET /api/market-intel/missions/:id`, `POST /api/market-intel/missions/:id/feedback`) in `src/server/api/routes.ts`
+- [ ] T034 [AGY-218] [P] [US2] Implement `useResearchMission` custom hook for commissioning, polling active missions with `progressState`, and submitting feedback in `src/client/hooks/useResearchMission.ts`
+- [ ] T035 [AGY-218] [US2] Implement `DossierDrawer` component with 4-section collapsible playbook viewer, citation links, stale-warning banner with one-click "Refresh Investigation" button (FR-013), and SC-006 rating footer (1–5 stars + downstream action tags) in `src/client/components/market-intel/DossierDrawer.tsx`
 
 **Checkpoint**: User Stories 1 AND 2 are fully functional and testable independently.
 
@@ -119,22 +120,22 @@
 
 ---
 
-## Phase 5: User Story 3 - In-Chat Link & Article Distillation (Priority: P3)
+## Phase 5: User Story 3 - In-Chat Link & Article Distillation (Priority: P3) — `AGY-208` / `AGY-219`, `AGY-220`
 
 **Goal**: Ingest public article URLs or raw text snippets dropped into chat, strip HTML noise, isolate external content in `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` tags, distill 2–5 high-signal takeaways mapped to target profile in a single pass using Gemini 1M+ context, plug into `PhemeService.distillInChatContent`, and handle paywalled/dead URLs with text-paste fallback (FR-011).
 
 **Independent Test**: Submit a public URL or text excerpt to `POST /api/market-intel/distill` (or paste a link in Atlas chat), verify extraction returns 2–5 structured takeaways with candidate application within 15 seconds, and verify that inaccessible URLs return 422 `PAYWALLED_OR_INACCESSIBLE` with a prompt to paste text directly.
 
 ### Tests for User Story 3
-- [ ] T036 [P] [US3] Implement unit test suite for web extraction sanitization, delimiter isolation, and full-doc distillation in `src/server/agents/market-pulse/distillationService.test.ts`
-- [ ] T037 [P] [US3] Implement route contract tests for distillation endpoint and 422 paywall handling in `src/server/api/routes.distill.test.ts`
+- [ ] T036 [AGY-219] [P] [US3] Implement unit test suite for web extraction sanitization, delimiter isolation, and full-doc distillation in `src/server/agents/market-pulse/distillationService.test.ts`
+- [ ] T037 [AGY-219] [P] [US3] Implement route contract tests for distillation endpoint and 422 paywall handling in `src/server/api/routes.distill.test.ts`
 
 ### Implementation for User Story 3
-- [ ] T038 [US3] Implement web content extraction, HTML structural stripping, and `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiter isolation in `src/server/agents/market-pulse/distillationService.ts`
-- [ ] T039 [US3] Implement single-pass Gemini 1M+ full-doc distillation producing 2–5 takeaways mapped to `CustomArticleInsightSchema` and plug into `PhemeService.distillInChatContent` in `src/server/agents/market-pulse/distillationService.ts`
-- [ ] T040 [US3] Implement paywall and unreachable URL error detection returning 422 `PAYWALLED_OR_INACCESSIBLE` with text-paste fallback in `src/server/agents/market-pulse/distillationService.ts`
-- [ ] T041 [US3] Register `POST /api/market-intel/distill` endpoint in `src/server/api/routes.ts`
-- [ ] T042 [US3] Extend existing `POST /api/chat` pre-flight dispatcher from US2 (T031) with URL and excerpt distillation pre-flight in `src/server/api/routes.ts`
+- [ ] T038 [AGY-219] [US3] Implement web content extraction, HTML structural stripping, and `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiter isolation in `src/server/agents/market-pulse/distillationService.ts`
+- [ ] T039 [AGY-219] [US3] Implement single-pass Gemini 1M+ full-doc distillation producing 2–5 takeaways mapped to `CustomArticleInsightSchema` and plug into `PhemeService.distillInChatContent` in `src/server/agents/market-pulse/distillationService.ts`
+- [ ] T040 [AGY-219] [US3] Implement paywall and unreachable URL error detection returning 422 `PAYWALLED_OR_INACCESSIBLE` with text-paste fallback in `src/server/agents/market-pulse/distillationService.ts`
+- [ ] T041 [AGY-220] [US3] Register `POST /api/market-intel/distill` endpoint in `src/server/api/routes.ts`
+- [ ] T042 [AGY-220] [US3] Extend existing `POST /api/chat` pre-flight dispatcher from US2 (T031) with URL and excerpt distillation pre-flight in `src/server/api/routes.ts`
 
 **Checkpoint**: All three user stories are now independently functional and integrated.
 
@@ -146,14 +147,14 @@
 
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 6: Polish & Cross-Cutting Concerns — `AGY-209` / `AGY-221`, `AGY-222`
 
 **Purpose**: Gate precision telemetry tracking (SC-007), end-to-end integration testing, full test suite validation, and documentation updates.
 
-- [ ] T043 [P] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007) in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T044 [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle (asserting SC-003 <2s ack and p90 <60s compilation SLA), and distillation (asserting SC-004 <15s extraction SLA) in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
-- [ ] T045 Execute full Vitest test suite (`npx vitest run src/server/agents/market-pulse`), verify 0 candidate PII leaks (`piiAssertion.test.ts`), and run `npm run lint` in repository root
-- [ ] T046 [P] Update `specs/010-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
+- [ ] T043 [AGY-221] [P] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007) in `src/server/agents/market-pulse/phemeService.ts`
+- [ ] T044 [AGY-221] [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle (asserting SC-003 <2s ack and p90 <60s compilation SLA), and distillation (asserting SC-004 <15s extraction SLA) in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
+- [ ] T045 [AGY-222] Execute full Vitest test suite (`npx vitest run src/server/agents/market-pulse`), verify 0 candidate PII leaks (`piiAssertion.test.ts`), and run `npm run lint` in repository root
+- [ ] T046 [AGY-222] [P] Update `specs/010-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
 
 ### Phase 6 Retrospective
 - **Gaps / Discoveries**: 
