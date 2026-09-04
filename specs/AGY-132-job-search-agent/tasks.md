@@ -470,3 +470,9 @@ flowchart TD
 
 - [x] T082 [[AGY-193](https://nicholas-ng.atlassian.net/browse/AGY-193)] In `src/server/agents/job-finder/adapters/exaAdapter.ts`, reduce default `numResults` from 15 to 10 to stay strictly within Exa's base pricing tier (eliminating >10 result surcharge and reducing page content scraping by 33%). Update unit tests in `exaAdapter.test.ts`.
 - [x] T083 [[AGY-193](https://nicholas-ng.atlassian.net/browse/AGY-193)] In `src/server/agents/job-finder/jobFinderRunner.ts`, restrict Exa Neural search query execution to `iteration === 1` per discovery run, delegating any subsequent iterations (if target yield is not yet met) to free direct ATS boards or Google Search Grounding to eliminate repetitive paid calls. Update `jobFinderRunner.test.ts`.
+
+---
+
+## Phase 13: Defect Remediation — Decouple In-Process Scheduler & Boot Sweeps from Container Lifecycle (AGY-223)
+
+- [x] T084 [[AGY-223](https://nicholas-ng.atlassian.net/browse/AGY-223)] In `src/server/agents/job-finder/scheduler.ts` and `src/server/config/env.ts`, completely gate in-process scheduling (boot sweep and 30-minute interval loop) behind `ENABLE_IN_PROCESS_SCHEDULER` (default: false), eliminating unauthenticated execution on scale-to-zero cold boots in Cloud Run and establishing Cloud Scheduler as the sole autonomous trigger. Update unit tests in `scheduler.test.ts`.

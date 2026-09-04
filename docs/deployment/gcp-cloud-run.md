@@ -54,6 +54,10 @@ To ensure this deployment remains within Google Cloud's **Always Free** tier lim
    - Layer caching (`--cache-from`) enabled in `cloudbuild.yaml` to minimize build duration and consume minimal build minutes.
 4. **Secret Manager**:
    - 6 active secret versions free per month.
+5. **Passive Container Boot & Autonomous Spend Decoupling**:
+   - In-process schedulers and on-boot sweeps are completely disabled by default (`ENABLE_IN_PROCESS_SCHEDULER=false`).
+   - Any cold-boot triggered by incoming web traffic or search crawlers requesting `/robots.txt` operates strictly as a passive web server without invoking background agents.
+   - **Google Cloud Scheduler is the sole trigger** for automated discovery via authenticated `POST /api/jobs/discover`. Pausing Cloud Scheduler guarantees $0.00 automated background LLM spend.
 
 ---
 

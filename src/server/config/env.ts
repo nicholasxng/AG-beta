@@ -23,7 +23,7 @@ const envSchema = z.object({
   SCHEDULER_SECRET: z.string().optional(),
   ADMIN_UID: z.string().optional().default('default-candidate'),
   EXA_API_KEY: z.string().optional(),
-  ENABLE_DEV_BOOT_SWEEP: z.string().optional(),
+  ENABLE_IN_PROCESS_SCHEDULER: z.string().optional(),
   // Pheme Market Intelligence Settings
   ENABLE_PHEME_SCHEDULER: z.string().optional(),
   PHEME_WEEKLY_CADENCE_HOURS: z.coerce.number().min(1).default(168),
@@ -65,13 +65,20 @@ export function getJobDiscoveryConfig() {
     scoreThreshold: isNaN(scoreThreshold) ? 70 : scoreThreshold,
     schedulerSecret: process.env.SCHEDULER_SECRET,
     adminUid: process.env.ADMIN_UID || 'default-candidate',
-    enableDevBootSweep: process.env.ENABLE_DEV_BOOT_SWEEP === 'true',
+    enableInProcessScheduler:
+      process.env.ENABLE_IN_PROCESS_SCHEDULER === 'true' ||
+      process.env.ENABLE_DEV_BOOT_SWEEP === 'true',
+    enableDevBootSweep:
+      process.env.ENABLE_IN_PROCESS_SCHEDULER === 'true' ||
+      process.env.ENABLE_DEV_BOOT_SWEEP === 'true',
   };
 }
 
 export function getPhemeConfig() {
   return {
-    enableScheduler: process.env.ENABLE_PHEME_SCHEDULER === 'true',
+    enableScheduler:
+      process.env.ENABLE_IN_PROCESS_SCHEDULER === 'true' ||
+      process.env.ENABLE_PHEME_SCHEDULER === 'true',
     weeklyCadenceHours: process.env.PHEME_WEEKLY_CADENCE_HOURS
       ? parseInt(process.env.PHEME_WEEKLY_CADENCE_HOURS, 10) || 168
       : 168,

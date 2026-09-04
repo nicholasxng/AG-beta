@@ -65,14 +65,15 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
     expect(runSpy).toHaveBeenCalledWith('sweep-user-2', { forceRun: false });
   });
 
-  describe('Boot Sweep Gating (T080 / AGY-192)', () => {
+  describe('In-Process Scheduler Gating (AGY-223)', () => {
     const origEnv = { ...process.env };
 
     afterEach(() => {
       process.env = { ...origEnv };
+      stopDailyJobDiscoveryScheduler();
     });
 
-    it('skips on-boot sweep in development mode when ENABLE_DEV_BOOT_SWEEP is unset', async () => {
+    it('disables in-process scheduler by default in development mode (returns null, no boot sweep)', async () => {
       const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockResolvedValue({
         candidateId,
         date: '2026-08-23',
@@ -86,10 +87,11 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
 
       process.env.NODE_ENV = 'development';
       delete process.env.VITEST;
+      delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
       delete process.env.ENABLE_DEV_BOOT_SWEEP;
 
       const timer = initDailyJobDiscoveryScheduler(candidateId);
-      expect(timer).not.toBeNull();
+      expect(timer).toBeNull();
 
       // Give event loop a tick
       await new Promise((r) => setTimeout(r, 10));
@@ -97,31 +99,7 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
       expect(runSpy).not.toHaveBeenCalled();
     });
 
-    it('executes on-boot sweep when ENABLE_DEV_BOOT_SWEEP is true in development', async () => {
-      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockResolvedValue({
-        candidateId,
-        date: '2026-08-23',
-        status: 'SUCCESS',
-        jobsDiscoveredCount: 0,
-        jobsQualifyingCount: 0,
-        jobsPersistedCount: 0,
-        persistedListings: [],
-        sourcesQueried: [],
-      });
-
-      process.env.NODE_ENV = 'development';
-      delete process.env.VITEST;
-      process.env.ENABLE_DEV_BOOT_SWEEP = 'true';
-
-      const timer = initDailyJobDiscoveryScheduler(candidateId);
-      expect(timer).not.toBeNull();
-
-      await new Promise((r) => setTimeout(r, 10));
-
-      expect(runSpy).toHaveBeenCalledWith(candidateId, { forceRun: false });
-    });
-
-    it('executes on-boot sweep when NODE_ENV is production', async () => {
+    it('disables in-process scheduler by default in production mode (returns null, no boot sweep)', async () => {
       const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockResolvedValue({
         candidateId,
         date: '2026-08-23',
@@ -135,7 +113,57 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
 
       process.env.NODE_ENV = 'production';
       delete process.env.VITEST;
+      delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
       delete process.env.ENABLE_DEV_BOOT_SWEEP;
+
+      const timer = initDailyJobDiscoveryScheduler(candidateId);
+      expect(timer).toBeNull();
+
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(runSpy).not.toHaveBeenCalled();
+    });
+
+    it('initializes scheduler and runs on-boot sweep when ENABLE_IN_PROCESS_SCHEDULER is true', async () => {
+      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockResolvedValue({
+        candidateId,
+        date: '2026-08-23',
+        status: 'SUCCESS',
+        jobsDiscoveredCount: 0,
+        jobsQualifyingCount: 0,
+        jobsPersistedCount: 0,
+        persistedListings: [],
+        sourcesQueried: [],
+      });
+
+      process.env.NODE_ENV = 'production';
+      delete process.env.VITEST;
+      process.env.ENABLE_IN_PROCESS_SCHEDULER = 'true';
+
+      const timer = initDailyJobDiscoveryScheduler(candidateId);
+      expect(timer).not.toBeNull();
+
+      await new Promise((r) => setTimeout(r, 10));
+
+      expect(runSpy).toHaveBeenCalledWith(candidateId, { forceRun: false });
+    });
+
+    it('supports backward-compatible ENABLE_DEV_BOOT_SWEEP flag', async () => {
+      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockResolvedValue({
+        candidateId,
+        date: '2026-08-23',
+        status: 'SUCCESS',
+        jobsDiscoveredCount: 0,
+        jobsQualifyingCount: 0,
+        jobsPersistedCount: 0,
+        persistedListings: [],
+        sourcesQueried: [],
+      });
+
+      process.env.NODE_ENV = 'development';
+      delete process.env.VITEST;
+      delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
+      process.env.ENABLE_DEV_BOOT_SWEEP = 'true';
 
       const timer = initDailyJobDiscoveryScheduler(candidateId);
       expect(timer).not.toBeNull();
