@@ -112,7 +112,7 @@ As a candidate who finds relevant industry articles or posts, I want to paste a 
 
 - **MarketSignal**: A discrete, verified observation. Attributes: statement, candidate strategic implication, target entity, source citation URL, source tier (`primary`, `industry_press`, `community`), confidence (`high`, `medium`, `unverified`), retrieval timestamp, provenance count, and lifecycle status (`active`, `dismissed`, `saved_to_prep`).
 - **ResearchMission**: An asynchronous investigation task. Attributes: mission identifier, candidate identifier, original prompt, refined research objective, status (`queued`, `in_progress`, `completed`, `failed`), requested timestamp, and completion timestamp.
-- **IntelligenceDossier**: The structured work product generated from a research mission. Attributes: dossier identifier, target entity or topic, generated timestamp, expiration timestamp, executive summary, structured playbook sections (The Standard, Modern Edge, Traps, Action Plan), and source citations.
+- **IntelligenceDossier**: The structured work product generated from a research mission. Attributes: dossier identifier, target entity or topic, generated timestamp, expiration timestamp, executive summary, structured playbook sections (The Standard, Modern Edge, Traps, Candidate Positioning Playbook), and source citations.
 - **CustomArticleInsight**: A distilled record created from candidate-submitted links or text snippets. Attributes: source reference, original URL/excerpt, key extracted rules, and affected target entities.
 
 ---

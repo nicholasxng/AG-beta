@@ -76,19 +76,19 @@
                  │             │      │
                  │             │      └─► [ ] T031: Pre-turn chat intent dispatch in POST /api/chat (routes.ts)
                  │             │             │
-                 │             │             └─► [ ] T032: Progressive disclosure lazy lookup in Atlas (AccountPartner.ts)
+                 │             │             └─► [ ] T032: Progressive disclosure & conversational stale refresh in Atlas (AccountPartner.ts)
                  │             │
                  │             └─► [ ] T033: Register mission endpoints (/missions, /feedback) (routes.ts)
                  │                    │
                  │                    └─► [ ] T034: useResearchMission custom hook with progressState polling (useResearchMission.ts)
                  │                           │
-                 │                           └─► [ ] T035: DossierDrawer component with SC-006 rating footer (DossierDrawer.tsx)
+                 │                           └─► [ ] T035: DossierDrawer with one-click refresh & SC-006 rating (DossierDrawer.tsx)
                  │                                  │
                  ┌──────────────────────────────────┴────────────────────────┘
                  ▼
 [ Phase 6: Polish, Quality Gates & Verification ]
    [ ] T043: Rolling 4-week gate precision telemetry calculation (phemeService.ts)
-   [ ] T044: End-to-end integration test for full Pheme analyst lifecycle (phemeLifecycle.test.ts)
+   [ ] T044: E2E lifecycle test asserting SC-003 & SC-004 latency SLAs (phemeLifecycle.test.ts)
           │
           └─► [ ] T045: Full Vitest suite execution, 0 PII leak audit & lint check
                  │

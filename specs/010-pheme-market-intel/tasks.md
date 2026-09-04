@@ -104,10 +104,10 @@
 - [ ] T029 [US2] Implement 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*) and 30-day expiration stale flag in `src/server/agents/market-pulse/missionWorker.ts`
 - [ ] T030 [US2] Implement conversational intent classifier (`detectChatIntelligenceIntent`) for research mission keywords and plug into `PhemeService.commissionMission` in `src/server/agents/market-pulse/phemeService.ts`
 - [ ] T031 [US2] Integrate pre-turn chat intent pre-flight and non-blocking mission dispatch in `POST /api/chat` in `src/server/api/routes.ts`
-- [ ] T032 [US2] Implement progressive disclosure (FR-012) via lazy dossier lookup (`getDossierForTopicOrEntity`) during chat turns in `src/server/agents/account-partner/AccountPartner.ts`
+- [ ] T032 [US2] Implement progressive disclosure (FR-012) via lazy dossier lookup (`getDossierForTopicOrEntity`) and conversational stale-dossier refresh prompt ("Dossier is older than 30 days — would you like me to re-investigate?", FR-013) during chat turns in `src/server/agents/account-partner/AccountPartner.ts`
 - [ ] T033 [US2] Register research mission endpoints (`POST /api/market-intel/missions`, `GET /api/market-intel/missions/:id`, `POST /api/market-intel/missions/:id/feedback`) in `src/server/api/routes.ts`
 - [ ] T034 [P] [US2] Implement `useResearchMission` custom hook for commissioning, polling active missions with `progressState`, and submitting feedback in `src/client/hooks/useResearchMission.ts`
-- [ ] T035 [US2] Implement `DossierDrawer` component with 4-section collapsible playbook viewer, citation links, and SC-006 rating footer (1–5 stars + downstream action tags) in `src/client/components/market-intel/DossierDrawer.tsx`
+- [ ] T035 [US2] Implement `DossierDrawer` component with 4-section collapsible playbook viewer, citation links, stale-warning banner with one-click "Refresh Investigation" button (FR-013), and SC-006 rating footer (1–5 stars + downstream action tags) in `src/client/components/market-intel/DossierDrawer.tsx`
 
 **Checkpoint**: User Stories 1 AND 2 are fully functional and testable independently.
 
@@ -151,7 +151,7 @@
 **Purpose**: Gate precision telemetry tracking (SC-007), end-to-end integration testing, full test suite validation, and documentation updates.
 
 - [ ] T043 [P] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007) in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T044 [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle, and distillation in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
+- [ ] T044 [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle (asserting SC-003 <2s ack and p90 <60s compilation SLA), and distillation (asserting SC-004 <15s extraction SLA) in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
 - [ ] T045 Execute full Vitest test suite (`npx vitest run src/server/agents/market-pulse`), verify 0 candidate PII leaks (`piiAssertion.test.ts`), and run `npm run lint` in repository root
 - [ ] T046 [P] Update `specs/010-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
 
