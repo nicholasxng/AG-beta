@@ -1,5 +1,11 @@
 import { auth } from './auth';
 import { TrackedJobApplication, TrackedJobApplicationPatch, ArchiveFeedback, JobContextPayload } from '@/shared/types';
+import type {
+  BriefingApiResponse,
+  DismissSignalPayload,
+  DismissSignalResponse,
+  SaveToPrepResponse,
+} from '../types/marketIntel';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
@@ -270,3 +276,62 @@ export const triggerJobDiscoveryApi = async (params?: {
   if (!res.ok || data.error) throw new Error(data.error || 'Failed to trigger job discovery');
   return data;
 };
+
+export const fetchMarketBriefingApi = async (): Promise<BriefingApiResponse> => {
+  const res = await fetch('/api/market-intel/briefing', {
+    headers: { ...(await getAuthHeaders()) },
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch market briefing');
+  return data;
+};
+
+export const dismissMarketSignalApi = async (
+  signalId: string,
+  payload: DismissSignalPayload,
+): Promise<DismissSignalResponse> => {
+  const res = await fetch(`/api/market-intel/signals/${signalId}/dismiss`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to dismiss signal');
+  return data;
+};
+
+export const saveMarketSignalToPrepApi = async (
+  signalId: string,
+): Promise<SaveToPrepResponse> => {
+  const res = await fetch(`/api/market-intel/signals/${signalId}/save-to-prep`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({}),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to save signal to prep');
+  return data;
+};
+
+export const triggerMarketSweepApi = async (
+  cadence: 'weekly' | 'monthly' = 'weekly',
+): Promise<{ success: boolean; sweepRecord?: any }> => {
+  const res = await fetch('/api/market-intel/sweep', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ cadence }),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to trigger market sweep');
+  return data;
+};
+

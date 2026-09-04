@@ -152,6 +152,7 @@ export const CurationTelemetrySchema = z.object({
   updatedAt: z.string().datetime(),
 });
 export type CurationTelemetry = z.infer<typeof CurationTelemetrySchema>;
+export type MarketTelemetry = CurationTelemetry;
 
 export const TraceableActionItemSchema = z.object({
   actionType: DownstreamActionSchema,

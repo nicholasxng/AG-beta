@@ -64,28 +64,31 @@
 **Independent Test**: Trigger an ambient sweep (`POST /api/market-intel/sweep`) for a candidate with target companies, verify ≤5 signals appear in `GET /api/market-intel/briefing` with provenance count ("4 evaluated, 1 passed gate"), verify dismissing a signal mutes it permanently, and verify Atlas references active signals during chat turns.
 
 ### Tests for User Story 1
-- [ ] T013 [AGY-213] [P] [US1] Implement unit test suite for ambient sweep runner, relevance gate filtering, deduplication, and contradictory signal handling in `src/server/agents/market-pulse/marketPulseRunner.test.ts`
-- [ ] T014 [AGY-213] [P] [US1] Implement route contract tests for ambient briefing, dismiss, and save-to-prep endpoints in `src/server/api/routes.market-intel.test.ts`
+- [X] T013 [AGY-213] [P] [US1] Implement unit test suite for ambient sweep runner, relevance gate filtering, deduplication, and contradictory signal handling in `src/server/agents/market-pulse/marketPulseRunner.test.ts`
+- [X] T014 [AGY-213] [P] [US1] Implement route contract tests for ambient briefing, dismiss, and save-to-prep endpoints in `src/server/api/routes.market-intel.test.ts`
 
 ### Implementation for User Story 1
-- [ ] T015 [AGY-213] [US1] Implement ambient sweep runner with lease locking, query execution, and provenance calculation in `src/server/agents/market-pulse/marketPulseRunner.ts`
-- [ ] T016 [AGY-213] [US1] Implement cross-sweep deduplication against dismissed/saved signals and contradictory-signal confidence capping (`medium`/`unverified`) in `src/server/agents/market-pulse/marketPulseRunner.ts`
-- [ ] T017 [AGY-213] [US1] Implement in-process ambient sweep interval scheduler for weekly and monthly cadences in `src/server/agents/market-pulse/scheduler.ts`
-- [ ] T018 [AGY-214] [US1] Register ambient intelligence endpoints (`GET /api/market-intel/briefing`, `POST /api/market-intel/signals/:id/dismiss`, `POST /api/market-intel/signals/:id/save-to-prep`, `POST /api/market-intel/sweep`) in `src/server/api/routes.ts`
-- [ ] T019 [AGY-214] [US1] Extend `OnboardingStateAnnotation` with `market_context` and inject `<ACTIVE_MARKET_PULSE>` block into `casualChatNode` in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T020 [AGY-214] [US1] Wire pre-turn `market_context` state hydration via `PhemeService.getAtlasBriefingContext(uid)` into `POST /api/chat` before LangGraph workflow execution in `src/server/api/routes.ts`
-- [ ] T021 [AGY-215] [P] [US1] Implement `useMarketBriefing` custom hook with optimistic dismiss/save-to-prep updates in `src/client/hooks/useMarketBriefing.ts`
-- [ ] T022 [AGY-215] [P] [US1] Implement `SignalCurationMenu` component with dismiss reason chips and save-to-prep button in `src/client/components/market-intel/SignalCurationMenu.tsx`
-- [ ] T023 [AGY-215] [US1] Implement `MarketBriefingCard` component with ≤5 signals, source tier badges, confidence pills, provenance counter, and sparse profile callout banner in `src/client/components/market-intel/MarketBriefingCard.tsx`
-- [ ] T024 [AGY-215] [US1] Mount `MarketBriefingCard` directly above the Kanban board in `src/client/components/views/JobsView.tsx`
+- [X] T015 [AGY-213] [US1] Implement ambient sweep runner with lease locking, query execution, and provenance calculation in `src/server/agents/market-pulse/marketPulseRunner.ts`
+- [X] T016 [AGY-213] [US1] Implement cross-sweep deduplication against dismissed/saved signals and contradictory-signal confidence capping (`medium`/`unverified`) in `src/server/agents/market-pulse/marketPulseRunner.ts`
+- [X] T017 [AGY-213] [US1] Implement in-process ambient sweep interval scheduler for weekly and monthly cadences in `src/server/agents/market-pulse/scheduler.ts`
+- [X] T018 [AGY-214] [US1] Register ambient intelligence endpoints (`GET /api/market-intel/briefing`, `POST /api/market-intel/signals/:id/dismiss`, `POST /api/market-intel/signals/:id/save-to-prep`, `POST /api/market-intel/sweep`) in `src/server/api/routes.ts`
+- [X] T019 [AGY-214] [US1] Extend `OnboardingStateAnnotation` with `market_context` and inject `<ACTIVE_MARKET_PULSE>` block into `casualChatNode` in `src/server/agents/account-partner/AccountPartner.ts`
+- [X] T020 [AGY-214] [US1] Wire pre-turn `market_context` state hydration via `PhemeService.getAtlasBriefingContext(uid)` into `POST /api/chat` before LangGraph workflow execution in `src/server/api/routes.ts`
+- [X] T021 [AGY-215] [P] [US1] Implement `useMarketBriefing` custom hook with optimistic dismiss/save-to-prep updates in `src/client/hooks/useMarketBriefing.ts`
+- [X] T022 [AGY-215] [P] [US1] Implement `SignalCurationMenu` component with dismiss reason chips and save-to-prep button in `src/client/components/market-intel/SignalCurationMenu.tsx`
+- [X] T023 [AGY-215] [US1] Implement `MarketBriefingCard` component with ≤5 signals, source tier badges, confidence pills, provenance counter, and sparse profile callout banner in `src/client/components/market-intel/MarketBriefingCard.tsx`
+- [X] T024 [AGY-215] [US1] Mount `MarketBriefingCard` directly above the Kanban board in `src/client/components/views/JobsView.tsx`
 
 **Checkpoint**: User Story 1 (MVP) is fully functional and independently testable across backend sweeps, Atlas chat injection, and frontend briefing card.
 
 ### Phase 3 Retrospective
-- **Gaps / Discoveries**: 
-- **Root Cause**: 
-- **Fix Applied**: 
-- **Process Improvement**: 
+- **Gaps / Discoveries**:
+  1. `ExecutionAttempt` in `_agent-kit/types.ts` expects execution metadata under `diagnostics` and failure reasons in `stageFailureReasons` rather than root properties.
+  2. Telemetry persistence required strict alignment with `CurationTelemetrySchema`.
+  3. `MarketBriefingCard` dismiss button conflicted with `JobsView` banner dismiss button in test queries using broad regex `/Dismiss/i`.
+- **Root Cause**: Telemetry schema rigidity and accessible name collision in DOM queries.
+- **Fix Applied**: Aligned `recordExecutionAttempt` and `telemetryData` with exact schema definitions, pinned DOM button queries to exact regex `^Dismiss$`, and validated all 73+ tests pass cleanly with 0 TypeScript compiler errors.
+- **Process Improvement**: Run `tsc --noEmit` and component unit tests synchronously following both backend contract updates and UI mountings to catch subtle naming collisions early.
 
 ---
 

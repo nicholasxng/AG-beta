@@ -18,6 +18,8 @@ import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections 
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
 import { isMockEnv } from '../../config/env';
 import { JobContextPayload } from '@/shared/types';
+import { formatAtlasMarketPulseBlock } from '../market-pulse/prompts';
+import type { AtlasMarketContext } from '../market-pulse/types';
 
 // AGY-28: Model Configuration
 export const MODEL_CONFIG = {
@@ -89,6 +91,10 @@ export const OnboardingStateAnnotation = Annotation.Root({
     default: () => '',
   }),
   job_context: Annotation<JobContextPayload | null>({
+    reducer: (x, y) => (y === null ? null : (y ?? x ?? null)),
+    default: () => null,
+  }),
+  market_context: Annotation<AtlasMarketContext | null>({
     reducer: (x, y) => (y === null ? null : (y ?? x ?? null)),
     default: () => null,
   }),
@@ -1230,9 +1236,17 @@ INSTRUCTIONS FOR CONSULTING ON ACTIVE JOB:
 </ACTIVE_JOB_CONTEXT>\n`;
     }
 
+    let marketContextStr = '';
+    if (state.market_context) {
+      const block = formatAtlasMarketPulseBlock(state.market_context);
+      if (block) {
+        marketContextStr = `\n\n${block}\n`;
+      }
+    }
+
     const prompt = `You are an expert Account Partner at a recruiting firm. 
 The user's profile is complete and finalized.
-You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.${userContextStr}${emptySectionHint}${jobContextStr}
+You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.${userContextStr}${emptySectionHint}${jobContextStr}${marketContextStr}
 Keep it conversational, warm, and professional.
 
 CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:

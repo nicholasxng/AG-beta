@@ -18,6 +18,7 @@ import { ArchiveJobModal, ArchiveFeedback } from '../jobs/ArchiveJobModal';
 import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
 import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 import { useJobPipeline } from '../../hooks/useJobPipeline';
+import { MarketBriefingCard } from '../market-intel/MarketBriefingCard';
 
 export interface JobsViewProps {
   isMaximized?: boolean;
@@ -328,6 +329,11 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Ambient Market Intelligence Briefing Card (FR-012, SC-001) */}
+      <div className="px-6 pt-4 shrink-0">
+        <MarketBriefingCard />
       </div>
 
       {/* Kanban Board Canvas */}

@@ -18,6 +18,10 @@ import {
   JobContextPayloadSchema,
   JobContextPayload,
 } from '../../shared/types';
+import { adminDb } from './lib/firestore-admin';
+import { phemeService } from '../agents/market-pulse/phemeService';
+import { PhemeContextSource } from '../agents/market-pulse/contextSource';
+import { runMarketPulseSweep } from '../agents/market-pulse/marketPulseRunner';
 import logger from '../lib/logger';
 
 const router = express.Router();
@@ -259,13 +263,22 @@ router.post('/chat', async (req, res) => {
       console.warn('[Supervisor] Failed to fetch memory context', err.message);
     }
 
-    // Start or resume with the user's message and active job context.
+    // Hydrate market context via PhemeService (T020)
+    let marketContext = null;
+    try {
+      marketContext = await phemeService.getAtlasBriefingContext(thread_id);
+    } catch (pulseErr: any) {
+      logger.warn('[Supervisor] Failed to hydrate market context', { error: pulseErr.message });
+    }
+
+    // Start or resume with the user's message, active job context, and market context.
     let state = await SupervisorWorkflow.invoke(
       {
         mode: 'chat',
         messages: [new HumanMessage({ content: message, id: crypto.randomUUID() })],
         user_context: memoryContext,
         job_context: validatedJobContext,
+        market_context: marketContext,
       },
       config,
     );
@@ -531,6 +544,166 @@ router.post('/jobs/:identityHash/archive', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Job listing not found' });
     }
     logger.error(`[POST /api/jobs/${identityHash}/archive] Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ============================================================================
+// Market Intelligence Routes (Feature 010 / US1 / T018)
+// ============================================================================
+
+// 1. GET /api/market-intel/briefing
+router.get('/market-intel/briefing', requireAuth, async (req, res) => {
+  const candidateId = (req as any).user?.uid;
+  if (!candidateId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    // 1. Fetch active market signals (limit 5)
+    const signalsRef = adminDb.collection(`user_profiles/${candidateId}/market_signals`);
+    let snap;
+    try {
+      snap = await signalsRef
+        .where('status', '==', 'active')
+        .orderBy('retrievedAt', 'desc')
+        .limit(5)
+        .get();
+    } catch (queryErr) {
+      snap = await signalsRef.where('status', '==', 'active').get();
+    }
+
+    const signals = snap.docs.map((d: any) => ({
+      id: d.id,
+      ...d.data(),
+    }));
+
+    // 2. Fetch curation telemetry for provenance counter
+    const telemetrySnap = await adminDb
+      .doc(`user_profiles/${candidateId}/market_telemetry/curation`)
+      .get();
+    const telemetry = telemetrySnap.exists ? telemetrySnap.data() : null;
+
+    const evaluatedCount = telemetry?.evaluatedCount ?? signals.length;
+    const passedGateCount = telemetry?.passedGateCount ?? signals.length;
+    const lastSweepDate = telemetry?.lastSweepDate ?? signals[0]?.retrievedAt ?? null;
+
+    const provenance = {
+      lastSweepDate,
+      evaluatedCount,
+      passedGateCount,
+      provenanceMessage: `${evaluatedCount} candidate signals evaluated, ${passedGateCount} passed relevance gate`,
+    };
+
+    // 3. Sparse Profile Check (FR-015)
+    const contextSource = new PhemeContextSource();
+    const context = await contextSource.hydrate(candidateId);
+
+    res.json({
+      signals,
+      provenance,
+      isSparseProfile: context.isSparse,
+      sparseReason: context.sparseReason,
+    });
+  } catch (error: any) {
+    logger.error('[GET /api/market-intel/briefing] Error:', { error: error.message });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 2. POST /api/market-intel/signals/:signalId/dismiss
+router.post('/market-intel/signals/:signalId/dismiss', requireAuth, async (req, res) => {
+  const candidateId = (req as any).user?.uid;
+  const { signalId } = req.params;
+
+  if (!candidateId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    const signalRef = adminDb.doc(`user_profiles/${candidateId}/market_signals/${signalId}`);
+    const snap = await signalRef.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Signal not found' });
+    }
+
+    const reason = req.body?.reason || 'irrelevant';
+    const notes = req.body?.notes || '';
+
+    await signalRef.update({
+      status: 'dismissed',
+      dismissalReason: reason,
+      dismissalNotes: notes,
+      dismissedAt: new Date().toISOString(),
+    });
+
+    res.json({
+      success: true,
+      signalId,
+      status: 'dismissed',
+    });
+  } catch (error: any) {
+    logger.error(`[POST /api/market-intel/signals/${signalId}/dismiss] Error:`, { error: error.message });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 3. POST /api/market-intel/signals/:signalId/save-to-prep
+router.post('/market-intel/signals/:signalId/save-to-prep', requireAuth, async (req, res) => {
+  const candidateId = (req as any).user?.uid;
+  const { signalId } = req.params;
+
+  if (!candidateId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  try {
+    const signalRef = adminDb.doc(`user_profiles/${candidateId}/market_signals/${signalId}`);
+    const snap = await signalRef.get();
+    if (!snap.exists) {
+      return res.status(404).json({ error: 'Signal not found' });
+    }
+
+    const data = snap.data() || {};
+    const savedToCompany = data.targetEntity || 'Target Company';
+
+    await signalRef.update({
+      status: 'saved_to_prep',
+      savedAt: new Date().toISOString(),
+    });
+
+    res.json({
+      success: true,
+      signalId,
+      status: 'saved_to_prep',
+      savedToCompany,
+    });
+  } catch (error: any) {
+    logger.error(`[POST /api/market-intel/signals/${signalId}/save-to-prep] Error:`, { error: error.message });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 4. POST /api/market-intel/sweep
+router.post('/market-intel/sweep', async (req, res) => {
+  const schedulerSecret = req.headers['x-scheduler-secret'];
+  const expectedSecret = process.env.SCHEDULER_SECRET;
+
+  if (!expectedSecret || schedulerSecret !== expectedSecret) {
+    return res.status(401).json({ error: 'Unauthorized: Invalid scheduler secret' });
+  }
+
+  const candidateId = req.body?.candidateId || (req as any).user?.uid || process.env.ADMIN_UID || 'default-candidate';
+  const cadence = req.body?.cadence || 'weekly';
+
+  try {
+    const sweepResult = await runMarketPulseSweep(candidateId, { cadence });
+    res.json({
+      success: sweepResult.status === 'SUCCESS',
+      ...sweepResult,
+    });
+  } catch (error: any) {
+    logger.error('[POST /api/market-intel/sweep] Error:', { error: error.message });
     res.status(500).json({ error: error.message });
   }
 });

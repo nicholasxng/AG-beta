@@ -15,6 +15,43 @@ describe('JobsView', () => {
       jobs: MOCK_TRACKED_JOBS,
       total: MOCK_TRACKED_JOBS.length,
     });
+    vi.mocked(apiClient.fetchMarketBriefingApi).mockResolvedValue({
+      signals: [
+        {
+          id: 'sig-test-1',
+          candidateId: 'test-cand',
+          statement: 'Stripe expanding Payments team.',
+          strategicImplication: 'Highlight payments background.',
+          targetEntity: 'Stripe',
+          entityType: 'company',
+          sourceUrl: 'https://stripe.com/news',
+          sourceTitle: 'Stripe News',
+          sourceTier: 'primary',
+          confidence: 'high',
+          retrievedAt: new Date().toISOString(),
+          provenance: { evaluatedCount: 4, passedGateCount: 1 },
+          status: 'active',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+      provenance: {
+        lastSweepDate: new Date().toISOString(),
+        evaluatedCount: 4,
+        passedGateCount: 1,
+        provenanceMessage: '4 candidate signals evaluated, 1 passed relevance gate',
+      },
+      isSparseProfile: false,
+    });
+  });
+
+  it('renders mounted MarketBriefingCard directly above Kanban board (T024)', async () => {
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    expect(screen.getByText(/Market Pulse & Intel/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Stripe expanding Payments team.')).toBeInTheDocument();
+    });
   });
 
   it('renders pipeline title and all 5 MVP Kanban columns', async () => {
@@ -318,7 +355,7 @@ describe('JobsView', () => {
       expect(screen.getByText(/Firestore connection timeout/i)).toBeInTheDocument();
     });
 
-    const dismissBtn = screen.getByRole('button', { name: /Dismiss/i });
+    const dismissBtn = screen.getByRole('button', { name: /^Dismiss$/i });
     fireEvent.click(dismissBtn);
 
     expect(screen.queryByText(/Firestore connection timeout/i)).not.toBeInTheDocument();

@@ -34,39 +34,39 @@
                  ┌────────────────────┴──────────────────────────────────────┐
                  ▼                                                           ▼
 [ Phase 3: User Story 1 (Ambient Sweeps & Delivery MVP) 🎯 MVP — AGY-206 ]  [ Phase 5: User Story 3 (In-Chat Distillation) — AGY-208 ]
-   [ ] T013 [AGY-213]: Unit tests for sweep runner & gate                    [ ] T036 [AGY-219]: Unit tests for distillation
+   [X] T013 [AGY-213]: Unit tests for sweep runner & gate                    [ ] T036 [AGY-219]: Unit tests for distillation
                        (marketPulseRunner.test.ts)                                               (distillationService.test.ts)
-   [ ] T014 [AGY-213]: Route contract tests for ambient endpoints            [ ] T037 [AGY-219]: Route contract tests
+   [X] T014 [AGY-213]: Route contract tests for ambient endpoints            [ ] T037 [AGY-219]: Route contract tests
                        (routes.market-intel.test.ts)                                             (routes.distill.test.ts)
           │                                                                 │
-          └─► [ ] T015 [AGY-213]: Ambient sweep runner logic                └─► [ ] T038 [AGY-219]: HTML stripping & <UNTRUSTED>
+          └─► [X] T015 [AGY-213]: Ambient sweep runner logic                └─► [ ] T038 [AGY-219]: HTML stripping & <UNTRUSTED>
                                   (marketPulseRunner.ts)                                            isolation (distillationService.ts)
                  │                                                                 │
-                 ├─► [ ] T016 [AGY-213]: Cross-sweep dedup & contradiction        └─► [ ] T039 [AGY-219]: Gemini 1M+ full-doc distillation
+                 ├─► [X] T016 [AGY-213]: Cross-sweep dedup & contradiction        └─► [ ] T039 [AGY-219]: Gemini 1M+ full-doc distillation
                  │                       cap (marketPulseRunner.ts)                                 & plug facade (distillationService.ts)
                  │                                                                 │
-                 └─► [ ] T017 [AGY-213]: In-process sweep scheduler               └─► [ ] T040 [AGY-219]: 422 Paywall fallback handler
+                 └─► [X] T017 [AGY-213]: In-process sweep scheduler               └─► [ ] T040 [AGY-219]: 422 Paywall fallback handler
                                          (scheduler.ts)                                             (distillationService.ts)
                         │                                                                 │
-                        ├─► [ ] T018 [AGY-214]: Register ambient endpoints                └─► [ ] T041 [AGY-220]: Register POST /distill
+                        ├─► [X] T018 [AGY-214]: Register ambient endpoints                └─► [ ] T041 [AGY-220]: Register POST /distill
                         │                       (routes.ts)                                               endpoint (routes.ts)
                         │      │                                                                 │
-                        │      ├─► [ ] T019 [AGY-214]: Atlas market_context &                     └─► [ ] T042 [AGY-220]: Extend POST /api/chat
+                        │      ├─► [X] T019 [AGY-214]: Atlas market_context &                     └─► [ ] T042 [AGY-220]: Extend POST /api/chat
                         │      │                       <ACTIVE_MARKET_PULSE> in                            pre-flight with link distillation
                         │      │                       casualChatNode (AccountPartner.ts)                  (extends T031) (routes.ts)
                         │      │
-                        │      └─► [ ] T020 [AGY-214]: Wire pre-turn market_context
+                        │      └─► [X] T020 [AGY-214]: Wire pre-turn market_context
                         │                              hydration in POST /api/chat (routes.ts)
                         │                                     │
-                        │                                     └─► [ ] T021 [AGY-215]: useMarketBriefing custom hook (useMarketBriefing.ts)
+                        │                                     └─► [X] T021 [AGY-215]: useMarketBriefing custom hook (useMarketBriefing.ts)
                         │                                            │
-                        │                                            ├─► [ ] T022 [AGY-215]: SignalCurationMenu component
+                        │                                            ├─► [X] T022 [AGY-215]: SignalCurationMenu component
                         │                                            │                       (SignalCurationMenu.tsx)
                         │                                            │
-                        │                                            └─► [ ] T023 [AGY-215]: MarketBriefingCard component
+                        │                                            └─► [X] T023 [AGY-215]: MarketBriefingCard component
                         │                                                                    (MarketBriefingCard.tsx)
                         │                                                   │
-                        │                                                   └─► [ ] T024 [AGY-215]: Mount BriefingCard in JobsView
+                        │                                                   └─► [X] T024 [AGY-215]: Mount BriefingCard in JobsView
                         │                                                                           (JobsView.tsx)
                         │                                                          │
                         ├──────────────────────────────────────────────────────────┘
