@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod';
-import { MarketSignal, IntelligenceDossier } from '../data-model';
+import type { MarketSignal, IntelligenceDossier } from '../../../src/server/agents/market-pulse/types';
 
 /**
  * Injected into OnboardingStateAnnotation.market_context

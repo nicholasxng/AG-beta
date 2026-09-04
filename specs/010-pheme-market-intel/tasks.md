@@ -19,17 +19,17 @@
 
 **Purpose**: Establish core data contracts, Zod validation schemas, environment variable validation, PII assertion guards, and test fixtures for market intelligence.
 
-- [ ] T001 [AGY-210] [P] Define core domain types and Zod schemas (`MarketSignalSchema`, `ResearchMissionSchema`, `IntelligenceDossierSchema`, `CustomArticleInsightSchema`, `CurationTelemetrySchema`, `DossierFeedbackTelemetrySchema`) in `src/server/agents/market-pulse/types.ts`
-- [ ] T002 [AGY-210] [P] Implement outbound query PII assertion module reusing `src/server/lib/search/piiGuard.ts` in `src/server/agents/market-pulse/piiAssertion.ts`
-- [ ] T003 [AGY-210] [P] Configure Vitest unit tests for PII assertion and schema validation in `src/server/agents/market-pulse/piiAssertion.test.ts`
-- [ ] T004 [AGY-210] [P] Register `ENABLE_PHEME_SCHEDULER` and operational settings in `envSchema` in `src/server/config/env.ts`
-- [ ] T005 [AGY-210] [P] Define client-side TypeScript domain types and UI interfaces in `src/client/types/marketIntel.ts`
+- [X] T001 [AGY-210] [P] Define core domain types and Zod schemas (`MarketSignalSchema`, `ResearchMissionSchema`, `IntelligenceDossierSchema`, `CustomArticleInsightSchema`, `CurationTelemetrySchema`, `DossierFeedbackTelemetrySchema`) in `src/server/agents/market-pulse/types.ts`
+- [X] T002 [AGY-210] [P] Implement outbound query PII assertion module reusing `src/server/lib/search/piiGuard.ts` in `src/server/agents/market-pulse/piiAssertion.ts`
+- [X] T003 [AGY-210] [P] Configure Vitest unit tests for PII assertion and schema validation in `src/server/agents/market-pulse/piiAssertion.test.ts`
+- [X] T004 [AGY-210] [P] Register `ENABLE_PHEME_SCHEDULER` and operational settings in `envSchema` in `src/server/config/env.ts`
+- [X] T005 [AGY-210] [P] Define client-side TypeScript domain types and UI interfaces in `src/client/types/marketIntel.ts`
 
 ### Phase 1 Retrospective
-- **Gaps / Discoveries**: 
-- **Root Cause**: 
-- **Fix Applied**: 
-- **Process Improvement**: 
+- **Gaps / Discoveries**: In Zod 3, `z.record()` requires 2 arguments `z.record(keySchema, valueSchema)` rather than single-argument form to satisfy TypeScript compiler rules.
+- **Root Cause**: `z.record(z.unknown())` lacked key schema parameter, causing `error TS2554`.
+- **Fix Applied**: Updated `errorDiagnostics` and `dismissalReasons` schemas to explicitly use `z.record(z.string(), ...)`.
+- **Process Improvement**: Verified full project type safety with `npm run lint` immediately following schema authoring. 
 
 ---
 
@@ -39,21 +39,21 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T006 [AGY-211] Update `firestore.rules` to permit authenticated candidate owner access to the 5 market intel subcollections (`market_signals`, `research_missions`, `intelligence_dossiers`, `custom_insights`, `market_telemetry`) in `firestore.rules`
-- [ ] T007 [AGY-211] [P] Create `firestore.indexes.json` with composite indexes for active signals (`status == 'active'`, `retrievedAt DESC`), cross-sweep deduplication (`targetEntity`, `retrievedAt`), and pending research missions (`status IN ['queued', 'in_progress']`, `requestedAt ASC`) in `firestore.indexes.json`
-- [ ] T008 [AGY-211] Implement candidate context hydration and sparse profile detection (FR-015) in `src/server/agents/market-pulse/contextSource.ts`
-- [ ] T009 [AGY-211] [P] Implement unit tests for candidate context hydration and sparse brief halting in `src/server/agents/market-pulse/contextSource.test.ts`
-- [ ] T010 [AGY-212] Implement domain prompt templates for the "So What?" relevance gate, source tier ranking, contradictory-signal handling, and 4-section dossier synthesis in `src/server/agents/market-pulse/prompts.ts`
-- [ ] T011 [AGY-212] Implement central `PhemeService` facade with `getAtlasBriefingContext` and lazy/pluggable delegation for `missionWorker` and `distillationService` in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T012 [AGY-212] [P] Implement unit tests for `PhemeService` facade with mocked delegates in `src/server/agents/market-pulse/phemeService.test.ts`
+- [X] T006 [AGY-211] Update `firestore.rules` to permit authenticated candidate owner access to the 5 market intel subcollections (`market_signals`, `research_missions`, `intelligence_dossiers`, `custom_insights`, `market_telemetry`) in `firestore.rules`
+- [X] T007 [AGY-211] [P] Create `firestore.indexes.json` with composite indexes for active signals (`status == 'active'`, `retrievedAt DESC`), cross-sweep deduplication (`targetEntity`, `retrievedAt`), and pending research missions (`status IN ['queued', 'in_progress']`, `requestedAt ASC`) in `firestore.indexes.json`
+- [X] T008 [AGY-211] Implement candidate context hydration and sparse profile detection (FR-015) in `src/server/agents/market-pulse/contextSource.ts`
+- [X] T009 [AGY-211] [P] Implement unit tests for candidate context hydration and sparse brief halting in `src/server/agents/market-pulse/contextSource.test.ts`
+- [X] T010 [AGY-212] Implement domain prompt templates for the "So What?" relevance gate, source tier ranking, contradictory-signal handling, and 4-section dossier synthesis in `src/server/agents/market-pulse/prompts.ts`
+- [X] T011 [AGY-212] Implement central `PhemeService` facade with `getAtlasBriefingContext` and lazy/pluggable delegation for `missionWorker` and `distillationService` in `src/server/agents/market-pulse/phemeService.ts`
+- [X] T012 [AGY-212] [P] Implement unit tests for `PhemeService` facade with mocked delegates in `src/server/agents/market-pulse/phemeService.test.ts`
 
 **Checkpoint**: Core schemas, environment knobs, security rules, indexes, context hydration, and service facade validated; user story implementation can begin.
 
 ### Phase 2 Retrospective
-- **Gaps / Discoveries**: 
-- **Root Cause**: 
-- **Fix Applied**: 
-- **Process Improvement**: 
+- **Gaps / Discoveries**: Loosely typed Firestore `searchBrief` collections caused implicit `any` parameters in array transforms; mock `CandidateMarketContext` in `phemeService.test.ts` omitted `seniorityLevel` and `currentEmployer`.
+- **Root Cause**: `snap.data()` return type is untyped record, causing `.map` / `.filter` callbacks to infer `any` under `noImplicitAny`; `CandidateMarketContext` interface requires non-optional `seniorityLevel` and `currentEmployer`.
+- **Fix Applied**: Added explicit type annotations (`rawExclusionItems: unknown[]`) and predicates in `contextSource.ts`; added missing properties to sparse mock in `phemeService.test.ts`.
+- **Process Improvement**: Verified `npm run lint` and `npx vitest run src/server/agents/market-pulse/` (26/26 tests passing) prior to phase gate closure. 
 
 ---
 

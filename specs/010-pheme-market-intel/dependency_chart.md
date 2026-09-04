@@ -5,31 +5,31 @@
        EPIC: AGY-204 — Pheme: Autonomous Market Intelligence & Research Analyst Agent (Feature 010)
 ========================================================================================================================
 
-[ Phase 1: Setup (Shared Infrastructure) — AGY-205 / AGY-210 ] (Ready)
-   [ ] T001 [AGY-210]: Define domain types & Zod schemas (src/server/agents/market-pulse/types.ts)
+[ Phase 1: Setup (Shared Infrastructure) — AGY-205 / AGY-210 ] (Completed)
+   [X] T001 [AGY-210]: Define domain types & Zod schemas (src/server/agents/market-pulse/types.ts)
           │
-          ├─► [ ] T002 [AGY-210]: Implement outbound query PII assertion module (src/server/agents/market-pulse/piiAssertion.ts)
+          ├─► [X] T002 [AGY-210]: Implement outbound query PII assertion module (src/server/agents/market-pulse/piiAssertion.ts)
           │      │
-          │      └─► [ ] T003 [AGY-210]: Vitest unit tests for PII assertion (src/server/agents/market-pulse/piiAssertion.test.ts)
+          │      └─► [X] T003 [AGY-210]: Vitest unit tests for PII assertion (src/server/agents/market-pulse/piiAssertion.test.ts)
           │
-          ├─► [ ] T004 [AGY-210]: Register ENABLE_PHEME_SCHEDULER in envSchema (src/server/config/env.ts)
+          ├─► [X] T004 [AGY-210]: Register ENABLE_PHEME_SCHEDULER in envSchema (src/server/config/env.ts)
           │
-          └─► [ ] T005 [AGY-210]: Define client-side TypeScript domain types (src/client/types/marketIntel.ts)
+          └─► [X] T005 [AGY-210]: Define client-side TypeScript domain types (src/client/types/marketIntel.ts)
                  │
                  ▼
-[ Phase 2: Foundational (Database Rules, Indexing & Domain Facade) — AGY-205 / AGY-211, AGY-212 ] (Pending Phase 1)
-   [ ] T006 [AGY-211]: Update firestore.rules for 5 market intel subcollections (firestore.rules)
-   [ ] T007 [AGY-211]: Create firestore.indexes.json with composite indexes for signals, dedup & missions (firestore.indexes.json)
+[ Phase 2: Foundational (Database Rules, Indexing & Domain Facade) — AGY-205 / AGY-211, AGY-212 ] (Completed)
+   [X] T006 [AGY-211]: Update firestore.rules for 5 market intel subcollections (firestore.rules)
+   [X] T007 [AGY-211]: Create firestore.indexes.json with composite indexes for signals, dedup & missions (firestore.indexes.json)
           │
-          └─► [ ] T008 [AGY-211]: Candidate context hydration & sparse profile check (src/server/agents/market-pulse/contextSource.ts)
+          └─► [X] T008 [AGY-211]: Candidate context hydration & sparse profile check (src/server/agents/market-pulse/contextSource.ts)
                  │
-                 ├─► [ ] T009 [AGY-211]: Unit tests for candidate context hydration (src/server/agents/market-pulse/contextSource.test.ts)
+                 ├─► [X] T009 [AGY-211]: Unit tests for candidate context hydration (src/server/agents/market-pulse/contextSource.test.ts)
                  │
-                 └─► [ ] T010 [AGY-212]: Domain prompt templates for gate & synthesis (src/server/agents/market-pulse/prompts.ts)
+                 └─► [X] T010 [AGY-212]: Domain prompt templates for gate & synthesis (src/server/agents/market-pulse/prompts.ts)
                         │
-                        └─► [ ] T011 [AGY-212]: PhemeService facade core with lazy delegates (src/server/agents/market-pulse/phemeService.ts)
+                        └─► [X] T011 [AGY-212]: PhemeService facade core with lazy delegates (src/server/agents/market-pulse/phemeService.ts)
                                │
-                               └─► [ ] T012 [AGY-212]: Vitest unit tests for PhemeService with mocks (src/server/agents/market-pulse/phemeService.test.ts)
+                               └─► [X] T012 [AGY-212]: Vitest unit tests for PhemeService with mocks (src/server/agents/market-pulse/phemeService.test.ts)
                                       │
                  ┌────────────────────┴──────────────────────────────────────┐
                  ▼                                                           ▼
