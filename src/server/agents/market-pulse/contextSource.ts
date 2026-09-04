@@ -117,16 +117,58 @@ export class PhemeContextSource {
         'Mid-Senior';
 
       // 5. Current Employer & Candidate Name for PII assertion
-      const currentEmployer =
-        (typeof searchBrief.currentEmployer === 'string' && searchBrief.currentEmployer.trim()) ||
-        (typeof resume.company === 'string' && resume.company.trim()) ||
-        null;
+      let currentEmployer: string | null = null;
+      if (typeof data.currentEmployer === 'string' && data.currentEmployer.trim()) {
+        currentEmployer = data.currentEmployer.trim();
+      } else if (Array.isArray(data.experience) && data.experience.length > 0) {
+        const activeExp = data.experience.find(
+          (item: any) =>
+            item &&
+            (item.active === true ||
+              (typeof item.period === 'string' && /present|current/i.test(item.period)))
+        );
+        if (activeExp && typeof activeExp.company === 'string' && activeExp.company.trim()) {
+          currentEmployer = activeExp.company.trim();
+        } else if (typeof data.experience[0]?.company === 'string' && data.experience[0].company.trim()) {
+          currentEmployer = data.experience[0].company.trim();
+        }
+      }
+
+      if (!currentEmployer) {
+        const resumeExp =
+          resume.experience ||
+          resume.workExperience ||
+          (data.parsedResume as any)?.experience ||
+          (data.parsedResume as any)?.workExperience;
+        if (Array.isArray(resumeExp) && resumeExp.length > 0) {
+          const activeExp = resumeExp.find(
+            (item: any) =>
+              item &&
+              (item.active === true ||
+                (typeof item.period === 'string' && /present|current/i.test(item.period)))
+          );
+          if (activeExp && typeof activeExp.company === 'string' && activeExp.company.trim()) {
+            currentEmployer = activeExp.company.trim();
+          } else if (typeof resumeExp[0]?.company === 'string' && resumeExp[0].company.trim()) {
+            currentEmployer = resumeExp[0].company.trim();
+          }
+        }
+      }
+
+      if (!currentEmployer) {
+        currentEmployer =
+          (typeof searchBrief.currentEmployer === 'string' && searchBrief.currentEmployer.trim()) ||
+          (typeof resume.company === 'string' && resume.company.trim()) ||
+          null;
+      }
 
       const candidateName =
-        (typeof resume.candidateName === 'string' && resume.candidateName.trim()) ||
-        (typeof resume.name === 'string' && resume.name.trim()) ||
-        (typeof searchBrief.candidateName === 'string' && searchBrief.candidateName.trim()) ||
+        (typeof data.name === 'string' && data.name.trim()) ||
         (typeof data.displayName === 'string' && data.displayName.trim()) ||
+        (typeof data.profile?.name === 'string' && data.profile.name.trim()) ||
+        (typeof resume.name === 'string' && resume.name.trim()) ||
+        (typeof resume.candidateName === 'string' && resume.candidateName.trim()) ||
+        (typeof searchBrief.candidateName === 'string' && searchBrief.candidateName.trim()) ||
         undefined;
 
       // 6. Sparse Profile Evaluation (FR-015)

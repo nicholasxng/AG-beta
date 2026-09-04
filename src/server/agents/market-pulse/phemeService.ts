@@ -35,6 +35,21 @@ export interface IPhemeService {
   detectChatIntelligenceIntent(message: string): ChatIntelligenceIntent;
 }
 
+/**
+ * Evaluates whether an intelligence dossier is stale based on its isStale flag
+ * or 30-day expiration date (expiresAt).
+ */
+export function isDossierStale(dossier: Pick<IntelligenceDossier, 'isStale' | 'expiresAt'>): boolean {
+  if (dossier.isStale === true) {
+    return true;
+  }
+  if (!dossier.expiresAt) {
+    return false;
+  }
+  const expiresAtMs = new Date(dossier.expiresAt).getTime();
+  return Number.isNaN(expiresAtMs) ? false : Date.now() > expiresAtMs;
+}
+
 export class PhemeService implements IPhemeService {
   private contextSource: PhemeContextSource;
   private missionWorkerDelegate?: MissionWorkerDelegate;
@@ -172,7 +187,7 @@ export class PhemeService implements IPhemeService {
 
         if (!dossierSnap.empty) {
           const latestDossier = dossierSnap.docs[0].data() as IntelligenceDossier;
-          if (latestDossier && !latestDossier.isStale) {
+          if (latestDossier && !isDossierStale(latestDossier)) {
             activeDossierSnippet = {
               topicOrEntity: latestDossier.topicOrEntity,
               summary: latestDossier.executiveSummary,
@@ -219,10 +234,7 @@ export class PhemeService implements IPhemeService {
           dossier.topicOrEntity?.toLowerCase().includes(queryLower) ||
           queryLower.includes(dossier.topicOrEntity?.toLowerCase() || '')
         ) {
-          // Verify 30-day staleness expiration
-          const now = Date.now();
-          const expiresAtTime = dossier.expiresAt ? new Date(dossier.expiresAt).getTime() : 0;
-          const isStale = expiresAtTime > 0 ? now > expiresAtTime : false;
+          const isStale = isDossierStale(dossier);
 
           return {
             ...dossier,
@@ -281,6 +293,10 @@ export class PhemeService implements IPhemeService {
         {
           insight: 'Content ingestion acknowledged.',
           tacticalApplication: 'Review takeaways when distillation is processed.',
+        },
+        {
+          insight: input.url ? `Source tracked: ${input.url}` : 'Text excerpt recorded.',
+          tacticalApplication: 'Use link takeaways during company interview preparation.',
         },
       ],
       summaryMessage: input.url

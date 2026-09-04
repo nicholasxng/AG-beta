@@ -184,6 +184,141 @@ describe('PhemeService Facade (T011 & T012)', () => {
       expect(result?.isStale).toBe(true);
       expect(result?.reportAgeDays).toBeGreaterThanOrEqual(7);
     });
+
+    it('populates activeDossierSnippet when non-stale dossier exists (HIGH-3)', async () => {
+      mockContextSource.hydrate.mockResolvedValue({
+        candidateId: 'user-rich',
+        isSparse: false,
+        targetCompanies: ['Stripe'],
+        curatedTopics: ['FinOps'],
+        primaryRole: 'TPM',
+      } as CandidateMarketContext);
+
+      const mockSignals = [
+        {
+          id: 'sig-1',
+          statement: 'Stripe expanding.',
+          strategicImplication: 'Highlight scale.',
+          targetEntity: 'Stripe',
+          retrievedAt: new Date().toISOString(),
+        },
+      ];
+
+      const mockDossier = {
+        topicOrEntity: 'Stripe',
+        executiveSummary: 'Major architecture migration towards cell-based services.',
+        sections: {
+          positioningPlaybook: {
+            summary: 'Emphasize cell-based reliability experience in architecture interviews.',
+          },
+        },
+        isStale: false,
+        expiresAt: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString(),
+      };
+
+      (adminDb.collection as any).mockImplementation((path: string) => {
+        if (path.includes('market_signals')) {
+          return {
+            where: vi.fn().mockReturnThis(),
+            orderBy: vi.fn().mockReturnThis(),
+            limit: vi.fn().mockReturnThis(),
+            get: vi.fn().mockResolvedValue({
+              empty: false,
+              docs: mockSignals.map((s) => ({ data: () => s, id: s.id })),
+            }),
+          };
+        }
+        if (path.includes('intelligence_dossiers')) {
+          return {
+            orderBy: vi.fn().mockReturnThis(),
+            limit: vi.fn().mockReturnThis(),
+            get: vi.fn().mockResolvedValue({
+              empty: false,
+              docs: [{ data: () => mockDossier, id: 'dos-1' }],
+            }),
+          };
+        }
+        return { get: vi.fn().mockResolvedValue({ empty: true, docs: [] }) };
+      });
+
+      const result = await phemeService.getAtlasBriefingContext('user-rich');
+      expect(result).not.toBeNull();
+      expect(result?.activeDossierSnippet).toBeDefined();
+      expect(result?.activeDossierSnippet?.topicOrEntity).toBe('Stripe');
+      expect(result?.activeDossierSnippet?.summary).toContain('cell-based');
+      expect(result?.activeDossierSnippet?.positioningTip).toContain('architecture interviews');
+    });
+  });
+
+  describe('getDossierForTopicOrEntity (FR-012 / HIGH-2)', () => {
+    it('returns null when intelligence_dossiers collection is empty', async () => {
+      (adminDb.collection as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
+      });
+
+      const dossier = await phemeService.getDossierForTopicOrEntity('user-1', 'Stripe');
+      expect(dossier).toBeNull();
+    });
+
+    it('returns null when no dossier matches the requested query', async () => {
+      const existingDossier = {
+        topicOrEntity: 'Databricks',
+        executiveSummary: 'Lakehouse overview',
+        isStale: false,
+      };
+
+      (adminDb.collection as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          empty: false,
+          docs: [{ data: () => existingDossier, id: 'dos-1' }],
+        }),
+      });
+
+      const dossier = await phemeService.getDossierForTopicOrEntity('user-1', 'Stripe');
+      expect(dossier).toBeNull();
+    });
+
+    it('returns matching fresh dossier with isStale=false', async () => {
+      const freshDossier = {
+        topicOrEntity: 'Stripe',
+        executiveSummary: 'Fintech platform infrastructure trends',
+        expiresAt: new Date(Date.now() + 10 * 24 * 3600 * 1000).toISOString(),
+        isStale: false,
+      };
+
+      (adminDb.collection as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          empty: false,
+          docs: [{ data: () => freshDossier, id: 'dos-1' }],
+        }),
+      });
+
+      const dossier = await phemeService.getDossierForTopicOrEntity('user-1', 'stripe');
+      expect(dossier).not.toBeNull();
+      expect(dossier?.topicOrEntity).toBe('Stripe');
+      expect(dossier?.isStale).toBe(false);
+    });
+
+    it('marks matching dossier as isStale=true when expiresAt has elapsed', async () => {
+      const expiredDossier = {
+        topicOrEntity: 'FinOps Tooling',
+        executiveSummary: 'Cloud cost intelligence',
+        expiresAt: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(), // expired 2 days ago
+        isStale: false,
+      };
+
+      (adminDb.collection as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          empty: false,
+          docs: [{ data: () => expiredDossier, id: 'dos-2' }],
+        }),
+      });
+
+      const dossier = await phemeService.getDossierForTopicOrEntity('user-1', 'FinOps');
+      expect(dossier).not.toBeNull();
+      expect(dossier?.topicOrEntity).toBe('FinOps Tooling');
+      expect(dossier?.isStale).toBe(true);
+    });
   });
 
   describe('Lazy / Pluggable Delegates', () => {
@@ -202,8 +337,11 @@ describe('PhemeService Facade (T011 & T012)', () => {
 
     it('dispatches distillInChatContent to registered delegate', async () => {
       const mockDelegate = vi.fn().mockResolvedValue({
-        takeaways: [{ insight: 'Key finding', tacticalApplication: 'Resume edit' }],
-        summaryMessage: 'Distilled 1 takeaway',
+        takeaways: [
+          { insight: 'Key finding', tacticalApplication: 'Resume edit' },
+          { insight: 'Second finding', tacticalApplication: 'Interview prep' },
+        ],
+        summaryMessage: 'Distilled 2 takeaways',
       });
 
       phemeService.setDistillationServiceDelegate(mockDelegate);
@@ -214,10 +352,10 @@ describe('PhemeService Facade (T011 & T012)', () => {
       expect(mockDelegate).toHaveBeenCalledWith('user-1', {
         url: 'https://example.com/blog',
       });
-      expect(res.takeaways).toHaveLength(1);
+      expect(res.takeaways).toHaveLength(2);
     });
 
-    it('falls back gracefully if delegates not yet registered', async () => {
+    it('falls back gracefully if delegates not yet registered and satisfies min(2) schema (M2)', async () => {
       const missionRes = await phemeService.commissionMission('user-1', 'Investigate FinOps');
       expect(missionRes.missionId).toBeDefined();
       expect(missionRes.acknowledgedMessage).toContain('queued');
@@ -226,6 +364,7 @@ describe('PhemeService Facade (T011 & T012)', () => {
         url: 'https://example.com',
       });
       expect(distillRes.summaryMessage).toBeDefined();
+      expect(distillRes.takeaways.length).toBeGreaterThanOrEqual(2);
     });
   });
 });

@@ -22,6 +22,16 @@ describe('PhemeContextSource (T008 & T009)', () => {
 
   it('hydrates complete candidate context and marks isSparse=false', async () => {
     const mockUserData = {
+      name: 'Alex Mercer',
+      experience: [
+        {
+          id: 'exp-1',
+          role: 'Staff Infrastructure TPM',
+          company: 'Uber',
+          period: '2022 - Present',
+          active: true,
+        },
+      ],
       searchBrief: {
         targetCompanies: {
           similarTo: [{ text: 'Stripe', provenance: 'user' }],
@@ -35,11 +45,6 @@ describe('PhemeContextSource (T008 & T009)', () => {
         targetSectors: {
           ideal: [{ text: 'Developer Tools', provenance: 'user' }, { text: 'FinOps', provenance: 'user' }],
         },
-        currentEmployer: 'Uber',
-      },
-      resume: {
-        candidateName: 'Alex Mercer',
-        company: 'Uber',
       },
     };
 
@@ -53,6 +58,7 @@ describe('PhemeContextSource (T008 & T009)', () => {
     const context = await contextSource.hydrate('candidate-123');
 
     expect(context.candidateId).toBe('candidate-123');
+    expect(context.candidateName).toBe('Alex Mercer');
     expect(context.targetCompanies).toEqual(['Stripe', 'Netflix']);
     expect(context.targetCompanies).not.toContain('ExcludedCorp');
     expect(context.curatedTopics).toContain('FinOps');
