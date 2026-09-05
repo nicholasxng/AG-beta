@@ -212,9 +212,11 @@
   - `npx playwright test e2e/marketIntel.spec.ts`: 4 passed
   - `npx playwright test e2e/onboarding.spec.ts e2e/meetAndGreet.spec.ts`: 3 passed (0 regressions)
 - **Tracked Residual Items (Non-Blocking)**:
-  1. *Distillation E2E Assertion*: `marketIntel.spec.ts:59` accepts 500 when Gemini API key is unset in local E2E environment. In-chat distillation contract is fully verified in `routes.distill.test.ts` (6 tests), but local E2E journey should be updated with an offline LLM mock to assert 200 + parsed schema.
-  2. *Commit Attribution*: `calculateCurationTelemetry` (`phemeService.ts:331`) entered repository history in `72a8d8b`.
-  3. *Line Citation Anchors*: Stale queued mission TTL recovery line references in `missionWorker.ts` and `routes.ts`.
+  1. *Distillation E2E Assertion* (`AGY-224`): `marketIntel.spec.ts:59` accepts 500 when Gemini API key is unset in local E2E environment. In-chat distillation contract is fully verified in `routes.distill.test.ts` (6 tests), but local E2E journey should be updated with an offline LLM mock to assert 200 + parsed schema.
+  2. *Decouple In-Chat Distillation* (`AGY-225` / `MEDIUM-4`): Decouple synchronous distillation in `onboarding.ts` and `routes.ts` into an asynchronous background worker task to eliminate conversational turn latency on large whitepapers.
+  3. *Deferred Pheme Test Edge Cases* (`AGY-226` / `TRA Minor Test Gaps`): Mixed pass/fail relevance gate, fallback-heuristic clamping, mission ownership path isolation, and UI hook error/rollback transitions.
+  4. *Commit Attribution*: `calculateCurationTelemetry` (`phemeService.ts:331`) entered repository history in `72a8d8b`.
+  5. *Line Citation Anchors*: Stale queued mission TTL recovery line references in `missionWorker.ts` and `routes.ts`.
 
 ---
 
