@@ -125,5 +125,8 @@ npx vitest run src/client/components/views/JobsView.test.tsx src/client/componen
 
 # 6. Run repository-wide TypeScript type check
 npm run lint
+
+# 7. Run Playwright E2E Pheme Journeys (mission lifecycle, distillation, briefing, drawer)
+npx playwright test e2e/marketIntel.spec.ts
 ```
 
