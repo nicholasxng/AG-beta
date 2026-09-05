@@ -54,6 +54,7 @@ import {
   executeResearchMission,
   createAndDispatchMission,
   recoverStaleQueuedMissions,
+  dispatchNextQueuedMission,
 } from './missionWorker';
 
 describe('Pheme Mission Worker (T025 / T027 - T029)', () => {
@@ -193,6 +194,9 @@ describe('Pheme Mission Worker (T025 / T027 - T029)', () => {
       return {
         doc: vi.fn().mockImplementation((docId: string) => {
           return (adminDb.doc as any)(`${path}/${docId}`);
+        }),
+        where: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
         }),
       };
     });
@@ -341,8 +345,52 @@ describe('Pheme Mission Worker (T025 / T027 - T029)', () => {
         errorDiagnostics: expect.objectContaining({
           reason: 'QUEUED_TIMEOUT',
         }),
-      })
+      }),
     );
+  });
+
+  it('drains next queued mission in FIFO order after lock release (Codex P1 Fix)', async () => {
+    const time1 = new Date(Date.now() - 60000).toISOString();
+    const time2 = new Date(Date.now() - 30000).toISOString();
+
+    const mockQueuedDocs = [
+      {
+        id: 'queued-mission-newer',
+        data: () => ({ status: 'queued', requestedAt: time2 }),
+      },
+      {
+        id: 'queued-mission-older',
+        data: () => ({ status: 'queued', requestedAt: time1 }),
+      },
+    ];
+
+    (adminDb.collection as any).mockReturnValueOnce({
+      where: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          empty: false,
+          docs: mockQueuedDocs,
+        }),
+      }),
+    });
+
+    const dispatchedMissionId = await dispatchNextQueuedMission('user-cand-456');
+
+    // Asserts oldest mission is selected first
+    expect(dispatchedMissionId).toBe('queued-mission-older');
+  });
+
+  it('returns null when no missions are queued during drain check', async () => {
+    (adminDb.collection as any).mockReturnValueOnce({
+      where: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          empty: true,
+          docs: [],
+        }),
+      }),
+    });
+
+    const dispatchedMissionId = await dispatchNextQueuedMission('user-cand-456');
+    expect(dispatchedMissionId).toBeNull();
   });
 });
 

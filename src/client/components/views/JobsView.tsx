@@ -53,6 +53,14 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   // Selected job instance
   const selectedJob = useMemo(() => jobs.find((j) => j.identityHash === selectedJobId) || null, [jobs, selectedJobId]);
 
+  // Derive suggested companies from active pipeline jobs for empty-state commission chips
+  const suggestedCompanies = useMemo(() => {
+    const names = jobs
+      .map((j) => j.company?.trim())
+      .filter((c): c is string => Boolean(c));
+    return Array.from(new Set(names)).slice(0, 5);
+  }, [jobs]);
+
   // Select job and clear unread indicator per FR-004
   const handleSelectJob = useCallback(
     (job: TrackedJobApplication) => {
@@ -406,6 +414,10 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         dossier={researchMission.dossier}
         isLoading={researchMission.isLoading || researchMission.isPolling}
         progressState={researchMission.mission?.progressState}
+        suggestedTopics={suggestedCompanies}
+        onCommissionInvestigation={async (topicOrPrompt) => {
+          await researchMission.commissionMission(topicOrPrompt);
+        }}
         onRefreshInvestigation={async (topic) => {
           await researchMission.commissionMission(`Refresh investigation for ${topic}`);
         }}

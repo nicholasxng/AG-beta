@@ -176,4 +176,68 @@ describe('DossierDrawer Component (T035)', () => {
 
     expect(mockOnClose).toHaveBeenCalled();
   });
+
+  it('renders interactive empty state when dossier is null and not loading (Codex P1 Fix)', () => {
+    render(
+      <DossierDrawer
+        isOpen={true}
+        onClose={mockOnClose}
+        dossier={null}
+        isLoading={false}
+        suggestedTopics={['Stripe', 'Netflix']}
+        onCommissionInvestigation={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('empty-dossier-state')).toBeDefined();
+    expect(screen.getByText('Commission Market Intelligence')).toBeDefined();
+    expect(screen.getByText('+ Stripe')).toBeDefined();
+    expect(screen.getByText('+ Netflix')).toBeDefined();
+  });
+
+  it('commissions an investigation from empty state via input field (Codex P1 Fix)', async () => {
+    const mockOnCommission = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <DossierDrawer
+        isOpen={true}
+        onClose={mockOnClose}
+        dossier={null}
+        isLoading={false}
+        onCommissionInvestigation={mockOnCommission}
+      />
+    );
+
+    const input = screen.getByTestId('commission-input');
+    fireEvent.change(input, { target: { value: 'Datadog observability platform' } });
+
+    const submitBtn = screen.getByTestId('commission-submit-btn');
+    await React.act(async () => {
+      fireEvent.click(submitBtn);
+    });
+
+    expect(mockOnCommission).toHaveBeenCalledWith('Datadog observability platform');
+  });
+
+  it('commissions an investigation by clicking a suggestion chip (Codex P1 Fix)', async () => {
+    const mockOnCommission = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <DossierDrawer
+        isOpen={true}
+        onClose={mockOnClose}
+        dossier={null}
+        isLoading={false}
+        suggestedTopics={['Stripe']}
+        onCommissionInvestigation={mockOnCommission}
+      />
+    );
+
+    const chip = screen.getByTestId('suggested-topic-Stripe');
+    await React.act(async () => {
+      fireEvent.click(chip);
+    });
+
+    expect(mockOnCommission).toHaveBeenCalledWith('Stripe');
+  });
 });

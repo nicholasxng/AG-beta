@@ -378,6 +378,51 @@ export async function executeResearchMission(
     return { success: false, error: err.message };
   } finally {
     await releaseLeaseLock(candidateId, lockId);
+    await dispatchNextQueuedMission(candidateId).catch((drainErr) => {
+      logger.warn('Failed to drain next queued mission', { candidateId, error: drainErr.message });
+    });
+  }
+}
+
+/**
+ * Drains the next queued mission for a candidate after a lock is released.
+ * Prevents concurrent submissions from sitting permanently queued when an earlier
+ * mission held the lease lock (Fixes Codex P1 review finding).
+ */
+export async function dispatchNextQueuedMission(candidateId: string): Promise<string | null> {
+  try {
+    const missionsRef = adminDb.collection(`user_profiles/${candidateId}/research_missions`);
+    const snap = await missionsRef.where('status', '==', 'queued').get();
+    if (snap.empty) {
+      return null;
+    }
+
+    // Sort by requestedAt ascending to process oldest first
+    const queuedDocs = snap.docs.slice().sort((a: any, b: any) => {
+      const timeA = new Date(a.data()?.requestedAt || 0).getTime();
+      const timeB = new Date(b.data()?.requestedAt || 0).getTime();
+      return timeA - timeB;
+    });
+
+    const nextMission = queuedDocs[0];
+    logger.info('Draining next queued research mission after lock release', {
+      candidateId,
+      missionId: nextMission.id,
+    });
+
+    // Fire and forget sequential worker execution
+    executeResearchMission(candidateId, nextMission.id).catch((err) => {
+      logger.error('Background execution of queued research mission failed', {
+        candidateId,
+        missionId: nextMission.id,
+        error: err.message,
+      });
+    });
+
+    return nextMission.id;
+  } catch (err: any) {
+    logger.error('Failed to drain next queued research mission', { candidateId, error: err.message });
+    return null;
   }
 }
 

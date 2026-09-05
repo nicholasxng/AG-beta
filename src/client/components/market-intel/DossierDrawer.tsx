@@ -27,6 +27,8 @@ export interface DossierDrawerProps {
   dossier: IntelligenceDossier | null;
   isLoading?: boolean;
   progressState?: string;
+  suggestedTopics?: string[];
+  onCommissionInvestigation?: (topicOrPrompt: string) => Promise<void> | void;
   onRefreshInvestigation?: (topicOrEntity: string) => void;
   onSubmitFeedback?: (
     rating: number,
@@ -49,6 +51,8 @@ export const DossierDrawer: React.FC<DossierDrawerProps> = ({
   dossier,
   isLoading = false,
   progressState,
+  suggestedTopics,
+  onCommissionInvestigation,
   onRefreshInvestigation,
   onSubmitFeedback,
 }) => {
@@ -59,6 +63,10 @@ export const DossierDrawer: React.FC<DossierDrawerProps> = ({
     traps: true,
     positioningPlaybook: true,
   });
+
+  // Commission prompt state (Codex P1 Fix)
+  const [commissionPrompt, setCommissionPrompt] = useState<string>('');
+  const [isCommissioning, setIsCommissioning] = useState<boolean>(false);
 
   // Feedback form state (SC-006)
   const [rating, setRating] = useState<number>(0);
@@ -205,6 +213,100 @@ export const DossierDrawer: React.FC<DossierDrawerProps> = ({
                     </p>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Empty State / Commissioning Launchpad (Codex P1 Fix) */}
+            {!dossier && !isLoading && (
+              <div className="flex flex-col items-center justify-center py-12 px-4 text-center" data-testid="empty-dossier-state">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4 ring-8 ring-blue-50/50">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <h3 className="text-base font-bold text-gray-900 mb-1">
+                  Commission Market Intelligence
+                </h3>
+                <p className="text-xs text-gray-500 max-w-sm mb-6 leading-relaxed">
+                  Synthesize deep engineering standards, modern technical edge, dated interview traps, and positioning playbooks from verified multi-angle sources.
+                </p>
+
+                {onCommissionInvestigation ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!commissionPrompt.trim() || isCommissioning) return;
+                      setIsCommissioning(true);
+                      try {
+                        await onCommissionInvestigation(commissionPrompt.trim());
+                        setCommissionPrompt('');
+                      } finally {
+                        setIsCommissioning(false);
+                      }
+                    }}
+                    className="w-full max-w-md space-y-4"
+                    data-testid="commission-dossier-form"
+                  >
+                    <div className="relative flex items-center">
+                      <input
+                        type="text"
+                        value={commissionPrompt}
+                        onChange={(e) => setCommissionPrompt(e.target.value)}
+                        placeholder="e.g. Stripe infra architecture, FinOps tooling..."
+                        disabled={isCommissioning}
+                        className="w-full rounded-xl border border-gray-300 pl-4 pr-24 py-2.5 text-xs text-gray-900 placeholder-gray-400 shadow-xs focus:border-blue-500 focus:outline-hidden focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
+                        data-testid="commission-input"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!commissionPrompt.trim() || isCommissioning}
+                        className="absolute right-1.5 top-1.5 bottom-1.5 flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                        data-testid="commission-submit-btn"
+                      >
+                        {isCommissioning ? (
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+                        <span>Investigate</span>
+                      </button>
+                    </div>
+
+                    {suggestedTopics && suggestedTopics.length > 0 && (
+                      <div className="text-left pt-1">
+                        <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">
+                          Suggestions from your pipeline:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {suggestedTopics.map((topic) => (
+                            <button
+                              key={topic}
+                              type="button"
+                              onClick={async () => {
+                                setCommissionPrompt(topic);
+                                if (onCommissionInvestigation) {
+                                  setIsCommissioning(true);
+                                  try {
+                                    await onCommissionInvestigation(topic);
+                                  } finally {
+                                    setIsCommissioning(false);
+                                  }
+                                }
+                              }}
+                              disabled={isCommissioning}
+                              className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 transition disabled:opacity-50"
+                              data-testid={`suggested-topic-${topic}`}
+                            >
+                              + {topic}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </form>
+                ) : (
+                  <p className="text-xs text-gray-400 italic">
+                    Select a target company or job from your pipeline to view its intelligence dossier.
+                  </p>
+                )}
               </div>
             )}
 
