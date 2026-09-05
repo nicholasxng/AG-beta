@@ -19,8 +19,6 @@ import {
   Trash2,
   Edit3,
   Archive,
-  UserCheck,
-  AlertTriangle,
   CalendarPlus,
 } from 'lucide-react';
 import {
@@ -32,6 +30,7 @@ import {
 } from '../../types/jobs';
 import { useJobDetailForm } from '../../hooks/useJobDetailForm';
 import { AdvisorTakeCard } from './AdvisorTakeCard';
+import { CandidateBackgroundFitCard } from './CandidateBackgroundFitCard';
 
 
 interface JobDetailDrawerProps {
@@ -144,10 +143,6 @@ export function JobDetailDrawer({
     },
   ];
 
-  const alignmentSummary =
-    job.scoringDetails.compositeScore >= 80
-      ? `High compatibility (${job.scoringDetails.compositeScore}%) based on candidate background, role seniority (${job.level}), and technical competencies.`
-      : `Moderate alignment (${job.scoringDetails.compositeScore}%). Review specific dimension rationales above for growth areas or experience deltas.`;
 
   return (
     <AnimatePresence>
@@ -365,76 +360,7 @@ export function JobDetailDrawer({
                   <AdvisorTakeCard advisorTake={job.advisorTake} />
 
                   {/* Candidate Background vs Role Fit Comparison Section (FR-005 / T014) */}
-                  <div className="p-4 rounded-xl border border-brand-outline-variant bg-brand-surface-low space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1 rounded-md bg-blue-100 dark:bg-blue-900/40 text-brand-primary">
-                          <UserCheck size={16} />
-                        </div>
-                        <h4 className="text-[13px] font-bold text-brand-on-surface uppercase tracking-wider">
-                          Candidate Background vs. Role Fit
-                        </h4>
-                      </div>
-                      <span className="text-[11px] font-semibold text-brand-outline">
-                        Grounded AI Alignment
-                      </span>
-                    </div>
-
-                    {backgroundFit ? (
-                      <div className="space-y-3 pt-1">
-                        {/* Strengths / Direct Overlaps */}
-                        <div className="space-y-1.5">
-                          <div className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                            <CheckCircle2 size={13} />
-                            <span>Core Profile Strengths & Overlaps</span>
-                          </div>
-                          <ul className="space-y-1 pl-4 list-disc text-[12px] text-brand-on-surface-variant leading-relaxed">
-                            {backgroundFit.strengths.map((str: string, i: number) => (
-                              <li key={i}>{str}</li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        {/* Gaps / Growth Areas */}
-                        {backgroundFit.gaps && backgroundFit.gaps.length > 0 && (
-                          <div className="space-y-1.5 pt-2 border-t border-brand-outline-variant/60">
-                            <div className="text-[12px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                              <AlertTriangle size={13} />
-                              <span>Growth Areas & Potential Gaps</span>
-                            </div>
-                            <ul className="space-y-1 pl-4 list-disc text-[12px] text-brand-on-surface-variant leading-relaxed">
-                              {backgroundFit.gaps.map((gap: string, i: number) => (
-                                <li key={i}>{gap}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      /* Grounded Fallback derived from dimensional scoring */
-                      <div className="space-y-3 pt-1">
-                        <div className="space-y-1.5">
-                          <div className="text-[12px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                            <CheckCircle2 size={13} />
-                            <span>Key Profile Overlaps</span>
-                          </div>
-                          <ul className="space-y-1 pl-4 list-disc text-[12px] text-brand-on-surface-variant leading-relaxed">
-                            <li>{job.scoringDetails.dimensions.roleAlignment.rationale}</li>
-                            <li>{job.scoringDetails.dimensions.technicalCompetencies.rationale}</li>
-                          </ul>
-                        </div>
-                        <div className="space-y-1 pt-2 border-t border-brand-outline-variant/60">
-                          <div className="text-[12px] font-bold text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
-                            <Sparkles size={13} />
-                            <span>Alignment Note</span>
-                          </div>
-                          <p className="text-[12px] text-brand-on-surface-variant leading-relaxed pl-4">
-                            {alignmentSummary}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <CandidateBackgroundFitCard job={job} backgroundFit={backgroundFit} />
 
                   {/* 5-Dimension Visual Breakdown */}
                   <div className="space-y-4">
