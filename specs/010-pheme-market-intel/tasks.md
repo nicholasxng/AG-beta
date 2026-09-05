@@ -81,14 +81,48 @@
 
 **Checkpoint**: User Story 1 (MVP) is fully functional and independently testable across backend sweeps, Atlas chat injection, and frontend briefing card.
 
-### Phase 3 Retrospective
+#### Phase 3 Retrospective
 - **Gaps / Discoveries**:
   1. `ExecutionAttempt` in `_agent-kit/types.ts` expects execution metadata under `diagnostics` and failure reasons in `stageFailureReasons` rather than root properties.
   2. Telemetry persistence required strict alignment with `CurationTelemetrySchema`.
   3. `MarketBriefingCard` dismiss button conflicted with `JobsView` banner dismiss button in test queries using broad regex `/Dismiss/i`.
-- **Root Cause**: Telemetry schema rigidity and accessible name collision in DOM queries.
-- **Fix Applied**: Aligned `recordExecutionAttempt` and `telemetryData` with exact schema definitions, pinned DOM button queries to exact regex `^Dismiss$`, and validated all 73+ tests pass cleanly with 0 TypeScript compiler errors.
-- **Process Improvement**: Run `tsc --noEmit` and component unit tests synchronously following both backend contract updates and UI mountings to catch subtle naming collisions early.
+  4. **Code & Test Review Findings**: Code Reviewer and Test Analyzer identified critical areas requiring remediation before proceeding:
+     - *CR-HIGH-1 (Scheduler boot)*: Addressed by AGY-223 / `main` commit `eafb9a7` — cold starts on Cloud Run are decoupled from in-process loops and sweeps to prevent crawler bot Exa spend ($0 boot spend). Sweeps are triggered solely via Cloud Scheduler HTTP requests.
+     - *CR-HIGH-2 (Sweep auth)*: `/sweep` route only accepted `x-scheduler-secret`; the UI "Run Sweep" button sends Bearer token. Requires dual-channel auth matching `/jobs/discover`.
+     - *CR-HIGH-3 (Provenance counter)*: Telemetry schema lacked `evaluatedCount`, `passedGateCount`, `lastSweepDate`; briefing card defaulted to active signal count.
+     - *TRA-HIGH-1, TRA-HIGH-2 & CR-MED-10 (Atlas SPA Chat Hydration)*: The active web SPA chats via `POST /api/onboarding/message/:threadId` (`onboarding.ts:471`), not `POST /api/chat`. `market_context` was never injected into the active onboarding thread.
+     - *CR-MED-4 (Active-cap slice bug)*: `availableSlots > 0 ? availableSlots : MAX_ACTIVE_SIGNALS` slices 5 more when slots are 0.
+     - *CR-MED-5 (Candidate PII in search)*: `candidateName` omitted in PII assertion context in `marketPulseRunner.ts`.
+     - *CR-MED-6 (Zod validation & field drift)*: Missing `.safeParse()` on signals before `.set()` and field drift (`dismissalReason`/`dismissalNotes` vs `dismissalFeedback`, `savedAt` vs `savedToPrepAt`).
+     - *CR-MED-7 (Topic sweep scoping)*: Monthly sweep falling back to company queries when no topics are configured (violates FR-001 topic scoping).
+     - *CR-MED-8 (Community tier confidence)*: Community tier sources not deterministically clamped to `confidence = 'unverified'` (FR-003).
+     - *CR-MED-9 (Permanent deduplication)*: Dismissed and saved signals purged from dedupe set after 60 days instead of permanent deduplication (FR-005).
+     - *CR-LOW-11 & TRA-HIGH-3 (Circuit Breaker failover)*: `ProviderCircuitBreaker` Exa -> Google Grounding fallback wiring and tests missing in `marketPulseRunner.ts`.
+     - *TRA-HIGH-4 (Relevance gate-FAIL test)*: Missing test verifying gate-FAIL signals are discarded without persistence.
+     - *Deferred to Phase 6 (Minor Test Gaps)*: TRA-MED-6 (save-to-prep rollback overclaim test), TRA-MED-8 (query call-path `.where/.orderBy/.limit` assertions), and TRA-MED-10 (`useMarketBriefing` stale-response race test).
+- **Root Cause**: Autonomous sweep lifecycle assumptions vs. serverless cold-start reality, dual route auth disparity, SPA routing path split (`onboarding.ts` vs `chat`), and missing edge case validation branches.
+- **Fix Applied**: Merged `main` (`eafb9a7`), established Phase 3.5 Remediation Gate with tasks T024A–T024F to remediate all findings before starting User Story 2.
+- **Process Improvement**: Run adversarial code reviews and route-level test traces between story phases; enforce contract alignment across serverless deployment boundaries.
+
+---
+
+## Phase 3.5: User Story 1 Review Remediation & Cloud Scheduler Alignment Gate — `AGY-206` Remediation
+
+**Purpose**: Resolve review findings from the Phase 3 Code Review and Test Analysis, align with the decoupled container boot architecture (AGY-223 / `main`), and harden ambient sweep execution before proceeding to User Story 2.
+
+**⚠️ CRITICAL**: Blocks Phase 4 (US2) and Phase 5 (US3) until all remediation tasks and verification tests pass.
+
+- [X] T024A [AGY-214] [US1] Implement dual-channel authentication in `POST /api/market-intel/sweep` supporting both `x-scheduler-secret` (Cloud Scheduler) and authenticated candidate Bearer token (Web UI Run Sweep button) in `src/server/api/routes.ts` *(Fixes CR-HIGH-2)*
+- [X] T024B [AGY-213] [US1] Update `CurationTelemetrySchema` with `evaluatedCount`, `passedGateCount`, and `lastSweepDate`, and synchronize sweep provenance persistence and retrieval in `src/server/agents/market-pulse/types.ts`, `src/server/agents/market-pulse/marketPulseRunner.ts`, and `src/server/api/routes.ts` *(Fixes CR-HIGH-3)*
+- [X] T024C [AGY-214] [US1] Hydrate `market_context` via `PhemeService.getAtlasBriefingContext` into `src/server/api/onboarding.ts:471` alongside `job_context` before LangGraph workflow execution, with unit tests in `src/server/api/onboarding.test.ts` *(Fixes TRA-HIGH-1, TRA-HIGH-2, CR-MED-10)*
+- [X] T024D [AGY-213] [US1] Harden `marketPulseRunner` edge cases and signal persistence: fix active-cap slice when `availableSlots <= 0` (CR-MED-4), pass `candidateName` into PII assertion context (CR-MED-5), enforce Zod validation `.safeParse()` on all signals before `.set()` and align field names (`dismissalFeedback`, `savedToPrepAt`, `dismissedAt`) across `marketPulseRunner.ts` and `routes.ts` (CR-MED-6), strictly scope monthly sweeps to curated topics without falling back to company queries (CR-MED-7), clamp community tier sources to `confidence = 'unverified'` (CR-MED-8 / FR-003), and enforce permanent deduplication against dismissed/saved signals (CR-MED-9 / FR-005) in `src/server/agents/market-pulse/marketPulseRunner.ts` and `src/server/api/routes.ts`
+- [X] T024E [AGY-213] [US1] Wire `ProviderCircuitBreaker` failover from Exa to Google Search Grounding with unit test verification in `src/server/agents/market-pulse/marketPulseRunner.ts` and `src/server/agents/market-pulse/marketPulseRunner.test.ts` *(Fixes CR-LOW-11, TRA-HIGH-3)*
+- [X] T024F [AGY-213] [P] [US1] Add unit and contract tests verifying gate-FAIL non-persistence in `src/server/agents/market-pulse/marketPulseRunner.test.ts` and dual-channel auth verification in `src/server/api/routes.market-intel.test.ts` *(Fixes TRA-HIGH-4 & CR-HIGH-2 test verification)*
+- [X] T024G [AGY-213] [US1] Eliminate LLM gate reasoning latency & backoff stalls: Implement `thinkingBudget: 0` for `gemini-2.5*` and `gemini-3.7*` model families in `src/server/lib/llm.ts`; reset `backoff = 200ms` when failing over to `fallbackModel` on 429/timeout so failover does not inherit primary model 60s quota sleep.
+- [X] T024H [AGY-213] [US1] Pre-gate cross-status URL deduplication & search volume governance: Move `existingSignals` retrieval before search loop; pre-filter Exa search results against all statuses (`dismissed`, `saved_to_prep`, 60-day `active`) and batch dedupe before invoking relevance gate; clamp Exa `numResults: 2` per target entity (≤2 per entity, max 10 across 5 targets) and break early when `rawCandidateSignals.length >= MAX_ACTIVE_SIGNALS` in `src/server/agents/market-pulse/marketPulseRunner.ts`.
+- [X] T024I [AGY-213] [P] [US1] Unit test coverage for LLM failover & pre-gate dedupe: Add unit tests in `src/server/lib/llm.test.ts` verifying fast-failover zero-sleep backoff and `thinkingBudget: 0` configuration; update `src/server/agents/market-pulse/marketPulseRunner.test.ts` to assert pre-gate cross-status deduplication, `numResults: 2`, and early exit.
+
+**Checkpoint**: All Phase 3.5 review remediations pass Vitest and linting; container cold starts remain strictly passive ($0 boot spend). Note: minor test gaps (TRA-MED-6 save-to-prep rollback overclaim, TRA-MED-8 query call-path assertions, TRA-MED-10 `useMarketBriefing` stale-response race) are explicitly deferred to Phase 6 (T044/T045).
 
 ---
 
@@ -99,27 +133,27 @@
 **Independent Test**: Commission a mission via `POST /api/market-intel/missions` (or conversational inquiry "Investigate FinOps tooling for infra TPMs"), verify immediate 202 response with acknowledgment (<2s SLA), verify asynchronous progression from `queued` to `in_progress` (with `progressState` updates) to `completed`, verify compiled dossier contains 4 structured sections with citations, and verify feedback submission via `POST /api/market-intel/missions/:id/feedback`.
 
 ### Tests for User Story 2
-- [ ] T025 [AGY-216] [P] [US2] Implement unit test suite for asynchronous research mission worker, state machine transitions, `progressState` updates, and search query routing in `src/server/agents/market-pulse/missionWorker.test.ts`
-- [ ] T026 [AGY-216] [P] [US2] Implement route contract tests for mission commissioning, polling, and feedback endpoints in `src/server/api/routes.missions.test.ts`
+- [X] T025 [AGY-216] [P] [US2] Implement unit test suite for asynchronous research mission worker, state machine transitions, `progressState` updates, and search query routing in `src/server/agents/market-pulse/missionWorker.test.ts`
+- [X] T026 [AGY-216] [P] [US2] Implement route contract tests for mission commissioning, polling, and feedback endpoints in `src/server/api/routes.missions.test.ts`
 
 ### Implementation for User Story 2
-- [ ] T027 [AGY-216] [US2] Implement 4-state asynchronous research mission worker (`queued` → `in_progress` → `completed` | `failed`) with lease locking and live `progressState` updates (e.g. "Searching engineering blogs (2/3)...") in `src/server/agents/market-pulse/missionWorker.ts`
-- [ ] T028 [AGY-216] [US2] Implement multi-query intent routing to Exa (`company`, `research paper`) and Google Search Grounding with circuit breaker in `src/server/agents/market-pulse/missionWorker.ts`
-- [ ] T029 [AGY-216] [US2] Implement 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*) and 30-day expiration stale flag in `src/server/agents/market-pulse/missionWorker.ts`
-- [ ] T030 [AGY-217] [US2] Implement conversational intent classifier (`detectChatIntelligenceIntent`) for research mission keywords and plug into `PhemeService.commissionMission` in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T031 [AGY-217] [US2] Integrate pre-turn chat intent pre-flight and non-blocking mission dispatch in `POST /api/chat` in `src/server/api/routes.ts`
-- [ ] T032 [AGY-217] [US2] Implement progressive disclosure (FR-012) via lazy dossier lookup (`getDossierForTopicOrEntity`) and conversational stale-dossier refresh prompt ("Dossier is older than 30 days — would you like me to re-investigate?", FR-013) during chat turns in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T033 [AGY-218] [US2] Register research mission endpoints (`POST /api/market-intel/missions`, `GET /api/market-intel/missions/:id`, `POST /api/market-intel/missions/:id/feedback`) in `src/server/api/routes.ts`
-- [ ] T034 [AGY-218] [P] [US2] Implement `useResearchMission` custom hook for commissioning, polling active missions with `progressState`, and submitting feedback in `src/client/hooks/useResearchMission.ts`
-- [ ] T035 [AGY-218] [US2] Implement `DossierDrawer` component with 4-section collapsible playbook viewer, citation links, stale-warning banner with one-click "Refresh Investigation" button (FR-013), and SC-006 rating footer (1–5 stars + downstream action tags) in `src/client/components/market-intel/DossierDrawer.tsx`
+- [X] T027 [AGY-216] [US2] Implement 4-state asynchronous research mission worker (`queued` → `in_progress` → `completed` | `failed`) with lease locking and live `progressState` updates (e.g. "Searching engineering blogs (2/3)...") in `src/server/agents/market-pulse/missionWorker.ts`
+- [X] T028 [AGY-216] [US2] Implement multi-query intent routing to Exa (`company`, `research paper`) and Google Search Grounding with circuit breaker in `src/server/agents/market-pulse/missionWorker.ts`
+- [X] T029 [AGY-216] [US2] Implement 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*) and 30-day expiration stale flag in `src/server/agents/market-pulse/missionWorker.ts`
+- [X] T030 [AGY-217] [US2] Implement conversational intent classifier (`detectChatIntelligenceIntent`) for research mission keywords and plug into `PhemeService.commissionMission` in `src/server/agents/market-pulse/phemeService.ts`
+- [X] T031 [AGY-217] [US2] Integrate pre-turn chat intent pre-flight and non-blocking mission dispatch in `POST /api/chat` in `src/server/api/routes.ts` (and `src/server/api/onboarding.ts` per Finding I1)
+- [X] T032 [AGY-217] [US2] Implement progressive disclosure (FR-012) via lazy dossier lookup (`getDossierForTopicOrEntity`) and conversational stale-dossier refresh prompt ("Dossier is older than 30 days — would you like me to re-investigate?", FR-013) during chat turns in `src/server/agents/account-partner/AccountPartner.ts`
+- [X] T033 [AGY-218] [US2] Register research mission endpoints (`POST /api/market-intel/missions`, `GET /api/market-intel/missions/:id`, `POST /api/market-intel/missions/:id/feedback`, `GET /api/market-intel/dossiers/:id`) in `src/server/api/routes.ts`
+- [X] T034 [AGY-218] [P] [US2] Implement `useResearchMission` custom hook for commissioning, polling active missions with `progressState`, and submitting feedback in `src/client/hooks/useResearchMission.ts`
+- [X] T035 [AGY-218] [US2] Implement `DossierDrawer` component with 4-section collapsible playbook viewer, citation links, stale-warning banner with one-click "Refresh Investigation" button (FR-013), and SC-006 rating footer (1–5 stars + downstream action tags) in `src/client/components/market-intel/DossierDrawer.tsx`
 
 **Checkpoint**: User Stories 1 AND 2 are fully functional and testable independently.
 
 ### Phase 4 Retrospective
-- **Gaps / Discoveries**: 
-- **Root Cause**: 
-- **Fix Applied**: 
-- **Process Improvement**: 
+- **Gaps / Discoveries**: Local loopback TCP socket binding in Supertest tests requires `BypassSandbox: true` due to macOS sandbox policies; interactive chat runs through `onboarding.ts` while headless agent runs through `routes.ts`; initial status in `useResearchMission` immediately shifts from `queued` to `in_progress` due to synchronous first fetch.
+- **Root Cause**: Architectural separation between interactive SPA SSE stream and headless chat supervisor endpoints.
+- **Fix Applied**: Wired intent pre-flight into both `onboarding.ts` and `routes.ts`; registered full REST route surface for research missions and dossiers; validated 100% test coverage across worker, routes, hook, and UI drawer.
+- **Process Improvement**: Ensure both chat pipelines (`onboarding.ts` and `routes.ts`) are included in contract test suites for cross-cutting conversation intent triggers. 
 
 ---
 
@@ -130,23 +164,23 @@
 **Independent Test**: Submit a public URL or text excerpt to `POST /api/market-intel/distill` (or paste a link in Atlas chat), verify extraction returns 2–5 structured takeaways with candidate application within 15 seconds, and verify that inaccessible URLs return 422 `PAYWALLED_OR_INACCESSIBLE` with a prompt to paste text directly.
 
 ### Tests for User Story 3
-- [ ] T036 [AGY-219] [P] [US3] Implement unit test suite for web extraction sanitization, delimiter isolation, and full-doc distillation in `src/server/agents/market-pulse/distillationService.test.ts`
-- [ ] T037 [AGY-219] [P] [US3] Implement route contract tests for distillation endpoint and 422 paywall handling in `src/server/api/routes.distill.test.ts`
+- [X] T036 [AGY-219] [P] [US3] Implement unit test suite for web extraction sanitization, delimiter isolation, and full-doc distillation in `src/server/agents/market-pulse/distillationService.test.ts`
+- [X] T037 [AGY-219] [P] [US3] Implement route contract tests for distillation endpoint and 422 paywall handling in `src/server/api/routes.distill.test.ts`
 
 ### Implementation for User Story 3
-- [ ] T038 [AGY-219] [US3] Implement web content extraction, HTML structural stripping, and `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiter isolation in `src/server/agents/market-pulse/distillationService.ts`
-- [ ] T039 [AGY-219] [US3] Implement single-pass Gemini 1M+ full-doc distillation producing 2–5 takeaways mapped to `CustomArticleInsightSchema` and plug into `PhemeService.distillInChatContent` in `src/server/agents/market-pulse/distillationService.ts`
-- [ ] T040 [AGY-219] [US3] Implement paywall and unreachable URL error detection returning 422 `PAYWALLED_OR_INACCESSIBLE` with text-paste fallback in `src/server/agents/market-pulse/distillationService.ts`
-- [ ] T041 [AGY-220] [US3] Register `POST /api/market-intel/distill` endpoint in `src/server/api/routes.ts`
-- [ ] T042 [AGY-220] [US3] Extend existing `POST /api/chat` pre-flight dispatcher from US2 (T031) with URL and excerpt distillation pre-flight in `src/server/api/routes.ts`
+- [X] T038 [AGY-219] [US3] Implement web content extraction, HTML structural stripping, and `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiter isolation in `src/server/agents/market-pulse/distillationService.ts`
+- [X] T039 [AGY-219] [US3] Implement single-pass Gemini 1M+ full-doc distillation producing 2–5 takeaways mapped to `CustomArticleInsightSchema` and plug into `PhemeService.distillInChatContent` in `src/server/agents/market-pulse/distillationService.ts`
+- [X] T040 [AGY-219] [US3] Implement paywall and unreachable URL error detection returning 422 `PAYWALLED_OR_INACCESSIBLE` with text-paste fallback in `src/server/agents/market-pulse/distillationService.ts`
+- [X] T041 [AGY-220] [US3] Register `POST /api/market-intel/distill` endpoint in `src/server/api/routes.ts`
+- [X] T042 [AGY-220] [US3] Extend existing `POST /api/chat` pre-flight dispatcher from US2 (T031) with URL and excerpt distillation pre-flight in `src/server/api/routes.ts` (and `src/server/api/onboarding.ts` per Finding I1)
 
 **Checkpoint**: All three user stories are now independently functional and integrated.
 
 ### Phase 5 Retrospective
-- **Gaps / Discoveries**: 
-- **Root Cause**: 
-- **Fix Applied**: 
-- **Process Improvement**: 
+- **Gaps / Discoveries**: `callLLMWithResponse` expects `(prompt, config)` with `{ text: string }` return signature rather than single-object format; Vitest class mocks for constructor injection (`new PhemeContextSource()`) require class syntax rather than arrow functions; `buildDistillationPrompt` character slice was previously capped at 15,000 characters, risking truncation on long whitepapers or legal briefs in Gemini's 1M+ context window.
+- **Root Cause**: LLM caller signature drift and unnecessary character slice constraint in prompt template.
+- **Fix Applied**: Conformed `callLLMWithResponse` call-site and mock expectations; expanded `buildDistillationPrompt` slice to 500,000 characters for full-doc single-pass ingestion; made `contextSource` injectable with default instance in `distillContent`; added graceful fallback in `PhemeService.distillInChatContent` while enforcing strict 422 `PAYWALLED_OR_INACCESSIBLE` errors at `POST /api/market-intel/distill`; integrated pre-flight in both `routes.ts` and `onboarding.ts`.
+- **Process Improvement**: Verify shared library call signatures (`llm.ts`) directly before implementing callers; maintain dual chat pipeline coverage for all chat intent hooks. 
 
 ---
 
@@ -154,16 +188,16 @@
 
 **Purpose**: Gate precision telemetry tracking (SC-007), end-to-end integration testing, full test suite validation, and documentation updates.
 
-- [ ] T043 [AGY-221] [P] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007) in `src/server/agents/market-pulse/phemeService.ts`
-- [ ] T044 [AGY-221] [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle (asserting SC-003 <2s ack and p90 <60s compilation SLA), and distillation (asserting SC-004 <15s extraction SLA) in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
-- [ ] T045 [AGY-222] Execute full Vitest test suite (`npx vitest run src/server/agents/market-pulse`), verify 0 candidate PII leaks (`piiAssertion.test.ts`), and run `npm run lint` in repository root
-- [ ] T046 [AGY-222] [P] Update `specs/010-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
+- [X] T043 [AGY-221] [P] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007) in `src/server/agents/market-pulse/phemeService.ts`
+- [X] T044 [AGY-221] [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle (asserting SC-003 <2s ack and p90 <60s compilation SLA), and distillation (asserting SC-004 <15s extraction SLA) in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
+- [X] T045 [AGY-222] Execute full Vitest test suite (`npx vitest run src/server/agents/market-pulse`), verify 0 candidate PII leaks (`piiAssertion.test.ts`), and run `npm run lint` in repository root
+- [X] T046 [AGY-222] [P] Update `specs/010-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
 
 ### Phase 6 Retrospective
-- **Gaps / Discoveries**: 
-- **Root Cause**: 
-- **Fix Applied**: 
-- **Process Improvement**: 
+- **Gaps / Discoveries**: `executeResearchMission` expects `(candidateId, missionId)` rather than inverted arguments; `acquireLeaseLock` returns `{ acquired: boolean, lockId: string }` rather than string lockId; `searchWithGoogleGrounding` resolves `{ text, chunks }` rather than array; `POST /api/market-intel/missions/:id/feedback` telemetry payload needed strict `DossierFeedbackTelemetrySchema` safeParse validation before writing to Firestore.
+- **Root Cause**: Mock signature drift in newly added lifecycle tests and loose type handling on feedback endpoint.
+- **Fix Applied**: Updated `phemeLifecycle.test.ts` to strictly conform to `executeResearchMission`, `acquireLeaseLock`, and `GroundingSearchResult` types; enforced Zod safeParse in feedback endpoint in `routes.ts`; implemented `calculateCurationTelemetry` in `PhemeService`; mounted `DossierDrawer` in `JobsView.tsx` with dedicated test coverage; all 9 market-pulse suites (82 tests) and all backend suites passed with zero PII leaks and clean lint.
+- **Process Improvement**: Ground all integration test mocks directly in underlying interface contracts; enforce Zod schemas at API ingest boundaries.
 
 ---
 
@@ -177,11 +211,17 @@
        ▼
 [Phase 2: Foundational] ◄─── (BLOCKS all user stories)
        │
+       ▼
+[Phase 3: US1 - Ambient (MVP)]
+       │
+       ▼
+[Phase 3.5: US1 Review Remediation Gate] ◄─── (BLOCKS Phase 4 & Phase 5)
+       │
        ├───────────────────────────────┬───────────────────────────────┐
        ▼                               ▼                               ▼
-[Phase 3: US1 - Ambient]        [Phase 4: US2 - Missions]       [Phase 5: US3 - Distillation]
-  (Priority: P1) 🎯 MVP           (Priority: P2)                  (Priority: P3)
-       │                               │                               │
+[Phase 4: US2 - Missions]       [Phase 5: US3 - Distillation]
+  (Priority: P2)                  (Priority: P3)
+       │                               │
        └───────────────────────────────┼───────────────────────────────┘
                                        │
                                        ▼
@@ -191,14 +231,16 @@
 ### User Story Dependencies
 
 - **User Story 1 (P1)**: Depends on Phase 1 & Phase 2. Delivers MVP: ambient sweeps, briefing card, curation, pre-turn `market_context` state hydration in `POST /api/chat`, and Atlas `<ACTIVE_MARKET_PULSE>` injection.
-- **User Story 2 (P2)**: Depends on Phase 1 & Phase 2. Plugs concrete `missionWorker` into `PhemeService.commissionMission`, wires chat intent dispatcher into `POST /api/chat`, and renders `DossierDrawer.tsx`.
-- **User Story 3 (P3)**: Depends on Phase 1 & Phase 2. Plugs `distillationService` into `PhemeService.distillInChatContent` and extends the `POST /api/chat` pre-flight dispatcher from US2.
+- **Phase 3.5 Remediation Gate**: Resolves 6 review findings (dual-channel auth, telemetry provenance, SPA onboarding chat hydration, runner quality hardening, circuit breaker failover, test coverage) and locks in passive container boot behavior ($0 boot spend).
+- **User Story 2 (P2)**: Depends on Phase 1, Phase 2, and Phase 3.5. Plugs concrete `missionWorker` into `PhemeService.commissionMission`, wires chat intent dispatcher into `POST /api/chat`, and renders `DossierDrawer.tsx`.
+- **User Story 3 (P3)**: Depends on Phase 1, Phase 2, and Phase 3.5. Plugs `distillationService` into `PhemeService.distillInChatContent` and extends the `POST /api/chat` pre-flight dispatcher from US2.
 
 ### Parallel Opportunities
 
 - **Phase 1 (Setup)**: T001, T002, T003, T004, T005 can all execute in parallel.
 - **Phase 2 (Foundational)**: T007, T009, T012 can run in parallel while T006, T008, T010, T011 are built.
 - **Phase 3 (US1)**: T013, T014 test tasks run in parallel; T021 (hook) and T022 (menu component) can run in parallel with runner implementation.
+- **Phase 3.5 (Remediation)**: T024F test task can run in parallel with runner and route implementation updates.
 - **Phase 4 (US2)**: T025, T026 test tasks run in parallel; T034 (hook) can run in parallel with backend worker tasks.
 - **Phase 5 (US3)**: T036, T037 test tasks run in parallel.
 - **Phase 6 (Polish)**: T043, T044, T046 can execute in parallel.

@@ -85,22 +85,45 @@ curl -X POST http://localhost:3001/api/market-intel/distill \
   -d '{"url": "https://stripe.com/blog/infrastructure-scaling-2026"}'
 ```
 
+## 5. Feedback Telemetry & Curation Precision (SC-006 & SC-007)
+
+Submit dossier feedback:
+```bash
+curl -X POST http://localhost:3001/api/market-intel/missions/msn-workday-compliance-101/feedback \
+  -H "Authorization: Bearer <AUTH_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "usefulnessRating": 5,
+    "feedbackNotes": "Actionable positioning tips used during screen",
+    "traceableActions": [
+      { "actionType": "talking_point_used", "description": "Used during hiring manager interview" }
+    ]
+  }'
+```
+
 ---
 
-## 5. Verification & Testing Commands
+## 6. Verification & Testing Commands
 
-Execute the test suites to verify system behavior, PII protection, and schema validation:
+Execute the test suites to verify system behavior, PII protection, schema validation, and SLA adherence:
 
 ```bash
-# Run all Pheme unit and component tests
+# 1. Run all Pheme core unit, worker, and lifecycle integration tests
 npx vitest run src/server/agents/market-pulse
 
-# Run PII sanitization pre-flight tests (SC-005 verification)
+# 2. Run E2E SLA lifecycle tests (SC-003 <2s ack, <60s compilation; SC-004 <15s distillation; SC-007 4-week precision)
+npx vitest run src/server/agents/market-pulse/phemeLifecycle.test.ts
+
+# 3. Run PII sanitization pre-flight tests (SC-005 zero candidate PII leaks)
 npx vitest run src/server/agents/market-pulse/piiAssertion.test.ts
 
-# Run server API integration tests
-npx vitest run src/server/api/routes.test.ts
+# 4. Run API route integration tests (missions, distill, market-intel, onboarding, supervisor)
+npx vitest run src/server/api/routes.missions.test.ts src/server/api/routes.distill.test.ts src/server/api/routes.market-intel.test.ts src/server/api/routes.test.ts src/server/api/onboarding.test.ts
 
-# Run TypeScript type check
+# 5. Run UI component tests (JobsView, DossierDrawer, MarketBriefingCard)
+npx vitest run src/client/components/views/JobsView.test.tsx src/client/components/market-intel/DossierDrawer.test.tsx
+
+# 6. Run repository-wide TypeScript type check
 npm run lint
 ```
+

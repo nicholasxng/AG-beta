@@ -10,6 +10,7 @@ import type {
 import { CurationTelemetrySchema } from './types';
 import logger from '../../lib/logger';
 import { createAndDispatchMission } from './missionWorker';
+import { distillContent } from './distillationService';
 
 export type MissionWorkerDelegate = (
   candidateId: string,
@@ -293,21 +294,33 @@ export class PhemeService implements IPhemeService {
       return this.distillationServiceDelegate(candidateId, input);
     }
 
-    return {
-      takeaways: [
-        {
-          insight: 'Content ingestion acknowledged.',
-          tacticalApplication: 'Review takeaways when distillation is processed.',
-        },
-        {
-          insight: input.url ? `Source tracked: ${input.url}` : 'Text excerpt recorded.',
-          tacticalApplication: 'Use link takeaways during company interview preparation.',
-        },
-      ],
-      summaryMessage: input.url
-        ? `Analyzed link: ${input.url}`
-        : 'Analyzed provided text excerpt.',
-    };
+    try {
+      const result = await distillContent(candidateId, input);
+      return {
+        takeaways: result.takeaways.map((t) => ({
+          insight: t.insight,
+          tacticalApplication: t.tacticalApplication,
+        })),
+        summaryMessage: result.summaryMessage,
+      };
+    } catch (err: any) {
+      logger.warn('[PhemeService] Distillation fallback engaged due to error', { error: err.message });
+      return {
+        takeaways: [
+          {
+            insight: 'Content ingestion acknowledged.',
+            tacticalApplication: 'Review takeaways when distillation is processed.',
+          },
+          {
+            insight: input.url ? `Source tracked: ${input.url}` : 'Text excerpt recorded.',
+            tacticalApplication: 'Use link takeaways during company interview preparation.',
+          },
+        ],
+        summaryMessage: input.url
+          ? `Analyzed link: ${input.url}`
+          : 'Analyzed provided text excerpt.',
+      };
+    }
   }
 
   /**

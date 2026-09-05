@@ -380,3 +380,42 @@ export async function executeResearchMission(
     await releaseLeaseLock(candidateId, lockId);
   }
 }
+
+/**
+ * Scans for research missions stuck in 'queued' status beyond a TTL threshold (e.g. 15m)
+ * and transitions them to 'failed' with diagnostic metadata to prevent orphaned UI states (MEDIUM-7).
+ */
+export async function recoverStaleQueuedMissions(
+  candidateId: string,
+  maxAgeMs = 15 * 60 * 1000
+): Promise<number> {
+  const missionsRef = adminDb.collection(`user_profiles/${candidateId}/research_missions`);
+  const snap = await missionsRef.where('status', '==', 'queued').get();
+  const now = Date.now();
+  let recoveredCount = 0;
+
+  for (const doc of snap.docs) {
+    const data = doc.data() as ResearchMission;
+    const requestedAtMs = new Date(data.requestedAt || 0).getTime();
+    if (now - requestedAtMs > maxAgeMs) {
+      await doc.ref.update({
+        status: 'failed',
+        progressState: 'Failed',
+        errorDiagnostics: {
+          reason: 'QUEUED_TIMEOUT',
+          message: `Mission timed out in queue after ${Math.round((now - requestedAtMs) / 60000)} minutes without execution`,
+          timestamp: new Date().toISOString(),
+        },
+      });
+      recoveredCount++;
+      logger.warn('Recovered orphaned queued research mission', {
+        candidateId,
+        missionId: doc.id,
+        stuckMinutes: Math.round((now - requestedAtMs) / 60000),
+      });
+    }
+  }
+
+  return recoveredCount;
+}
+

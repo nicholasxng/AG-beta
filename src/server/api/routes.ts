@@ -23,6 +23,7 @@ import { phemeService } from '../agents/market-pulse/phemeService';
 import { PhemeContextSource } from '../agents/market-pulse/contextSource';
 import { runMarketPulseSweep } from '../agents/market-pulse/marketPulseRunner';
 import { createAndDispatchMission } from '../agents/market-pulse/missionWorker';
+import { distillContent, PaywallOrInaccessibleError } from '../agents/market-pulse/distillationService';
 import { DossierFeedbackTelemetrySchema } from '../agents/market-pulse/types';
 import logger from '../lib/logger';
 
@@ -790,6 +791,27 @@ router.get('/market-intel/missions/:id', requireAuth, async (req, res) => {
     }
 
     const mission = { id: missionSnap.id, ...missionSnap.data() };
+
+    // MEDIUM-7: Stale queued mission TTL recovery (auto-fail if queued > 15m)
+    if ((mission as any).status === 'queued' && (mission as any).requestedAt) {
+      const ageMs = Date.now() - new Date((mission as any).requestedAt).getTime();
+      if (ageMs > 15 * 60 * 1000) {
+        const timeoutDiagnostics = {
+          reason: 'QUEUED_TIMEOUT',
+          message: 'Mission timed out in queue without being processed by a worker.',
+          timestamp: new Date().toISOString(),
+        };
+        await missionRef.update({
+          status: 'failed',
+          progressState: 'Failed',
+          errorDiagnostics: timeoutDiagnostics,
+        });
+        (mission as any).status = 'failed';
+        (mission as any).progressState = 'Failed';
+        (mission as any).errorDiagnostics = timeoutDiagnostics;
+      }
+    }
+
     let dossier = null;
 
     if ((mission as any).dossierId) {
@@ -864,6 +886,38 @@ router.get('/market-intel/dossiers/:id', requireAuth, async (req, res) => {
     res.json({ dossier: { id: dossierSnap.id, ...dossierSnap.data() } });
   } catch (error: any) {
     logger.error(`[GET /api/market-intel/dossiers/${dossierId}] Error:`, { error: error.message });
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// 9. POST /api/market-intel/distill (Feature 010 / US3 / T041)
+router.post('/market-intel/distill', requireAuth, async (req, res) => {
+  const candidateId = (req as any).user?.uid;
+  const { url, textExcerpt } = req.body || {};
+
+  if (!url && !textExcerpt) {
+    return res.status(400).json({ error: 'url or textExcerpt is required' });
+  }
+
+  try {
+    const result = await distillContent(candidateId, { url, textExcerpt });
+    res.json({
+      success: true,
+      insightId: result.insightId,
+      title: result.title,
+      takeaways: result.takeaways,
+      confidence: result.confidence,
+    });
+  } catch (error: any) {
+    if (error instanceof PaywallOrInaccessibleError || error.code === 'PAYWALLED_OR_INACCESSIBLE') {
+      return res.status(422).json({
+        success: false,
+        code: 'PAYWALLED_OR_INACCESSIBLE',
+        error: error.message || 'Unable to access content from this URL. Please copy and paste the article text directly into chat.',
+      });
+    }
+
+    logger.error('[POST /api/market-intel/distill] Error:', { error: error.message });
     res.status(500).json({ error: error.message });
   }
 });

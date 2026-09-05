@@ -159,8 +159,11 @@ export const CurationTelemetrySchema = z.object({
   totalRetained: z.number().int().nonnegative(),
   totalSavedToPrep: z.number().int().nonnegative(),
   totalDismissed: z.number().int().nonnegative(),
-  dismissalReasons: z.record(z.number().int().nonnegative()).default({}), // e.g. { "irrelevant": 2, "already_knew": 1 }
+  dismissalReasons: z.record(z.string(), z.number().int().nonnegative()).default({}), // e.g. { "irrelevant": 2, "already_knew": 1 }
   precisionRatio: z.number().min(0).max(1), // (retained + savedToPrep) / totalSurfaced
+  evaluatedCount: z.number().int().nonnegative().default(0),
+  passedGateCount: z.number().int().nonnegative().default(0),
+  lastSweepDate: z.string().datetime().optional().nullable(),
   updatedAt: z.string().datetime(),
 });
 

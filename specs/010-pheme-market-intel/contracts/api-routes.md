@@ -207,9 +207,11 @@ Records usefulness ratings (1–5) and downstream actions for SC-006 compliance.
 ---
 
 ## 8. POST /api/market-intel/sweep
-Internal / scheduler-gated endpoint (matching `POST /api/jobs/discovery/sweep` pattern in `routes.ts`) for triggering scheduled ambient sweeps.
+Dual-channel endpoint (matching `POST /api/jobs/discover` pattern in `routes.ts`) for triggering ambient intelligence sweeps via either external Cloud Scheduler cron or manual candidate UI click ("Run Sweep").
 
-- **Headers**: `x-scheduler-secret: <SCHEDULER_SECRET>`
+- **Authentication Channels** (either accepted):
+  1. **Scheduler Channel**: Header `x-scheduler-secret: <SCHEDULER_SECRET>` (Cloud Scheduler cron jobs)
+  2. **Candidate Channel**: Header `Authorization: Bearer <token>` (Web UI manual sweep for authenticated candidate)
 - **Request Body**:
   ```json
   {
@@ -221,8 +223,11 @@ Internal / scheduler-gated endpoint (matching `POST /api/jobs/discovery/sweep` p
   {
     "success": true,
     "cadence": "weekly",
-    "sweptCandidatesCount": 1,
-    "signalsGenerated": 3,
-    "signalsPersisted": 1
+    "evaluatedCount": 4,
+    "passedGateCount": 1,
+    "persistedCount": 1,
+    "signals": [...]
   }
   ```
+- **Error Responses**:
+  - `401 Unauthorized`: Missing or invalid credentials (neither valid secret nor valid token provided).

@@ -34,24 +34,24 @@
                  ┌────────────────────┴──────────────────────────────────────┐
                  ▼                                                           ▼
 [ Phase 3: User Story 1 (Ambient Sweeps & Delivery MVP) 🎯 MVP — AGY-206 ]  [ Phase 5: User Story 3 (In-Chat Distillation) — AGY-208 ]
-   [X] T013 [AGY-213]: Unit tests for sweep runner & gate                    [ ] T036 [AGY-219]: Unit tests for distillation
-                       (marketPulseRunner.test.ts)                                               (distillationService.test.ts)
-   [X] T014 [AGY-213]: Route contract tests for ambient endpoints            [ ] T037 [AGY-219]: Route contract tests
-                       (routes.market-intel.test.ts)                                             (routes.distill.test.ts)
+   [X] T013 [AGY-213]: Unit tests for sweep runner & gate                    [X] T036 [AGY-219]: Unit tests for distillation
+                        (marketPulseRunner.test.ts)                                               (distillationService.test.ts)
+   [X] T014 [AGY-213]: Route contract tests for ambient endpoints            [X] T037 [AGY-219]: Route contract tests
+                        (routes.market-intel.test.ts)                                             (routes.distill.test.ts)
           │                                                                 │
-          └─► [X] T015 [AGY-213]: Ambient sweep runner logic                └─► [ ] T038 [AGY-219]: HTML stripping & <UNTRUSTED>
+          └─► [X] T015 [AGY-213]: Ambient sweep runner logic                └─► [X] T038 [AGY-219]: HTML stripping & <UNTRUSTED>
                                   (marketPulseRunner.ts)                                            isolation (distillationService.ts)
                  │                                                                 │
-                 ├─► [X] T016 [AGY-213]: Cross-sweep dedup & contradiction        └─► [ ] T039 [AGY-219]: Gemini 1M+ full-doc distillation
+                 ├─► [X] T016 [AGY-213]: Cross-sweep dedup & contradiction        └─► [X] T039 [AGY-219]: Gemini 1M+ full-doc distillation
                  │                       cap (marketPulseRunner.ts)                                 & plug facade (distillationService.ts)
                  │                                                                 │
-                 └─► [X] T017 [AGY-213]: In-process sweep scheduler               └─► [ ] T040 [AGY-219]: 422 Paywall fallback handler
+                 └─► [X] T017 [AGY-213]: In-process sweep scheduler               └─► [X] T040 [AGY-219]: 422 Paywall fallback handler
                                          (scheduler.ts)                                             (distillationService.ts)
                         │                                                                 │
-                        ├─► [X] T018 [AGY-214]: Register ambient endpoints                └─► [ ] T041 [AGY-220]: Register POST /distill
+                        ├─► [X] T018 [AGY-214]: Register ambient endpoints                └─► [X] T041 [AGY-220]: Register POST /distill
                         │                       (routes.ts)                                               endpoint (routes.ts)
                         │      │                                                                 │
-                        │      ├─► [X] T019 [AGY-214]: Atlas market_context &                     └─► [ ] T042 [AGY-220]: Extend POST /api/chat
+                        │      ├─► [X] T019 [AGY-214]: Atlas market_context &                     └─► [X] T042 [AGY-220]: Extend POST /api/chat
                         │      │                       <ACTIVE_MARKET_PULSE> in                            pre-flight with link distillation
                         │      │                       casualChatNode (AccountPartner.ts)                  (extends T031) (routes.ts)
                         │      │
@@ -73,36 +73,36 @@
                         │
                         ▼
 [ Phase 4: User Story 2 (On-Demand Commissioned Research Missions) — AGY-207 ]
-   [ ] T025 [AGY-216]: Unit tests for mission worker state machine (missionWorker.test.ts)
-   [ ] T026 [AGY-216]: Route contract tests for mission endpoints (routes.missions.test.ts)
+   [X] T025 [AGY-216]: Unit tests for mission worker state machine (missionWorker.test.ts)
+   [X] T026 [AGY-216]: Route contract tests for mission endpoints (routes.missions.test.ts)
           │
-          └─► [ ] T027 [AGY-216]: 4-State asynchronous mission worker with progressState updates (missionWorker.ts)
+          └─► [X] T027 [AGY-216]: 4-State asynchronous mission worker with progressState updates (missionWorker.ts)
                  │
-                 ├─► [ ] T028 [AGY-216]: Search query routing to Exa & Google Grounding (missionWorker.ts)
+                 ├─► [X] T028 [AGY-216]: Search query routing to Exa & Google Grounding (missionWorker.ts)
                  │      │
-                 │      └─► [ ] T029 [AGY-216]: 4-Section playbook compiler & 30-day stale flag (missionWorker.ts)
+                 │      └─► [X] T029 [AGY-216]: 4-Section playbook compiler & 30-day stale flag (missionWorker.ts)
                  │             │
-                 │             ├─► [ ] T030 [AGY-217]: Conversational intent classifier & plug commissionMission (phemeService.ts)
+                 │             ├─► [X] T030 [AGY-217]: Conversational intent classifier & plug commissionMission (phemeService.ts)
                  │             │      │
-                 │             │      └─► [ ] T031 [AGY-217]: Pre-turn chat intent dispatch in POST /api/chat (routes.ts)
+                 │             │      └─► [X] T031 [AGY-217]: Pre-turn chat intent dispatch in POST /api/chat (routes.ts)
                  │             │             │
-                 │             │             └─► [ ] T032 [AGY-217]: Progressive disclosure & conversational stale refresh in Atlas (AccountPartner.ts)
+                 │             │             └─► [X] T032 [AGY-217]: Progressive disclosure & conversational stale refresh in Atlas (AccountPartner.ts)
                  │             │
-                 │             └─► [ ] T033 [AGY-218]: Register mission endpoints (/missions, /feedback) (routes.ts)
+                 │             └─► [X] T033 [AGY-218]: Register mission endpoints (/missions, /feedback) (routes.ts)
                  │                    │
-                 │                    └─► [ ] T034 [AGY-218]: useResearchMission custom hook with progressState polling (useResearchMission.ts)
+                 │                    └─► [X] T034 [AGY-218]: useResearchMission custom hook with progressState polling (useResearchMission.ts)
                  │                           │
-                 │                           └─► [ ] T035 [AGY-218]: DossierDrawer with one-click refresh & SC-006 rating (DossierDrawer.tsx)
+                 │                           └─► [X] T035 [AGY-218]: DossierDrawer with one-click refresh & SC-006 rating (DossierDrawer.tsx)
                  │                                  │
                  ┌──────────────────────────────────┴───────────────────────────────────────────────────────┘
                  ▼
 [ Phase 6: Polish, Quality Gates & Verification — AGY-209 ]
-   [ ] T043 [AGY-221]: Rolling 4-week gate precision telemetry calculation (phemeService.ts)
-   [ ] T044 [AGY-221]: E2E lifecycle test asserting SC-003 & SC-004 latency SLAs (phemeLifecycle.test.ts)
+   [X] T043 [AGY-221]: Rolling 4-week gate precision telemetry calculation (phemeService.ts)
+   [X] T044 [AGY-221]: E2E lifecycle test asserting SC-003 & SC-004 latency SLAs (phemeLifecycle.test.ts)
           │
-          └─► [ ] T045 [AGY-222]: Full Vitest suite execution, 0 PII leak audit & lint check
+          └─► [X] T045 [AGY-222]: Full Vitest suite execution, 0 PII leak audit & lint check
                  │
-                 └─► [ ] T046 [AGY-222]: Update quickstart.md with verified execution logs (quickstart.md)
+                 └─► [X] T046 [AGY-222]: Update quickstart.md with verified execution logs (quickstart.md)
 
 ========================================================================================================================
                                      ▼ READY FOR EXECUTION (MVP: PHASES 1–3) ▼

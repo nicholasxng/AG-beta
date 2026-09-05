@@ -53,6 +53,7 @@ import { callLLMWithResponse } from '../../lib/llm';
 import {
   executeResearchMission,
   createAndDispatchMission,
+  recoverStaleQueuedMissions,
 } from './missionWorker';
 
 describe('Pheme Mission Worker (T025 / T027 - T029)', () => {
@@ -304,4 +305,44 @@ describe('Pheme Mission Worker (T025 / T027 - T029)', () => {
     expect(result.error).toBe('ACTIVE_LOCK_HELD');
     expect(mockMissionDocUpdate).not.toHaveBeenCalled();
   });
+
+  it('recovers missions stuck in queued status beyond TTL threshold (MEDIUM-7)', async () => {
+    const mockUpdate = vi.fn().mockResolvedValue(undefined);
+    const staleTime = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    const freshTime = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+
+    const mockDocs = [
+      {
+        id: 'stale-mission-1',
+        data: () => ({ status: 'queued', requestedAt: staleTime }),
+        ref: { update: mockUpdate },
+      },
+      {
+        id: 'fresh-mission-2',
+        data: () => ({ status: 'queued', requestedAt: freshTime }),
+        ref: { update: mockUpdate },
+      },
+    ];
+
+    (adminDb.collection as any).mockReturnValueOnce({
+      where: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({ docs: mockDocs }),
+      }),
+    });
+
+    const recoveredCount = await recoverStaleQueuedMissions('user-cand-456', 15 * 60 * 1000);
+
+    expect(recoveredCount).toBe(1);
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'failed',
+        progressState: 'Failed',
+        errorDiagnostics: expect.objectContaining({
+          reason: 'QUEUED_TIMEOUT',
+        }),
+      })
+    );
+  });
 });
+

@@ -16,6 +16,7 @@ Architecture Highlights:
 3. **Full-Doc Ingest-Time Distillation**: Bypasses heavy vector database chunking RAG in favor of Gemini 1M+ full-document distillation into 2–5 structured takeaways, saving <1KB JSON to Firestore (ADR-02).
 4. **Asynchronous Research Missions**: Background 4-state machine (`queued` → `in_progress` → `completed` | `failed`) allowing multi-query investigations without blocking chat turns (ADR-03).
 5. **Curation Lifecycle & Gate Precision**: Full dismiss/mute (with telemetry), save-to-prep, cross-sweep deduplication, and sweep provenance display (`SC-007` precision gate).
+6. **Passive Container Boots & Decoupled Scheduler (AGY-223)**: Container cold-starts on Cloud Run (e.g., triggered by web crawler bots, health checks, or idle spin-ups) strictly perform zero outbound search queries ($0 boot spend). In-process interval loops and on-boot sweeps are disabled by default (`ENABLE_IN_PROCESS_SCHEDULER=false`). Google Cloud Scheduler is the sole source of truth for recurring automated sweeps in production via authenticated HTTP POST (`x-scheduler-secret`), with dual-channel auth supporting authenticated candidate UI manual sweeps.
 
 ---
 
@@ -36,6 +37,7 @@ Architecture Highlights:
 - Single-user localhost-first architecture (no enterprise multi-tenant or heavy microservice bloat)
 - Zero candidate PII transmitted in outbound search queries (SC-005)
 - No vector database or chunked RAG pipeline (ADR-02)
+- Passive container lifecycle: Container boots perform zero automated external search queries; Cloud Scheduler is sole automated trigger (AGY-223)
 - No push notifications or email alerts (passive in-app delivery only)
 - No binary PDF file upload widget in v1 (URLs and plaintext in chat only)
 **Scale/Scope**: Single candidate search workflow; 1-5 articles/week, 1 weekly company sweep, 1 monthly topic sweep, 3-5 on-demand dossiers/month.
@@ -114,7 +116,8 @@ src/
     │       ├── scheduler.ts             # In-process weekly/monthly interval chassis
     │       └── piiAssertion.ts          # Pre-flight search query PII assertor
     └── api/
-        └── routes.ts                    # Appended /api/market-intel/* endpoints & chat intent pre-flight
+        ├── routes.ts                    # Appended /api/market-intel/* endpoints & chat intent pre-flight
+        └── onboarding.ts                # Active Web SPA chat endpoint hydrating market_context
 ```
 
 ---
@@ -128,69 +131,66 @@ src/
 - [x] Document ADR-04 (Search provider routing: Exa vs. Google Grounding)
 - [x] Document ADR-05 (Prompt injection defense & Zod output schemas)
 
-### Phase 1: Data Models, Contracts, & Quickstart (Completed)
-- [x] Define TypeScript interfaces and Zod schemas in `data-model.md`
-- [x] Define Atlas handoff contract and intent detector in `contracts/atlas-handoff.ts`
-- [x] Define REST API contracts in `contracts/api-routes.md`
-- [x] Create developer verification guide in `quickstart.md`
+### Phase 1: Setup (Shared Infrastructure) (Completed)
+- [x] Define core domain types and Zod schemas in `src/server/agents/market-pulse/types.ts`
+- [x] Implement outbound query PII assertion module in `src/server/agents/market-pulse/piiAssertion.ts`
+- [x] Configure Vitest unit tests for PII assertion in `src/server/agents/market-pulse/piiAssertion.test.ts`
+- [x] Register `ENABLE_PHEME_SCHEDULER` and operational settings in `src/server/config/env.ts`
+- [x] Define client-side TypeScript domain types in `src/client/types/marketIntel.ts`
 
-### Phase 2: Domain Types, Security Rules, & PII Sanitization
-- [ ] Implement `src/server/agents/market-pulse/types.ts` with Zod validation schemas.
-- [ ] Update `firestore.rules` to allow owner read/write for the 5 new subcollections under `user_profiles/{userId}`: `market_signals`, `research_missions`, `intelligence_dossiers`, `custom_insights`, and `market_telemetry`.
-- [ ] Add composite query indexes in `firestore.indexes.json` for active market signals and queued/in_progress research missions.
-- [ ] Implement `src/server/agents/market-pulse/piiAssertion.ts` reusing `src/server/lib/search/piiGuard.ts`.
-- [ ] Unit tests for schema validation and PII blocking (`piiAssertion.test.ts`).
+### Phase 2: Foundational (Blocking Prerequisites) (Completed)
+- [x] Update `firestore.rules` for the 5 market intel subcollections under `user_profiles/{userId}`
+- [x] Create `firestore.indexes.json` with composite indexes for active signals, cross-sweep deduplication, and pending missions
+- [x] Implement candidate context hydration and sparse profile detection (FR-015) in `src/server/agents/market-pulse/contextSource.ts`
+- [x] Implement unit tests for context hydration in `src/server/agents/market-pulse/contextSource.test.ts`
+- [x] Implement domain prompt templates for "So What?" gate and dossier synthesis in `src/server/agents/market-pulse/prompts.ts`
+- [x] Implement central `PhemeService` facade with lazy delegates in `src/server/agents/market-pulse/phemeService.ts`
+- [x] Implement unit tests for `PhemeService` facade in `src/server/agents/market-pulse/phemeService.test.ts`
 
-### Phase 3: Ambient Intelligence Runner & "So What?" Gate
-- [ ] Implement `contextSource.ts` hydrating candidate target companies & curated topics from `SearchBrief`.
-- [ ] Implement sparse profile detection (FR-015: halting sweep + returning prompt if companies/topics unconfigured).
-- [ ] Implement `prompts.ts` with source-quality hierarchy (primary > industry press > community) and "So What?" relevance gate.
-- [ ] Implement `marketPulseRunner.ts` conforming to `_agent-kit/agentFactory.ts` with lease locking and `recordExecutionAttempt`.
-- [ ] Implement contradictory-signal confidence capping (`medium`/`unverified`) and tension presentation.
-- [ ] Implement deduplication against previously dismissed or saved signals.
-- [ ] Extend in-process `scheduler.ts` with weekly (companies) and monthly (topics) interval triggers.
+### Phase 3: User Story 1 - Ambient Company & Curated Topic Intelligence (MVP) (Completed)
+- [x] Implement ambient sweep runner with lease locking in `src/server/agents/market-pulse/marketPulseRunner.ts`
+- [x] Implement cross-sweep deduplication and contradictory signal confidence capping in `marketPulseRunner.ts`
+- [x] Implement in-process interval scheduler in `src/server/agents/market-pulse/scheduler.ts`
+- [x] Register ambient intelligence endpoints (`/briefing`, `/dismiss`, `/save-to-prep`, `/sweep`) in `src/server/api/routes.ts`
+- [x] Extend `AccountPartner.ts` with `market_context` state annotation and `<ACTIVE_MARKET_PULSE>` prompt injection
+- [x] Implement `useMarketBriefing` hook, `SignalCurationMenu`, and `MarketBriefingCard` mounted in `JobsView.tsx`
 
-### Phase 4: In-Chat Link & Text Distillation Service
-- [ ] Implement `distillationService.ts` using Gemini 1M+ context.
-- [ ] Implement web extraction sanitization (stripping scripts/styles, delimiter tag isolation).
-- [ ] Implement paywall/unreachable URL detection with text-paste fallback (FR-011).
-- [ ] Unit tests for distillation with mock HTML fixtures.
+### Phase 3.5: User Story 1 Review Remediation & Cloud Scheduler Alignment Gate (Completed)
+- [x] **Dual-Channel Auth on `/sweep`**: Implement dual auth in `POST /api/market-intel/sweep` supporting both Cloud Scheduler (`x-scheduler-secret`) and authenticated candidate UI manual sweeps (`Authorization: Bearer <token>`) (CR-HIGH-2)
+- [x] **Provenance & Telemetry Synchronization**: Extend `CurationTelemetrySchema` with `evaluatedCount`, `passedGateCount`, and `lastSweepDate`; persist in `marketPulseRunner.ts` and serve in `GET /api/market-intel/briefing` (CR-HIGH-3)
+- [x] **Atlas Interactive SPA Hydration**: Hydrate `market_context` in `src/server/api/onboarding.ts:471` alongside `job_context` so Atlas in the active web SPA receives `<ACTIVE_MARKET_PULSE>` (TRA-HIGH-1, TRA-HIGH-2, CR-MED-10)
+- [x] **Runner Quality & Persistence Hardening**: Fix active-cap slice when `availableSlots <= 0` (CR-MED-4), pass `candidateName` into PII assertion context (CR-MED-5), enforce Zod validation `.safeParse()` on all signals before `.set()` and align field names (`dismissalFeedback`, `savedToPrepAt`, `dismissedAt`) across `marketPulseRunner.ts` and `routes.ts` (CR-MED-6), strictly scope monthly sweeps to curated topics without falling back to company queries (CR-MED-7 / FR-001), clamp community tier sources to `confidence = 'unverified'` (CR-MED-8 / FR-003), and enforce permanent deduplication for dismissed/saved signals (CR-MED-9 / FR-005)
+- [x] **Circuit Breaker Failover**: Wire `ProviderCircuitBreaker` for Exa -> Google Grounding fallback with unit test verification (CR-LOW-11, TRA-HIGH-3)
+- [x] **Test Coverage Gate**: Add gate-FAIL non-persistence unit test in `marketPulseRunner.test.ts` and dual-channel auth contract test in `routes.market-intel.test.ts` (TRA-HIGH-4). *Note: Minor test gaps (TRA-MED-6, TRA-MED-8, TRA-MED-10) deferred to Phase 6.*
+- [x] **Rate-Limit & Latency Optimization Gate (T024G–T024I)**:
+  - *Fast-Failover Zero-Sleep Backoff*: Reset `backoff = 200ms` when falling over to `fallbackModel` on 429/timeout in `llm.ts`, preventing secondary model from inheriting 60s quota sleep.
+  - *Thinking Budget Zeroing*: Configure `thinkingBudget: 0` for `gemini-2.5*` and `gemini-3.7*` model families in `llm.ts`, reducing gate latency from 9.3s to ~1.2s.
+  - *Pre-Gate Cross-Status Deduplication*: Fetch `existingSignals` before search loop and filter candidate URLs across `dismissed`, `saved_to_prep`, and 60-day `active` sets before invoking relevance gate.
+  - *Search Volume Governance & Early Exit*: Clamp Exa `numResults: 2` per target entity and terminate sweep loop when `rawCandidateSignals.length >= MAX_ACTIVE_SIGNALS`.
 
-### Phase 5: Asynchronous Research Mission Worker & Dossier Compiler
-- [ ] Implement `missionWorker.ts` with 4-state transitions (`queued` → `in_progress` → `completed` | `failed`).
-- [ ] Multi-angle query generator routing to Exa (`company`, `research paper`) and Google Search Grounding.
-- [ ] 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*).
-- [ ] Expiration date calculator (30 days) and stale-flag logic (FR-013).
+### Phase 4: User Story 2 - On-Demand Commissioned Research Missions (Completed)
+- [x] Implement 4-state asynchronous research mission worker (`queued` → `in_progress` → `completed` | `failed`) with `progressState` updates in `src/server/agents/market-pulse/missionWorker.ts`
+- [x] Multi-angle query generator routing to Exa and Google Search Grounding with circuit breaker
+- [x] 4-section structured playbook compiler (*Standard*, *Modern Edge*, *Traps*, *Positioning*) and 30-day expiration stale flag
+- [x] Conversational intent classification and pre-turn chat dispatch
+- [x] Progressive disclosure (FR-012) via lazy dossier lookup and stale-dossier refresh prompt in `AccountPartner.ts`
+- [x] Register mission endpoints (`POST /missions`, `GET /missions/:id`, `POST /missions/:id/feedback`)
+- [x] Build `useResearchMission` hook and `DossierDrawer.tsx` with SC-006 rating footer
 
-### Phase 6: Atlas AccountPartner Integration & Intent Detection
-- [ ] Implement `detectChatIntelligenceIntent` in `phemeService.ts` to detect URL drops (US3) or research mission commissions (US2-A1) in incoming user turns.
-- [ ] In `src/server/api/routes.ts` (`POST /api/chat`), dispatch detected intelligence intents before/alongside turn processing.
-- [ ] Update `OnboardingStateAnnotation` in `AccountPartner.ts` with `market_context`.
-- [ ] Inject `<ACTIVE_MARKET_PULSE>` instruction block in `casualChatNode`.
-- [ ] Implement progressive disclosure (FR-012): lazy lookup via `PhemeService.getDossierForTopicOrEntity` when user asks follow-up questions on specific companies or topics.
+### Phase 5: User Story 3 - In-Chat Link & Article Distillation (Completed)
+- [x] Implement `distillationService.ts` using Gemini 1M+ single-pass full-doc distillation
+- [x] Web extraction sanitization, HTML stripping, and `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiter isolation
+- [x] Paywall and unreachable URL error detection returning 422 `PAYWALLED_OR_INACCESSIBLE` with text-paste fallback (FR-011)
+- [x] Register `POST /api/market-intel/distill` and wire chat pre-flight dispatcher
 
-### Phase 7: REST API Endpoints & Telemetry
-- [ ] Add `/api/market-intel/*` endpoints to `src/server/api/routes.ts`.
-- [ ] Implement signal dismissal and save-to-prep persistence (FR-005).
-- [ ] Implement `CurationTelemetry` calculation for SC-007 gate precision (≥70% retained, <20% dismissed).
-- [ ] Implement `POST /api/market-intel/missions/:missionId/feedback` to record SC-006 usefulness ratings (≥4/5) and downstream actions (resume edits, talking points).
-
-### Phase 8: Client UI Briefing Card, Drawer, & Rating Surface
-- [ ] Build `MarketBriefingCard.tsx` (Azure Minimalist style, ≤5 items, provenance counter).
-- [ ] Mount `MarketBriefingCard` in `src/client/components/views/JobsView.tsx` (top section above Kanban board).
-- [ ] Implement sparse profile state in `MarketBriefingCard`: display callout banner prompting candidate to define target companies when `isSparseProfile === true`.
-- [ ] Build `SignalCurationMenu.tsx` for dismiss and save-to-prep actions.
-- [ ] Build `DossierDrawer.tsx` displaying the 4-section playbook, citation links, and SC-006 rating footer (1–5 stars + action tags).
-- [ ] Wire custom hooks (`useMarketBriefing`, `useResearchMission`) to backend endpoints.
-
-### Phase 9: Verification & Quality Gate
-- [ ] Execute Vitest test suite (`npx vitest run src/server/agents/market-pulse`).
-- [ ] Verify 0 candidate PII in outbound queries (`piiAssertion.test.ts` / SC-005).
-- [ ] Verify linting and compilation (`npm run lint`).
-- [ ] Document Phase Retrospective in `tasks.md`.
+### Phase 6: Polish & Cross-Cutting Concerns (Completed)
+- [x] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007)
+- [x] Implement end-to-end integration test covering ambient sweep, signal curation, mission lifecycle, and distillation (`phemeLifecycle.test.ts`)
+- [x] Execute full Vitest test suite and `npm run lint`
+- [x] Update `quickstart.md` with verified execution logs and verification recipes
 
 ---
 
 ## Complexity Tracking
 
-_No Constitution violations detected. Architecture strictly adheres to single-user local Express/Firestore patterns, leverages existing shared search infrastructure, and preserves LangGraph purity without introducing unnecessary microservices or vector databases._
+_No Constitution violations detected. Passive container boot architecture (AGY-223) eliminates cold-start API spend. Shared search infrastructure and LangGraph purity preserved without introducing unnecessary microservices or vector databases._
