@@ -142,6 +142,13 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
   });
 
   describe('POST /api/market-intel/signals/:signalId/dismiss', () => {
+    it('returns 401 when Authorization header is missing', async () => {
+      const res = await request(app)
+        .post('/api/market-intel/signals/sig-1/dismiss')
+        .send({ reason: 'irrelevant' });
+      expect(res.status).toBe(401);
+    });
+
     it('marks signal as dismissed and records reason', async () => {
       const mockSignalRef = {
         get: vi.fn().mockResolvedValue({
@@ -176,6 +183,12 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
   });
 
   describe('POST /api/market-intel/signals/:signalId/save-to-prep', () => {
+    it('returns 401 when Authorization header is missing', async () => {
+      const res = await request(app)
+        .post('/api/market-intel/signals/sig-1/save-to-prep');
+      expect(res.status).toBe(401);
+    });
+
     it('marks signal as saved_to_prep and associates with target company', async () => {
       const mockSignalRef = {
         get: vi.fn().mockResolvedValue({

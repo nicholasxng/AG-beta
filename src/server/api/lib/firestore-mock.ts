@@ -18,6 +18,9 @@ class MockDocumentReference {
   async set(data: any) {
     this.data = { ...this.data, ...data, exists: true };
   }
+  async update(data: any) {
+    this.data = { ...this.data, ...data, exists: true };
+  }
   async delete() {
     this.data = {};
   }
@@ -33,9 +36,11 @@ class MockDocumentReference {
 class MockCollectionReference {
   path: string;
   docs: Map<string, MockDocumentReference> = new Map();
+  filters: Array<{ field: string; op: string; val: any }> = [];
 
-  constructor(path: string) {
+  constructor(path: string, filters: Array<{ field: string; op: string; val: any }> = []) {
     this.path = path;
+    this.filters = filters;
   }
 
   doc(id?: string) {
@@ -52,6 +57,11 @@ class MockCollectionReference {
     return d;
   }
 
+  where(field: string, op: string, val: any) {
+    const nextQuery = new MockCollectionReference(this.path, [...this.filters, { field, op, val }]);
+    nextQuery.docs = this.docs;
+    return nextQuery;
+  }
   orderBy() {
     return this;
   }
@@ -60,9 +70,18 @@ class MockCollectionReference {
   }
 
   async get() {
+    let filteredDocs = Array.from(this.docs.values());
+    for (const f of this.filters) {
+      filteredDocs = filteredDocs.filter((d) => {
+        if (f.op === '==') {
+          return d.data?.[f.field] === f.val;
+        }
+        return true;
+      });
+    }
     return {
-      empty: this.docs.size === 0,
-      docs: Array.from(this.docs.values()).map((d) => ({
+      empty: filteredDocs.length === 0,
+      docs: filteredDocs.map((d) => ({
         id: d.id,
         ref: d,
         data: () => d.data,

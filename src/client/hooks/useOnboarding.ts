@@ -26,6 +26,11 @@ export function useOnboarding(
         return;
       }
 
+      if (typeof localStorage !== 'undefined' && localStorage.getItem('E2E_SKIP_ONBOARDING')) {
+        setShowOnboarding(false);
+        return;
+      }
+
       if (user.uid === MOCK_USER_ID) {
         setShowOnboarding(true);
         return;

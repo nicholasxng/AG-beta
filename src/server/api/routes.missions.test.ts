@@ -229,4 +229,51 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
       expect(savedTelemetry.traceableActions.length).toBe(1);
     });
   });
+
+  describe('GET /api/market-intel/dossiers/:id', () => {
+    it('returns 401 when Authorization header is missing', async () => {
+      const res = await request(app).get('/api/market-intel/dossiers/dos-123');
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 404 when dossier does not exist', async () => {
+      (adminDb.doc as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: false }),
+      });
+
+      const res = await request(app)
+        .get('/api/market-intel/dossiers/non-existent-dos')
+        .set('Authorization', 'Bearer valid-token');
+
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('Intelligence dossier not found');
+    });
+
+    it('returns 200 with dossier data when dossier exists', async () => {
+      const mockDossierData = {
+        topicOrEntity: 'Stripe',
+        executiveSummary: 'Stripe infrastructure dossier',
+        sections: {
+          standard: { heading: 'Standard', summary: 'Baseline', bulletPoints: [] },
+        },
+      };
+
+      (adminDb.doc as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          exists: true,
+          id: 'dos-123',
+          data: () => mockDossierData,
+        }),
+      });
+
+      const res = await request(app)
+        .get('/api/market-intel/dossiers/dos-123')
+        .set('Authorization', 'Bearer valid-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.dossier).toBeDefined();
+      expect(res.body.dossier.id).toBe('dos-123');
+      expect(res.body.dossier.topicOrEntity).toBe('Stripe');
+    });
+  });
 });
