@@ -90,3 +90,7 @@
 ## 2026-09-01 - Custom Hook Extraction Pitfalls
 **Learning:** Extracting state management into a custom hook often carries over types (like `React.FormEvent`) that require an explicit `import React from 'react';` declaration in the new file, even if React primitives aren't used.
 **Action:** When creating new hooks, explicitly include `React` imports to prevent compiler errors from implicit types, and ensure all extracted logic matches the exact source implementation before applying diffs.
+## 2026-09-04 - Extract AdvisorTakeCard from JobDetailDrawer
+
+**Learning:** `JobDetailDrawer.tsx` was almost 800 lines long and contained a distinct sub-section for displaying the "Executive Advisor Take". This block was visually distinct and logically self-contained.
+**Action:** Extracting large chunks of specific, conditional UI components (like the `AdvisorTakeCard`) from overgrown layout components enforces single responsibility and significantly improves readability and file size without affecting component behavior.
