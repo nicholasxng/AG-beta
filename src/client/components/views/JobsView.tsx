@@ -61,6 +61,19 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return Array.from(new Set(names)).slice(0, 5);
   }, [jobs]);
 
+
+  // ⚡ Bolt: Memoize event handlers to prevent unnecessary re-renders of memoized child components like KanbanColumn
+  const handleSetArchivingJob = useCallback((job: TrackedJobApplication) => setArchivingJob(job), []);
+  const handleCloseSelectedJob = useCallback(() => setSelectedJobId(null), []);
+  const handleDiscussWithAtlasDrawer = useCallback((job: TrackedJobApplication) => {
+    setSelectedJobId(null);
+    if (onDiscussWithAtlas) {
+      onDiscussWithAtlas(job);
+    }
+  }, [onDiscussWithAtlas]);
+  const handleCloseArchivingJob = useCallback(() => setArchivingJob(null), []);
+  const handleCloseDossier = useCallback(() => setIsDossierOpen(false), []);
+
   // Select job and clear unread indicator per FR-004
   const handleSelectJob = useCallback(
     (job: TrackedJobApplication) => {
@@ -377,7 +390,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               onSelectJob={handleSelectJob}
               onMoveStage={handleMoveStage}
               onDiscussWithAtlas={onDiscussWithAtlas}
-              onArchiveJob={(j) => setArchivingJob(j)}
+              onArchiveJob={handleSetArchivingJob}
             />
           ))}
         </div>
@@ -387,15 +400,10 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       <JobDetailDrawer
         job={selectedJob}
         isOpen={Boolean(selectedJob)}
-        onClose={() => setSelectedJobId(null)}
+        onClose={handleCloseSelectedJob}
         onUpdateJob={handleUpdateJob}
-        onDiscussWithAtlas={(job) => {
-          setSelectedJobId(null);
-          if (onDiscussWithAtlas) {
-            onDiscussWithAtlas(job);
-          }
-        }}
-        onArchiveJob={(job) => setArchivingJob(job)}
+        onDiscussWithAtlas={handleDiscussWithAtlasDrawer}
+        onArchiveJob={handleSetArchivingJob}
       />
 
       {/* Archive & Memory Update Modal Dialog */}
@@ -403,14 +411,14 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         key={archivingJob?.identityHash || 'none'}
         job={archivingJob}
         isOpen={Boolean(archivingJob)}
-        onClose={() => setArchivingJob(null)}
+        onClose={handleCloseArchivingJob}
         onConfirmArchive={handleConfirmArchive}
       />
 
       {/* Research Intelligence Dossier Drawer (T035, SC-006, US2) */}
       <DossierDrawer
         isOpen={isDossierOpen}
-        onClose={() => setIsDossierOpen(false)}
+        onClose={handleCloseDossier}
         dossier={researchMission.dossier}
         isLoading={researchMission.isLoading || researchMission.isPolling}
         progressState={researchMission.mission?.progressState}
