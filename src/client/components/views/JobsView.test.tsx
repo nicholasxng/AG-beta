@@ -402,4 +402,16 @@ describe('JobsView', () => {
 
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
+
+  it('renders "Research Playbooks" button and opens DossierDrawer on click (T035)', async () => {
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    const dossierButton = screen.getByRole('button', { name: /Research Playbooks/i });
+    expect(dossierButton).toBeInTheDocument();
+
+    fireEvent.click(dossierButton);
+
+    expect(screen.getByTestId('dossier-drawer')).toBeInTheDocument();
+    expect(screen.getByText('Intelligence Dossier')).toBeInTheDocument();
+  });
 });

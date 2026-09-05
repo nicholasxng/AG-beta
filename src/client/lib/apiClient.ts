@@ -5,6 +5,8 @@ import type {
   DismissSignalPayload,
   DismissSignalResponse,
   SaveToPrepResponse,
+  ResearchMission,
+  IntelligenceDossier,
 } from '../types/marketIntel';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
@@ -332,6 +334,65 @@ export const triggerMarketSweepApi = async (
   });
   const data = await res.json();
   if (!res.ok || data.error) throw new Error(data.error || 'Failed to trigger market sweep');
+  return data;
+};
+
+export const commissionResearchMissionApi = async (
+  prompt: string,
+): Promise<{ missionId: string; status: string; acknowledgedMessage: string }> => {
+  const res = await fetch('/api/market-intel/missions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ prompt }),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to commission research mission');
+  return data;
+};
+
+export const fetchResearchMissionApi = async (
+  missionId: string,
+): Promise<{ mission: ResearchMission; dossier?: IntelligenceDossier }> => {
+  const res = await fetch(`/api/market-intel/missions/${missionId}`, {
+    headers: { ...(await getAuthHeaders()) },
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch research mission');
+  return data;
+};
+
+export const submitMissionFeedbackApi = async (
+  missionId: string,
+  payload: {
+    usefulnessRating: number;
+    feedbackNotes?: string;
+    traceableActions?: Array<{ actionType: string; description: string }>;
+  },
+): Promise<{ success: boolean }> => {
+  const res = await fetch(`/api/market-intel/missions/${missionId}/feedback`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to submit mission feedback');
+  return data;
+};
+
+export const fetchDossierApi = async (
+  dossierId: string,
+): Promise<{ dossier: IntelligenceDossier }> => {
+  const res = await fetch(`/api/market-intel/dossiers/${dossierId}`, {
+    headers: { ...(await getAuthHeaders()) },
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch dossier');
   return data;
 };
 

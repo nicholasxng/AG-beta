@@ -2,7 +2,7 @@ import {
   assertNoPII,
   assertNoPIIOrThrow,
   PiiAssertionError,
-} from '../../lib/search/piiGuard';
+} from '../../lib/search';
 import type { PiiCandidateContext, PiiAssertionResult } from '../../lib/search/types';
 import type { CandidateMarketContext } from './types';
 

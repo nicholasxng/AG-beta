@@ -33,6 +33,13 @@ vi.mock('./auth', async (importOriginal) => {
       req.user = { uid: 'mock-candidate-123' };
       next();
     },
+    verifyThreadOwnership: vi.fn().mockImplementation(async (req: any, expectedThreadId?: string) => {
+      const authHeader = req.headers?.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        throw new Error('UNAUTHORIZED');
+      }
+      return 'mock-candidate-123';
+    }),
   };
 });
 
@@ -124,7 +131,12 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
       expect(res.status).toBe(200);
       expect(res.body.signals).toHaveLength(1);
       expect(res.body.signals[0].targetEntity).toBe('Stripe');
-      expect(res.body.provenance).toBeDefined();
+      expect(res.body.provenance).toEqual({
+        lastSweepDate: '2026-09-04T12:00:00Z',
+        evaluatedCount: 4,
+        passedGateCount: 1,
+        provenanceMessage: '4 candidate signals evaluated, 1 passed relevance gate',
+      });
       expect(res.body.isSparseProfile).toBe(false);
     });
   });
@@ -154,6 +166,10 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
         expect.objectContaining({
           status: 'dismissed',
           dismissalReason: 'irrelevant',
+          dismissalFeedback: 'irrelevant: Not applicable to my role',
+          dismissalNotes: 'Not applicable to my role',
+          dismissedAt: expect.any(String),
+          updatedAt: expect.any(String),
         })
       );
     });
@@ -183,6 +199,9 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
       expect(mockSignalRef.update).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'saved_to_prep',
+          savedToPrepAt: expect.any(String),
+          savedAt: expect.any(String),
+          updatedAt: expect.any(String),
         })
       );
     });
@@ -226,6 +245,27 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.cadence).toBe('weekly');
       expect(marketPulseRunner.runMarketPulseSweep).toHaveBeenCalled();
+    });
+
+    it('triggers sweep and returns 200 when invoked with valid Bearer token (Dual-Channel user auth: T024A / CR-HIGH-2)', async () => {
+      vi.mocked(marketPulseRunner.runMarketPulseSweep).mockResolvedValueOnce({
+        status: 'SUCCESS',
+        cadence: 'weekly',
+        evaluatedCount: 5,
+        passedGateCount: 2,
+        persistedCount: 2,
+        signals: [],
+      });
+
+      const res = await request(app)
+        .post('/api/market-intel/sweep')
+        .set('Authorization', 'Bearer mock-user-token')
+        .send({ cadence: 'weekly' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.cadence).toBe('weekly');
+      expect(marketPulseRunner.runMarketPulseSweep).toHaveBeenCalledWith('mock-candidate-123', { cadence: 'weekly' });
     });
   });
 });

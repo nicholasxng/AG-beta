@@ -5,8 +5,11 @@ import type {
   ChatIntelligenceIntent,
   IntelligenceDossier,
   MarketSignal,
+  CurationTelemetry,
 } from './types';
+import { CurationTelemetrySchema } from './types';
 import logger from '../../lib/logger';
+import { createAndDispatchMission } from './missionWorker';
 
 export type MissionWorkerDelegate = (
   candidateId: string,
@@ -33,6 +36,7 @@ export interface IPhemeService {
     summaryMessage: string;
   }>;
   detectChatIntelligenceIntent(message: string): ChatIntelligenceIntent;
+  calculateCurationTelemetry(candidateId: string, customNow?: Date): Promise<CurationTelemetry>;
 }
 
 /**
@@ -95,7 +99,18 @@ export class PhemeService implements IPhemeService {
       };
     }
 
-    // 2. Detect Dossier Drilldown requests (e.g. "Show me the dossier on Stripe", "Open playbook for FinOps")
+    // 2. Detect text excerpt distillation requests
+    const distillExcerptMatch = trimmed.match(
+      /(?:(?:can\s+you\s+)?(?:distill|analyze|summarize|extract\s+takeaways?\s+from)\s+(?:this\s+)?(?:article|text|snippet|excerpt|post)[:\s]+)([\s\S]{20,})/i
+    );
+    if (distillExcerptMatch && distillExcerptMatch[1]) {
+      return {
+        type: 'DISTILL_TEXT',
+        excerpt: distillExcerptMatch[1].trim(),
+      };
+    }
+
+    // 3. Detect Dossier Drilldown requests (e.g. "Show me the dossier on Stripe", "Open playbook for FinOps")
     const dossierMatch = trimmed.match(
       /(?:show|open|view|get|read)\s+(?:me\s+)?(?:the\s+)?(?:dossier|playbook)\s+(?:on|for|about)\s+([^?.!]+)/i
     );
@@ -108,11 +123,11 @@ export class PhemeService implements IPhemeService {
 
     // 3. Detect Research Mission commissioning keywords
     const commissionKeywordsMatch = trimmed.match(
-      /(?:research|investigate|deep\s*dive\s*into|look\s*into|market\s*pulse\s*on|market\s*intel\s*on|intel\s*on|playbook\s*for)\s+([^?.!]+)/i
+      /(?:can\s+you\s+)?(?:research|investigate|deep\s*dive\s*into|look\s*into|check\s*out|analyze|find\s*out\s*about|market\s*pulse\s*on|market\s*intel\s*on|intel\s*on|playbook\s*for)\s+([^?.!]+)/i
     );
 
     const exploratoryQuestionsMatch = trimmed.match(
-      /(?:what\s+(?:are\s+)?(?:tools|tech|technologies|frameworks|standards|trends|compensation|salaries|interview\s+questions)\s+(?:for|at|in)\s+[^?.!]+)/i
+      /(?:what\s+(?:is|are)\s+(?:the\s+)?(?:tools|tech|technologies|frameworks|standards|trends|compensation|salaries|interview\s+questions|tech\s+stack)\s+(?:for|at|in)\s+[^?.!]+)/i
     );
 
     if (commissionKeywordsMatch || exploratoryQuestionsMatch) {
@@ -261,14 +276,7 @@ export class PhemeService implements IPhemeService {
       return this.missionWorkerDelegate(candidateId, rawPrompt);
     }
 
-    // Lazy / Fallback implementation before Phase 4 worker is plugged in
-    const missionId = `msn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    logger.info('Commissioning research mission via fallback facade', { candidateId, missionId });
-
-    return {
-      missionId,
-      acknowledgedMessage: `Pheme has queued your research inquiry: "${rawPrompt}". Your dossier will be ready shortly.`,
-    };
+    return createAndDispatchMission(candidateId, rawPrompt);
   }
 
   /**
@@ -285,9 +293,6 @@ export class PhemeService implements IPhemeService {
       return this.distillationServiceDelegate(candidateId, input);
     }
 
-    // Lazy / Fallback implementation before Phase 5 distillation service is plugged in
-    logger.info('Distilling content via fallback facade', { candidateId, input });
-
     return {
       takeaways: [
         {
@@ -303,6 +308,89 @@ export class PhemeService implements IPhemeService {
         ? `Analyzed link: ${input.url}`
         : 'Analyzed provided text excerpt.',
     };
+  }
+
+  /**
+   * Calculates rolling 4-week gate precision telemetry (SC-007).
+   * Reads signals surfaced in the rolling 28-day window, aggregates retain / save / dismiss counts,
+   * calculates precision ratio, and persists to `user_profiles/${candidateId}/market_telemetry/curation`.
+   */
+  async calculateCurationTelemetry(candidateId: string, customNow?: Date): Promise<CurationTelemetry> {
+    const now = customNow || new Date();
+    const fourWeeksAgo = new Date(now.getTime() - 28 * 24 * 60 * 60 * 1000);
+    const rollingWindowStartDate = fourWeeksAgo.toISOString();
+
+    const signalsRef = adminDb.collection(`user_profiles/${candidateId}/market_signals`);
+    const snapshot = await signalsRef.get();
+
+    let totalSurfaced = 0;
+    let totalRetained = 0;
+    let totalSavedToPrep = 0;
+    let totalDismissed = 0;
+    const dismissalReasons: Record<string, number> = {};
+    let evaluatedCount = 0;
+    let passedGateCount = 0;
+    let lastSweepDate: string | null = null;
+
+    for (const doc of snapshot.docs) {
+      const data = doc.data();
+      const signalTime = new Date(data.retrievedAt || data.createdAt || 0).getTime();
+
+      // Only count signals within the rolling 4-week window
+      if (signalTime >= fourWeeksAgo.getTime() && signalTime <= now.getTime()) {
+        totalSurfaced++;
+
+        if (data.status === 'active') {
+          totalRetained++;
+        } else if (data.status === 'saved_to_prep') {
+          totalSavedToPrep++;
+        } else if (data.status === 'dismissed') {
+          totalDismissed++;
+          const reason = data.dismissalReason || 'unspecified';
+          dismissalReasons[reason] = (dismissalReasons[reason] || 0) + 1;
+        }
+
+        if (data.provenance?.evaluatedCount) {
+          evaluatedCount = Math.max(evaluatedCount, data.provenance.evaluatedCount);
+        }
+        if (data.provenance?.passedGateCount) {
+          passedGateCount = Math.max(passedGateCount, data.provenance.passedGateCount);
+        }
+        if (data.retrievedAt) {
+          if (!lastSweepDate || new Date(data.retrievedAt).getTime() > new Date(lastSweepDate).getTime()) {
+            lastSweepDate = data.retrievedAt;
+          }
+        }
+      }
+    }
+
+    const precisionRatio =
+      totalSurfaced > 0
+        ? Number(((totalRetained + totalSavedToPrep) / totalSurfaced).toFixed(4))
+        : 1.0;
+
+    const telemetry: CurationTelemetry = {
+      candidateId,
+      rollingWindowStartDate,
+      totalSurfaced,
+      totalRetained,
+      totalSavedToPrep,
+      totalDismissed,
+      dismissalReasons,
+      precisionRatio,
+      evaluatedCount,
+      passedGateCount,
+      lastSweepDate,
+      updatedAt: now.toISOString(),
+    };
+
+    const validated = CurationTelemetrySchema.parse(telemetry);
+
+    // Persist to user_profiles/{candidateId}/market_telemetry/curation
+    const curationRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/curation`);
+    await curationRef.set(validated);
+
+    return validated;
   }
 }
 

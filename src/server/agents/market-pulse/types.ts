@@ -50,7 +50,10 @@ export const MarketSignalSchema = z.object({
   }),
   status: SignalLifecycleStatusSchema.default('active'),
   dismissalFeedback: z.string().optional(),
+  dismissalReason: z.string().optional(),
+  dismissalNotes: z.string().optional(),
   savedToPrepAt: z.string().datetime().optional(),
+  savedAt: z.string().datetime().optional(),
   dismissedAt: z.string().datetime().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -142,13 +145,16 @@ export type CustomArticleInsight = z.infer<typeof CustomArticleInsightSchema>;
 
 export const CurationTelemetrySchema = z.object({
   candidateId: z.string().min(1),
-  rollingWindowStartDate: z.string().datetime(),
+  rollingWindowStartDate: z.string().datetime().optional(),
   totalSurfaced: z.number().int().nonnegative(),
   totalRetained: z.number().int().nonnegative(),
   totalSavedToPrep: z.number().int().nonnegative(),
   totalDismissed: z.number().int().nonnegative(),
   dismissalReasons: z.record(z.string(), z.number().int().nonnegative()).default({}), // e.g. { "irrelevant": 2, "already_known": 1 }
   precisionRatio: z.number().min(0).max(1), // (retained + savedToPrep) / totalSurfaced
+  evaluatedCount: z.number().int().nonnegative().default(0),
+  passedGateCount: z.number().int().nonnegative().default(0),
+  lastSweepDate: z.string().datetime().optional().nullable(),
   updatedAt: z.string().datetime(),
 });
 export type CurationTelemetry = z.infer<typeof CurationTelemetrySchema>;
@@ -200,6 +206,7 @@ export type ChatIntelligenceIntent =
 
 export interface CandidateMarketContext {
   candidateId: string;
+  candidateName?: string;
   targetCompanies: string[];
   curatedTopics: string[];
   primaryRole: string;

@@ -19,6 +19,7 @@ import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
 import { isMockEnv } from '../../config/env';
 import { JobContextPayload } from '@/shared/types';
 import { formatAtlasMarketPulseBlock } from '../market-pulse/prompts';
+import { phemeService } from '../market-pulse/phemeService';
 import type { AtlasMarketContext } from '../market-pulse/types';
 
 // AGY-28: Model Configuration
@@ -1060,7 +1061,7 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
     }
   };
 
-  const casualChatNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const casualChatNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('casualChatNode started');
 
     const isMock = isMockEnv() && state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'));
@@ -1244,9 +1245,52 @@ INSTRUCTIONS FOR CONSULTING ON ACTIVE JOB:
       }
     }
 
+    // Lazy progressive disclosure & stale dossier handling (FR-012, FR-013 / T032)
+    let dossierContextStr = '';
+    try {
+      const lastMsg = state.messages
+        .filter((m: any) => m._getType?.() === 'human' || m.role === 'user' || m instanceof HumanMessage)
+        .slice(-1)[0];
+      const userText = typeof lastMsg?.content === 'string' ? lastMsg.content : '';
+
+      if (userText) {
+        const intent = phemeService.detectChatIntelligenceIntent(userText);
+        const queryTarget = intent.type === 'DOSSIER_DRILLDOWN' ? intent.query : userText;
+        const candidateId =
+          config?.configurable?.thread_id || (state.profile as any)?.id || (state as any)?.thread_id;
+
+        if (candidateId && queryTarget) {
+          const matchingDossier = await phemeService.getDossierForTopicOrEntity(candidateId, queryTarget);
+          if (matchingDossier) {
+            if (matchingDossier.isStale) {
+              dossierContextStr += `\n\n<STALE_DOSSIER_WARNING>
+A research dossier for "${matchingDossier.topicOrEntity}" exists but is older than 30 days.
+Proactively inform the candidate: "This dossier is older than 30 days — would you like me to re-investigate?" (FR-013)
+</STALE_DOSSIER_WARNING>\n`;
+            }
+            dossierContextStr += `\n\n<ACTIVE_DOSSIER_PLAYBOOK>
+Target: "${matchingDossier.topicOrEntity}"
+Executive Summary: ${matchingDossier.executiveSummary}
+The Standard: ${matchingDossier.sections.standard.summary}
+Modern Edge: ${matchingDossier.sections.modernEdge.summary}
+Dated Traps: ${matchingDossier.sections.traps.summary}
+Candidate Positioning: ${matchingDossier.sections.positioningPlaybook.summary}
+Key Talking Points:
+${matchingDossier.sections.positioningPlaybook.bulletPoints.map((b) => `- ${b}`).join('\n')}
+
+PROGRESSIVE DISCLOSURE INSTRUCTION (FR-012):
+Summarize the top 1-2 strategic takeaways in 2-3 concise sentences. Do not dump the entire dossier at once. Offer to explore specific sections if the candidate is interested.
+</ACTIVE_DOSSIER_PLAYBOOK>\n`;
+          }
+        }
+      }
+    } catch (dossierErr: any) {
+      logger.debug('Error in lazy dossier progressive disclosure lookup', { error: dossierErr.message });
+    }
+
     const prompt = `You are an expert Account Partner at a recruiting firm. 
 The user's profile is complete and finalized.
-You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.${userContextStr}${emptySectionHint}${jobContextStr}${marketContextStr}
+You are now in open chat mode. Answer their questions, provide advice, or just chat with them about their career.${userContextStr}${emptySectionHint}${jobContextStr}${marketContextStr}${dossierContextStr}
 Keep it conversational, warm, and professional.
 
 CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:

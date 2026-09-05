@@ -53,16 +53,13 @@ vi.mock('../../lib/llm', () => {
   };
 });
 
-vi.mock('../../lib/search', () => {
+vi.mock('../../lib/search', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/search')>();
   return {
+    ...actual,
     searchWithExa: vi.fn(),
     searchWithGoogleGrounding: vi.fn(),
-    assertNoPII: vi.fn(),
-    ProviderCircuitBreaker: vi.fn().mockImplementation(() => ({
-      recordSuccess: vi.fn(),
-      recordFailure: vi.fn(),
-      isOpen: vi.fn().mockReturnValue(false),
-    })),
+    assertNoPII: vi.fn().mockReturnValue({ passed: true, violations: [] }),
   };
 });
 
@@ -70,10 +67,30 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
 import { recordExecutionAttempt } from '../_agent-kit/executionRecordWriter';
 import { PhemeContextSource } from './contextSource';
-import { searchWithExa, assertNoPII } from '../../lib/search';
+import { searchWithExa, searchWithGoogleGrounding, assertNoPII, ProviderCircuitBreaker } from '../../lib/search';
+import { callLLMWithResponse } from '../../lib/llm';
+
+const makeSignal = (
+  partial: Partial<MarketSignal> & { id: string; targetEntity: string; statement: string; sourceUrl: string },
+): MarketSignal => ({
+  candidateId: 'test-cand-123',
+  entityType: 'company',
+  strategicImplication: 'Strategic impact',
+  sourceTitle: 'Source Title',
+  sourceTier: 'primary',
+  confidence: 'high',
+  retrievedAt: new Date().toISOString(),
+  provenance: { evaluatedCount: 1, passedGateCount: 1 },
+  status: 'active',
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  ...partial,
+});
 
 describe('MarketPulseRunner (T013 & T015 / T016)', () => {
   let mockContextSourceInstance: any;
+  let mockSignalsDocSet: any;
+  let mockTelemetryDocSet: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -97,18 +114,25 @@ describe('MarketPulseRunner (T013 & T015 / T016)', () => {
     (acquireLeaseLock as any).mockResolvedValue({ acquired: true, lockId: 'lock-123' });
     (releaseLeaseLock as any).mockResolvedValue(true);
     (assertNoPII as any).mockReturnValue({ passed: true, violations: [] });
+    (searchWithExa as any).mockReset();
+    (searchWithExa as any).mockResolvedValue([]);
+    (searchWithGoogleGrounding as any).mockReset();
+    (searchWithGoogleGrounding as any).mockResolvedValue({ chunks: [], text: '' });
+
+    mockSignalsDocSet = vi.fn().mockResolvedValue(undefined);
+    mockTelemetryDocSet = vi.fn().mockResolvedValue(undefined);
 
     // Mock firestore collections
     const mockSignalsCollection = {
       where: vi.fn().mockReturnThis(),
       get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
       doc: vi.fn().mockReturnValue({
-        set: vi.fn().mockResolvedValue(undefined),
+        set: mockSignalsDocSet,
       }),
     };
 
     const mockTelemetryDoc = {
-      set: vi.fn().mockResolvedValue(undefined),
+      set: mockTelemetryDocSet,
       get: vi.fn().mockResolvedValue({ exists: false }),
     };
 
@@ -190,21 +214,340 @@ describe('MarketPulseRunner (T013 & T015 / T016)', () => {
     expect(result.evaluatedCount).toBeGreaterThanOrEqual(1);
   });
 
-  const makeSignal = (
-    partial: Partial<MarketSignal> & { id: string; targetEntity: string; statement: string; sourceUrl: string },
-  ): MarketSignal => ({
-    candidateId: 'test-cand-123',
-    entityType: 'company',
-    strategicImplication: 'Strategic impact',
-    sourceTitle: 'Source Title',
-    sourceTier: 'primary',
-    confidence: 'high',
-    retrievedAt: new Date().toISOString(),
-    provenance: { evaluatedCount: 1, passedGateCount: 1 },
-    status: 'active',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    ...partial,
+  it('discards signal and does not persist to Firestore when relevance gate fails (TRA-HIGH-2 / T024D)', async () => {
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-noise-1',
+        title: 'Random irrelevant headline',
+        url: 'https://example.com/noise',
+        text: 'Some random marketing press release completely unrelated to engineering.',
+        publishedDate: new Date().toISOString(),
+      },
+    ]);
+
+    (callLLMWithResponse as any).mockResolvedValueOnce({
+      text: JSON.stringify({
+        passed: false,
+        reason: 'Irrelevant to candidate infrastructure background.',
+      }),
+    });
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.evaluatedCount).toBeGreaterThanOrEqual(1);
+    expect(result.passedGateCount).toBe(0);
+    expect(result.persistedCount).toBe(0);
+    expect(result.signals).toHaveLength(0);
+    expect(mockSignalsDocSet).not.toHaveBeenCalled();
+  });
+
+  it('fails over to Google Grounding and records failure when Exa search fails (TRA-HIGH-4 / T024D)', async () => {
+    (searchWithExa as any).mockRejectedValueOnce(new Error('Exa 500 error'));
+    (searchWithGoogleGrounding as any).mockResolvedValueOnce({
+      text: 'Stripe expands globally',
+      chunks: [
+        {
+          web: {
+            title: 'Stripe Global Infrastructure Scaling',
+            uri: 'https://stripe.com/news/infra-2026',
+          },
+        },
+      ],
+    });
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(searchWithExa).toHaveBeenCalled();
+    expect(searchWithGoogleGrounding).toHaveBeenCalled();
+    expect(result.status).toBe('SUCCESS');
+  });
+
+  it('clamps signal confidence to unverified for community tier sources (FR-003 / T024D)', async () => {
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-comm-1',
+        title: 'Discussion on Stripe Infra',
+        url: 'https://news.ycombinator.com/item?id=999999',
+        text: 'Engineers discussing Stripe internal stack migration to Karpenter.',
+        publishedDate: new Date().toISOString(),
+      },
+    ]);
+
+    (callLLMWithResponse as any).mockResolvedValueOnce({
+      text: JSON.stringify({
+        passed: true,
+        statement: 'Stripe engineers migrate stack to Karpenter.',
+        strategicImplication: 'Highlight Karpenter experience.',
+        sourceTier: 'community',
+        confidence: 'high',
+      }),
+    });
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.signals.length).toBeGreaterThan(0);
+    expect(result.signals[0].confidence).toBe('unverified');
+    expect(result.signals[0].sourceTier).toBe('community');
+  });
+
+  it('halts cleanly without querying when monthly sweep has empty curated topics (FR-001 / T024D)', async () => {
+    mockContextSourceInstance.hydrate.mockResolvedValueOnce({
+      candidateId: 'user-cand-no-topics',
+      targetCompanies: ['Stripe'],
+      curatedTopics: [],
+      primaryRole: 'Staff Engineer',
+      seniorityLevel: 'Staff',
+      currentEmployer: null,
+      isSparse: false,
+      sparseReason: null,
+    } as CandidateMarketContext);
+
+    const result = await runMarketPulseSweep('user-cand-no-topics', { cadence: 'monthly' });
+
+    expect(result.status).toBe('HALTED_SPARSE');
+    expect(result.reason).toContain('curated topics');
+    expect(searchWithExa).not.toHaveBeenCalled();
+  });
+
+  it('restricts queries strictly to curated topics during monthly cadence (FR-001 / T024D)', async () => {
+    (searchWithExa as any).mockResolvedValue([
+      {
+        id: 'res-topic-1',
+        title: 'FinOps in 2026',
+        url: 'https://finops.org/trends-2026',
+        text: 'FinOps practices becoming standard across cloud engineering.',
+        publishedDate: new Date().toISOString(),
+      },
+    ]);
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'monthly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(searchWithExa).toHaveBeenCalled();
+    const calledQueries = (searchWithExa as any).mock.calls.map((c: any) => c[0]);
+    expect(calledQueries.some((q: string) => q.includes('FinOps') || q.includes('Kubernetes'))).toBe(true);
+    expect(calledQueries.every((q: string) => !q.includes('Stripe') && !q.includes('Netflix'))).toBe(true);
+  });
+
+  it('persists evaluatedCount, passedGateCount, and lastSweepDate to market_telemetry/curation write path (T024B / CR-HIGH-3)', async () => {
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-1',
+        title: 'Stripe Engineering Blog',
+        url: 'https://stripe.com/blog/multi-region',
+        text: 'Stripe infrastructure update.',
+        publishedDate: new Date().toISOString(),
+      },
+    ]);
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(mockTelemetryDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        candidateId: 'user-cand-1',
+        evaluatedCount: expect.any(Number),
+        passedGateCount: expect.any(Number),
+        lastSweepDate: expect.any(String),
+        rollingWindowStartDate: expect.any(String),
+        updatedAt: expect.any(String),
+      }),
+      { merge: true },
+    );
+  });
+
+  it('persists zero new signals when candidate briefing card already has MAX_ACTIVE_SIGNALS (5) (T024D / CR-MED-4)', async () => {
+    const activeExisting = Array.from({ length: 5 }, (_, i) =>
+      makeSignal({
+        id: `sig-active-${i + 1}`,
+        targetEntity: 'Stripe',
+        statement: `Active signal ${i + 1}`,
+        sourceUrl: `https://stripe.com/blog/old-${i + 1}`,
+      }),
+    );
+
+    (adminDb.collection as any).mockImplementation((path: string) => {
+      if (path.includes('market_signals')) {
+        return {
+          where: vi.fn().mockReturnThis(),
+          get: vi.fn().mockResolvedValue({
+            empty: false,
+            docs: activeExisting.map((s) => ({ id: s.id, data: () => s })),
+          }),
+          doc: vi.fn().mockReturnValue({ set: mockSignalsDocSet }),
+        };
+      }
+      return {
+        doc: vi.fn().mockReturnValue({ set: mockTelemetryDocSet, get: vi.fn().mockResolvedValue({ exists: false }) }),
+        get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
+      };
+    });
+
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-new-extra',
+        title: 'Stripe New Platform Post',
+        url: 'https://stripe.com/blog/brand-new-platform',
+        text: 'Relevant post.',
+        publishedDate: new Date().toISOString(),
+      },
+    ]);
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.persistedCount).toBe(0);
+    expect(result.signals).toHaveLength(0);
+    expect(mockSignalsDocSet).not.toHaveBeenCalled();
+  });
+
+  it('skips Exa and routes directly to Google Grounding when circuit breaker is already tripped/open (T024E)', async () => {
+    const breaker = new ProviderCircuitBreaker(1);
+    breaker.recordFailure('exa', 429); // trip breaker instantly on 429
+
+    (searchWithGoogleGrounding as any).mockResolvedValueOnce({
+      text: 'Stripe expands globally',
+      chunks: [
+        {
+          web: {
+            title: 'Stripe Global Infrastructure Scaling',
+            uri: 'https://stripe.com/news/infra-2026',
+          },
+        },
+      ],
+    });
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly', circuitBreaker: breaker });
+
+    expect(searchWithExa).not.toHaveBeenCalled();
+    expect(searchWithGoogleGrounding).toHaveBeenCalled();
+    expect(result.status).toBe('SUCCESS');
+  });
+
+  it('overrides LLM misclassification and clamps community tier sources to unverified (MEDIUM-1 / FR-003)', async () => {
+    mockContextSourceInstance.hydrate.mockResolvedValueOnce({
+      candidateId: 'user-cand-1',
+      targetCompanies: ['Uber'],
+      curatedTopics: [],
+      primaryRole: 'Staff Infrastructure Engineer',
+      seniorityLevel: 'Staff',
+      currentEmployer: null,
+      isSparse: false,
+      sparseReason: null,
+    } as CandidateMarketContext);
+
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-misclassified-1',
+        title: 'LinkedIn post on Uber infra',
+        url: 'https://www.linkedin.com/posts/uber-infra-scaling-12345',
+        text: 'Discussion on Uber architecture.',
+        publishedDate: new Date().toISOString(),
+      },
+    ]);
+
+    (callLLMWithResponse as any).mockResolvedValueOnce({
+      text: JSON.stringify({
+        passed: true,
+        statement: 'Uber infra scaling discussion.',
+        strategicImplication: 'Highlight scale.',
+        sourceTier: 'primary', // LLM mistakenly returns primary!
+        confidence: 'high',     // LLM mistakenly returns high!
+      }),
+    });
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.signals).toHaveLength(1);
+    expect(result.signals[0].sourceTier).toBe('community');
+    expect(result.signals[0].confidence).toBe('unverified');
+  });
+
+  it('clamps searchWithExa numResults to 2 per target entity (T024H)', async () => {
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-clamp-1',
+        title: 'Stripe Post 1',
+        url: 'https://stripe.com/blog/p1',
+        text: 'Infra update',
+      },
+    ]);
+
+    await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(searchWithExa).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        numResults: 2,
+        daysBack: 30,
+      }),
+    );
+  });
+
+  it('skips LLM relevance gate evaluation for URLs already in existingSignals (pre-gate dedupe / T024H)', async () => {
+    const existingDismissed = makeSignal({
+      id: 'sig-dismissed-1',
+      targetEntity: 'Stripe',
+      statement: 'Old dismissed statement',
+      sourceUrl: 'https://stripe.com/blog/already-dismissed',
+      status: 'dismissed',
+    });
+
+    (adminDb.collection as any).mockImplementation((path: string) => {
+      if (path.includes('market_signals')) {
+        return {
+          get: vi.fn().mockResolvedValue({
+            empty: false,
+            docs: [{ id: existingDismissed.id, data: () => existingDismissed }],
+          }),
+          doc: vi.fn().mockReturnValue({ set: mockSignalsDocSet }),
+        };
+      }
+      return {
+        get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
+      };
+    });
+
+    (searchWithExa as any).mockResolvedValueOnce([
+      {
+        id: 'res-already-seen',
+        title: 'Already seen URL',
+        url: 'https://stripe.com/blog/already-dismissed',
+        text: 'This should never be evaluated by the LLM',
+      },
+    ]);
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.evaluatedCount).toBe(0);
+    expect(callLLMWithResponse).not.toHaveBeenCalled();
+  });
+
+  it('breaks sweep loop early when MAX_ACTIVE_SIGNALS (5) are collected (T024H)', async () => {
+    // Return 6 fresh results across searches
+    (searchWithExa as any)
+      .mockResolvedValueOnce([
+        { id: 'r1', title: 'P1', url: 'https://comp.com/1', text: 'T1' },
+        { id: 'r2', title: 'P2', url: 'https://comp.com/2', text: 'T2' },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'r3', title: 'P3', url: 'https://comp.com/3', text: 'T3' },
+        { id: 'r4', title: 'P4', url: 'https://comp.com/4', text: 'T4' },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'r5', title: 'P5', url: 'https://comp.com/5', text: 'T5' },
+        { id: 'r6', title: 'P6', url: 'https://comp.com/6', text: 'T6' },
+      ]);
+
+    const result = await runMarketPulseSweep('user-cand-1', { cadence: 'weekly' });
+
+    expect(result.status).toBe('SUCCESS');
+    expect(result.passedGateCount).toBeLessThanOrEqual(5);
+    expect(result.signals.length).toBeLessThanOrEqual(5);
   });
 
   describe('deduplicateSignals (T016)', () => {
@@ -285,6 +628,89 @@ describe('MarketPulseRunner (T013 & T015 / T016)', () => {
 
       const deduplicated = deduplicateSignals(newCandidates, existingSignals);
       expect(deduplicated).toHaveLength(0);
+    });
+
+    it('permanently deduplicates dismissed or saved signals even beyond 60 days (TRA-HIGH-1 / T024D)', () => {
+      const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString();
+      const existingSignals: MarketSignal[] = [
+        makeSignal({
+          id: 'sig-dismissed-old',
+          targetEntity: 'Stripe',
+          statement: 'Old dismissed signal',
+          strategicImplication: 'None',
+          sourceUrl: 'https://stripe.com/blog/archived-post',
+          sourceTitle: 'Archived Post',
+          sourceTier: 'primary',
+          confidence: 'high',
+          retrievedAt: ninetyDaysAgo,
+          status: 'dismissed',
+        }),
+        makeSignal({
+          id: 'sig-saved-old',
+          targetEntity: 'Netflix',
+          statement: 'Old saved signal',
+          strategicImplication: 'None',
+          sourceUrl: 'https://netflix.com/blog/saved-post',
+          sourceTitle: 'Saved Post',
+          sourceTier: 'primary',
+          confidence: 'high',
+          retrievedAt: ninetyDaysAgo,
+          status: 'saved_to_prep',
+        }),
+        makeSignal({
+          id: 'sig-active-old',
+          targetEntity: 'Uber',
+          statement: 'Old active signal beyond 60 days',
+          strategicImplication: 'None',
+          sourceUrl: 'https://uber.com/blog/expired-post',
+          sourceTitle: 'Expired Post',
+          sourceTier: 'primary',
+          confidence: 'high',
+          retrievedAt: ninetyDaysAgo,
+          status: 'active',
+        }),
+      ];
+
+      const newCandidates: MarketSignal[] = [
+        makeSignal({
+          id: 'sig-new-dup-dismissed',
+          targetEntity: 'Stripe',
+          statement: 'Matches old dismissed',
+          strategicImplication: 'None',
+          sourceUrl: 'https://stripe.com/blog/archived-post',
+          sourceTitle: 'Archived Post',
+          sourceTier: 'primary',
+          confidence: 'high',
+          status: 'active',
+        }),
+        makeSignal({
+          id: 'sig-new-dup-saved',
+          targetEntity: 'Netflix',
+          statement: 'Matches old saved',
+          strategicImplication: 'None',
+          sourceUrl: 'https://netflix.com/blog/saved-post',
+          sourceTitle: 'Saved Post',
+          sourceTier: 'primary',
+          confidence: 'high',
+          status: 'active',
+        }),
+        makeSignal({
+          id: 'sig-new-from-expired-active',
+          targetEntity: 'Uber',
+          statement: 'Matches expired active url',
+          strategicImplication: 'None',
+          sourceUrl: 'https://uber.com/blog/expired-post',
+          sourceTitle: 'Expired Post',
+          sourceTier: 'primary',
+          confidence: 'high',
+          status: 'active',
+        }),
+      ];
+
+      const deduplicated = deduplicateSignals(newCandidates, existingSignals);
+      // Dismissed and saved are permanently deduplicated, but expired active is not
+      expect(deduplicated).toHaveLength(1);
+      expect(deduplicated[0].id).toBe('sig-new-from-expired-active');
     });
   });
 

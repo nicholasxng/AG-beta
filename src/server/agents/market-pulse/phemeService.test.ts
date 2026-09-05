@@ -23,6 +23,11 @@ describe('PhemeService Facade (T011 & T012)', () => {
     mockContextSource = {
       hydrate: vi.fn(),
     };
+    (adminDb.doc as any).mockReturnValue({
+      set: vi.fn().mockResolvedValue(undefined),
+      update: vi.fn().mockResolvedValue(undefined),
+      get: vi.fn().mockResolvedValue({ exists: false }),
+    });
     phemeService = new PhemeService(mockContextSource);
   });
 
@@ -365,6 +370,64 @@ describe('PhemeService Facade (T011 & T012)', () => {
       });
       expect(distillRes.summaryMessage).toBeDefined();
       expect(distillRes.takeaways.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  describe('calculateCurationTelemetry (T043 / SC-007)', () => {
+    it('aggregates rolling 4-week signals, computes precision ratio, and saves to Firestore', async () => {
+      const now = new Date('2026-09-04T12:00:00.000Z');
+      const mockSignals = [
+        {
+          id: 'sig-1',
+          status: 'active',
+          retrievedAt: new Date('2026-09-01T10:00:00.000Z').toISOString(),
+          provenance: { evaluatedCount: 10, passedGateCount: 2 },
+        },
+        {
+          id: 'sig-2',
+          status: 'saved_to_prep',
+          retrievedAt: new Date('2026-08-25T10:00:00.000Z').toISOString(),
+          provenance: { evaluatedCount: 8, passedGateCount: 1 },
+        },
+        {
+          id: 'sig-3',
+          status: 'dismissed',
+          dismissalReason: 'irrelevant',
+          retrievedAt: new Date('2026-08-20T10:00:00.000Z').toISOString(),
+          provenance: { evaluatedCount: 6, passedGateCount: 1 },
+        },
+        {
+          id: 'sig-4-outside-window',
+          status: 'dismissed',
+          dismissalReason: 'outdated',
+          retrievedAt: new Date('2026-07-01T10:00:00.000Z').toISOString(),
+          provenance: { evaluatedCount: 5, passedGateCount: 1 },
+        },
+      ];
+
+      (adminDb.collection as any).mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          docs: mockSignals.map((s) => ({
+            data: () => s,
+          })),
+        }),
+      });
+
+      const mockSet = vi.fn().mockResolvedValue(undefined);
+      (adminDb.doc as any).mockReturnValue({
+        set: mockSet,
+      });
+
+      const telemetry = await phemeService.calculateCurationTelemetry('user-1', now);
+
+      expect(telemetry.candidateId).toBe('user-1');
+      expect(telemetry.totalSurfaced).toBe(3); // 3 within 28 days, 1 outside
+      expect(telemetry.totalRetained).toBe(1);
+      expect(telemetry.totalSavedToPrep).toBe(1);
+      expect(telemetry.totalDismissed).toBe(1);
+      expect(telemetry.dismissalReasons).toEqual({ irrelevant: 1 });
+      expect(telemetry.precisionRatio).toBe(0.6667);
+      expect(mockSet).toHaveBeenCalledWith(telemetry);
     });
   });
 });

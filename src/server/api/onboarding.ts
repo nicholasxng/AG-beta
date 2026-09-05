@@ -55,6 +55,7 @@ export function formatProfileForClient(profile: any) {
 
 import { verifyThreadOwnership } from './auth';
 import { isMockEnv } from '../config/env';
+import { phemeService } from '../agents/market-pulse/phemeService';
 export { verifyThreadOwnership, isMockEnv };
 
 export function validateStorageUrl(urlStr: string): void {
@@ -452,7 +453,7 @@ router.post('/message/:threadId', async (req, res) => {
   });
 
   try {
-    await verifyThreadOwnership(req, threadId);
+    const uid = await verifyThreadOwnership(req, threadId);
 
     const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
@@ -460,6 +461,48 @@ router.post('/message/:threadId', async (req, res) => {
     const messageId = crypto.createHash('md5').update(message).digest('hex');
     const currentState = await workflow.getState(config);
     const asNode = currentState.values?.profile?.status === 'COMPLETE' ? 'casualChat' : 'generateQuestion';
+
+    // Hydrate market context via PhemeService (T024C / CR-MED-5)
+    let marketContext: any = undefined;
+    try {
+      marketContext = await phemeService.getAtlasBriefingContext(uid);
+    } catch (pulseErr: any) {
+      logger.warn('[Onboarding] Failed to hydrate market context', { threadId, error: pulseErr.message });
+    }
+
+    // Pre-flight chat intent detection for market intelligence (T031 / T042 / US2 & US3 / Finding I1)
+    try {
+      const chatIntent = phemeService.detectChatIntelligenceIntent(message);
+      if (chatIntent.type === 'COMMISSION_MISSION') {
+        try {
+          await phemeService.commissionMission(uid, chatIntent.prompt);
+        } catch (missionErr: any) {
+          logger.warn('[Onboarding] Failed to dispatch research mission', { threadId, error: missionErr.message });
+        }
+      } else if (chatIntent.type === 'DISTILL_URL' || chatIntent.type === 'DISTILL_TEXT') {
+        try {
+          const distillResult = await phemeService.distillInChatContent(
+            uid,
+            chatIntent.type === 'DISTILL_URL' ? { url: chatIntent.url } : { textExcerpt: chatIntent.excerpt }
+          );
+          if (distillResult?.takeaways && distillResult.takeaways.length > 0) {
+            const formattedTakeaways = distillResult.takeaways
+              .map((t) => `• ${t.insight} (Tactical Advice: ${t.tacticalApplication})`)
+              .join('\n');
+            const distillationBlock = `\n\n[PHEME IN-CHAT DISTILLATION TAKEAWAYS]:\n${distillResult.summaryMessage}\n${formattedTakeaways}\n`;
+            if (marketContext) {
+              marketContext.briefingSummary = (marketContext.briefingSummary ? marketContext.briefingSummary + '\n\n' : '') + distillationBlock;
+            } else {
+              marketContext = { briefingSummary: distillationBlock, reportAgeDays: 0, isStale: false };
+            }
+          }
+        } catch (distillErr: any) {
+          logger.warn('[Onboarding] In-chat distillation failed or paywalled', { threadId, error: distillErr.message });
+        }
+      }
+    } catch (intentErr: any) {
+      logger.warn('[Onboarding] Failed during chat intelligence pre-flight', { threadId, error: intentErr.message });
+    }
 
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
@@ -469,6 +512,7 @@ router.post('/message/:threadId', async (req, res) => {
         mode: 'onboarding',
         messages: [new HumanMessage({ content: message, id: messageId })],
         ...(validatedJobContext !== undefined ? { job_context: validatedJobContext } : {}),
+        ...(marketContext !== undefined ? { market_context: marketContext } : {}),
       },
       asNode,
     );

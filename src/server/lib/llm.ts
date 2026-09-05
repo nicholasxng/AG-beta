@@ -7,6 +7,7 @@ export interface LLMConfig {
   useFallback?: boolean;
   temperature?: number;
   thinkingLevel?: string; // "MINIMAL" | "LOW" | "HIGH"
+  thinkingBudget?: number;
   maxOutputTokens?: number;
   onChunk?: (chunk: string) => void;
   responseMimeType?: string;
@@ -81,6 +82,7 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
             `[LLM] Rate limit hit on ${config.primaryModel}. Switching to fallback ${config.fallbackModel} immediately.`,
           );
           config.useFallback = true;
+          backoff = 200; // Reset backoff to 200ms so fallback doesn't inherit primary 60s quota sleep
         }
       }
 
@@ -88,6 +90,7 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
       if (isTimeout && !config.useFallback && config.fallbackModel) {
         console.log(`[LLM] Timeout on ${config.primaryModel}. Switching to fallback ${config.fallbackModel}.`);
         config.useFallback = true;
+        backoff = 200;
       }
 
       console.warn(
@@ -163,11 +166,25 @@ async function executeLLMWithResponse(
   if (config.toolConfig !== undefined) {
     genConfig.toolConfig = config.toolConfig;
   }
-  if (config.thinkingLevel && targetModel.includes('thinking')) {
-    let level: ThinkingLevel = ThinkingLevel.HIGH;
-    if (config.thinkingLevel === 'LOW') level = ThinkingLevel.LOW;
-    if (config.thinkingLevel === 'MINIMAL') level = ThinkingLevel.MINIMAL;
-    genConfig.thinkingConfig = { thinkingLevel: level };
+  const isThinkingSupported =
+    targetModel.includes('thinking') ||
+    targetModel.startsWith('gemini-2.5') ||
+    targetModel.startsWith('gemini-3.7');
+
+  if (config.thinkingBudget !== undefined && isThinkingSupported) {
+    genConfig.thinkingConfig = { thinkingBudget: config.thinkingBudget };
+  } else if (config.thinkingLevel) {
+    if (
+      config.thinkingLevel === 'MINIMAL' &&
+      (targetModel.startsWith('gemini-2.5') || targetModel.startsWith('gemini-3.7'))
+    ) {
+      genConfig.thinkingConfig = { thinkingBudget: 0 };
+    } else if (targetModel.includes('thinking')) {
+      let level: ThinkingLevel = ThinkingLevel.HIGH;
+      if (config.thinkingLevel === 'LOW') level = ThinkingLevel.LOW;
+      if (config.thinkingLevel === 'MINIMAL') level = ThinkingLevel.MINIMAL;
+      genConfig.thinkingConfig = { thinkingLevel: level };
+    }
   }
 
   // CRITICAL: When using structured JSON output, NEVER use streaming.

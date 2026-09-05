@@ -4,6 +4,7 @@ import express from 'express';
 import routes from './routes';
 import { WorkflowService } from './WorkflowService';
 import * as supervisorMod from '../agents/account-partner/AccountPartner';
+import { phemeService } from '../agents/market-pulse/phemeService';
 
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
@@ -379,6 +380,46 @@ describe('Express API Routes', () => {
       expect(res.status).toBe(403);
       expect(res.body.error).toBe('Forbidden');
       spy.mockRestore();
+    });
+
+    it('dispatches research mission when detectChatIntelligenceIntent detects COMMISSION_MISSION (T031 / US2)', async () => {
+      const commissionSpy = vi.spyOn(phemeService, 'commissionMission').mockResolvedValueOnce({
+        missionId: 'msn-chat-commission-1',
+        acknowledgedMessage: 'Investigating Stripe FinOps standards.',
+      });
+
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'Can you research FinOps standards at Stripe?',
+      });
+
+      expect(res.status).toBe(200);
+      expect(commissionSpy).toHaveBeenCalledWith('t123', 'Can you research FinOps standards at Stripe?');
+      commissionSpy.mockRestore();
+    });
+
+    it('calls distillInChatContent and injects distillation takeaways when URL intent is detected (T042 / US3)', async () => {
+      const distillSpy = vi.spyOn(phemeService, 'distillInChatContent').mockResolvedValueOnce({
+        takeaways: [
+          {
+            insight: 'Stripe migrating to Kubernetes',
+            tacticalApplication: 'Emphasize container orchestration experience',
+          },
+        ],
+        summaryMessage: 'Distilled 1 tactical insight from URL.',
+      });
+
+      const res = await request(app).post('/api/chat').send({
+        thread_id: 't123',
+        message: 'What do you think of this article? https://stripe.com/blog/infrastructure',
+      });
+
+      expect(res.status).toBe(200);
+      expect(distillSpy).toHaveBeenCalledWith('t123', {
+        url: 'https://stripe.com/blog/infrastructure',
+      });
+      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalled();
+      distillSpy.mockRestore();
     });
   });
 

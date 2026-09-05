@@ -2,16 +2,18 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
 import { recordExecutionAttempt } from '../_agent-kit/executionRecordWriter';
 import { PhemeContextSource } from './contextSource';
-import { assertNoPII, searchWithExa, searchWithGoogleGrounding, ProviderCircuitBreaker } from '../../lib/search';
+import { searchWithExa, searchWithGoogleGrounding, ProviderCircuitBreaker } from '../../lib/search';
+import { assertPhemeQueryNoPII } from './piiAssertion';
 import { buildRelevanceGatePrompt, type RelevanceGateResult } from './prompts';
 import { callLLMWithResponse } from '../../lib/llm';
 import logger from '../../lib/logger';
-import type {
-  CandidateMarketContext,
-  MarketSignal,
-  MarketTelemetry,
-  SignalConfidence,
-  SourceTier,
+import {
+  MarketSignalSchema,
+  type CandidateMarketContext,
+  type MarketSignal,
+  type MarketTelemetry,
+  type SignalConfidence,
+  type SourceTier,
 } from './types';
 
 export const AGENT_ID = 'market-pulse';
@@ -22,6 +24,7 @@ export const DEDUP_WINDOW_DAYS = 60;
 export interface MarketPulseSweepOptions {
   cadence?: 'weekly' | 'monthly';
   force?: boolean;
+  circuitBreaker?: ProviderCircuitBreaker;
 }
 
 export interface MarketPulseSweepResult {
@@ -53,8 +56,9 @@ export function deduplicateSignals(
   const cutoff = Date.now() - DEDUP_WINDOW_DAYS * 24 * 3600 * 1000;
 
   for (const sig of existingSignals) {
+    const isPermanent = sig.status === 'dismissed' || sig.status === 'saved_to_prep';
     const timestamp = sig.retrievedAt ? new Date(sig.retrievedAt).getTime() : Date.now();
-    if (timestamp >= cutoff) {
+    if (isPermanent || timestamp >= cutoff) {
       if (sig.sourceUrl) {
         existingUrls.add(sig.sourceUrl.trim().toLowerCase());
       }
@@ -136,6 +140,13 @@ export function detectContradictoryClaims(signals: MarketSignal[]): MarketSignal
 }
 
 /**
+ * Detects whether a source URL belongs to a community tier platform (FR-003).
+ */
+export function isCommunityUrl(url: string): boolean {
+  return /(?:reddit\.com|teamblind\.com|news\.ycombinator\.com|x\.com|twitter\.com|linkedin\.com|substack\.com|medium\.com)/i.test(url);
+}
+
+/**
  * Evaluates candidate raw web content through the "So What?" relevance gate.
  */
 export async function evaluateRelevanceGate(
@@ -158,19 +169,30 @@ export async function evaluateRelevanceGate(
     const response = await callLLMWithResponse(prompt, {
       temperature: 0,
       geminiApiKey: process.env.GEMINI_API_KEY || 'mock-key',
-      primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash',
+      primaryModel: process.env.GEMINI_PRIMARY_MODEL,
+      fallbackModel: process.env.GEMINI_FALLBACK_MODEL,
+      thinkingBudget: 0,
     });
 
     const text = typeof response === 'string' ? response : response.text || '';
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]);
+      let sourceTier = (parsed.sourceTier as SourceTier) || 'industry_press';
+      // URL-based tier override: ensure community URLs are never classified as primary/industry (MEDIUM-1 / FR-003)
+      if (isCommunityUrl(rawItem.url)) {
+        sourceTier = 'community';
+      }
+      let confidence = (parsed.confidence as SignalConfidence) || 'medium';
+      if (sourceTier === 'community') {
+        confidence = 'unverified';
+      }
       return {
         passed: Boolean(parsed.passed),
         statement: parsed.statement || rawItem.title,
         strategicImplication: parsed.strategicImplication || 'Review recent technical and organizational developments.',
-        sourceTier: (parsed.sourceTier as SourceTier) || 'industry_press',
-        confidence: (parsed.confidence as SignalConfidence) || 'medium',
+        sourceTier,
+        confidence,
         reasonForDiscard: parsed.reasonForDiscard,
       };
     }
@@ -194,8 +216,9 @@ export async function evaluateRelevanceGate(
   }
 
   const isPrimary = /(?:engineering|tech|blog)\./i.test(rawItem.url);
-  const sourceTier: SourceTier = isPrimary ? 'primary' : 'industry_press';
-  const confidence: SignalConfidence = isPrimary ? 'high' : 'medium';
+  const isCommunity = isCommunityUrl(rawItem.url);
+  const sourceTier: SourceTier = isCommunity ? 'community' : isPrimary ? 'primary' : 'industry_press';
+  const confidence: SignalConfidence = isCommunity ? 'unverified' : isPrimary ? 'high' : 'medium';
 
   return {
     passed: true,
@@ -260,7 +283,7 @@ export async function runMarketPulseSweep(
   const rawCandidateSignals: MarketSignal[] = [];
 
   try {
-    // 3. Determine Targets based on Cadence
+    // 3. Determine Targets based on Cadence (CR-MED-7 / FR-001)
     const targetEntities: Array<{ name: string; type: 'company' | 'topic' }> = [];
 
     if (cadence === 'weekly') {
@@ -276,27 +299,57 @@ export async function runMarketPulseSweep(
     }
 
     if (targetEntities.length === 0) {
-      // Fallback to whichever targets exist
-      if (context.targetCompanies.length > 0) {
-        targetEntities.push({ name: context.targetCompanies[0], type: 'company' });
-      } else if (context.curatedTopics.length > 0) {
-        targetEntities.push({ name: context.curatedTopics[0], type: 'topic' });
-      }
+      logger.info(`Halting MarketPulse ${cadence} sweep: No ${cadence === 'weekly' ? 'target companies' : 'curated topics'} configured`, {
+        candidateId,
+        cadence,
+      });
+      return {
+        status: 'HALTED_SPARSE',
+        cadence,
+        evaluatedCount: 0,
+        passedGateCount: 0,
+        persistedCount: 0,
+        signals: [],
+        reason: `No ${cadence === 'weekly' ? 'target companies' : 'curated topics'} configured for ${cadence} sweep.`,
+      };
     }
 
-    // 4. Query Execution with PII Assertions (SC-005)
+    const circuitBreaker = options.circuitBreaker || new ProviderCircuitBreaker(2);
+
+    // 4. Fetch Existing Signals for Pre-Gate & Cross-Sweep Deduplication (T016 / CR-MED-9 / T024H)
+    const existingSignalsRef = adminDb.collection(`user_profiles/${candidateId}/market_signals`);
+    const existingSnap = await existingSignalsRef.get();
+    const existingSignals: MarketSignal[] = existingSnap.docs.map((d: any) => ({
+      id: d.id,
+      ...d.data(),
+    }));
+
+    const existingUrls = new Set<string>();
+    const cutoff = Date.now() - DEDUP_WINDOW_DAYS * 24 * 3600 * 1000;
+    for (const sig of existingSignals) {
+      const isPermanent = sig.status === 'dismissed' || sig.status === 'saved_to_prep';
+      const timestamp = sig.retrievedAt ? new Date(sig.retrievedAt).getTime() : Date.now();
+      if (isPermanent || timestamp >= cutoff) {
+        if (sig.sourceUrl) {
+          existingUrls.add(sig.sourceUrl.trim().toLowerCase());
+        }
+      }
+    }
+    const seenInBatchUrls = new Set<string>();
+
+    // 5. Query Execution with PII Assertions & Pre-Gate Dedupe (SC-005 / CR-MED-5 / T024H)
     for (const target of targetEntities) {
+      if (rawCandidateSignals.length >= MAX_ACTIVE_SIGNALS) {
+        break;
+      }
+
       const query =
         target.type === 'company'
           ? `"${target.name}" engineering blog OR platform architecture OR team restructuring OR hiring OR technology consolidation`
           : `"${target.name}" engineering best practices OR architectural trends 2026`;
 
-      // Outbound PII Assertion Guard
-      const piiCheck = assertNoPII(query, {
-        searchBrief: {
-          currentEmployer: context.currentEmployer || undefined,
-        },
-      });
+      // Outbound PII Assertion Guard with candidateName (CR-MED-5)
+      const piiCheck = assertPhemeQueryNoPII(query, context);
 
       if (!piiCheck.passed) {
         logger.error('Outbound query blocked due to candidate PII detection', {
@@ -306,24 +359,36 @@ export async function runMarketPulseSweep(
         continue;
       }
 
-      // Search Execution
+      // Search Execution with ProviderCircuitBreaker (T024E / CR-LOW-11, TRA-HIGH-3, T024H: numResults clamped to 2)
       let searchResults: Array<{ id?: string; title: string; url: string; text: string; publishedDate?: string }> = [];
 
-      try {
-        const exaResults = await searchWithExa(query, { numResults: 5, daysBack: 30 });
-        if (Array.isArray(exaResults) && exaResults.length > 0) {
-          searchResults = exaResults.map((r) => ({
-            id: r.id,
-            title: r.title || `Update on ${target.name}`,
-            url: r.url,
-            text: r.text || '',
-            publishedDate: r.publishedDate,
-          }));
+      if (circuitBreaker.isAvailable('exa')) {
+        try {
+          const exaResults = await searchWithExa(query, { numResults: 2, daysBack: 30 });
+          circuitBreaker.recordSuccess('exa');
+          if (Array.isArray(exaResults) && exaResults.length > 0) {
+            searchResults = exaResults.map((r) => ({
+              id: r.id,
+              title: r.title || `Update on ${target.name}`,
+              url: r.url,
+              text: r.text || '',
+              publishedDate: r.publishedDate,
+            }));
+          }
+        } catch (exaErr: any) {
+          const status = exaErr?.status || exaErr?.response?.status;
+          circuitBreaker.recordFailure('exa', status);
+          logger.warn('Exa search failed, falling back to Google Search Grounding', {
+            error: exaErr.message,
+            circuitStatus: circuitBreaker.getStatus(),
+          });
         }
-      } catch (exaErr: any) {
-        logger.warn('Exa search failed, falling back to Google Search Grounding', { error: exaErr.message });
+      }
+
+      if (searchResults.length === 0 && circuitBreaker.isAvailable('google-grounding')) {
         try {
           const groundingRes = await searchWithGoogleGrounding(query);
+          circuitBreaker.recordSuccess('google-grounding');
           if (groundingRes.chunks && groundingRes.chunks.length > 0) {
             searchResults = groundingRes.chunks.map((c, i) => ({
               title: c.web?.title || `Google Grounding Signal ${i + 1}`,
@@ -332,15 +397,32 @@ export async function runMarketPulseSweep(
             }));
           }
         } catch (groundingErr: any) {
-          logger.warn('Google Grounding fallback search also failed', { error: groundingErr.message });
+          const status = groundingErr?.status || groundingErr?.response?.status;
+          circuitBreaker.recordFailure('google-grounding', status);
+          logger.warn('Google Grounding fallback search also failed', {
+            error: groundingErr.message,
+            circuitStatus: circuitBreaker.getStatus(),
+          });
         }
       }
 
-      // 5. Evaluate results through "So What?" Gate
+      // 6. Pre-Gate Dedupe and Evaluate through "So What?" Gate
       for (const item of searchResults) {
-        if (!item.url || !item.text) continue;
-        evaluatedCount++;
+        if (rawCandidateSignals.length >= MAX_ACTIVE_SIGNALS) {
+          break;
+        }
 
+        const urlKey = item.url?.trim().toLowerCase();
+        if (!urlKey || !item.text) continue;
+
+        // Pre-gate deduplication (T024H): skip URLs already in existingSignals or seen in current batch
+        if (existingUrls.has(urlKey) || seenInBatchUrls.has(urlKey)) {
+          logger.debug('Skipping already-seen URL in pre-gate dedupe', { url: item.url });
+          continue;
+        }
+        seenInBatchUrls.add(urlKey);
+
+        evaluatedCount++;
         const gateResult = await evaluateRelevanceGate(context, target.name, target.type, item);
 
         if (gateResult.passed) {
@@ -371,46 +453,53 @@ export async function runMarketPulseSweep(
       }
     }
 
-    // 6. Fetch Existing Signals for Cross-Sweep Deduplication (T016)
-    const existingSignalsRef = adminDb.collection(`user_profiles/${candidateId}/market_signals`);
-    const existingSnap = await existingSignalsRef.get();
-    const existingSignals: MarketSignal[] = existingSnap.docs.map((d: any) => ({
-      id: d.id,
-      ...d.data(),
-    }));
-
-    // Deduplicate against active, dismissed, and saved signals
+    // Deduplicate against active, dismissed, and saved signals (safety pass)
     const uniqueSignals = deduplicateSignals(rawCandidateSignals, existingSignals);
 
     // Detect and handle contradictory signals (confidence capping)
     const processedSignals = detectContradictoryClaims(uniqueSignals);
 
-    // 7. Enforce Active Capping (≤5 signals total)
+    // 7. Enforce Active Capping (≤5 signals total) (CR-MED-4)
     const currentlyActiveCount = existingSignals.filter((s) => s.status === 'active').length;
     const availableSlots = Math.max(0, MAX_ACTIVE_SIGNALS - currentlyActiveCount);
-    const toPersist = processedSignals.slice(0, availableSlots > 0 ? availableSlots : MAX_ACTIVE_SIGNALS);
+    const toPersist = availableSlots > 0 ? processedSignals.slice(0, availableSlots) : [];
 
-    // Persist new signals
+    // Persist new signals with strict Zod validation (CR-MED-6 / Principle II)
+    const validatedToPersist: MarketSignal[] = [];
     for (const sig of toPersist) {
-      await adminDb.doc(`user_profiles/${candidateId}/market_signals/${sig.id}`).set(sig);
+      const parseResult = MarketSignalSchema.safeParse(sig);
+      if (!parseResult.success) {
+        logger.error('MarketSignal failed Zod validation before Firestore persistence', {
+          signalId: sig.id,
+          errors: parseResult.error.format(),
+        });
+        continue;
+      }
+      await adminDb.doc(`user_profiles/${candidateId}/market_signals/${sig.id}`).set(parseResult.data);
+      validatedToPersist.push(parseResult.data);
     }
 
-    // 8. Update Telemetry (SC-007)
+    // 8. Update Telemetry (SC-007 / CR-HIGH-3 / T024B)
     const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/curation`);
     const totalDismissed = existingSignals.filter((s) => s.status === 'dismissed').length;
     const totalSavedToPrep = existingSignals.filter((s) => s.status === 'saved_to_prep').length;
-    const totalRetained = toPersist.length;
+    const totalRetained = validatedToPersist.length;
     const totalSurfaced = totalRetained + totalSavedToPrep + totalDismissed;
     const precisionRatio = totalSurfaced > 0 ? (totalRetained + totalSavedToPrep) / totalSurfaced : 1.0;
 
+    const nowIso = new Date().toISOString();
     const telemetryData: Partial<MarketTelemetry> = {
       candidateId,
+      rollingWindowStartDate: nowIso,
       totalSurfaced,
       totalRetained,
       totalSavedToPrep,
       totalDismissed,
       precisionRatio,
-      updatedAt: new Date().toISOString(),
+      evaluatedCount,
+      passedGateCount,
+      lastSweepDate: nowIso,
+      updatedAt: nowIso,
     };
     await telemetryRef.set(telemetryData, { merge: true });
 
@@ -422,7 +511,7 @@ export async function runMarketPulseSweep(
       status: 'SUCCESS',
       jobsDiscoveredCount: evaluatedCount,
       jobsQualifyingCount: passedGateCount,
-      jobsPersistedCount: toPersist.length,
+      jobsPersistedCount: validatedToPersist.length,
       sourcesQueried: targetEntities.map((t) => t.name),
       stageFailureReasons: [],
       diagnostics: {
@@ -435,8 +524,8 @@ export async function runMarketPulseSweep(
       cadence,
       evaluatedCount,
       passedGateCount,
-      persistedCount: toPersist.length,
-      signals: toPersist,
+      persistedCount: validatedToPersist.length,
+      signals: validatedToPersist,
     };
   } catch (err: any) {
     logger.error('Error during MarketPulse ambient sweep', { candidateId, err: err.message });

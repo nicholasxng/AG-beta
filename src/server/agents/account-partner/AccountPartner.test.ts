@@ -21,7 +21,7 @@ vi.mock('../../api/memoryService', () => ({
   },
 }));
 
-const { mockLlmInvoke, mockStructuredInvoke } = vi.hoisted(() => ({
+const { mockLlmInvoke, mockStructuredInvoke, mockPhemeService } = vi.hoisted(() => ({
   mockLlmInvoke: vi.fn().mockResolvedValue({
     content: "I'd be glad to discuss the Principal Distributed Systems Engineer position at Temporal with you.",
     _getType: () => 'ai',
@@ -29,6 +29,14 @@ const { mockLlmInvoke, mockStructuredInvoke } = vi.hoisted(() => ({
   mockStructuredInvoke: vi.fn().mockResolvedValue({
     parsed: null,
   }),
+  mockPhemeService: {
+    detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
+    getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
+  },
+}));
+
+vi.mock('../market-pulse/phemeService', () => ({
+  phemeService: mockPhemeService,
 }));
 
 vi.mock('@langchain/google-genai', () => {
@@ -207,5 +215,83 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
 
     const promptText = systemPromptMsg.content as string;
     expect(promptText).not.toContain('<ACTIVE_JOB_CONTEXT>');
+  });
+
+  it('injects <ACTIVE_MARKET_PULSE> block when market_context is present (T019)', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    const state = {
+      mode: 'chat',
+      profile: {
+        name: 'Bob Developer',
+        status: 'COMPLETE' as const,
+      },
+      messages: [new HumanMessage('What is happening at Stripe?')],
+      market_context: {
+        briefingSummary: 'Stripe expanding Austin infrastructure platform team.',
+        reportAgeDays: 2,
+        isStale: false,
+      },
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'test-thread-mc-1' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'test-thread-mc-1' } });
+
+    expect(mockLlmInvoke).toHaveBeenCalled();
+    const callArgs = mockLlmInvoke.mock.calls[0][0];
+    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
+    const promptText = systemPromptMsg.content as string;
+
+    expect(promptText).toContain('<ACTIVE_MARKET_PULSE>');
+    expect(promptText).toContain('Stripe expanding Austin infrastructure platform team.');
+    expect(promptText).toContain('</ACTIVE_MARKET_PULSE>');
+  });
+
+  it('injects <ACTIVE_DOSSIER_PLAYBOOK> and <STALE_DOSSIER_WARNING> via candidateId resolved from config.configurable.thread_id (CR-HIGH-1 / T032)', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    const mockDossier = {
+      topicOrEntity: 'Stripe',
+      executiveSummary: 'Stripe infrastructure expansion and ledger restructuring.',
+      isStale: true,
+      sections: {
+        standard: { heading: 'Standard', summary: 'Distributed transactions baseline.', bulletPoints: [] },
+        modernEdge: { heading: 'Modern Edge', summary: 'FinOps cost attribution.', bulletPoints: [] },
+        traps: { heading: 'Traps', summary: 'Ignoring multi-region consensus.', bulletPoints: [] },
+        positioningPlaybook: {
+          heading: 'Playbook',
+          summary: 'Highlight multi-region ledger reconciliation.',
+          bulletPoints: ['Demonstrate Raft consensus implementation.'],
+        },
+      },
+    };
+
+    mockPhemeService.getDossierForTopicOrEntity.mockResolvedValueOnce(mockDossier);
+
+    const state = {
+      mode: 'chat',
+      profile: {
+        name: 'Bob Developer',
+        status: 'COMPLETE' as const,
+      },
+      messages: [new HumanMessage('Tell me about the dossier on Stripe')],
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'candidate-user-789' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'candidate-user-789' } });
+
+    expect(mockPhemeService.getDossierForTopicOrEntity).toHaveBeenCalledWith(
+      'candidate-user-789',
+      expect.stringContaining('Stripe')
+    );
+
+    const callArgs = mockLlmInvoke.mock.calls[0][0];
+    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
+    const promptText = systemPromptMsg.content as string;
+
+    expect(promptText).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
+    expect(promptText).toContain('Stripe infrastructure expansion and ledger restructuring.');
+    expect(promptText).toContain('<STALE_DOSSIER_WARNING>');
+    expect(promptText).toContain('This dossier is older than 30 days — would you like me to re-investigate?');
   });
 });
