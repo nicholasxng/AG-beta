@@ -1,0 +1,29 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "market_signals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "retrievedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "market_signals",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "targetEntity", "order": "ASCENDING" },
+        { "fieldPath": "retrievedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "research_missions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "requestedAt", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import onboardingRoutes from './onboarding';
+import type { AtlasMarketContext } from '../agents/market-pulse/types';
 
 const { mockWorkflow } = vi.hoisted(() => {
   const mock = {
@@ -39,6 +40,29 @@ const { mockGenerateContent } = vi.hoisted(() => {
     mockGenerateContent: vi.fn().mockResolvedValue({ text: 'Extracted raw resume text mock' }),
   };
 });
+
+const { mockPhemeService } = vi.hoisted(() => {
+  return {
+    mockPhemeService: {
+      getAtlasBriefingContext: vi.fn().mockResolvedValue(null),
+      detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
+      commissionMission: vi.fn().mockResolvedValue({ missionId: 'msn-test', acknowledgedMessage: 'Queued' }),
+      distillInChatContent: vi.fn().mockResolvedValue({ takeaways: [], summaryMessage: '' }),
+      getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
+    },
+  };
+});
+
+vi.mock('../agents/market-pulse/phemeService', () => ({
+  phemeService: mockPhemeService,
+  PhemeService: class {
+    getAtlasBriefingContext = mockPhemeService.getAtlasBriefingContext;
+    detectChatIntelligenceIntent = mockPhemeService.detectChatIntelligenceIntent;
+    commissionMission = mockPhemeService.commissionMission;
+    distillInChatContent = mockPhemeService.distillInChatContent;
+    getDossierForTopicOrEntity = mockPhemeService.getDossierForTopicOrEntity;
+  },
+}));
 
 // Mock the raw GoogleGenAI client (used by extractResumeWithGemini)
 vi.mock('@google/genai', async (importOriginal) => {
@@ -375,6 +399,73 @@ describe('Onboarding API Routes (AGY-22)', () => {
         .send({ message: 'hello', jobContext: { badKey: 123 } });
       expect(response.status).toBe(400);
       expect(response.body.error).toContain('Invalid jobContext payload');
+    });
+
+    it('should hydrate market_context into updateState when available (T024C / CR-MED-5)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockAtlasContext: AtlasMarketContext = {
+        briefingSummary: '5 recent market signals surfaced (Stripe platform expansion)',
+        reportAgeDays: 1,
+        isStale: false,
+        activeDossierSnippet: {
+          topicOrEntity: 'Stripe',
+          summary: 'Platform engineering expansion in Austin',
+          positioningTip: 'Emphasize distributed systems reliability',
+        },
+      };
+      mockPhemeService.getAtlasBriefingContext.mockResolvedValueOnce(mockAtlasContext);
+
+      const response = await request(app)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'What is happening in the market?' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1' } },
+        expect.objectContaining({
+          market_context: mockAtlasContext,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('handles null market_context (sparse candidate profile) by passing null (T024C)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      mockPhemeService.getAtlasBriefingContext.mockResolvedValueOnce(null);
+
+      const response = await request(app)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Hello Atlas' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1' } },
+        expect.objectContaining({
+          market_context: null,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('gracefully degrades when PhemeService throws without failing the message request (T024C)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      mockPhemeService.getAtlasBriefingContext.mockRejectedValueOnce(new Error('Firestore timeout'));
+
+      const response = await request(app)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Proceed with conversation' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1' } },
+        expect.not.objectContaining({
+          market_context: expect.anything(),
+        }),
+        expect.any(String),
+      );
     });
 
     it('should handle errors', async () => {

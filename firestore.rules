@@ -69,6 +69,27 @@ service cloud.firestore {
       match /memory_events/{eventId} {
         allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(eventId);
       }
+
+      // --- Market Intelligence (Pheme) Subcollections ---
+      match /market_signals/{signalId} {
+        allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(signalId);
+      }
+
+      match /research_missions/{missionId} {
+        allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(missionId);
+      }
+
+      match /intelligence_dossiers/{dossierId} {
+        allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(dossierId);
+      }
+
+      match /custom_insights/{insightId} {
+        allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(insightId);
+      }
+
+      match /market_telemetry/{document=**} {
+        allow read, write: if isOwner(userId) && isValidId(userId);
+      }
     }
 
     match /seen_jobs/{recordId} {

@@ -5,6 +5,7 @@ import { callLLM } from './llm';
 vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key' } });
 
 let toolCallAttempt = 0;
+let lastGenerateConfig: any = null;
 
 // Mock @google/genai module
 vi.mock('@google/genai', () => {
@@ -13,8 +14,12 @@ vi.mock('@google/genai', () => {
     constructor() {
       this.models = {
         generateContent: vi.fn().mockImplementation(async ({ model, config }) => {
+          lastGenerateConfig = config;
           if (model === 'busy-model') {
             throw new Error('500 Internal Server Error');
+          }
+          if (model === 'rate-limited-model') {
+            throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 60s');
           }
           if (model === 'malformed-tool-model') {
             toolCallAttempt++;
@@ -129,4 +134,47 @@ test('callLLMWithResponse returns structured response with finishReason and text
 
   expect(result.text).toBe('Success from gemini-2.5-flash');
   expect(result.rawResponse).toBeDefined();
+});
+
+test('Applies thinkingBudget: 0 to gemini-3.7-flash and gemini-2.5-flash models', async () => {
+  lastGenerateConfig = null;
+  await (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'gemini-3.7-flash',
+    thinkingBudget: 0,
+  });
+
+  expect(lastGenerateConfig).toBeDefined();
+  expect(lastGenerateConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+});
+
+test('Translates thinkingLevel MINIMAL to thinkingBudget: 0 for gemini-3.7-flash', async () => {
+  lastGenerateConfig = null;
+  await (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'gemini-3.7-flash',
+    thinkingLevel: 'MINIMAL',
+  });
+
+  expect(lastGenerateConfig).toBeDefined();
+  expect(lastGenerateConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+});
+
+test('Fast failover switches immediately to fallbackModel with reset backoff on 429 rate limit', async () => {
+  vi.useFakeTimers();
+
+  const promise = (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'rate-limited-model',
+    fallbackModel: 'gemini-2.5-flash',
+    useFallback: false,
+  });
+
+  // Advance time by 250ms (well below 60s primary backoff, but enough for 200ms reset backoff)
+  await vi.advanceTimersByTimeAsync(300);
+
+  const result = await promise;
+  expect(result.text).toBe('Success from gemini-2.5-flash');
+
+  vi.useRealTimers();
 });
