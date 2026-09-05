@@ -35,3 +35,6 @@
 ## 2026-09-02 - React Memoization for AppShell Top-Level Views
 **Learning:** Top-level view components (like `JobsView`, `DocumentsView`, `InboxView`, `PartnerView`) inside an orchestrator like `AppShell` will re-render unnecessarily when `AppShell` state changes, even if their props remain unchanged.
 **Action:** Always wrap top-level view components in `React.memo` to isolate them from parent rendering cascades and improve performance.
+## 2026-09-05 - Breaking React.memo with inline callbacks
+**Learning:** Wrapping a component in `React.memo` is entirely defeated if parent components pass inline arrow functions (e.g., `onArchive={(j) => setArchive(j)}`) as props. This forces the child to re-render on every parent state change anyway.
+**Action:** Always wrap event handlers in `useCallback` when passing them down to `React.memo` child components, especially in heavy list/grid views like Kanban boards.
