@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { runJobDiscovery } from './jobFinderRunner';
 import { adminDb } from '../../api/lib/firestore-admin';
 import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter';
@@ -446,6 +446,12 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
   });
 
   describe('Phase 10: Exa Neural ATS Integration & Fallback (T075 / AGY-187)', () => {
+    beforeEach(() => {
+      vi.stubEnv('EXA_API_KEY', 'test-exa');
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
     const exaCandidateId = 'cand-exa-test-303';
     const exaToday = getTodayDateStringUTC();
 
