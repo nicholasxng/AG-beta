@@ -578,7 +578,7 @@ router.post('/jobs/:identityHash/archive', requireAuth, async (req, res) => {
 });
 
 // ============================================================================
-// Market Intelligence Routes (Feature 010 / US1 / T018)
+// Market Intelligence Routes (AGY-204 / US1 / T018)
 // ============================================================================
 
 // 1. GET /api/market-intel/briefing
@@ -890,7 +890,7 @@ router.get('/market-intel/dossiers/:id', requireAuth, async (req, res) => {
   }
 });
 
-// 9. POST /api/market-intel/distill (Feature 010 / US3 / T041)
+// 9. POST /api/market-intel/distill (AGY-204 / US3 / T041)
 router.post('/market-intel/distill', requireAuth, async (req, res) => {
   const candidateId = (req as any).user?.uid;
   const { url, textExcerpt } = req.body || {};

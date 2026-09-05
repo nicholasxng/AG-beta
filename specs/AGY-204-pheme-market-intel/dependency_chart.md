@@ -1,8 +1,8 @@
-# Complete Project Dependency Chart (Feature 010 / AGY-204)
+# Complete Project Dependency Chart (AGY-204)
 
 ```text
 ========================================================================================================================
-       EPIC: AGY-204 — Pheme: Autonomous Market Intelligence & Research Analyst Agent (Feature 010)
+       EPIC: AGY-204 — Pheme: Autonomous Market Intelligence & Research Analyst Agent
 ========================================================================================================================
 
 [ Phase 1: Setup (Shared Infrastructure) — AGY-205 / AGY-210 ] (Completed)

@@ -1,6 +1,6 @@
 # Phase 1 Data Model: Pheme Entities & Schemas
 
-**Feature**: `010-pheme-market-intel`  
+**Feature**: `AGY-204` (`010-pheme-market-intel`)  
 **Date**: 2026-09-03  
 **Status**: Approved  
 
