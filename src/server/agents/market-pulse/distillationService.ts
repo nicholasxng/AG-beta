@@ -1,5 +1,5 @@
 /**
- * Pheme Distillation Service (Feature 010 / US3 / T038-T040)
+ * Pheme Distillation Service (AGY-204 / US3 / T038-T040)
  * 
  * Provides:
  * - HTML structural noise stripping & sanitization (T038)

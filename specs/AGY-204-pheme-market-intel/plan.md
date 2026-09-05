@@ -1,8 +1,8 @@
-# Implementation Plan: Pheme — Autonomous Market Intelligence & Research Analyst Agent
+# Implementation Plan - AGY-204: Pheme Autonomous Market Intelligence & Research Analyst Agent
 
 **Branch**: `010-pheme-market-intel` | **Date**: 2026-09-03 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `specs/010-pheme-market-intel/spec.md`
+**Input**: Feature specification from `specs/AGY-204-pheme-market-intel/spec.md`
 
 ---
 
@@ -74,7 +74,7 @@ _GATE: Evaluated against AG-beta Constitution (v1.4.0). All gates passed._
 ### Documentation (this feature)
 
 ```text
-specs/010-pheme-market-intel/
+specs/AGY-204-pheme-market-intel/
 ├── plan.md              # This file
 ├── research.md          # Phase 0 ADRs (ADR-01 through ADR-05)
 ├── data-model.md        # Phase 1 Entities, Zod Schemas, and Firestore layout

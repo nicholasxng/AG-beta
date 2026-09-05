@@ -1,6 +1,7 @@
-# Feature Specification: Pheme — Autonomous Market Intelligence & Research Analyst Agent
+# Feature Specification: AGY-204 — Pheme: Autonomous Market Intelligence & Research Analyst Agent
 
-**Feature Branch**: `010-pheme-market-intel`
+**Feature Branch**: `010-pheme-market-intel`  
+**JIRA Epic**: [AGY-204](https://nicholas-ng.atlassian.net/browse/AGY-204)  
 
 **Created**: 2026-09-03
 

@@ -1,6 +1,6 @@
-# Tasks: Pheme — Autonomous Market Intelligence & Research Analyst Agent
+# Tasks: AGY-204 — Pheme: Autonomous Market Intelligence & Research Analyst Agent
 
-**Input**: Design documents from `/specs/010-pheme-market-intel/` (`spec.md`, `plan.md`, `data-model.md`, `research.md`, `contracts/atlas-handoff.ts`, `contracts/api-routes.md`, `quickstart.md`, `checklists/requirements.md`)  
+**Input**: Design documents from `/specs/AGY-204-pheme-market-intel/` (`spec.md`, `plan.md`, `data-model.md`, `research.md`, `contracts/atlas-handoff.ts`, `contracts/api-routes.md`, `quickstart.md`, `checklists/requirements.md`)  
 **Feature Branch**: `010-pheme-market-intel`  
 **Constitution Authority**: `.specify/memory/constitution.md` (Principles I–IX)  
 **JIRA Epic**: [`AGY-204`](https://nicholas-ng.atlassian.net/browse/AGY-204)  
@@ -191,7 +191,7 @@
 - [X] T043 [AGY-221] [P] Implement rolling 4-week gate precision telemetry calculation (`CurationTelemetry` / SC-007) in `src/server/agents/market-pulse/phemeService.ts`
 - [X] T044 [AGY-221] [P] Implement end-to-end integration test covering ambient sweep, signal curation, research mission lifecycle (asserting SC-003 <2s ack and p90 <60s compilation SLA), and distillation (asserting SC-004 <15s extraction SLA) in `src/server/agents/market-pulse/phemeLifecycle.test.ts`
 - [X] T045 [AGY-222] Execute full Vitest test suite (`npx vitest run src/server/agents/market-pulse`), verify 0 candidate PII leaks (`piiAssertion.test.ts`), and run `npm run lint` in repository root
-- [X] T046 [AGY-222] [P] Update `specs/010-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
+- [X] T046 [AGY-222] [P] Update `specs/AGY-204-pheme-market-intel/quickstart.md` with verified execution logs and verification recipes
 
 ### Phase 6 Retrospective
 - **Gaps / Discoveries**: `executeResearchMission` expects `(candidateId, missionId)` rather than inverted arguments; `acquireLeaseLock` returns `{ acquired: boolean, lockId: string }` rather than string lockId; `searchWithGoogleGrounding` resolves `{ text, chunks }` rather than array; `POST /api/market-intel/missions/:id/feedback` telemetry payload needed strict `DossierFeedbackTelemetrySchema` safeParse validation before writing to Firestore.
