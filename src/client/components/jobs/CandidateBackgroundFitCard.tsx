@@ -7,10 +7,11 @@
 import React from 'react';
 import { UserCheck, CheckCircle2, AlertTriangle, Sparkles } from 'lucide-react';
 import { TrackedJobApplication } from '../../types/jobs';
+import { BackgroundFit } from '../../../shared/types';
 
 interface CandidateBackgroundFitCardProps {
   job: TrackedJobApplication;
-  backgroundFit: any;
+  backgroundFit: BackgroundFit | undefined;
 }
 
 export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBackgroundFitCardProps) {

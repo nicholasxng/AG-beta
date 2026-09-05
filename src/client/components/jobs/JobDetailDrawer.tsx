@@ -19,8 +19,6 @@ import {
   Trash2,
   Edit3,
   Archive,
-  UserCheck,
-  AlertTriangle,
   CalendarPlus,
 } from 'lucide-react';
 import {
