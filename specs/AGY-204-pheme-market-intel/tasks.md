@@ -220,6 +220,18 @@
 
 ---
 
+## Phase 7: UAT Remediation (Option 1: Dedicated Market Intel View) — `AGY-215`
+
+**Purpose**: Decouple `MarketBriefingCard` from `JobsView.tsx` to eliminate extraneous cognitive load, restore 100% vertical viewport height to the Job Pipeline, establish `MarketIntelView.tsx` as a first-class navigation view in `AppShell.tsx`, and ensure zero regressions across unit and Playwright test suites.
+
+- [ ] T047 [AGY-215] Record ADR-07 in `specs/AGY-204-pheme-market-intel/research.md` and update component architecture in `specs/AGY-204-pheme-market-intel/plan.md`
+- [ ] T048 [AGY-215] Add `layout?: 'list' | 'grid'` prop to `MarketBriefingCard.tsx` supporting 3-column responsive card grid in `src/client/components/market-intel/MarketBriefingCard.tsx`
+- [ ] T049 [AGY-215] Implement `MarketIntelView.tsx` with header, grid-layout briefing card, and commissioned dossiers shelf in `src/client/components/views/MarketIntelView.tsx`, with unit tests in `src/client/components/views/MarketIntelView.test.tsx`
+- [ ] T050 [AGY-215] Register `intel` in `AppShell.tsx` navigation sidebar, decouple `MarketBriefingCard` from `JobsView.tsx`, update `JobsView.test.tsx`, and add navigation test in `AppShell.test.tsx`
+- [ ] T051 [AGY-215] Run full test verification (`npm test`, `npm run lint`, and `npx playwright test e2e/marketIntel.spec.ts`)
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -93,11 +93,12 @@ src/
 ├── client/
 │   ├── components/
 │   │   ├── market-intel/
-│   │   │   ├── MarketBriefingCard.tsx   # Scannable ≤5 signal card mounted in JobsView.tsx (with sparse prompt state)
+│   │   │   ├── MarketBriefingCard.tsx   # Scannable ≤5 signal card with layout="grid"|"list" (with sparse prompt state)
 │   │   │   ├── DossierDrawer.tsx        # Collapsible 4-section playbook viewer with SC-006 rating footer
 │   │   │   └── SignalCurationMenu.tsx   # Dismiss/mute and save-to-prep controls
 │   │   └── views/
-│   │       └── JobsView.tsx             # Mount point for MarketBriefingCard above Kanban board
+│   │       ├── MarketIntelView.tsx      # Dedicated top-level research & market intelligence view (Option 1 / ADR-07)
+│   │       └── JobsView.tsx             # Clean full-height Kanban board with research playbook trigger
 │   └── hooks/
 │       ├── useMarketBriefing.ts         # Hook for briefing card, curation & provenance data
 │       └── useResearchMission.ts        # Hook for commissioning, polling & rating missions

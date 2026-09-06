@@ -172,3 +172,38 @@ During initial live local testing of the ambient sweep runner (`runMarketPulseSw
    - Set Exa `numResults: 2` per target entity (≤2 per entity, max 10 across 5 targets), ensuring balanced multi-company coverage.
    - Terminate the sweep early if `rawCandidateSignals.length >= MAX_ACTIVE_SIGNALS` (5).
 
+---
+
+## ADR-07: Relocating Market Intelligence to Dedicated Navigation View (Decoupling from Job Pipeline)
+
+### Context
+During initial User Acceptance Testing (UAT), mounting `MarketBriefingCard` directly above the Kanban board in `JobsView.tsx` (implemented in T024) caused severe extraneous cognitive load. 
+The Job Pipeline is an operational triage workspace (searching, filtering, moving stage cards across 6 Kanban columns). Stacking 200–450px of macro market trends (*"Stripe reorganizing payments infrastructure"*, *"FinOps tooling shifts"*) directly above the board compressed the viewport (especially within AppShell's default 550px panel) and forced a mental conflict between rapid triage and deep strategic reflection.
+
+### Evaluated Alternatives
+1. **Option 1: Dedicated Top-Level Navigation Item (`Market Intel`) [SELECTED]**:
+   - Promote Pheme to a first-class citizen in the left navigation sidebar alongside `Jobs`, `Partner`, and `Profile`.
+   - Cleanses the Job Pipeline of cognitive clutter, restoring 100% of vertical height to the Kanban board.
+   - Provides a dedicated "Executive War Room" uniting ambient signal cards (in a responsive 3-column grid) and commissioned research dossiers.
+2. **Option 2: Header Pill + Slide-Over Drawer in `JobsView`**:
+   - Condenses signals into a header badge pill (`[ ⚡ Market Pulse • 3 new ]`) opening an overlay drawer.
+   - Preserves Kanban real estate, but hides research dossiers behind an in-situ modal.
+3. **Option 3: Contextual Ingestion inside `JobDetailDrawer`**:
+   - Restricts signals to company-specific cards when clicking a job. Fails to provide an ambient home for topic-level insights (e.g. "Kubernetes FinOps").
+4. **Option 4: Integration into `PartnerView`**:
+   - Moves market intel into the career coaching tab. Adds clutter to coaching workflows.
+
+### Decision
+**Adopt Option 1 (Dedicated Top-Level Navigation Item `Market Intel`).**
+1. **Sidebar Navigation**: Add `Market Intel` (`id: 'intel'`, icon: `Sparkles`) to `AppShell.tsx` between `Partner` and `Profile`.
+2. **Dedicated View**: Create `MarketIntelView.tsx` mounting:
+   - Header with Title, Provenance Pill (*"4 signals evaluated, 1 passed the gate"*), and *"Research Playbooks"* trigger.
+   - `<MarketBriefingCard layout="grid" />` rendering verified signals in a 3-column card grid (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`).
+   - 6-card grid for commissioned research playbooks and dossiers.
+3. **Decouple from `JobsView`**: Remove `MarketBriefingCard` from `JobsView.tsx`, restoring full viewport height to the Kanban board. Retain the `Research Playbooks` button in `JobsView` header for contextual dossier access.
+
+### Rationale
+- Completely eliminates extraneous cognitive load in the daily pipeline.
+- Eliminates duplicate vertical toolbars and view compression.
+- Aligns with Sweller's Cognitive Load Theory and Azure Minimalist progressive disclosure principles.
+- Delivery-agnostic specification integrity: `spec.md` FR-012 remains untouched as it specifies progressive disclosure without prescribing in-page Kanban placement.
