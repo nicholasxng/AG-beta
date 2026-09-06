@@ -305,8 +305,12 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                         <button
                           key={company}
                           type="button"
+                          disabled={
+                            (researchMission.isLoading && activeMissionOrigin === 'section2') ||
+                            (activeMissionOrigin === 'section3' && (researchMission.isLoading || researchMission.isPolling))
+                          }
                           onClick={() => handleCommissionQuickTopic(`Interview prep for ${company}`, 'section2')}
-                          className="px-2.5 py-1 rounded-md bg-white dark:bg-brand-surface hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-brand-outline-variant text-brand-on-surface hover:text-brand-primary text-[11px] font-semibold transition cursor-pointer shadow-2xs"
+                          className="px-2.5 py-1 rounded-md bg-white dark:bg-brand-surface hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-brand-outline-variant text-brand-on-surface hover:text-brand-primary text-[11px] font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           + Prep for {company}
                         </button>
@@ -340,8 +344,12 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                     <button
                       key={topic}
                       type="button"
+                      disabled={
+                        (researchMission.isLoading && activeMissionOrigin === 'section2') ||
+                        (activeMissionOrigin === 'section3' && (researchMission.isLoading || researchMission.isPolling))
+                      }
                       onClick={() => handleCommissionQuickTopic(topic, 'section2')}
-                      className="px-2.5 py-1 rounded-md bg-brand-surface-low hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-brand-outline-variant/60 text-brand-on-surface hover:text-brand-primary text-[11px] font-medium transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-md bg-brand-surface-low hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-brand-outline-variant/60 text-brand-on-surface hover:text-brand-primary text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {topic}
                     </button>
