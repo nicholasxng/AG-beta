@@ -15,21 +15,21 @@
 
 ### User Story 1 - Ambient Company & Curated Topic Intelligence with Direct Delivery (Priority: P1)
 
-As a candidate actively job hunting, I want an autonomous background analyst to monitor hiring momentum and verified updates strictly for my target companies (weekly) and my curated interest topics (monthly), delivering a scannable ≤5 signal briefing card and conversational coaching, so that I maintain an actionable strategic edge without cognitive fatigue or uncurated noise.
+As a candidate actively job hunting, I want an autonomous background analyst to monitor hiring momentum and verified updates strictly for my target companies (weekly) and my curated interest topics (monthly), delivering a scannable ≤5 signal briefing in a dedicated Market Intel navigation workspace and conversational coaching, so that I maintain an actionable strategic edge without cognitive fatigue, viewport compression, or uncurated noise in the job application pipeline.
 
-**Why this priority**: Core value proposition of Pheme. Anchoring ambient sweeps strictly to target companies and explicit topics cuts noise at the source, while embedded delivery and curation controls ensure the intelligence remains fresh and actionable.
+**Why this priority**: Core value proposition of Pheme. Anchoring ambient sweeps strictly to target companies and explicit topics cuts noise at the source, while dedicated workspace delivery and curation controls ensure the intelligence remains fresh and actionable without disrupting daily application triage.
 
 **Independent Test**: Can be tested by running an ambient cycle with defined target companies and topics, verifying that:
 1. Only target-company (weekly) and curated-topic (monthly) queries run (broad macro/ATS sweeps are excluded).
 2. The sweep displays provenance ("4 signals evaluated, 1 passed the gate").
-3. Signals appear in a ≤5 item briefing card and Atlas turn with clickable source links.
+3. Signals appear in a ≤5 item briefing card in the dedicated Market Intel workspace and Atlas turn with clickable source links.
 4. Candidate can dismiss or "Save to prep" any signal, preventing duplicate appearances in subsequent sweeps.
 
 **Acceptance Scenarios**:
 
 1. **Given** a candidate with target companies (e.g., Stripe, Figma), **When** the weekly company sweep runs, **Then** the system checks recent hiring velocity, leadership/team reorganizations, and verified employer updates for those specific entities.
 2. **Given** a candidate with curated interest topics (e.g., "Kubernetes FinOps tooling"), **When** the monthly topic sweep runs, **Then** the system checks industry standard shifts and emerging practices for that topic.
-3. **Given** candidate evaluation, **When** signals pass the "So What?" relevance gate, **Then** the briefing card displays ≤5 signals, each with a source tier, timestamp, confidence rating (`high`, `medium`, or `unverified`), and explicit provenance count (e.g., "3 evaluated, 1 actionable").
+3. **Given** candidate evaluation, **When** signals pass the "So What?" relevance gate, **Then** the dedicated Market Intel workspace displays ≤5 signals, each with a source tier, timestamp, confidence rating (`high`, `medium`, or `unverified`), and explicit provenance count (e.g., "3 evaluated, 1 actionable").
 4. **Given** a displayed signal, **When** the candidate clicks "Dismiss", **Then** the signal is muted, tracked in dismissal metrics, and never resurfaced in future sweeps.
 5. **Given** a displayed signal, **When** the candidate clicks "Save to prep", **Then** the insight is routed into that company's application and interview notes for Atlas to reference during interview coaching.
 6. **Given** a candidate whose target companies and topics are unconfigured, **When** an ambient sweep is scheduled, **Then** the system halts the sweep and prompts the candidate to define their target companies rather than running noisy, unanchored market sweeps.
@@ -65,6 +65,40 @@ As a candidate who finds relevant industry articles or posts, I want to paste a 
 1. **Given** a candidate provides a web article link or text excerpt in chat, **When** distillation is requested, **Then** the system extracts 2–5 high-signal takeaways (avoiding artificial padding for concise content) mapped to the candidate's target companies, roles, or interview preparation.
 2. **Given** extracted takeaways, **When** finalized, **Then** each takeaway is tagged with the affected target entities and preserved in the candidate's profile notes.
 3. **Given** a paywalled, dead, or inaccessible link, **When** distillation is attempted, **Then** the system gracefully notifies the candidate and prompts them to paste the excerpted text directly instead of failing silently.
+
+### User Story 4 - First-Time User Experience Orientation (Priority: P2)
+
+As a candidate navigating to the Market Intelligence workspace for the first time, I want a clear, dismissible inline hero banner explaining Pheme's core capabilities (Ambient Market Signals, On-Demand Missions, 4-Part Positioning Playbooks) and offering one-click sample inquiries, so that I immediately understand how Pheme equips me to win interviews without feeling overwhelmed by an empty or unfamiliar interface.
+
+**Why this priority**: Eliminates cognitive friction for new users by bridging the conceptual gap between Artemis (job discovery) and Pheme (interview strategy), driving rapid activation on high-value intelligence playbooks.
+
+**Independent Test**: Can be tested by loading `MarketIntelView` with a clear client state, verifying that the 3-pillar banner renders with interactive details and sample topics, verifying dismissal collapses to an unobtrusive restore bar and persists in `localStorage`, and verifying clicking "Re-open Guide" restores the full guide.
+
+**Acceptance Scenarios**:
+
+1. **Given** a first-time candidate navigating to Market Intelligence, **When** the view loads, **Then** an ambient inline hero banner introduces Pheme's 3 pillars (Target Market Signals, Commission Missions, 4-Part Positioning Playbook).
+2. **Given** the hero banner, **When** the candidate clicks any pillar card, **Then** an interactive preview callout expands with contextual explanations of where and how that feature operates.
+3. **Given** the sample inquiry chips (e.g. *Workday AI Lawsuit*, *Kubernetes FinOps*, *Stripe Infra Expansion*), **When** clicked, **Then** the topic is populated into the investigation input ready for launch.
+4. **Given** the dismissal button ("Got it, hide this"), **When** clicked, **Then** the banner collapses into an unobtrusive restore bar and the dismissal preference is saved to `localStorage`.
+5. **Given** a dismissed banner, **When** the candidate clicks "Re-open Guide", **Then** the full hero banner expands again.
+
+---
+
+### User Story 5 - Unified Intelligence Workstation & Focus Mode (Priority: P2)
+
+As a candidate conducting focused market and company research, I want a unified parallel card architecture for ambient signals and commissioned playbooks with consistent empty states, and a toggleable Focus Mode that expands the intelligence deck to full-width, so that I can analyze industry developments and prepare for technical interviews without visual clutter, fragmented widget containers, or split-screen distractions.
+
+**Why this priority**: Eliminates visual friction, inconsistent container nesting ("widget-inside-a-page"), and split-screen crowding during deep reading of tactical dossiers and signal grids.
+
+**Independent Test**: Can be tested by loading `MarketIntelView`, verifying flat canvas parallelism (no nested card wrapper around signals), verifying identical card primitives and unified empty states, clicking "Focus Mode" to verify full-width canvas expansion with collapsed chat, and clicking "Dock Panel" to verify smooth restoration.
+
+**Acceptance Scenarios**:
+
+1. **Given** the Market Intelligence workspace, **When** loaded, **Then** both Ambient Signals and Commissioned Playbooks render directly on the canvas using identical card primitives (border, padding, surface background, hover elevation).
+2. **Given** either section having 0 active items, **When** viewed, **Then** both render a harmonized empty state container following Azure Minimalist design tokens.
+3. **Given** Market Intelligence in split-screen mode, **When** the candidate clicks "Focus Mode" in the header, **Then** the Atlas Chat column collapses and Market Intelligence expands to 100% full-width.
+4. **Given** Market Intelligence in Focus Mode, **When** the candidate clicks "Dock Panel", **Then** the Atlas Chat column is restored to the split-screen view.
+5. **Given** the header bar, **When** rendered, **Then** the redundant orphan "Research Playbooks" button is removed, and primary actions are co-located with their respective sections ("Run Sweep" in Signals, "Launch Investigation" in Playbooks).
 
 ---
 
@@ -108,6 +142,13 @@ As a candidate who finds relevant industry articles or posts, I want to paste a 
 - **FR-013**: System MUST flag intelligence dossiers older than 30 days as stale and allow one-click or conversational refresh.
 - **FR-014**: System MUST assert that outbound search queries are strictly anonymized and contain zero candidate personally identifiable information (PII).
 - **FR-015**: System MUST halt ambient sweeps and prompt the candidate to complete target company preferences if the candidate profile is sparse.
+- **FR-016**: System MUST provide an ambient, dismissible First-Time User Experience (FTUE) banner in the Market Intelligence view detailing Pheme's 3 pillars (Ambient Signals, On-Demand Missions, Candidate Playbooks), offering one-click sample inquiries, persisting dismissal state in client storage (`localStorage`), and providing an unobtrusive restore mechanism.
+- **FR-018**: System MUST render ambient signals and commissioned playbooks using a parallel, flat-canvas card architecture with unified empty-state presentation, consistent card geometry/tokens, and co-located section actions.
+- **FR-019**: System MUST enforce in-place sectional locality across all three Market Intelligence tiers, ensuring that progress feedback and resulting work products render strictly inside the triggering section's element rather than redirecting output across sections:
+  - Section 1: Sweeps ambient signals and updates the ≤5 signal cards directly inside Section 1.
+  - Section 2: Launches custom investigations, displays its own progress container, and renders the resulting investigation dossier card directly inside Section 2 below the search bar.
+  - Section 3: Commissions pre-interview tactical cheat sheets, displays an inline prompt station and progress skeleton, and renders the candidate's active cheat sheet cards directly inside Section 3.
+- **FR-020**: System MUST standardize progress animations and CTA button micro-interactions across all three tiers into a unified Azure Minimalist pattern (identical spinning `RefreshCw` icon geometry, present-participle action labels, immediate button disable locks, and pulsing in-canvas status containers with explicit SLA delivery targets).
 
 ### Key Entities
 

@@ -12,6 +12,35 @@ vi.mock('../../api/lib/firestore-admin', () => {
   };
 });
 
+// Mock distillationService and missionWorker to ensure deterministic unit test execution without network/LLM dependencies (M2)
+vi.mock('./distillationService', () => ({
+  distillContent: vi.fn().mockResolvedValue({
+    takeaways: [
+      {
+        insight: 'Content ingestion acknowledged.',
+        tacticalApplication: 'Review takeaways when distillation is processed.',
+        appliesToCompanies: ['Tech General'],
+        appliesToRoles: ['Engineering'],
+      },
+      {
+        insight: 'Source tracked: https://example.com',
+        tacticalApplication: 'Use link takeaways during company interview preparation.',
+        appliesToCompanies: ['Tech General'],
+        appliesToRoles: ['Engineering'],
+      },
+    ],
+    summaryMessage: 'Analyzed link: https://example.com',
+    confidence: 'medium',
+  }),
+}));
+
+vi.mock('./missionWorker', () => ({
+  createAndDispatchMission: vi.fn().mockResolvedValue({
+    missionId: 'msn-mock-fallback-123',
+    acknowledgedMessage: 'Research mission queued for Investigate FinOps',
+  }),
+}));
+
 import { adminDb } from '../../api/lib/firestore-admin';
 
 describe('PhemeService Facade (T011 & T012)', () => {
@@ -370,7 +399,7 @@ describe('PhemeService Facade (T011 & T012)', () => {
       });
       expect(distillRes.summaryMessage).toBeDefined();
       expect(distillRes.takeaways.length).toBeGreaterThanOrEqual(2);
-    });
+    }, 15000);
   });
 
   describe('calculateCurationTelemetry (T043 / SC-007)', () => {

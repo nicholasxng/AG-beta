@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import './src/server/config/env';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import apiRoutes from './src/server/api/routes';
 import morgan from 'morgan';
@@ -27,7 +28,13 @@ process.on('uncaughtException', (error: Error) => {
 export async function createApp() {
   const app = express();
 
-  app.use(morgan('dev')); // Added HTTP request logging
+  app.use(morgan('dev'));
+  if (process.env.LOG_TO_FILE === 'true' && process.env.NODE_ENV !== 'test') {
+    const accessLogStream = fs.createWriteStream(path.join(process.cwd(), 'server.log'), { flags: 'a' });
+    // Sanitize query parameters from URL to avoid PII / auth tokens leaking into log file
+    morgan.token('clean-url', (req: express.Request) => req.originalUrl?.split('?')[0] || req.url?.split('?')[0] || '');
+    app.use(morgan('[:date[iso]] [HTTP] :method :clean-url :status :res[content-length] - :response-time ms', { stream: accessLogStream }));
+  }
   app.use(express.json());
 
   // Set up event listeners for async tasks

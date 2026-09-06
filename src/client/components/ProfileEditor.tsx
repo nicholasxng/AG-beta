@@ -10,9 +10,19 @@ interface ProfileEditorProps {
   isReadOnly?: boolean;
   threadId?: string | null;
   userId?: string;
+  initialTargetSection?: { section: string; subField?: string } | null;
+  onClearTargetSection?: () => void;
 }
 
-export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, userId }: ProfileEditorProps) {
+export function ProfileEditor({
+  profile,
+  onSave,
+  isReadOnly = false,
+  threadId,
+  userId,
+  initialTargetSection,
+  onClearTargetSection,
+}: ProfileEditorProps) {
   const [jsonText, setJsonText] = useState(JSON.stringify(profile, null, 2));
   const [isDirty, setIsDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -149,6 +159,8 @@ export function ProfileEditor({ profile, onSave, isReadOnly = false, threadId, u
           searchBrief={profile.searchBrief}
           onUpdateSearchBrief={handleSearchBriefUpdate}
           isReadOnly={isReadOnly}
+          initialTargetSection={initialTargetSection}
+          onClearTargetSection={onClearTargetSection}
         />
       </div>
 

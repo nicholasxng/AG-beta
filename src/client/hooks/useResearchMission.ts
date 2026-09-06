@@ -21,7 +21,8 @@ export interface UseResearchMissionReturn {
   submitFeedback: (
     rating: number,
     notes?: string,
-    actions?: Array<{ actionType: DownstreamAction; description: string }>
+    actions?: Array<{ actionType: DownstreamAction; description: string }>,
+    targetMissionOrDossierId?: string
   ) => Promise<boolean>;
   clearError: () => void;
   reset: () => void;
@@ -48,6 +49,10 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
   const pollMission = useCallback(async (missionId: string) => {
     try {
       const res = await fetchResearchMissionApi(missionId);
+      // Sequence guard: discard responses for stale missions if a newer mission was initiated
+      if (activeMissionIdRef.current !== missionId) {
+        return;
+      }
       setMission(res.mission);
       if (res.dossier) {
         setDossier(res.dossier);
@@ -55,8 +60,18 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
 
       if (res.mission.status === 'completed' || res.mission.status === 'failed') {
         stopPolling();
+        if (res.mission.status === 'failed') {
+          const errMsg =
+            (res.mission.errorDiagnostics as Record<string, unknown> | undefined)?.error ||
+            (res.mission as any).error ||
+            'Research mission failed';
+          setError(String(errMsg));
+        }
       }
     } catch (err: any) {
+      if (activeMissionIdRef.current !== missionId) {
+        return;
+      }
       setError(err.message || 'Failed to poll research mission');
       stopPolling();
     }
@@ -114,9 +129,10 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
     async (
       rating: number,
       notes?: string,
-      actions?: Array<{ actionType: DownstreamAction; description: string }>
+      actions?: Array<{ actionType: DownstreamAction; description: string }>,
+      targetMissionOrDossierId?: string
     ): Promise<boolean> => {
-      const targetId = dossier?.id || mission?.dossierId || mission?.id;
+      const targetId = targetMissionOrDossierId || dossier?.id || mission?.dossierId || mission?.id;
       if (!targetId) {
         setError('No active research mission or dossier to submit feedback for');
         return false;

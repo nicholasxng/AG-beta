@@ -45,13 +45,11 @@ describe('JobsView', () => {
     });
   });
 
-  it('renders mounted MarketBriefingCard directly above Kanban board (T024)', async () => {
+  it('does not render MarketBriefingCard or Research Playbooks button in JobsView (decoupled in AGY-215 / AGY-228)', () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
-    expect(screen.getByText(/Market Pulse & Intel/i)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText('Stripe expanding Payments team.')).toBeInTheDocument();
-    });
+    expect(screen.queryByText(/Market Pulse & Intel/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Research Playbooks/i })).not.toBeInTheDocument();
   });
 
   it('renders pipeline title and all 5 MVP Kanban columns', async () => {
@@ -403,15 +401,10 @@ describe('JobsView', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('renders "Research Playbooks" button and opens DossierDrawer on click (T035)', async () => {
+  it('does not render "Research Playbooks" button or DossierDrawer in JobsView', async () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
-    const dossierButton = screen.getByRole('button', { name: /Research Playbooks/i });
-    expect(dossierButton).toBeInTheDocument();
-
-    fireEvent.click(dossierButton);
-
-    expect(screen.getByTestId('dossier-drawer')).toBeInTheDocument();
-    expect(screen.getByText('Intelligence Dossier')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Research Playbooks/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dossier-drawer')).not.toBeInTheDocument();
   });
 });

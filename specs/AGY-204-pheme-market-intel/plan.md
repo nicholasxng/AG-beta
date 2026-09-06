@@ -93,11 +93,13 @@ src/
 ├── client/
 │   ├── components/
 │   │   ├── market-intel/
-│   │   │   ├── MarketBriefingCard.tsx   # Scannable ≤5 signal card mounted in JobsView.tsx (with sparse prompt state)
+│   │   │   ├── PhemeFtueBanner.tsx      # Ambient dismissible 3-pillar onboarding guide with sample prompts & restore toggle (FR-016)
+│   │   │   ├── MarketBriefingCard.tsx   # Scannable ≤5 signal card with layout="grid"|"list" (with sparse prompt state)
 │   │   │   ├── DossierDrawer.tsx        # Collapsible 4-section playbook viewer with SC-006 rating footer
 │   │   │   └── SignalCurationMenu.tsx   # Dismiss/mute and save-to-prep controls
 │   │   └── views/
-│   │       └── JobsView.tsx             # Mount point for MarketBriefingCard above Kanban board
+│   │       ├── MarketIntelView.tsx      # Dedicated top-level research & market intelligence view (Option 1 / ADR-07)
+│   │       └── JobsView.tsx             # Clean full-height Kanban board with research playbook trigger
 │   └── hooks/
 │       ├── useMarketBriefing.ts         # Hook for briefing card, curation & provenance data
 │       └── useResearchMission.ts        # Hook for commissioning, polling & rating missions
@@ -188,6 +190,33 @@ src/
 - [x] Implement end-to-end integration test covering ambient sweep, signal curation, mission lifecycle, and distillation (`phemeLifecycle.test.ts`)
 - [x] Execute full Vitest test suite and `npm run lint`
 - [x] Update `quickstart.md` with verified execution logs and verification recipes
+
+### Phase 7: UAT Remediation (Option 1: Dedicated Market Intel View) (Completed)
+- [x] Record ADR-07 in `research.md` documenting cognitive overload findings and decoupling rationale (T047)
+- [x] Add `layout?: 'list' | 'grid'` prop to `MarketBriefingCard.tsx` with 3-column responsive card grid (T048)
+- [x] Implement dedicated `MarketIntelView.tsx` with executive header, briefing card, and commissioned dossiers shelf (T049)
+### Phase 8: Pheme FTUE Inline Hero Banner (Completed)
+- [x] Document FTUE requirements in `spec.md` (FR-016 & User Story 4) and update `plan.md`
+- [x] Implement `PhemeFtueBanner.tsx` with 3 interactive pillars, sample prompt chips, dismissal with `localStorage` persistence, and restore toggle
+- [x] Mount in `MarketIntelView.tsx` and create `PhemeFtueBanner.test.tsx`
+
+### Phase 9: Unified Panel Architecture & Focus Mode (`AGY-228`) (Completed)
+- [x] Generalize right-panel focus mode in `AppShell.tsx` (`isPanelMaximized` or `isIntelMaximized`) and pass `isMaximized` / `onToggleMaximize` to `MarketIntelView.tsx`
+- [x] Add "Focus Mode" / "Dock Panel" toggle in `MarketIntelView.tsx` executive header (matching `JobsView.tsx`)
+- [x] Remove orphan "Research Playbooks" header button from `MarketIntelView.tsx`
+- [x] Unpack `MarketBriefingCard.tsx` container or support flat-canvas presentation so ambient signals render directly on the canvas without nested card-in-a-card framing
+- [x] Harmonize empty states across Ambient Signals and Commissioned Playbooks using unified Azure Minimalist tokens
+- [x] Align card design tokens (corner radius, borders, background, hover lift, typography) between signal cards and dossier cards
+- [x] Update unit test suites in `MarketIntelView.test.tsx`, `AppShell.test.tsx`, and `MarketBriefingCard.test.tsx`
+- [x] Verify test suite passing (`npm test`) and type check clean (`npm run lint`)
+
+### Phase 10: In-Place Sectional Locality & Unified Progress Parity (`AGY-230`) (Completed)
+- [x] Implement in-place investigation findings card within Section 2 (`MarketIntelView.tsx`), displaying the completed dossier card directly below the search bar and archetypes without jumping to Section 3.
+- [x] Unify progress animations across all 3 primary CTA buttons (identical spinning `RefreshCw` icon geometry, present-participle action labels, immediate button disable locks).
+- [x] Add matching in-canvas progress containers to Section 1 (during active ambient sweep) and Section 2 (during investigation synthesis).
+- [x] Implement inline prompt station in Section 3 for "Commission a Cheat Sheet for My Next Call" asking "Who is your next call with?" with company target pills before triggering synthesis.
+- [x] Verify unit tests in `MarketIntelView.test.tsx` and `MarketBriefingCard.test.tsx` reflecting in-place locality and unified animations.
+- [x] Run full test suite (`npm test`) and lint check (`npm run lint`) to guarantee 100% pass rate.
 
 ---
 

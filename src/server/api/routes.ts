@@ -621,7 +621,7 @@ router.get('/market-intel/briefing', requireAuth, async (req, res) => {
       lastSweepDate,
       evaluatedCount,
       passedGateCount,
-      provenanceMessage: `${evaluatedCount} candidate signals evaluated, ${passedGateCount} passed relevance gate`,
+      provenanceMessage: `${evaluatedCount} candidate ${evaluatedCount === 1 ? 'signal' : 'signals'} evaluated, ${passedGateCount} passed relevance gate`,
     };
 
     // 3. Sparse Profile Check (FR-015)
@@ -860,7 +860,8 @@ router.post('/market-intel/missions/:id/feedback', requireAuth, async (req, res)
     }
 
     const telemetryPayload = parseResult.data;
-    const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/dossiers/${missionOrDossierId}`);
+    // SC-006: Intentional write-only telemetry collection path for candidate feedback & traceable actions
+    const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/dossier_${missionOrDossierId}`);
     await telemetryRef.set(telemetryPayload);
 
     res.json({ success: true, telemetry: telemetryPayload });

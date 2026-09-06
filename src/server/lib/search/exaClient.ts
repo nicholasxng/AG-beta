@@ -44,11 +44,17 @@ export async function searchWithExa(
   const searchConfig: any = {
     type: options.type || 'neural',
     numResults,
-    startPublishedDate,
     text: {
       maxCharacters: options.text?.maxCharacters ?? 3000,
     },
   };
+
+  // Exa's company category uses a dedicated semantic index that rejects published date filters
+  if (options.category !== 'company') {
+    searchConfig.startPublishedDate = startPublishedDate;
+  } else if (options.daysBack !== undefined) {
+    logger.warn('[ExaClient] Dropping requested startPublishedDate for company category: Exa index rejects published date filters for company category');
+  }
 
   if (options.useAutoprompt !== undefined) {
     searchConfig.useAutoprompt = options.useAutoprompt;

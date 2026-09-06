@@ -11,20 +11,48 @@ interface SearchBriefViewProps {
   searchBrief?: SearchBrief;
   onUpdateSearchBrief: (updated: SearchBrief) => void;
   isReadOnly?: boolean;
+  initialTargetSection?: { section: string; subField?: string } | null;
+  onClearTargetSection?: () => void;
 }
 
 export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
   searchBrief = createEmptySearchBrief(),
   onUpdateSearchBrief,
   isReadOnly = false,
+  initialTargetSection,
+  onClearTargetSection,
 }) => {
   const [activeInput, setActiveInput] = useState<{ section: string; subField: string } | null>(null);
+  const targetCompaniesRef = useRef<HTMLDivElement>(null);
+  const [highlightTarget, setHighlightTarget] = useState(false);
 
   // Use ref to keep latest searchBrief to prevent stale closures in handleRemoveSignal without triggering re-renders
   const latestBrief = useRef(searchBrief);
   useEffect(() => {
     latestBrief.current = searchBrief;
   }, [searchBrief]);
+
+  // Deep-link routing to specific section/field (e.g. from Market Intel "+ Edit Target Companies")
+  useEffect(() => {
+    if (initialTargetSection?.section === 'targetCompanies') {
+      setActiveInput({
+        section: 'targetCompanies',
+        subField: initialTargetSection.subField || 'wouldLike',
+      });
+      setHighlightTarget(true);
+      const scrollTimer = setTimeout(() => {
+        targetCompaniesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+      const clearTimer = setTimeout(() => {
+        setHighlightTarget(false);
+        onClearTargetSection?.();
+      }, 4000);
+      return () => {
+        clearTimeout(scrollTimer);
+        clearTimeout(clearTimer);
+      };
+    }
+  }, [initialTargetSection, onClearTargetSection]);
 
   const handleCancelInput = useCallback(() => setActiveInput(null), []);
 
@@ -225,8 +253,23 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         </div>
 
         {/* Block 3: Target Companies */}
-        <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Target Companies</h4>
+        <div
+          ref={targetCompaniesRef}
+          id="search-brief-target-companies"
+          className={`p-5 rounded-xl border transition-all duration-500 bg-white dark:bg-brand-surface shadow-xs space-y-4 ${
+            highlightTarget
+              ? 'border-brand-primary ring-2 ring-brand-primary/40 shadow-sm'
+              : 'border-neutral-200 dark:border-brand-outline-variant'
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-brand-outline-variant pb-2">
+            <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface">Target Companies</h4>
+            {highlightTarget && (
+              <span className="text-[11px] font-semibold text-brand-primary animate-pulse flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
+                <Sparkles size={12} /> Direct Focus
+              </span>
+            )}
+          </div>
           {(['similarTo', 'wouldLike', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
               <div className="flex items-center justify-between">

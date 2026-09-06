@@ -137,4 +137,20 @@ describe('ProfileView', () => {
 
     expect(screen.getByText('U')).toBeInTheDocument();
   });
+
+  it('renders Editor tab directly when initialTab="editor" is provided', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+        initialTab="editor"
+        initialTargetSection={{ section: 'targetCompanies', subField: 'wouldLike' }}
+      />,
+    );
+
+    expect(screen.getByText('Raw JSON Profile Data')).toBeInTheDocument();
+    expect(screen.getByTestId('search-brief-view')).toBeInTheDocument();
+  });
 });

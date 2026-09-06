@@ -220,6 +220,123 @@
 
 ---
 
+## Phase 7: UAT Remediation (Option 1: Dedicated Market Intel View) — `AGY-215`
+
+**Purpose**: Decouple `MarketBriefingCard` from `JobsView.tsx` to eliminate extraneous cognitive load, restore 100% vertical viewport height to the Job Pipeline, establish `MarketIntelView.tsx` as a first-class navigation view in `AppShell.tsx`, and ensure zero regressions across unit and Playwright test suites.
+
+- [X] T047 [AGY-215] Record ADR-07 in `specs/AGY-204-pheme-market-intel/research.md` and update component architecture in `specs/AGY-204-pheme-market-intel/plan.md`
+- [X] T048 [AGY-215] Add `layout?: 'list' | 'grid'` prop to `MarketBriefingCard.tsx` supporting 3-column responsive card grid in `src/client/components/market-intel/MarketBriefingCard.tsx`
+- [X] T049 [AGY-215] Implement `MarketIntelView.tsx` with header, grid-layout briefing card, and commissioned dossiers shelf in `src/client/components/views/MarketIntelView.tsx`, with unit tests in `src/client/components/views/MarketIntelView.test.tsx`
+- [X] T050 [AGY-215] Register `intel` in `AppShell.tsx` navigation sidebar, decouple `MarketBriefingCard` from `JobsView.tsx`, update `JobsView.test.tsx`, and add navigation test in `AppShell.test.tsx`
+- [X] T051 [AGY-215] Run full test verification (`npm test`, `npm run lint`, and `npx playwright test e2e/marketIntel.spec.ts`)
+
+### Phase 7 Retrospective
+- **Gaps / Discoveries**: Decoupling `MarketBriefingCard` from `JobsView.tsx` completely restored vertical viewport real estate to the Kanban board. While `Research Playbooks` initially remained anchored in the `JobsView` header during Phase 7, it was subsequently excised in Phase 9 (T058) in favor of the unified on-canvas delivery in `MarketIntelView.tsx`. In `AppShell.tsx`, adding the `intel` NavItem required importing `Sparkles` icon from `lucide-react`.
+- **Root Cause**: Extraneous cognitive load during initial UAT caused by mounting macro market signals directly above the operational job application triage pipeline.
+- **Fix Applied**: Established `MarketIntelView.tsx` as a dedicated top-level view (`Option 1` / `ADR-07`) in `AppShell.tsx`, added `layout="grid"` to `MarketBriefingCard.tsx` for responsive 3-column scanning (SC-001), decoupled the briefing card from `JobsView.tsx`, updated `JobsView.test.tsx` and `AppShell.test.tsx`, added dedicated Playwright E2E navigation journey, and passed 100% of the project's 100 test files (879 passed).
+---
+
+## Phase 8: Pheme FTUE Inline Hero Banner — `AGY-227`
+
+**Purpose**: Implement an ambient, dismissible First-Time User Experience (FTUE) hero banner in `MarketIntelView.tsx` introducing Pheme's 3 pillars (Ambient Signals, On-Demand Missions, 4-Part Positioning Playbook), providing clickable sample inquiries that populate the command input, and supporting client-side dismissal persistence via `localStorage` with an unobtrusive restore mechanism (FR-016 / User Story 4).
+
+- [X] T052 [AGY-227] Document FTUE requirements in `specs/AGY-204-pheme-market-intel/spec.md` (FR-016 & User Story 4) and update component architecture in `specs/AGY-204-pheme-market-intel/plan.md`
+- [X] T053 [AGY-227] Implement `PhemeFtueBanner.tsx` component in `src/client/components/market-intel/PhemeFtueBanner.tsx` with 3 interactive pillars, sample prompts, dismissal state with `localStorage` persistence, and restore toggle
+- [X] T054 [AGY-227] Mount `PhemeFtueBanner` in `src/client/components/views/MarketIntelView.tsx` with `onSelectSampleTopic` wiring to `quickTopic` input
+- [X] T055 [AGY-227] Implement unit tests in `src/client/components/market-intel/PhemeFtueBanner.test.tsx` and update `MarketIntelView.test.tsx`
+- [X] T056 [AGY-227] Execute lint and test verification (`npm test`, `npm run lint`)
+
+### Phase 8 Retrospective
+- **Gaps / Discoveries**: Creating an interactive onboarding guide as an inline banner rather than a blocking modal eliminated UX overlay fatigue and aligned with AI-AG's split-screen topology. The accessible name on the dismiss button needed to match `Got it, hide this` for testing-library accessibility compliance.
+- **Root Cause**: Candidates arriving at the newly created Market Intelligence view lacked orientation on what Pheme does vs. Artemis and how to leverage the 4-part interview positioning playbooks.
+- **Fix Applied**: Implemented `PhemeFtueBanner.tsx` with 3 interactive pillars (Target Market Signals, Commission Missions, Candidate Positioning Playbook), sample prompt chips that populate the command input, `localStorage` dismissal persistence, and an unobtrusive restore bar (`Re-open Guide`). Added 5 unit tests in `PhemeFtueBanner.test.tsx` and updated `MarketIntelView.test.tsx` (13/13 tests passed, clean lint).
+- **Process Improvement**: Creating an interactive HTML prototype widget (`generative_ui`) allowed rapid UX/UI alignment before production implementation.
+
+---
+
+## Phase 9: Pheme Panel Unified Architecture & Focus Mode — `AGY-228` (User Story 5)
+
+**Purpose**: Unify the visual hierarchy of `MarketIntelView.tsx` into a parallel 2-tier card architecture (Ambient Signals + Commissioned Playbooks), eliminate nested card-in-a-card framing, harmonize empty states, eliminate redundant header actions, and install full-width Focus Mode (`Maximize2` / `Minimize2`) matching the Jobs view interaction pattern (FR-017, FR-018 / User Story 5).
+
+- [X] T057 [AGY-228] [US5] Update `AppShell.tsx` to support right-panel focus mode for `MarketIntelView` (`activeView === 'intel' && isIntelMaximized` or generalized `isRightPanelMaximized`), passing `isMaximized` and `onToggleMaximize` down to `MarketIntelView` in `src/client/components/AppShell.tsx`
+- [X] T058 [AGY-228] [US5] Implement Focus Mode toggle button in `MarketIntelView.tsx` executive header (`Maximize2` / `Minimize2`) and remove the redundant orphan "Research Playbooks" drawer button in `src/client/components/views/MarketIntelView.tsx`
+- [X] T059 [AGY-228] [US5] Add `variant?: 'card' | 'flat'` to `MarketBriefingCard.tsx` (or unpack canvas presentation) so Ambient Signals render directly on the canvas without nested card-in-a-card framing, with co-located sweep controls in the section header in `src/client/components/market-intel/MarketBriefingCard.tsx`
+- [X] T060 [AGY-228] [US5] Harmonize empty states across Ambient Signals and Commissioned Playbooks using unified Azure Minimalist tokens (soft icon badge, 2-line explanation, direct action CTA) in `src/client/components/market-intel/MarketBriefingCard.tsx` and `src/client/components/views/MarketIntelView.tsx`
+- [X] T061 [AGY-228] [US5] Harmonize card primitives between Signal Cards and Dossier Cards (identical corner radius `rounded-xl`, border tokens, surface background, typography, and hover lift) in `src/client/components/market-intel/MarketBriefingCard.tsx` and `src/client/components/views/MarketIntelView.tsx`
+- [X] T062 [AGY-228] [US5] Update unit tests in `src/client/components/views/MarketIntelView.test.tsx`, `src/client/components/AppShell.test.tsx`, and `src/client/components/market-intel/MarketBriefingCard.test.tsx`
+- [X] T063 [AGY-228] [US5] Execute lint and test verification (`npm test`, `npm run lint`) to guarantee zero regressions
+
+### Phase 9 Retrospective
+- **Gaps / Discoveries**: Decoupling dossiers from the slide-out `DossierDrawer` and presenting them as top-level `PreInterviewDossierCard` components with inline expandable sections on the canvas established a unified, scannable delivery model across all three tiers (Ambient Signals, Custom Investigation, Pre-Interview Cheat Sheets). Reusing the exact Focus Mode button styling (`Maximize2` / `Minimize2`, `text-[13px]`, `bg-brand-surface-container`) from `JobsView.tsx` into `MarketIntelView.tsx` created complete visual consistency across full-bleed panels.
+- **Root Cause**: The original implementation had fractured UX: signals were on the canvas in an enclosed card while research playbooks were hidden inside a slide-out drawer triggered by header buttons in both `JobsView` and `MarketIntelView`, creating visual discrepancy and confusion over what the feature delivered.
+- **Fix Applied**:
+  1. Excised the "Research Playbooks" button and `DossierDrawer` from `JobsView.tsx` and `MarketIntelView.tsx`.
+  2. Clarified the copy in `PhemeFtueBanner.tsx` to "Pre-Interview Cheat Sheets".
+  3. Added `variant="flat"` to `MarketBriefingCard.tsx` with co-located sweep controls.
+  4. Implemented `PreInterviewDossierCard.tsx` with inline expandable 2x2 playbook sections, citations, and SC-006 feedback form.
+  5. Implemented Focus Mode in `AppShell.tsx` and `MarketIntelView.tsx` matching `JobsView.tsx`.
+  6. Verified across 40 client test files (283 passed), zero TypeScript/lint errors (`tsc --noEmit`), and updated SpecKit artifacts.
+  7. Rolled out Option A layout refinements: excised redundant `[Run Immediate Sweep]` button from Section 1 empty state (leaving single persistent header action), moved Section 2 header (`Target` icon, title, subtitle) outside the container to match Sections 1 & 3, and added actionable one-click starter pills into Section 3 empty state.
+
+---
+
+## Phase 10: In-Place Sectional Locality & Unified Progress Parity — `AGY-230`
+
+**Purpose**: Guarantee that each of the three Market Intelligence sections acts as an autonomous, self-contained unit where progress states and resulting work products render strictly in-place inside that section's element, while standardizing all primary CTA micro-interactions and in-canvas progress containers to the Azure Minimalist design system.
+
+- [X] T064 [AGY-230] Unify CTA button loading micro-interactions in `MarketBriefingCard.tsx` (`Run Sweep`) and `MarketIntelView.tsx` (`Launch Investigation` & `Commission a Cheat Sheet for My Next Call`) with synchronized spinning `RefreshCw` icons (`w-3.5 h-3.5 animate-spin text-white`), present-participle labels, and disabled states.
+- [X] T065 [AGY-230] Add an in-canvas progress container to Section 1 (`MarketBriefingCard.tsx`) during active ambient sweeps (`isSweeping`), featuring the pulsing Azure Minimalist container with `<30s SLA delivery badge.
+- [X] T066 [AGY-230] Implement in-place investigation result rendering within Section 2 (`MarketIntelView.tsx`), displaying the completed `PreInterviewDossierCard` directly inside Section 2 below the search bar and archetype pills, complete with dismiss/clear and collapse controls.
+- [X] T067 [AGY-230] Implement Option B inline prompt station for Section 3 in `MarketIntelView.tsx`, expanding smoothly upon clicking "Commission a Cheat Sheet for My Next Call" to ask "Who is your next call with?" with target company quick-select chips before triggering synthesis.
+- [X] T068 [AGY-230] Harmonize Section 2 and Section 3 in-canvas progress skeletons into the unified Azure Progress Card format (`dossier-synthesizing-card`) with live `progressState` and <60s SLA.
+- [X] T069 [AGY-230] Update and add unit tests in `src/client/components/views/MarketIntelView.test.tsx` and `src/client/components/market-intel/MarketBriefingCard.test.tsx` verifying in-place sectional locality, button state parity, and Section 3 inline prompt interaction.
+- [X] T070 [AGY-230] Run test suite (`npm test`) and lint check (`npm run lint`) to ensure zero regressions across all 40 client test files.
+
+### Phase 10 Retrospective
+- **Gaps / Discoveries**: Preserving the user's explicit preference for 3 distinct, self-contained sections required strict origin segregation (`activeMissionOrigin`: `'section2'` vs `'section3'`). When Section 2 commissions an investigation, its results must render strictly within Section 2's element container and must not leak into Section 3's pre-interview tactical cheat sheets shelf. For Section 3, introducing Option B (an inline prompt station asking *"Who is your next call with?"*) cleanly replaced blocking modal dialogs while keeping the interaction completely on-canvas.
+- **Root Cause**: Previously, Section 2 investigations routed results into the shared dossier shelf in Section 3 without in-place feedback in Section 2, and loading indicators across the three sections varied in button label format and icon animation.
+- **Fix Applied**:
+  1. Synchronized all CTA micro-interactions across Sections 1, 2, and 3 (`RefreshCw` spin, present-participle labels `Sweeping Market...`, `Synthesizing Intel...`, `Synthesizing Cheat Sheet...`).
+  2. Mounted an in-canvas pulsing progress banner with SLA badge in Section 1 (`briefing-sweeping-banner`).
+  3. Implemented in-place result rendering in Section 2 (`section2-investigation-result`) with `Clear Result` action.
+  4. Implemented Option B inline prompt station in Section 3 (`section3-inline-prompt-station`) with pipeline company chips.
+  5. Harmonized in-canvas synthesis progress cards with live `progressState` and <60s SLA.
+  6. Added comprehensive unit tests in `MarketIntelView.test.tsx` and `MarketBriefingCard.test.tsx` (26/26 passed, 40 client test files passed, 0 lint errors).
+- **Process Improvement**: Grounding UX decisions in interactive prototypes and user verification ensured that the sectional locality constraint was honored without architectural compromises.
+
+### Post-PR Review Bug Fix Retrospective (PR #161 / AGY-215 / AGY-230)
+- **Gaps / Discoveries (Bugs Identified in PR #161 Review & UAT)**:
+  1. **Bug 1: Locality Cross-Section Routing Leak**: Commissioning in Section 2 then triggering Section 3 caused subsequent Section 2 refreshes to misroute resulting dossiers into Section 3's shelf.
+  2. **Bug 2: Dead "Discuss with Atlas" Prop in `MarketBriefingCard`**: Prop was destructured as `_onDiscussWithAtlas` and never wired to an accessible button on signal cards.
+  3. **Bug 3: Fabricated `jobContext` LLM Prompt Pollution**: Passing a dummy `jobContext: { title: 'Market Intelligence Signal', company: 'Market Research' }` caused Atlas to hallucinate a live job interview for a company called "Market Research".
+  4. **Bug 4: Polling Race Condition on Rapid Commission**: Launching a new mission while a prior mission's polling request was in flight could clobber state when the slow response finally resolved.
+  5. **Bug 5: Cross-Section Launching Race & Mutual Locking Gap**: Starting a mission in Section 2 then clicking Section 3 buttons or chips cleared the first mission's client polling interval, silently abandoning it.
+  6. **Bug 6: Dynamic Retry Origin Failure**: Clicking "Retry" in the mission error banner always re-commissioned into Section 3 because `'section3'` was hardcoded in `handleCommissionQuickTopic(retryTopic, 'section3')`.
+  7. **Bug 7: Security - Dev Mock Token Bypass Vulnerability**: Server auth allowed mock token bypass when `NODE_ENV` was undefined in non-production, and client bundled mock token injection code into production builds.
+  8. **Bug 8: CI Presubmit Workflow Failed to Fire on PR Creation**: GitHub Actions did not execute when PR #161 was opened due to a merge conflict with nightly commits on `origin/main` preventing GitHub from constructing `refs/pull/161/merge`.
+- **Root Causes**:
+  - *Bugs 1, 5, 6*: Over-reliance on a single scalar `activeMissionOrigin` instead of tracking origins per-mission, combined with origin-scoped disable conditions that left opposite-section launch triggers clickable while an operation was in flight.
+  - *Bug 2*: Implementation oversight during component styling refactor left prop orphaned with underscore prefix.
+  - *Bug 3*: TypeScript typing requirement in `ChatStore.ts` forced callers to pass `jobContext`, which `AccountPartner.ts` parsed as an `<ACTIVE_JOB_CONTEXT>` prompt block.
+  - *Bug 4*: Lack of mission ID comparison (`activeMissionIdRef`) inside the polling resolution callback.
+  - *Bug 7*: Permissive `NODE_ENV !== 'production'` check combined with missing build-time environment gating (`import.meta.env.DEV`).
+  - *Bug 8*: Upstream commits in `main` touched `JobsView.tsx` after the feature branch was cut, creating a merge conflict.
+- **Fixes Applied**:
+  - *Bugs 1 & 6*: Replaced scalar `activeMissionOrigin` with `missionOriginsRef` Map tracking origin per `missionId` (commits `fb5d0fe`, `b41ddb1`). Dynamically resolve failed mission origin on retry.
+  - *Bug 2*: Added dedicated flat-footer action button with `MessageSquare` icon in `MarketBriefingCard.tsx` (commit `fb5d0fe`).
+  - *Bug 3*: Made `jobContext?: JobContextPayload` optional in `ChatStore.ts`, omitted `jobContext` in `AppShell.tsx` handoff, passing pure strategic query text so Atlas answers without hallucinating a job (commit `b41ddb1`). Added regression test in `AppShell.test.tsx`.
+  - *Bug 4*: Guarded polling resolution with `if (activeMissionIdRef.current !== missionId) return;` in `useResearchMission.ts` (commit `fb5d0fe`).
+  - *Bug 5*: Added mutual cross-section in-flight locks across both Section 2/3 CTAs, pipeline prep chips, and suggested topic chips (commits `b41ddb1`, `6ce798a`).
+  - *Bug 7*: Tightened server check to strict `process.env.NODE_ENV === 'development'` and gated client injection with `import.meta.env.DEV` in `apiClient.ts` (commit `fb5d0fe`).
+  - *Bug 8*: Merged `origin/main` into feature branch with priority on ADR-07 pure Kanban architecture (commits `c9ddab3`, `7a4e64a`), triggering green CI run 34054623600.
+- **Process Improvements**:
+  1. Always track asynchronous task origins with token/ID mapping rather than mutable component-level scalar state.
+  2. Treat LLM prompt injection contracts as safety boundaries: never synthesize mock entity payloads just to satisfy UI type signatures.
+  3. Enforce mutual disabling across all asynchronous triggers sharing an underlying singleton polling loop.
+  4. Ensure feature branches rebase or merge with `main` before opening PRs to guarantee CI presubmit triggers fire automatically.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -245,6 +362,9 @@
                                        │
                                        ▼
                          [Phase 6: Polish & Cross-Cutting]
+                                       │
+                                       ▼
+                         [Phase 7: UAT Remediation (AGY-215)]
 ```
 
 ### User Story Dependencies

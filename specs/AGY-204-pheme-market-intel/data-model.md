@@ -212,7 +212,7 @@ user_profiles/{candidateId}/
 ├── custom_insights/{insightId}         # In-chat URL/snippet distillations
 └── market_telemetry/                   # Aggregated metrics for SC-006 & SC-007
     ├── curation                        # Single doc: rolling precision metrics
-    └── dossiers/{dossierId}            # Per-dossier ratings & downstream actions
+    └── dossier_{dossierId}             # Per-dossier ratings & downstream actions (even 4-segment path)
 ```
 
 ---

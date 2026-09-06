@@ -36,6 +36,9 @@ interface ProfileViewProps {
   onSaveProfile: (p: Profile) => Promise<void>;
   isChatActive: boolean;
   threadId?: string | null;
+  initialTab?: 'summary' | 'editor';
+  initialTargetSection?: { section: string; subField?: string } | null;
+  onClearTargetSection?: () => void;
 }
 
 const DEFAULT_BIO_PLACEHOLDER = 'Awaiting resume ingestion to build your strategic narrative.';
@@ -46,8 +49,18 @@ export const ProfileView = React.memo(function ProfileView({
   onSaveProfile,
   isChatActive,
   threadId,
+  initialTab,
+  initialTargetSection,
+  onClearTargetSection,
 }: ProfileViewProps) {
-  const [activeTab, setActiveTab] = useState<'summary' | 'editor'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'editor'>(initialTab || 'summary');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
   const [showScoreBreakdown, setShowScoreBreakdown] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -569,6 +582,8 @@ export const ProfileView = React.memo(function ProfileView({
           isReadOnly={isChatActive}
           threadId={threadId}
           userId={user?.uid}
+          initialTargetSection={initialTargetSection}
+          onClearTargetSection={onClearTargetSection}
         />
       )}
     </div>

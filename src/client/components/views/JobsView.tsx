@@ -18,9 +18,6 @@ import { ArchiveJobModal, ArchiveFeedback } from '../jobs/ArchiveJobModal';
 import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
 import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 import { useJobPipeline } from '../../hooks/useJobPipeline';
-import { useResearchMission } from '../../hooks/useResearchMission';
-import { MarketBriefingCard } from '../market-intel/MarketBriefingCard';
-import { DossierDrawer } from '../market-intel/DossierDrawer';
 
 export interface JobsViewProps {
   isMaximized?: boolean;
@@ -47,20 +44,9 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const [filterType, setFilterType] = useState<'all' | 'remote' | 'high_match' | 'staff'>('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
-  const [isDossierOpen, setIsDossierOpen] = useState(false);
-  const researchMission = useResearchMission();
 
   // Selected job instance
   const selectedJob = useMemo(() => jobs.find((j) => j.identityHash === selectedJobId) || null, [jobs, selectedJobId]);
-
-  // Derive suggested companies from active pipeline jobs for empty-state commission chips
-  const suggestedCompanies = useMemo(() => {
-    const names = jobs
-      .map((j) => j.company?.trim())
-      .filter((c): c is string => Boolean(c));
-    return Array.from(new Set(names)).slice(0, 5);
-  }, [jobs]);
-
 
   // ⚡ Bolt: Memoize event handlers to prevent unnecessary re-renders of memoized child components like KanbanColumn
   const handleSetArchivingJob = useCallback((job: TrackedJobApplication) => setArchivingJob(job), []);
@@ -72,8 +58,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     }
   }, [onDiscussWithAtlas]);
   const handleCloseArchivingJob = useCallback(() => setArchivingJob(null), []);
-  const handleCloseDossier = useCallback(() => setIsDossierOpen(false), []);
-
   // Select job and clear unread indicator per FR-004
   const handleSelectJob = useCallback(
     (job: TrackedJobApplication) => {
@@ -239,15 +223,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
           {/* Action buttons */}
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => setIsDossierOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all"
-              title="View Research Playbooks & Dossiers"
-            >
-              <Sparkles size={14} className="text-brand-primary" />
-              <span>Research Playbooks</span>
-            </button>
-
-            <button
               onClick={handleTriggerDiscovery}
               disabled={isDiscovering || isLoading}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
@@ -365,11 +340,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         </div>
       </div>
 
-      {/* Ambient Market Intelligence Briefing Card (FR-012, SC-001) */}
-      <div className="px-6 pt-4 shrink-0">
-        <MarketBriefingCard />
-      </div>
-
       {/* Kanban Board Canvas */}
       <div className="flex-1 overflow-x-auto p-6 bg-brand-surface-low/50 relative">
         {isLoading && jobs.length === 0 && (
@@ -413,25 +383,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         isOpen={Boolean(archivingJob)}
         onClose={handleCloseArchivingJob}
         onConfirmArchive={handleConfirmArchive}
-      />
-
-      {/* Research Intelligence Dossier Drawer (T035, SC-006, US2) */}
-      <DossierDrawer
-        isOpen={isDossierOpen}
-        onClose={handleCloseDossier}
-        dossier={researchMission.dossier}
-        isLoading={researchMission.isLoading || researchMission.isPolling}
-        progressState={researchMission.mission?.progressState}
-        suggestedTopics={suggestedCompanies}
-        onCommissionInvestigation={async (topicOrPrompt) => {
-          await researchMission.commissionMission(topicOrPrompt);
-        }}
-        onRefreshInvestigation={async (topic) => {
-          await researchMission.commissionMission(`Refresh investigation for ${topic}`);
-        }}
-        onSubmitFeedback={async (rating, notes, actions) => {
-          return await researchMission.submitFeedback(rating, notes, actions);
-        }}
       />
     </div>
   );

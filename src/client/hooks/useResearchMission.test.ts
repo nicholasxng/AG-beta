@@ -151,4 +151,27 @@ describe('useResearchMission Hook (T034)', () => {
       traceableActions: [{ actionType: 'talking_point_used', description: 'Screening round' }],
     });
   });
+
+  it('submits feedback for explicit targetMissionOrDossierId over active mission/dossier', async () => {
+    (apiClient.submitMissionFeedbackApi as any).mockResolvedValueOnce({ success: true });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    let success = false;
+    await act(async () => {
+      success = await result.current.submitFeedback(
+        4,
+        'Direct dossier feedback',
+        [],
+        'custom-explicit-dossier-id'
+      );
+    });
+
+    expect(success).toBe(true);
+    expect(apiClient.submitMissionFeedbackApi).toHaveBeenCalledWith('custom-explicit-dossier-id', {
+      usefulnessRating: 4,
+      feedbackNotes: 'Direct dossier feedback',
+      traceableActions: [],
+    });
+  });
 });

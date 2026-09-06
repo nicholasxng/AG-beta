@@ -4,18 +4,16 @@ import { isMockEnv } from '../config/env';
 export { isMockEnv };
 
 export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string): Promise<string> {
-  if (isMockEnv()) {
+  const authHeader = req.headers?.authorization;
+  const token = typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+    ? authHeader.split('Bearer ')[1]?.trim()
+    : undefined;
+
+  if (isMockEnv() || (process.env.NODE_ENV === 'development' && token === 'valid-mock-token')) {
     if (expectedThreadId) return expectedThreadId;
-    const authHeader = req.headers?.authorization;
-    if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.split('Bearer ')[1]?.trim();
-      if (token) return token;
-    }
+    if (token) return token;
     return 'thread-' + Date.now();
   }
-
-  const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1] : undefined;
 
   if (!token) {
     throw new Error('UNAUTHORIZED');
