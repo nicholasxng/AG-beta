@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.0] - 2026-09-06
+
+### Added
+- **Pheme Autonomous Market Intelligence Workspace (AGY-204, AGY-215)**:
+  - Dedicated top-level navigation view (`MarketIntelView.tsx`) acting as an executive market war room, cleanly decoupled from the job pipeline (ADR-08).
+  - **Three In-Place Autonomous Tiers (AGY-230)**:
+    - *Section 1 (Ambient Signals)*: Displays verified employer and industry developments strictly anchored to target companies (weekly) and curated topics (monthly) in a responsive 3-column card grid (`≤5` items) with in-canvas pulsing sweep progress.
+    - *Section 2 (Custom Deep-Dive Investigation)*: On-demand search input with archetype quick-launch pills, synthesizing structured 4-part interview playbooks rendered directly in-place (`section2-investigation-result`).
+    - *Section 3 (Pre-Interview Tactical Cheat Sheets)*: Contextual dossier shelf featuring an inline prompt station ("Who is your next call with?") with company target quick-select pills.
+  - **4-Part Structured Interview Playbooks**: Every compiled dossier structures findings into *Industry Standard*, *Modern Edge*, *Dated Habits / Traps*, and an actionable *Candidate Positioning Playbook* with source citations and SC-006 5-star rating telemetry.
+  - **In-Chat Link & Article Distillation (AGY-208)**: Single-pass full-document ingestion via Gemini 1M+ context (`distillationService.ts`), stripping HTML noise and isolating content within `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` tags to extract 2–5 candidate takeaways with 422 paywall fallbacks.
+  - **Pheme FTUE Hero Banner (AGY-227)**: Ambient 3-pillar interactive guide (Signals, Missions, Playbooks) with sample prompts, persistent `localStorage` dismissal, and unobtrusive restore toggle.
+  - **Focus Mode**: Executive header toggle (`Maximize2` / `Minimize2`) collapsing the chat sidebar for full-width deep reading across both `MarketIntelView` and `JobsView`.
+  - **ADR 008**: Recorded architectural decision decoupling `MarketBriefingCard` from `JobsView` to eliminate cognitive load and restore 100% of vertical height to the Kanban board.
+
+### Changed
+- **Pure Kanban Pipeline Restoration**: Completely excised `MarketBriefingCard` and `DossierDrawer` triggers from `JobsView.tsx`, ensuring zero extraneous cognitive load and uncompromised viewport space during daily application triage.
+- **Atlas Handoff Prompt Purity**: Replaced synthetic dummy job entities on Market Intel card handoffs with pure strategic signal queries in `ChatStore.ts` and `AppShell.tsx`, preventing Atlas from hallucinating fictional job postings.
+- **Synchronized Micro-Interactions**: Standardized CTA button loading states across all three intelligence tiers with Azure Minimalist spinning `RefreshCw` icons and present-participle action labels (`Sweeping Market...`, `Synthesizing Intel...`, `Synthesizing Cheat Sheet...`).
+- Bumped project version to `1.0.0` in `package.json`.
+
+### Fixed
+- **Locality Routing Leak**: Replaced scalar `activeMissionOrigin` with `missionOriginsRef` Map tracking origin per `missionId` to prevent refreshed dossiers from jumping between Section 2 and Section 3.
+- **Dead Atlas Button**: Fixed destructured `_onDiscussWithAtlas` prop in `MarketBriefingCard.tsx` by rendering an accessible flat-card footer action button.
+- **Polling Race Condition**: Added `activeMissionIdRef` guard to `useResearchMission.ts` to prevent stale asynchronous polling responses from clobbering newly launched missions.
+- **Mutual Launching Lock**: Installed mutual in-flight disabled locks across all Section 2/3 CTAs, pipeline prep chips, and suggested topic chips to prevent abandoning active polling intervals.
+- **Dynamic Retry Origin**: Dynamically resolved failed mission origin on retry rather than hardcoding Section 3.
+- **Dev Mock Auth Gating**: Enforced strict `process.env.NODE_ENV === 'development'` for server mock token acceptance and gated client mock token injection behind `import.meta.env.DEV`.
+- **Telemetry Document Path**: Fixed Firestore 4-segment DocumentReference path for SC-006 feedback writes (`user_profiles/{uid}/market_telemetry/dossier_{dossierId}`).
+
+### Security
+- **Untrusted Web Content Sanitization**: Hardened web extraction via Readability/Cheerio with tag stripping, structural delimiter isolation, and strict Zod schema parsing.
+- **Passive Container Boot Invariant ($0 Spend)**: Cloud Run container cold-starts strictly perform zero outbound search queries (`ENABLE_IN_PROCESS_SCHEDULER=false` by default).
+
+---
+
 ## [0.9.0] - 2026-08-29
 
 ### Added
