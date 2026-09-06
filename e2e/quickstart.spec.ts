@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config({ path: '.env' });
 
 test.describe('Quickstart API Scenarios', () => {
+  test.describe.configure({ mode: 'serial' });
   const getThreadId = (scenario: string) => `test-thread-${scenario}-${Date.now()}`;
   const authHeader = { Authorization: 'Bearer mock-e2e-token' };
 

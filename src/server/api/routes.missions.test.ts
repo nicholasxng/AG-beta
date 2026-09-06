@@ -222,6 +222,9 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
+      expect(adminDb.doc).toHaveBeenCalledWith(
+        'user_profiles/mock-candidate-123/market_telemetry/dossier_msn-test-123'
+      );
       expect(mockSet).toHaveBeenCalled();
       const savedTelemetry = mockSet.mock.calls[0][0];
       expect(savedTelemetry.candidateId).toBe('mock-candidate-123');

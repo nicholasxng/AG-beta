@@ -21,7 +21,8 @@ export interface UseResearchMissionReturn {
   submitFeedback: (
     rating: number,
     notes?: string,
-    actions?: Array<{ actionType: DownstreamAction; description: string }>
+    actions?: Array<{ actionType: DownstreamAction; description: string }>,
+    targetMissionOrDossierId?: string
   ) => Promise<boolean>;
   clearError: () => void;
   reset: () => void;
@@ -121,9 +122,10 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
     async (
       rating: number,
       notes?: string,
-      actions?: Array<{ actionType: DownstreamAction; description: string }>
+      actions?: Array<{ actionType: DownstreamAction; description: string }>,
+      targetMissionOrDossierId?: string
     ): Promise<boolean> => {
-      const targetId = dossier?.id || mission?.dossierId || mission?.id;
+      const targetId = targetMissionOrDossierId || dossier?.id || mission?.dossierId || mission?.id;
       if (!targetId) {
         setError('No active research mission or dossier to submit feedback for');
         return false;

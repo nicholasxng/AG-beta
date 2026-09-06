@@ -91,17 +91,47 @@ describe('Auth Helpers', () => {
       await expect(verifyThreadOwnership(req, 'user-xyz')).rejects.toThrow('FORBIDDEN');
     });
 
-    it('does NOT bypass mock- tokens in non-mock environment', async () => {
+    it('accepts exact valid-mock-token in development environment without calling verifyIdToken (M1)', async () => {
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.stubEnv('E2E_MOCK_FIRESTORE', '');
+
+      const req = {
+        headers: { authorization: 'Bearer valid-mock-token' },
+        query: {},
+      } as any;
+
+      const uid = await verifyThreadOwnership(req);
+      expect(uid).toBe('valid-mock-token');
+      expect(adminAuth.verifyIdToken).not.toHaveBeenCalled();
+    });
+
+    it('does NOT bypass arbitrary tokens in development when not equal to valid-mock-token (M1)', async () => {
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.stubEnv('E2E_MOCK_FIRESTORE', '');
+      vi.mocked(adminAuth.verifyIdToken).mockResolvedValueOnce({ uid: 'verified-dev-user' } as any);
+
+      const req = {
+        headers: { authorization: 'Bearer some-other-token' },
+        query: {},
+      } as any;
+
+      const uid = await verifyThreadOwnership(req);
+      expect(uid).toBe('verified-dev-user');
+      expect(adminAuth.verifyIdToken).toHaveBeenCalledWith('some-other-token');
+    });
+
+    it('does NOT bypass valid-mock-token in production environment (M1)', async () => {
       vi.stubEnv('NODE_ENV', 'production');
       vi.stubEnv('E2E_MOCK_FIRESTORE', '');
       vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('Invalid token'));
 
       const req = {
-        headers: { authorization: 'Bearer mock-backdoor-token' },
+        headers: { authorization: 'Bearer valid-mock-token' },
         query: {},
       } as any;
 
       await expect(verifyThreadOwnership(req)).rejects.toThrow('UNAUTHORIZED');
+      expect(adminAuth.verifyIdToken).toHaveBeenCalledWith('valid-mock-token');
     });
   });
 

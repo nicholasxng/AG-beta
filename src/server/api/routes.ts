@@ -621,7 +621,7 @@ router.get('/market-intel/briefing', requireAuth, async (req, res) => {
       lastSweepDate,
       evaluatedCount,
       passedGateCount,
-      provenanceMessage: `${evaluatedCount} candidate signals evaluated, ${passedGateCount} passed relevance gate`,
+      provenanceMessage: `${evaluatedCount} candidate ${evaluatedCount === 1 ? 'signal' : 'signals'} evaluated, ${passedGateCount} passed relevance gate`,
     };
 
     // 3. Sparse Profile Check (FR-015)

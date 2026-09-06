@@ -260,6 +260,28 @@ export default function AppShell() {
     }));
   }, []);
 
+  const handleDiscussMarketIntelWithAtlas = useCallback((topicOrPrompt: string) => {
+    setIsRightPanelMaximized(false);
+    const messageId = `m-user-${Date.now()}`;
+    const jobContext: JobContextPayload = {
+      identityHash: `market-intel-${Date.now()}`,
+      title: 'Market Intelligence Signal',
+      company: 'Market Research',
+    };
+    const userMessage: Message = {
+      id: messageId,
+      sender: 'user',
+      text: topicOrPrompt,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      jobContext,
+    };
+    chatStore.setState((prev) => ({
+      messages: [...prev.messages, userMessage],
+      pendingHandoff: { text: topicOrPrompt, jobContext },
+      isStreaming: true,
+    }));
+  }, []);
+
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
     if (userProfile && setProfile) {
@@ -530,6 +552,7 @@ export default function AppShell() {
               isMaximized={isRightPanelMaximized}
               onToggleMaximize={handleToggleRightPanelMaximize}
               targetCompanies={targetCompanies}
+              onDiscussWithAtlas={handleDiscussMarketIntelWithAtlas}
             />
           )}
         </div>

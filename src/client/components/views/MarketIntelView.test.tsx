@@ -261,6 +261,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
         5,
         '',
         [{ actionType: 'talking_point_used', description: 'Used in Interview / Screen' }],
+        mockDossier.id,
       );
     });
 

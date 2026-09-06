@@ -686,7 +686,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                     }
                     onRefreshInvestigation={handleRefreshInvestigation}
                     onSubmitFeedback={async (rating, notes, actions) => {
-                      return await researchMission.submitFeedback(rating, notes, actions);
+                      return await researchMission.submitFeedback(rating, notes, actions, dossier.id);
                     }}
                   />
                 ))}
