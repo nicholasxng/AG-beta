@@ -6,7 +6,7 @@ const transports: winston.transport[] = [
   }),
 ];
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.LOG_TO_FILE === 'true' && process.env.NODE_ENV !== 'test') {
   transports.push(
     new winston.transports.File({
       filename: 'server.log',
@@ -31,13 +31,14 @@ const logger = winston.createLogger({
 
 // If we are in production or want pure JSON, we can configure a JSON transport
 if (process.env.NODE_ENV === 'production' || process.env.JSON_LOG === 'true') {
+  const prodTransports: winston.transport[] = [new winston.transports.Console()];
+  if (process.env.LOG_TO_FILE === 'true') {
+    prodTransports.push(new winston.transports.File({ filename: 'server.log' }));
+  }
   logger.configure({
     level: process.env.LOG_LEVEL || 'info',
     format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
-    transports: [
-      new winston.transports.Console(),
-      new winston.transports.File({ filename: 'server.log' }),
-    ],
+    transports: prodTransports,
   });
 }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MarketIntelView } from './MarketIntelView';
@@ -110,9 +110,14 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     vi.clearAllMocks();
     vi.mocked(useMarketBriefingModule.useMarketBriefing).mockReturnValue(mockBriefingState);
     vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue(mockResearchMissionState);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
   });
 
   it('renders header, title, and Focus Mode button without Research Playbooks drawer button', () => {
@@ -142,15 +147,14 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
   });
 
   it('renders MarketBriefingCard in flat grid mode with signals co-located', () => {
-    const { container } = render(<MarketIntelView />);
+    render(<MarketIntelView />);
 
     expect(screen.getByText('Market Signals & Radar')).toBeInTheDocument();
     expect(screen.getByText('Stripe expanding payments platform team.')).toBeInTheDocument();
     expect(screen.getByText('4 signals evaluated, 1 passed the gate')).toBeInTheDocument();
 
-    // Verify grid layout container classes
-    const gridContainer = container.querySelector('.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-3');
-    expect(gridContainer).toBeInTheDocument();
+    // Verify grid layout container via data-testid
+    expect(screen.getByTestId('market-intel-grid')).toBeInTheDocument();
   });
 
   it('renders all 3 section external headers and empty state with one-click starter pills', async () => {
@@ -212,6 +216,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
 
     // Expand cheat sheet inline on the canvas
     const expandBtn = screen.getByRole('button', { name: /Expand Cheat Sheet/i });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(expandBtn);
 
     // Now all 4 sections, citations, and feedback are visible directly on canvas (no drawer/modal!)
@@ -228,6 +233,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
 
     // Collapse cheat sheet
     const collapseBtns = screen.getAllByRole('button', { name: /Collapse Cheat Sheet/i });
+    expect(collapseBtns[0]).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(collapseBtns[0]);
     expect(screen.queryByText('The Industry Standard')).not.toBeInTheDocument();
   });

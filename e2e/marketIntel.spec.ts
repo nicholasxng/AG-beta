@@ -70,7 +70,7 @@ test.describe('Pheme Market Intelligence E2E Journeys', () => {
     expect(briefing).toHaveProperty('isSparseProfile');
   });
 
-  test('Pheme UI: Jobs View renders Research Playbooks button and opens Dossier Drawer', async ({ page }) => {
+  test('Pheme UI: Jobs View maintains clean Kanban focus without legacy Research Playbooks button (ADR-07 / AGY-215)', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('E2E_MOCK_USER', 'true');
       window.localStorage.setItem('E2E_SKIP_ONBOARDING', 'true');
@@ -78,14 +78,14 @@ test.describe('Pheme Market Intelligence E2E Journeys', () => {
 
     await page.goto('/jobs');
 
-    // Verify Research Playbooks button is present in JobsView header
+    // Verify JobsView loads Kanban board and does NOT render legacy Research Playbooks button
+    await expect(page.getByRole('heading', { name: /Job Pipeline/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: /Run Artemis Scan/i })).toBeVisible();
     const playbooksButton = page.getByRole('button', { name: /Research Playbooks/i });
-    await expect(playbooksButton).toBeVisible({ timeout: 10000 });
-    await playbooksButton.click();
-    await expect(page.getByText(/Research Playbooks|Dossier/i).first()).toBeVisible();
+    await expect(playbooksButton).not.toBeVisible();
   });
 
-  test('Pheme UI: Sidebar navigates to Market Intel workspace and renders 3-column signal cards (Option 1 / AGY-215)', async ({ page }) => {
+  test('Pheme UI: Sidebar navigates to Market Intel workspace and renders all 3 tiers (Option 1 / AGY-215)', async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('E2E_MOCK_USER', 'true');
       window.localStorage.setItem('E2E_SKIP_ONBOARDING', 'true');
@@ -98,9 +98,10 @@ test.describe('Pheme Market Intelligence E2E Journeys', () => {
     await expect(intelNav).toBeVisible({ timeout: 10000 });
     await intelNav.click();
 
-    // Verify Market Intelligence view header and sections
+    // Verify Market Intelligence view header and all 3 section headings
     await expect(page.getByRole('heading', { name: /Market Intelligence & Research/i })).toBeVisible();
-    await expect(page.getByText(/Market Signal Cards/i)).toBeVisible();
-    await expect(page.getByText(/Commissioned Research Playbooks & Dossiers/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Market Signals & Radar/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Commission Custom Investigation/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Pre-Interview Tactical Cheat Sheets/i })).toBeVisible();
   });
 });

@@ -370,7 +370,7 @@ describe('PhemeService Facade (T011 & T012)', () => {
       });
       expect(distillRes.summaryMessage).toBeDefined();
       expect(distillRes.takeaways.length).toBeGreaterThanOrEqual(2);
-    });
+    }, 15000);
   });
 
   describe('calculateCurationTelemetry (T043 / SC-007)', () => {

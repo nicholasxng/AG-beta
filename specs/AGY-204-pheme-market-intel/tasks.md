@@ -231,7 +231,7 @@
 - [X] T051 [AGY-215] Run full test verification (`npm test`, `npm run lint`, and `npx playwright test e2e/marketIntel.spec.ts`)
 
 ### Phase 7 Retrospective
-- **Gaps / Discoveries**: Decoupling `MarketBriefingCard` from `JobsView.tsx` completely restored vertical viewport real estate to the Kanban board without regressing any Playwright E2E suites, since `e2e/marketIntel.spec.ts` only asserted the `Research Playbooks` button which remains anchored in the `JobsView` header. In `AppShell.tsx`, adding the `intel` NavItem required importing `Sparkles` icon from `lucide-react`.
+- **Gaps / Discoveries**: Decoupling `MarketBriefingCard` from `JobsView.tsx` completely restored vertical viewport real estate to the Kanban board. While `Research Playbooks` initially remained anchored in the `JobsView` header during Phase 7, it was subsequently excised in Phase 9 (T058) in favor of the unified on-canvas delivery in `MarketIntelView.tsx`. In `AppShell.tsx`, adding the `intel` NavItem required importing `Sparkles` icon from `lucide-react`.
 - **Root Cause**: Extraneous cognitive load during initial UAT caused by mounting macro market signals directly above the operational job application triage pipeline.
 - **Fix Applied**: Established `MarketIntelView.tsx` as a dedicated top-level view (`Option 1` / `ADR-07`) in `AppShell.tsx`, added `layout="grid"` to `MarketBriefingCard.tsx` for responsive 3-column scanning (SC-001), decoupled the briefing card from `JobsView.tsx`, updated `JobsView.test.tsx` and `AppShell.test.tsx`, added dedicated Playwright E2E navigation journey, and passed 100% of the project's 100 test files (879 passed).
 ---

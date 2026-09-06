@@ -21,6 +21,10 @@ import type {
 } from '../../types/marketIntel';
 import { SOURCE_TIER_CONFIG, CONFIDENCE_CONFIG } from '../../types/marketIntel';
 
+/**
+ * @deprecated Superseded by `PreInterviewDossierCard.tsx` under ADR-07 / Phase 9 flat-canvas architecture.
+ * Retained for backward compatibility and drawer-based reference implementations.
+ */
 export interface DossierDrawerProps {
   isOpen: boolean;
   onClose: () => void;

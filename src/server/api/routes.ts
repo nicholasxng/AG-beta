@@ -860,7 +860,7 @@ router.post('/market-intel/missions/:id/feedback', requireAuth, async (req, res)
     }
 
     const telemetryPayload = parseResult.data;
-    const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/dossiers/${missionOrDossierId}`);
+    const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/dossier_${missionOrDossierId}`);
     await telemetryRef.set(telemetryPayload);
 
     res.json({ success: true, telemetry: telemetryPayload });
