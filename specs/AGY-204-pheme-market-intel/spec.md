@@ -15,21 +15,21 @@
 
 ### User Story 1 - Ambient Company & Curated Topic Intelligence with Direct Delivery (Priority: P1)
 
-As a candidate actively job hunting, I want an autonomous background analyst to monitor hiring momentum and verified updates strictly for my target companies (weekly) and my curated interest topics (monthly), delivering a scannable ≤5 signal briefing card and conversational coaching, so that I maintain an actionable strategic edge without cognitive fatigue or uncurated noise.
+As a candidate actively job hunting, I want an autonomous background analyst to monitor hiring momentum and verified updates strictly for my target companies (weekly) and my curated interest topics (monthly), delivering a scannable ≤5 signal briefing in a dedicated Market Intel navigation workspace and conversational coaching, so that I maintain an actionable strategic edge without cognitive fatigue, viewport compression, or uncurated noise in the job application pipeline.
 
-**Why this priority**: Core value proposition of Pheme. Anchoring ambient sweeps strictly to target companies and explicit topics cuts noise at the source, while embedded delivery and curation controls ensure the intelligence remains fresh and actionable.
+**Why this priority**: Core value proposition of Pheme. Anchoring ambient sweeps strictly to target companies and explicit topics cuts noise at the source, while dedicated workspace delivery and curation controls ensure the intelligence remains fresh and actionable without disrupting daily application triage.
 
 **Independent Test**: Can be tested by running an ambient cycle with defined target companies and topics, verifying that:
 1. Only target-company (weekly) and curated-topic (monthly) queries run (broad macro/ATS sweeps are excluded).
 2. The sweep displays provenance ("4 signals evaluated, 1 passed the gate").
-3. Signals appear in a ≤5 item briefing card and Atlas turn with clickable source links.
+3. Signals appear in a ≤5 item briefing card in the dedicated Market Intel workspace and Atlas turn with clickable source links.
 4. Candidate can dismiss or "Save to prep" any signal, preventing duplicate appearances in subsequent sweeps.
 
 **Acceptance Scenarios**:
 
 1. **Given** a candidate with target companies (e.g., Stripe, Figma), **When** the weekly company sweep runs, **Then** the system checks recent hiring velocity, leadership/team reorganizations, and verified employer updates for those specific entities.
 2. **Given** a candidate with curated interest topics (e.g., "Kubernetes FinOps tooling"), **When** the monthly topic sweep runs, **Then** the system checks industry standard shifts and emerging practices for that topic.
-3. **Given** candidate evaluation, **When** signals pass the "So What?" relevance gate, **Then** the briefing card displays ≤5 signals, each with a source tier, timestamp, confidence rating (`high`, `medium`, or `unverified`), and explicit provenance count (e.g., "3 evaluated, 1 actionable").
+3. **Given** candidate evaluation, **When** signals pass the "So What?" relevance gate, **Then** the dedicated Market Intel workspace displays ≤5 signals, each with a source tier, timestamp, confidence rating (`high`, `medium`, or `unverified`), and explicit provenance count (e.g., "3 evaluated, 1 actionable").
 4. **Given** a displayed signal, **When** the candidate clicks "Dismiss", **Then** the signal is muted, tracked in dismissal metrics, and never resurfaced in future sweeps.
 5. **Given** a displayed signal, **When** the candidate clicks "Save to prep", **Then** the insight is routed into that company's application and interview notes for Atlas to reference during interview coaching.
 6. **Given** a candidate whose target companies and topics are unconfigured, **When** an ambient sweep is scheduled, **Then** the system halts the sweep and prompts the candidate to define their target companies rather than running noisy, unanchored market sweeps.
@@ -104,7 +104,7 @@ As a candidate who finds relevant industry articles or posts, I want to paste a 
 - **FR-011**: System MUST gracefully handle paywalled, redirected, or inaccessible URLs during in-chat distillation by reporting the access issue and offering text-paste fallback.
 - **FR-012**: System MUST present intelligence through progressive disclosure:
   - Conversational coach summarizes the top takeaway in 2–3 sentences during chat turns.
-  - Dashboard briefing card displays a constrained collection of ≤5 active signals with clickable source citations.
+  - Dedicated Market Intel navigation workspace displays a constrained collection of ≤5 active signals with clickable source citations, completely decoupled from the job application pipeline to prevent cognitive fatigue.
 - **FR-013**: System MUST flag intelligence dossiers older than 30 days as stale and allow one-click or conversational refresh.
 - **FR-014**: System MUST assert that outbound search queries are strictly anonymized and contain zero candidate personally identifiable information (PII).
 - **FR-015**: System MUST halt ambient sweeps and prompt the candidate to complete target company preferences if the candidate profile is sparse.
