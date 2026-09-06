@@ -48,17 +48,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   // Selected job instance
   const selectedJob = useMemo(() => jobs.find((j) => j.identityHash === selectedJobId) || null, [jobs, selectedJobId]);
 
-<<<<<<< HEAD
-=======
-  // Derive suggested companies from active pipeline jobs for empty-state commission chips
-  const suggestedCompanies = useMemo(() => {
-    const names = jobs
-      .map((j) => j.company?.trim())
-      .filter((c): c is string => Boolean(c));
-    return Array.from(new Set(names)).slice(0, 5);
-  }, [jobs]);
-
-
   // ⚡ Bolt: Memoize event handlers to prevent unnecessary re-renders of memoized child components like KanbanColumn
   const handleSetArchivingJob = useCallback((job: TrackedJobApplication) => setArchivingJob(job), []);
   const handleCloseSelectedJob = useCallback(() => setSelectedJobId(null), []);
@@ -69,9 +58,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     }
   }, [onDiscussWithAtlas]);
   const handleCloseArchivingJob = useCallback(() => setArchivingJob(null), []);
-  const handleCloseDossier = useCallback(() => setIsDossierOpen(false), []);
-
->>>>>>> origin/main
   // Select job and clear unread indicator per FR-004
   const handleSelectJob = useCallback(
     (job: TrackedJobApplication) => {
