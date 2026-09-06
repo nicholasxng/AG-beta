@@ -115,11 +115,14 @@ npm run dev
 
 | Task | Command | Description |
 |---|---|---|
-| **Unit & Integration** | `npm test` | Runs 77 Vitest test suites (652 passed tests, 1 skipped) across client, server, and shared |
+| **Unit & Integration** | `npm test` | Runs 82 Vitest test suites (707 passed tests, 1 skipped) across client, server, and shared |
+| **Coverage Gate** | `npm run test:coverage` | Runs full suite with V8 coverage enforcement ($\ge 80\%$ lines, $\ge 80\%$ statements) |
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
-| **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding & chat flows) |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
+| **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding, market intel, chat flows) |
 | **Exa Smoke Runner** | `npm run smoke:exa` | Live CLI runner testing Exa neural discovery, link checker, dealbreakers & 5D scoring |
+
+> **Automated Quality Gates:** Every pull request runs the GitHub Actions Presubmit suite (`.github/workflows/pr-checks.yml`) testing Gitleaks secret scanning, TypeScript compilation, Vitest coverage thresholds, and production Vite/esbuild bundle generation. Production deployments to Cloud Run via Cloud Build execute an automated post-deploy health check probe (`GET /api/health`). See the [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) for architectural details.
 
 ---
 

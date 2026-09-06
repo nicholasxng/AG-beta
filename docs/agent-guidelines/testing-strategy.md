@@ -34,6 +34,40 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
 
 No PR ships with a failing gate. No exceptions.
 
+## Automated CI/CD Quality Gates (GitHub Actions & Cloud Build)
+
+While engineers and AI agents enforce the **Shift-Left** local pre-PR suite above, our remote continuous integration pipelines act as an independent, non-self-reported verification layer running on pristine runner environments:
+
+```text
+[ Local Agent / Workspace ] ──► [ GitHub Actions Presubmit ] ──► [ Cloud Build Deployment ]
+  • npm test                      • Gitleaks Secret Scan          • Step 0: Lint & Test Gate
+  • npm run lint                  • tsc --noEmit                  • Steps 1-4: Docker & Deploy
+  • npm run test:e2e              • Vitest (Coverage >= 80%)      • Step 5: GET /api/health Probe
+  • reality-checker certify       • npm run build (Vite+esbuild)
+```
+
+### 1. GitHub Actions Presubmit (`.github/workflows/pr-checks.yml`)
+Every push to `main` and all pull requests execute a 15-minute gated runner:
+1. **Secret Scanning (`gitleaks-action`)**: Scans git commit history for exposed API keys or un-allowlisted credentials. Allowlist exceptions for mock keys (`test-key`, `mock-api-key`) and test fixtures are managed in `.gitleaks.toml`.
+2. **Type Checking & Linting (`npm run lint`)**: Executes `tsc --noEmit` to verify type safety across client and server.
+3. **Vitest Test Suite & Coverage Thresholds (`npm run test:coverage`)**: Executes all test suites and asserts strict coverage minimums configured in `vite.config.ts`:
+   - **Line Coverage**: $\ge 80\%$
+   - **Statement Coverage**: $\ge 80\%$
+   - **Function Coverage**: $\ge 75\%$
+   - **Branch Coverage**: $\ge 65\%$
+   Failure to meet any threshold halts the pipeline with exit code 1.
+4. **Clean Production Bundle Verification (`npm run build`)**: Executes `vite build` and `esbuild server.ts` to guarantee that asset resolution, Tailwind v4 compilation, and Node bundle generation succeed without local disk dependencies.
+5. **Sticky PR Telemetry**: Automatically comments on the active PR with an updated, sticky summary of check results, execution times, and granular coverage scores.
+
+### 2. Cloud Build Post-Deployment Verification (`cloudbuild.yaml`)
+Continuous deployment to Google Cloud Run enforces automated health verification before declaring release success:
+- **Pre-Deploy Test Gate (Step 0)**: Executes `npm test` and `npm run lint` in a `node:22-alpine` container. Failing tests immediately abort image compilation.
+- **Post-Deploy Smoke Probe (Step 5)**: Following `gcloud run deploy`, executes an automated curl probe against the live production endpoint:
+  ```bash
+  curl -f -s -S --max-time 10 --retry 3 --retry-delay 2 --retry-connrefused https://atlas.nicholasng.me/api/health || exit 1
+  ```
+  If the new container crashes on startup or fails to respond with `{"status":"ok"}`, Cloud Build fails the deployment step.
+
 ## QA Division Brief Design
 
 When deploying a parallel QA Test Division pre-PR, the brief MUST include:

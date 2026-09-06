@@ -496,8 +496,19 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GEMINI_GROUNDING_MODEL=gemini-3.7-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
       - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest'
+
+  # Step 5: Post-deployment health verification probe
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        echo "Waiting 5s for Cloud Run revision to route traffic..."
+        sleep 5
+        curl -f -s -S --max-time 10 --retry 3 --retry-delay 2 --retry-connrefused https://atlas.nicholasng.me/api/health || exit 1
+        echo "✅ Production health probe passed (HTTP 200)"
 
 images:
   - 'us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:$COMMIT_SHA'
