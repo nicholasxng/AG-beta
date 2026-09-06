@@ -84,6 +84,7 @@ vi.mock('./views/JobsView', () => ({
 }));
 vi.mock('./views/DocumentsView', () => ({ DocumentsView: () => <div data-testid="documents-view">Documents</div> }));
 vi.mock('./views/PartnerView', () => ({ PartnerView: () => <div data-testid="partner-view">Partner</div> }));
+vi.mock('./views/MarketIntelView', () => ({ MarketIntelView: () => <div data-testid="market-intel-view">Market Intel</div> }));
 
 describe('AppShell', () => {
   beforeEach(() => {
@@ -245,5 +246,19 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: /Expand sidebar/i }));
     expect(screen.getByText('Atlas')).toBeInTheDocument();
     expect(screen.getByText('Inbox')).toBeInTheDocument();
+  });
+
+  it('navigates to Market Intel view when clicking Market Intel in sidebar (T050 / AGY-215)', () => {
+    render(<AppShell />);
+
+    // Initially on jobs view
+    expect(screen.getByTestId('jobs-view')).toBeInTheDocument();
+
+    // Click Market Intel in navigation sidebar
+    const intelNavButton = screen.getByRole('button', { name: /market intel/i });
+    fireEvent.click(intelNavButton);
+
+    expect(screen.getByTestId('market-intel-view')).toBeInTheDocument();
+    expect(screen.queryByTestId('jobs-view')).not.toBeInTheDocument();
   });
 });

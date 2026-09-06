@@ -55,6 +55,13 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
 
       if (res.mission.status === 'completed' || res.mission.status === 'failed') {
         stopPolling();
+        if (res.mission.status === 'failed') {
+          const errMsg =
+            (res.mission.errorDiagnostics as Record<string, unknown> | undefined)?.error ||
+            (res.mission as any).error ||
+            'Research mission failed';
+          setError(String(errMsg));
+        }
       }
     } catch (err: any) {
       setError(err.message || 'Failed to poll research mission');

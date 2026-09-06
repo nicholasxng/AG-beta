@@ -113,4 +113,25 @@ describe('SearchBriefView', () => {
     expect(screen.getByText('High engineering autonomy')).toBeInTheDocument();
     expect(screen.getByText('Heavy bureaucracy / micromanagement')).toBeInTheDocument();
   });
+
+  it('automatically opens target companies input and highlights section when initialTargetSection is passed', () => {
+    const scrollIntoViewMock = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    const onUpdate = vi.fn();
+    render(
+      <SearchBriefView
+        searchBrief={mockBrief}
+        onUpdateSearchBrief={onUpdate}
+        initialTargetSection={{ section: 'targetCompanies', subField: 'wouldLike' }}
+      />,
+    );
+
+    // Direct Focus indicator should be visible
+    expect(screen.getByText(/Direct Focus/i)).toBeInTheDocument();
+
+    // The add signal input for target companies should be rendered and focused
+    const input = screen.getByPlaceholderText('Enter company or stage...');
+    expect(input).toBeInTheDocument();
+  });
 });

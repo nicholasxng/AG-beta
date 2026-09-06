@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import './src/server/config/env';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import apiRoutes from './src/server/api/routes';
 import morgan from 'morgan';
@@ -28,6 +29,10 @@ export async function createApp() {
   const app = express();
 
   app.use(morgan('dev')); // Added HTTP request logging
+  if (process.env.NODE_ENV !== 'test') {
+    const accessLogStream = fs.createWriteStream(path.join(process.cwd(), 'server.log'), { flags: 'a' });
+    app.use(morgan('[:date[iso]] [HTTP] :method :url :status :res[content-length] - :response-time ms', { stream: accessLogStream }));
+  }
   app.use(express.json());
 
   // Set up event listeners for async tasks

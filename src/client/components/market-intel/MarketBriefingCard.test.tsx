@@ -145,4 +145,36 @@ describe('MarketBriefingCard (T023)', () => {
     expect(screen.getByText('Signal statement 5')).toBeInTheDocument();
     expect(screen.queryByText('Signal statement 6')).not.toBeInTheDocument();
   });
+
+  it('renders 3-column responsive grid when layout is "grid" (default) (T048)', () => {
+    const mockHook = createMockHook();
+    const { container } = render(<MarketBriefingCard briefing={mockHook} layout="grid" />);
+
+    const signalGrid = container.querySelector('.grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-3');
+    expect(signalGrid).toBeInTheDocument();
+  });
+
+  it('renders single-column list when layout is "list" (T048)', () => {
+    const mockHook = createMockHook();
+    const { container } = render(<MarketBriefingCard briefing={mockHook} layout="list" />);
+
+    const signalList = container.querySelector('.grid.grid-cols-1.gap-3');
+    expect(signalList).toBeInTheDocument();
+  });
+
+  it('renders in-canvas sweep progress banner and animated button when isSweeping is true (T065 / FR-019)', () => {
+    const mockHook = createMockHook({ isSweeping: true });
+    render(<MarketBriefingCard briefing={mockHook} variant="flat" />);
+
+    expect(screen.getByTestId('briefing-sweeping-banner')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sweeping Market Signals Across Target Companies\.\.\./i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Targeting <30s delivery/i)).toBeInTheDocument();
+
+    const sweepBtn = screen.getByRole('button', { name: /Run sweep scan/i });
+    expect(sweepBtn).toBeDisabled();
+    expect(screen.getByText('Sweeping Market...')).toBeInTheDocument();
+  });
 });
+

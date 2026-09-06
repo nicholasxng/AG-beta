@@ -493,9 +493,13 @@ export const DossierDrawer: React.FC<DossierDrawerProps> = ({
                 </h4>
                 <div className="space-y-2">
                   {dossier.citations.map((cit, idx) => (
-                    <div
+                    <a
                       key={idx}
-                      className="flex items-start justify-between rounded-lg border border-gray-200 p-3 hover:bg-gray-50 transition"
+                      href={cit.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex items-start justify-between rounded-lg border border-gray-200 p-3 hover:bg-blue-50/40 hover:border-blue-200 transition cursor-pointer"
+                      aria-label={`Open source link: ${cit.title}`}
                     >
                       <div className="space-y-1 pr-3">
                         <div className="flex items-center space-x-2">
@@ -506,22 +510,18 @@ export const DossierDrawer: React.FC<DossierDrawerProps> = ({
                           >
                             {SOURCE_TIER_CONFIG[cit.tier]?.label || cit.tier}
                           </span>
-                          <span className="text-xs font-semibold text-gray-900">{cit.title}</span>
+                          <span className="text-xs font-semibold text-gray-900 group-hover:text-blue-600 transition-colors">
+                            {cit.title}
+                          </span>
                         </div>
                         {cit.snippet && (
                           <p className="text-xs text-gray-500 line-clamp-2">{cit.snippet}</p>
                         )}
                       </div>
-                      <a
-                        href={cit.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded p-1 text-gray-400 hover:text-blue-600 transition shrink-0"
-                        aria-label={`Open source link: ${cit.title}`}
-                      >
+                      <span className="rounded p-1 text-gray-400 group-hover:text-blue-600 transition shrink-0">
                         <ExternalLink className="h-4 w-4" />
-                      </a>
-                    </div>
+                      </span>
+                    </a>
                   ))}
                 </div>
               </div>

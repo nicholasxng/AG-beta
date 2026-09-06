@@ -11,7 +11,7 @@
  * All inline subcomponents and view definitions have been extracted
  * into feature-grouped files per AGY-59 and AGY-60.
  */
-import React, { useState, useEffect, useRef, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
 import {
   Inbox,
@@ -31,6 +31,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   LogOut,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
@@ -50,6 +51,7 @@ import { ProfileView } from './views/ProfileView';
 import { JobsView } from './views/JobsView';
 import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
+import { MarketIntelView } from './views/MarketIntelView';
 
 import { Profile, Message, JobContextPayload, TrackedJobApplication } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
@@ -59,8 +61,8 @@ import { chatStore } from '../lib/ChatStore';
 import { useProfileSync } from '../hooks/useProfileSync';
 import { useProfileReset } from '../hooks/useProfileReset';
 
-// AGY-60: Renamed 'coaching' → 'partner' in ViewState
-type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
+// AGY-60: Renamed 'coaching' → 'partner' in ViewState; AGY-215: Added 'intel'
+type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner' | 'intel';
 
 export interface DiscussableJobInput {
   identityHash: string;
@@ -86,6 +88,11 @@ export default function AppShell() {
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
 
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
+  const targetCompanies = useMemo(() => {
+    const wouldLike = profile?.searchBrief?.targetCompanies?.wouldLike?.map((s) => s.text) || [];
+    const similarTo = profile?.searchBrief?.targetCompanies?.similarTo?.map((s) => s.text) || [];
+    return Array.from(new Set([...wouldLike, ...similarTo].filter(Boolean)));
+  }, [profile?.searchBrief?.targetCompanies]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage?.getItem?.('atlas_sidebar_collapsed') === 'true';
@@ -165,16 +172,32 @@ export default function AppShell() {
   });
 
   const [activeView, setActiveView] = useState<ViewState>('jobs');
-  const [isJobsMaximized, setIsJobsMaximized] = useState(false);
+  const [isRightPanelMaximized, setIsRightPanelMaximized] = useState(false);
+  const [profileInitialTab, setProfileInitialTab] = useState<'summary' | 'editor'>('summary');
+  const [profileTargetSection, setProfileTargetSection] = useState<{ section: string; subField?: string } | null>(null);
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
 
-  const handleToggleJobsMaximize = useCallback(() => setIsJobsMaximized((prev) => !prev), []);
+  const handleToggleRightPanelMaximize = useCallback(() => setIsRightPanelMaximized((prev) => !prev), []);
+
+  const handleOpenSearchBrief = useCallback((target?: { section?: string; subField?: string }) => {
+    setActiveView('profile');
+    setProfileInitialTab('editor');
+    if (target?.section) {
+      setProfileTargetSection({
+        section: target.section,
+        subField: target.subField || 'wouldLike',
+      });
+    } else {
+      setProfileTargetSection(null);
+    }
+    setIsRightPanelMaximized(false);
+  }, []);
 
   const handleDiscussWithAtlas = useCallback((job: DiscussableJobInput) => {
-    // 1. Synchronously un-maximize jobs view to dock focus mode (<100ms UI dock)
+    // 1. Synchronously un-maximize view to dock focus mode (<100ms UI dock)
     setActiveView('jobs');
-    setIsJobsMaximized(false);
+    setIsRightPanelMaximized(false);
 
     // 2. Build structured jobContext payload with real data provenance
     const compositeScore = job.scoringDetails?.compositeScore ?? job.compositeScore ?? undefined;
@@ -281,8 +304,12 @@ export default function AppShell() {
   // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
   const handleNavClick = useCallback((view: string) => {
     setActiveView(view as ViewState);
-    if (view !== 'jobs') {
-      setIsJobsMaximized(false);
+    if (view === 'profile') {
+      setProfileInitialTab('summary');
+      setProfileTargetSection(null);
+    }
+    if (view !== 'jobs' && view !== 'intel') {
+      setIsRightPanelMaximized(false);
     }
   }, []);
 
@@ -351,6 +378,14 @@ export default function AppShell() {
             icon={Users}
             label="Partner"
             active={activeView === 'partner'}
+            collapsed={isSidebarCollapsed}
+            onClick={handleNavClick}
+          />
+          <NavItem
+            id="intel"
+            icon={Sparkles}
+            label="Market Intel"
+            active={activeView === 'intel'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -437,8 +472,8 @@ export default function AppShell() {
         </div>
       </aside>
 
-      {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs is maximized) */}
-      {!(activeView === 'jobs' && isJobsMaximized) && (
+      {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs or intel is maximized) */}
+      {!((activeView === 'jobs' || activeView === 'intel') && isRightPanelMaximized) && (
         <>
           <ChatInterface
             workflowThreadId={workflowThreadId || null}
@@ -459,9 +494,9 @@ export default function AppShell() {
       {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen or Focus Mode) */}
       <div
         className={`bg-brand-surface-low h-full overflow-y-auto ${
-          activeView === 'jobs' && isJobsMaximized ? 'flex-1 w-full' : 'shrink-0'
+          (activeView === 'jobs' || activeView === 'intel') && isRightPanelMaximized ? 'flex-1 w-full' : 'shrink-0'
         }`}
-        style={activeView === 'jobs' && isJobsMaximized ? undefined : { width: rightPanelWidth }}
+        style={(activeView === 'jobs' || activeView === 'intel') && isRightPanelMaximized ? undefined : { width: rightPanelWidth }}
       >
         <div className="h-full">
           {activeView === 'inbox' && <InboxView />}
@@ -472,17 +507,28 @@ export default function AppShell() {
               onSaveProfile={handleSaveProfile}
               isChatActive={false}
               threadId={workflowThreadId}
+              initialTab={profileInitialTab}
+              initialTargetSection={profileTargetSection}
+              onClearTargetSection={() => setProfileTargetSection(null)}
             />
           )}
           {activeView === 'jobs' && (
             <JobsView
-              isMaximized={isJobsMaximized}
-              onToggleMaximize={handleToggleJobsMaximize}
+              isMaximized={isRightPanelMaximized}
+              onToggleMaximize={handleToggleRightPanelMaximize}
               onDiscussWithAtlas={handleDiscussWithAtlas}
             />
           )}
           {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}
+          {activeView === 'intel' && (
+            <MarketIntelView
+              onOpenSearchBrief={handleOpenSearchBrief}
+              isMaximized={isRightPanelMaximized}
+              onToggleMaximize={handleToggleRightPanelMaximize}
+              targetCompanies={targetCompanies}
+            />
+          )}
         </div>
       </div>
     </div>

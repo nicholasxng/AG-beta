@@ -84,4 +84,23 @@ test.describe('Pheme Market Intelligence E2E Journeys', () => {
     await playbooksButton.click();
     await expect(page.getByText(/Research Playbooks|Dossier/i).first()).toBeVisible();
   });
+
+  test('Pheme UI: Sidebar navigates to Market Intel workspace and renders 3-column signal cards (Option 1 / AGY-215)', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('E2E_MOCK_USER', 'true');
+      window.localStorage.setItem('E2E_SKIP_ONBOARDING', 'true');
+    });
+
+    await page.goto('/jobs');
+
+    // Click Market Intel in sidebar navigation
+    const intelNav = page.getByRole('button', { name: /Market Intel/i });
+    await expect(intelNav).toBeVisible({ timeout: 10000 });
+    await intelNav.click();
+
+    // Verify Market Intelligence view header and sections
+    await expect(page.getByRole('heading', { name: /Market Intelligence & Research/i })).toBeVisible();
+    await expect(page.getByText(/Market Signal Cards/i)).toBeVisible();
+    await expect(page.getByText(/Commissioned Research Playbooks & Dossiers/i)).toBeVisible();
+  });
 });

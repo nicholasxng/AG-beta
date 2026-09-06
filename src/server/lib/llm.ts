@@ -126,11 +126,12 @@ async function executeLLMWithResponse(
   attempt: number
 ): Promise<LLMResponseResult> {
   const onChunk = config.onChunk;
-  if (!config.geminiApiKey) {
+  const apiKey = config.geminiApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (!apiKey) {
     throw new Error('Gemini API key is required');
   }
   const ai = new GoogleGenAI({
-    apiKey: config.geminiApiKey,
+    apiKey,
     httpOptions: { headers: { 'User-Agent': `aistudio-build-retry-${attempt}` } },
   });
 
