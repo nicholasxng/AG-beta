@@ -304,6 +304,37 @@
   6. Added comprehensive unit tests in `MarketIntelView.test.tsx` and `MarketBriefingCard.test.tsx` (26/26 passed, 40 client test files passed, 0 lint errors).
 - **Process Improvement**: Grounding UX decisions in interactive prototypes and user verification ensured that the sectional locality constraint was honored without architectural compromises.
 
+### Post-PR Review Bug Fix Retrospective (PR #161 / AGY-215 / AGY-230)
+- **Gaps / Discoveries (Bugs Identified in PR #161 Review & UAT)**:
+  1. **Bug 1: Locality Cross-Section Routing Leak**: Commissioning in Section 2 then triggering Section 3 caused subsequent Section 2 refreshes to misroute resulting dossiers into Section 3's shelf.
+  2. **Bug 2: Dead "Discuss with Atlas" Prop in `MarketBriefingCard`**: Prop was destructured as `_onDiscussWithAtlas` and never wired to an accessible button on signal cards.
+  3. **Bug 3: Fabricated `jobContext` LLM Prompt Pollution**: Passing a dummy `jobContext: { title: 'Market Intelligence Signal', company: 'Market Research' }` caused Atlas to hallucinate a live job interview for a company called "Market Research".
+  4. **Bug 4: Polling Race Condition on Rapid Commission**: Launching a new mission while a prior mission's polling request was in flight could clobber state when the slow response finally resolved.
+  5. **Bug 5: Cross-Section Launching Race & Mutual Locking Gap**: Starting a mission in Section 2 then clicking Section 3 buttons or chips cleared the first mission's client polling interval, silently abandoning it.
+  6. **Bug 6: Dynamic Retry Origin Failure**: Clicking "Retry" in the mission error banner always re-commissioned into Section 3 because `'section3'` was hardcoded in `handleCommissionQuickTopic(retryTopic, 'section3')`.
+  7. **Bug 7: Security - Dev Mock Token Bypass Vulnerability**: Server auth allowed mock token bypass when `NODE_ENV` was undefined in non-production, and client bundled mock token injection code into production builds.
+  8. **Bug 8: CI Presubmit Workflow Failed to Fire on PR Creation**: GitHub Actions did not execute when PR #161 was opened due to a merge conflict with nightly commits on `origin/main` preventing GitHub from constructing `refs/pull/161/merge`.
+- **Root Causes**:
+  - *Bugs 1, 5, 6*: Over-reliance on a single scalar `activeMissionOrigin` instead of tracking origins per-mission, combined with origin-scoped disable conditions that left opposite-section launch triggers clickable while an operation was in flight.
+  - *Bug 2*: Implementation oversight during component styling refactor left prop orphaned with underscore prefix.
+  - *Bug 3*: TypeScript typing requirement in `ChatStore.ts` forced callers to pass `jobContext`, which `AccountPartner.ts` parsed as an `<ACTIVE_JOB_CONTEXT>` prompt block.
+  - *Bug 4*: Lack of mission ID comparison (`activeMissionIdRef`) inside the polling resolution callback.
+  - *Bug 7*: Permissive `NODE_ENV !== 'production'` check combined with missing build-time environment gating (`import.meta.env.DEV`).
+  - *Bug 8*: Upstream commits in `main` touched `JobsView.tsx` after the feature branch was cut, creating a merge conflict.
+- **Fixes Applied**:
+  - *Bugs 1 & 6*: Replaced scalar `activeMissionOrigin` with `missionOriginsRef` Map tracking origin per `missionId` (commits `fb5d0fe`, `b41ddb1`). Dynamically resolve failed mission origin on retry.
+  - *Bug 2*: Added dedicated flat-footer action button with `MessageSquare` icon in `MarketBriefingCard.tsx` (commit `fb5d0fe`).
+  - *Bug 3*: Made `jobContext?: JobContextPayload` optional in `ChatStore.ts`, omitted `jobContext` in `AppShell.tsx` handoff, passing pure strategic query text so Atlas answers without hallucinating a job (commit `b41ddb1`). Added regression test in `AppShell.test.tsx`.
+  - *Bug 4*: Guarded polling resolution with `if (activeMissionIdRef.current !== missionId) return;` in `useResearchMission.ts` (commit `fb5d0fe`).
+  - *Bug 5*: Added mutual cross-section in-flight locks across both Section 2/3 CTAs, pipeline prep chips, and suggested topic chips (commits `b41ddb1`, `6ce798a`).
+  - *Bug 7*: Tightened server check to strict `process.env.NODE_ENV === 'development'` and gated client injection with `import.meta.env.DEV` in `apiClient.ts` (commit `fb5d0fe`).
+  - *Bug 8*: Merged `origin/main` into feature branch with priority on ADR-07 pure Kanban architecture (commits `c9ddab3`, `7a4e64a`), triggering green CI run 34054623600.
+- **Process Improvements**:
+  1. Always track asynchronous task origins with token/ID mapping rather than mutable component-level scalar state.
+  2. Treat LLM prompt injection contracts as safety boundaries: never synthesize mock entity payloads just to satisfy UI type signatures.
+  3. Enforce mutual disabling across all asynchronous triggers sharing an underlying singleton polling loop.
+  4. Ensure feature branches rebase or merge with `main` before opening PRs to guarantee CI presubmit triggers fire automatically.
+
 ---
 
 ## Dependencies & Execution Order
