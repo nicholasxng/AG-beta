@@ -120,13 +120,13 @@ npx vitest run src/server/agents/market-pulse/piiAssertion.test.ts
 # 4. Run API route integration tests (missions, distill, market-intel, onboarding, supervisor)
 npx vitest run src/server/api/routes.missions.test.ts src/server/api/routes.distill.test.ts src/server/api/routes.market-intel.test.ts src/server/api/routes.test.ts src/server/api/onboarding.test.ts
 
-# 5. Run UI component tests (JobsView, DossierDrawer, MarketBriefingCard)
-npx vitest run src/client/components/views/JobsView.test.tsx src/client/components/market-intel/DossierDrawer.test.tsx
+# 5. Run UI component tests (MarketIntelView, MarketBriefingCard, PhemeFtueBanner, PreInterviewDossierCard, JobsView)
+npx vitest run src/client/components/views/MarketIntelView.test.tsx src/client/components/market-intel/MarketBriefingCard.test.tsx src/client/components/market-intel/PhemeFtueBanner.test.tsx src/client/components/market-intel/PreInterviewDossierCard.test.tsx src/client/components/views/JobsView.test.tsx
 
 # 6. Run repository-wide TypeScript type check
 npm run lint
 
-# 7. Run Playwright E2E Pheme Journeys (mission lifecycle, distillation, briefing, drawer)
+# 7. Run Playwright E2E Pheme Journeys (dedicated view navigation, sweep, mission lifecycle, feedback)
 npx playwright test e2e/marketIntel.spec.ts
 ```
 
