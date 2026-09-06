@@ -124,6 +124,7 @@ export function ArchiveJobModal({
                 <button
                   type="button"
                   onClick={handleClose}
+                  aria-label="Close modal"
                   className="p-1 rounded-lg text-brand-outline hover:text-brand-on-surface hover:bg-brand-surface-high transition-colors"
                 >
                   <X size={18} />
