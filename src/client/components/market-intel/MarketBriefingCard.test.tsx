@@ -176,5 +176,17 @@ describe('MarketBriefingCard (T023)', () => {
     expect(sweepBtn).toBeDisabled();
     expect(screen.getByText('Sweeping Market...')).toBeInTheDocument();
   });
+
+  it('invokes onDiscussWithAtlas with the signal when "Discuss with Atlas" is clicked', () => {
+    const mockHook = createMockHook();
+    const handleDiscuss = vi.fn();
+    render(<MarketBriefingCard briefing={mockHook} variant="flat" onDiscussWithAtlas={handleDiscuss} />);
+
+    const discussButtons = screen.getAllByRole('button', { name: /Discuss with Atlas/i });
+    expect(discussButtons.length).toBeGreaterThan(0);
+    fireEvent.click(discussButtons[0]);
+
+    expect(handleDiscuss).toHaveBeenCalledWith(mockSignal1);
+  });
 });
 

@@ -244,7 +244,11 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                 </div>
                 <button
                   type="button"
-                  disabled={!quickTopic.trim() || (researchMission.isLoading && activeMissionOrigin === 'section2')}
+                  disabled={
+                    !quickTopic.trim() ||
+                    (researchMission.isLoading && activeMissionOrigin === 'section2') ||
+                    (activeMissionOrigin === 'section3' && (researchMission.isLoading || researchMission.isPolling))
+                  }
                   onClick={() => handleCommissionQuickTopic(quickTopic, 'section2')}
                   className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
                 >
@@ -456,12 +460,17 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                 <button
                   type="button"
                   onClick={() => {
+                    const failedMissionId = researchMission.mission?.id;
+                    const retryOrigin =
+                      (failedMissionId && missionOriginsRef.current.get(failedMissionId)) ||
+                      activeMissionOrigin ||
+                      'section3';
                     const retryTopic =
                       researchMission.mission?.rawPrompt ||
                       (targetCompanies && targetCompanies[0] ? `Interview prep for ${targetCompanies[0]}` : 'Tech Industry Trends');
                     researchMission.clearError();
                     if (retryTopic) {
-                      handleCommissionQuickTopic(retryTopic, 'section3');
+                      handleCommissionQuickTopic(retryTopic, retryOrigin);
                     }
                   }}
                   className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shrink-0 cursor-pointer"
@@ -512,7 +521,11 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                   />
                   <button
                     type="button"
-                    disabled={!section3Topic.trim() || (researchMission.isLoading && activeMissionOrigin === 'section3')}
+                    disabled={
+                      !section3Topic.trim() ||
+                      (researchMission.isLoading && activeMissionOrigin === 'section3') ||
+                      (activeMissionOrigin === 'section2' && (researchMission.isLoading || researchMission.isPolling))
+                    }
                     onClick={() => handleCommissionQuickTopic(section3Topic, 'section3')}
                     className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
                   >
@@ -539,8 +552,12 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                       <button
                         key={company}
                         type="button"
+                        disabled={
+                          (researchMission.isLoading && activeMissionOrigin === 'section3') ||
+                          (activeMissionOrigin === 'section2' && (researchMission.isLoading || researchMission.isPolling))
+                        }
                         onClick={() => handleCommissionQuickTopic(`Interview prep for ${company}`, 'section3')}
-                        className="px-2.5 py-1 rounded-md bg-brand-surface-low dark:bg-brand-surface hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-brand-outline-variant text-brand-on-surface hover:text-brand-primary text-[11px] font-semibold transition cursor-pointer shadow-2xs"
+                        className="px-2.5 py-1 rounded-md bg-brand-surface-low dark:bg-brand-surface hover:bg-blue-50 dark:hover:bg-blue-950/40 border border-brand-outline-variant text-brand-on-surface hover:text-brand-primary text-[11px] font-semibold transition cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         + Prep for {company}
                       </button>

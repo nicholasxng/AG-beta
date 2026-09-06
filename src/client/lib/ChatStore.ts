@@ -8,7 +8,7 @@ export interface ChatState {
   streamError: string | null;
   hasAutoGreeted: boolean;
   pendingOverrides: PendingOverride[];
-  pendingHandoff?: { text: string; jobContext: JobContextPayload } | null;
+  pendingHandoff?: { text: string; jobContext?: JobContextPayload } | null;
 }
 
 const defaultState: ChatState = {
