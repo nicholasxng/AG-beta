@@ -2,7 +2,9 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
 import { recordExecutionAttempt } from '../_agent-kit/executionRecordWriter';
 import { PhemeContextSource } from './contextSource';
-import { searchWithExa, searchWithGoogleGrounding, ProviderCircuitBreaker } from '../../lib/search';
+import { ProviderCircuitBreaker } from '../../lib/search';
+import { executeSearchWithFallback } from './helpers/searchExecution';
+
 import { assertPhemeQueryNoPII } from './piiAssertion';
 import { buildRelevanceGatePrompt, type RelevanceGateResult } from './prompts';
 import { callLLMWithResponse } from '../../lib/llm';
@@ -360,51 +362,7 @@ export async function runMarketPulseSweep(
       }
 
       // Search Execution with ProviderCircuitBreaker (T024E / CR-LOW-11, TRA-HIGH-3, T024H: numResults clamped to 2)
-      let searchResults: Array<{ id?: string; title: string; url: string; text: string; publishedDate?: string }> = [];
-
-      if (circuitBreaker.isAvailable('exa')) {
-        try {
-          const exaResults = await searchWithExa(query, { numResults: 2, daysBack: 30 });
-          circuitBreaker.recordSuccess('exa');
-          if (Array.isArray(exaResults) && exaResults.length > 0) {
-            searchResults = exaResults.map((r) => ({
-              id: r.id,
-              title: r.title || `Update on ${target.name}`,
-              url: r.url,
-              text: r.text || '',
-              publishedDate: r.publishedDate,
-            }));
-          }
-        } catch (exaErr: any) {
-          const status = exaErr?.status || exaErr?.response?.status;
-          circuitBreaker.recordFailure('exa', status);
-          logger.warn('Exa search failed, falling back to Google Search Grounding', {
-            error: exaErr.message,
-            circuitStatus: circuitBreaker.getStatus(),
-          });
-        }
-      }
-
-      if (searchResults.length === 0 && circuitBreaker.isAvailable('google-grounding')) {
-        try {
-          const groundingRes = await searchWithGoogleGrounding(query);
-          circuitBreaker.recordSuccess('google-grounding');
-          if (groundingRes.chunks && groundingRes.chunks.length > 0) {
-            searchResults = groundingRes.chunks.map((c, i) => ({
-              title: c.web?.title || `Google Grounding Signal ${i + 1}`,
-              url: c.web?.uri || '',
-              text: groundingRes.text || '',
-            }));
-          }
-        } catch (groundingErr: any) {
-          const status = groundingErr?.status || groundingErr?.response?.status;
-          circuitBreaker.recordFailure('google-grounding', status);
-          logger.warn('Google Grounding fallback search also failed', {
-            error: groundingErr.message,
-            circuitStatus: circuitBreaker.getStatus(),
-          });
-        }
-      }
+      const searchResults = await executeSearchWithFallback(query, target.name, circuitBreaker);
 
       // 6. Pre-Gate Dedupe and Evaluate through "So What?" Gate
       for (const item of searchResults) {

@@ -94,3 +94,11 @@
 
 **Learning:** `JobDetailDrawer.tsx` was almost 800 lines long and contained a distinct sub-section for displaying the "Executive Advisor Take". This block was visually distinct and logically self-contained.
 **Action:** Extracting large chunks of specific, conditional UI components (like the `AdvisorTakeCard`) from overgrown layout components enforces single responsibility and significantly improves readability and file size without affecting component behavior.
+## 2026-09-05 - Extract CandidateBackgroundFitCard from JobDetailDrawer
+
+**Learning:** `JobDetailDrawer.tsx` was over 750 lines long and contained a distinct sub-section for displaying the "Candidate Background vs Role Fit". This block was visually distinct and logically self-contained.
+**Action:** Extracting large chunks of specific, conditional UI components (like the `CandidateBackgroundFitCard`) from overgrown layout components enforces single responsibility and significantly improves readability and file size without affecting component behavior.
+## 2026-09-05 - Extract search logic to helpers
+
+**Learning:** `src/server/agents/market-pulse/marketPulseRunner.ts` was over 500 lines long and contained complex fallback search logic directly inline.
+**Action:** Extracting the search execution logic into a helper file `helpers/searchExecution.ts` improves readability and maintainability without changing behavior.
