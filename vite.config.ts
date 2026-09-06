@@ -31,6 +31,16 @@ export default defineConfig(() => {
       globals: true,
       setupFiles: './vitest.setup.ts',
       exclude: ['**/node_modules/**', '**/tests/**', '**/e2e/**'],
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'json-summary'],
+        thresholds: {
+          lines: 80,
+          statements: 80,
+          functions: 75,
+          branches: 65,
+        },
+      },
     },
   };
 });

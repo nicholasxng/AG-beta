@@ -18,9 +18,9 @@ permissions:
 
 jobs:
   test:
-    name: Lint & Test Suite (Vitest)
+    name: Lint, Test & Build Suite
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     env:
       NODE_ENV: test
@@ -37,6 +37,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect Hardcoded Secrets (Gitleaks)
+        id: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -56,10 +64,17 @@ jobs:
         if: always() && steps.lint.outcome == 'success'
         run: npm run test:coverage -- --reporter=default --reporter=github-actions --coverage.reporter=json-summary --coverage.reporter=text
 
+      - name: Build production bundle (Vite & esbuild)
+        id: build
+        if: always() && steps.lint.outcome == 'success'
+        run: npm run build
+
       - name: Generate & Publish Presubmit Quality Report
         if: always()
         uses: actions/github-script@v7
         env:
+          GITLEAKS_OUTCOME: ${{ steps.gitleaks.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
           TEST_OUTCOME: ${{ steps.test.outcome }}
           LINT_OUTCOME: ${{ steps.lint.outcome }}
         with:
@@ -76,19 +91,27 @@ jobs:
                 const funcs = total.functions ? total.functions.pct : 0;
                 const branch = total.branches ? total.branches.pct : 0;
 
-                coverageMd = `### 📊 Coverage Telemetry\n\n| Metric | Score | Covered / Total | Quality Target (80%) |\n|---|:---:|:---:|:---:|\n| **Line Coverage** | **${lines}%** | ${total.lines ? total.lines.covered : 0} / ${total.lines ? total.lines.total : 0} | ${lines >= 80 ? '✅ Pass' : '⚠️ Below Target'} |\n| **Statement Coverage** | **${stmts}%** | ${total.statements ? total.statements.covered : 0} / ${total.statements ? total.statements.total : 0} | ${stmts >= 80 ? '✅ Pass' : '⚠️ Below Target'} |\n| **Function Coverage** | **${funcs}%** | ${total.functions ? total.functions.covered : 0} / ${total.functions ? total.functions.total : 0} | ${funcs >= 75 ? '✅ Pass' : '⚠️ Below Target'} |\n| **Branch Coverage** | **${branch}%** | ${total.branches ? total.branches.covered : 0} / ${total.branches ? total.branches.total : 0} | ${branch >= 65 ? '✅ Pass' : '⚠️ Below Target'} |\n`;
+                coverageMd = `### 📊 Coverage Telemetry\n\n| Metric | Score | Covered / Total | Quality Target |\n|---|:---:|:---:|:---:|\n| **Line Coverage** | **${lines}%** | ${total.lines ? total.lines.covered : 0} / ${total.lines ? total.lines.total : 0} | ${lines >= 80 ? '✅ Pass (>= 80%)' : '⚠️ Below Target (80%)'} |\n| **Statement Coverage** | **${stmts}%** | ${total.statements ? total.statements.covered : 0} / ${total.statements ? total.statements.total : 0} | ${stmts >= 80 ? '✅ Pass (>= 80%)' : '⚠️ Below Target (80%)'} |\n| **Function Coverage** | **${funcs}%** | ${total.functions ? total.functions.covered : 0} / ${total.functions ? total.functions.total : 0} | ${funcs >= 75 ? '✅ Pass (>= 75%)' : '⚠️ Below Target (75%)'} |\n| **Branch Coverage** | **${branch}%** | ${total.branches ? total.branches.covered : 0} / ${total.branches ? total.branches.total : 0} | ${branch >= 65 ? '✅ Pass (>= 65%)' : '⚠️ Below Target (65%)'} |\n`;
               }
             } catch (err) {
               coverageMd = `> ⚠️ Coverage summary parsing encountered an error: ${err.message}`;
             }
 
+            const gitleaksOutcome = process.env.GITLEAKS_OUTCOME || 'skipped';
+            const buildOutcome = process.env.BUILD_OUTCOME || 'skipped';
             const testOutcome = process.env.TEST_OUTCOME || 'skipped';
             const lintOutcome = process.env.LINT_OUTCOME || 'skipped';
-            const isAllGreen = testOutcome === 'success' && lintOutcome === 'success';
+
+            const isAllGreen =
+              testOutcome === 'success' &&
+              lintOutcome === 'success' &&
+              buildOutcome === 'success' &&
+              (gitleaksOutcome === 'success' || gitleaksOutcome === 'skipped');
+
             const statusBadge = isAllGreen ? '🟢 **ALL CHECKS PASSED**' : '🔴 **CHECKS FAILED**';
             const shaShort = context.sha ? context.sha.substring(0, 7) : '';
 
-            const report = `## 🧪 Atlas Presubmit Quality Report — ${statusBadge}\n\n| Stage | Status | Details |\n|---|:---:|---|\n| **TypeScript Compile & Lint** | ${lintOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | \`tsc --noEmit\` type verification |\n| **Vitest Test Suite** | ${testOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | Test suite executed |\n\n${coverageMd}\n\n---\n*Generated automatically by CI Presubmit Gate for commit \`${shaShort}\`.*`;
+            const report = `## 🧪 Atlas Presubmit Quality Report — ${statusBadge}\n\n| Stage | Status | Details |\n|---|:---:|---|\n| **Secret Scan (Gitleaks)** | ${gitleaksOutcome === 'success' ? '✅ Passed' : (gitleaksOutcome === 'skipped' ? '⚪ Skipped' : '❌ Failed')} | Secret & API key leak prevention |\n| **TypeScript Compile & Lint** | ${lintOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | \`tsc --noEmit\` type verification |\n| **Vitest Test Suite & Thresholds** | ${testOutcome === 'success' ? '✅ Passed' : '❌ Failed'} | Vitest suite + 80% coverage enforcement |\n| **Production Bundle Build** | ${buildOutcome === 'success' ? '✅ Passed' : (buildOutcome === 'skipped' ? '⚪ Skipped' : '❌ Failed')} | Vite & esbuild (\`dist/server.cjs\`) |\n\n${coverageMd}\n\n---\n*Generated automatically by CI Presubmit Gate for commit \`${shaShort}\`.*`;
 
             // 1. Write to GitHub Step Summary
             const summaryFile = process.env.GITHUB_STEP_SUMMARY;

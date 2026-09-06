@@ -1,0 +1,18 @@
+# Gitleaks Configuration for AG-beta
+# Documentation: https://github.com/gitleaks/gitleaks
+
+[allowlist]
+description = "Global allowlist for mock test keys, fallback tokens, and test files"
+regexes = [
+  '''(?i)test-key''',
+  '''(?i)mock-api-key''',
+  '''(?i)test-secret''',
+  '''(?i)dummy-token''',
+]
+paths = [
+  '''(?i).*\.test\.ts$''',
+  '''(?i).*\.spec\.ts$''',
+  '''(?i)e2e/.*''',
+  '''(?i)fixtures/.*''',
+  '''(?i)specs/.*''',
+]
