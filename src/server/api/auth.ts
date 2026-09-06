@@ -5,9 +5,11 @@ export { isMockEnv };
 
 export async function verifyThreadOwnership(req: express.Request, expectedThreadId?: string): Promise<string> {
   const authHeader = req.headers?.authorization;
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.split('Bearer ')[1]?.trim() : undefined;
+  const token = typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+    ? authHeader.split('Bearer ')[1]?.trim()
+    : undefined;
 
-  if (isMockEnv() || (process.env.NODE_ENV !== 'production' && token === 'valid-mock-token')) {
+  if (isMockEnv() || (process.env.NODE_ENV === 'development' && token === 'valid-mock-token')) {
     if (expectedThreadId) return expectedThreadId;
     if (token) return token;
     return 'thread-' + Date.now();

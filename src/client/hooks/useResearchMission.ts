@@ -49,6 +49,10 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
   const pollMission = useCallback(async (missionId: string) => {
     try {
       const res = await fetchResearchMissionApi(missionId);
+      // Sequence guard: discard responses for stale missions if a newer mission was initiated
+      if (activeMissionIdRef.current !== missionId) {
+        return;
+      }
       setMission(res.mission);
       if (res.dossier) {
         setDossier(res.dossier);
@@ -65,6 +69,9 @@ export function useResearchMission(initialMissionId?: string): UseResearchMissio
         }
       }
     } catch (err: any) {
+      if (activeMissionIdRef.current !== missionId) {
+        return;
+      }
       setError(err.message || 'Failed to poll research mission');
       stopPolling();
     }

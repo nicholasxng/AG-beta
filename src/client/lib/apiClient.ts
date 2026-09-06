@@ -10,7 +10,7 @@ import type {
 } from '../types/marketIntel';
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
-  if (typeof window !== 'undefined' && window.localStorage?.getItem('E2E_MOCK_USER') === 'true') {
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.localStorage?.getItem('E2E_MOCK_USER') === 'true') {
     return { Authorization: 'Bearer valid-mock-token' };
   }
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;

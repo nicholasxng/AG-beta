@@ -10,6 +10,7 @@ import {
   Lightbulb,
   CheckCircle2,
   Info,
+  MessageSquare,
 } from 'lucide-react';
 import {
   useMarketBriefing,
@@ -36,7 +37,7 @@ export const MarketBriefingCard: React.FC<MarketBriefingCardProps> = React.memo(
   function MarketBriefingCard({
     briefing: externalBriefing,
     onConfigureSearchBrief,
-    onDiscussWithAtlas: _onDiscussWithAtlas,
+    onDiscussWithAtlas,
     defaultCollapsed = false,
     layout = 'grid',
     variant = 'card',
@@ -287,20 +288,33 @@ export const MarketBriefingCard: React.FC<MarketBriefingCardProps> = React.memo(
                       </div>
                     </div>
 
-                    {/* Citation Link */}
-                    <div className="flex items-center justify-between text-[11px] text-brand-on-surface-variant pt-2 border-t border-brand-outline-variant/30">
+                    {/* Citation Link & Atlas Discussion */}
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-brand-on-surface-variant pt-2 border-t border-brand-outline-variant/30 flex-wrap">
                       <a
                         href={signal.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 hover:text-brand-primary hover:underline truncate max-w-[200px] sm:max-w-xs font-medium"
+                        className="inline-flex items-center gap-1 hover:text-brand-primary hover:underline truncate max-w-[180px] font-medium"
                       >
                         <span className="truncate">{signal.sourceTitle}</span>
                         <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
-                      <span className="text-[10px] text-brand-outline shrink-0">
-                        {new Date(signal.retrievedAt).toLocaleDateString()}
-                      </span>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {onDiscussWithAtlas && (
+                          <button
+                            type="button"
+                            onClick={() => onDiscussWithAtlas(signal)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-primary hover:text-blue-700 dark:hover:text-blue-300 transition-colors cursor-pointer"
+                            title="Discuss this signal with Atlas"
+                          >
+                            <MessageSquare className="w-3 h-3" />
+                            <span>Discuss with Atlas</span>
+                          </button>
+                        )}
+                        <span className="text-[10px] text-brand-outline">
+                          {new Date(signal.retrievedAt).toLocaleDateString()}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 );

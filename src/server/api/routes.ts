@@ -860,6 +860,7 @@ router.post('/market-intel/missions/:id/feedback', requireAuth, async (req, res)
     }
 
     const telemetryPayload = parseResult.data;
+    // SC-006: Intentional write-only telemetry collection path for candidate feedback & traceable actions
     const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/dossier_${missionOrDossierId}`);
     await telemetryRef.set(telemetryPayload);
 

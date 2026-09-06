@@ -44,7 +44,6 @@ export interface MarketIntelViewProps {
   onDiscussWithAtlas?: (topicOrPrompt: string) => void;
   suggestedTopics?: string[];
   targetCompanies?: string[];
-  initialMissions?: ResearchMission[];
   initialDossiers?: IntelligenceDossier[];
   isMaximized?: boolean;
   onToggleMaximize?: () => void;
@@ -56,7 +55,6 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
     onDiscussWithAtlas,
     suggestedTopics = [],
     targetCompanies = [],
-    initialMissions = [],
     initialDossiers = [],
     isMaximized = false,
     onToggleMaximize,
@@ -71,36 +69,50 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
     const [section3Topic, setSection3Topic] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
     const section3InputRef = useRef<HTMLInputElement>(null);
+    const missionOriginsRef = useRef<Map<string, 'section2' | 'section3'>>(new Map());
+
+    const getOriginForCurrentMission = useCallback(() => {
+      const currentMissionId = researchMission.mission?.id;
+      if (currentMissionId && missionOriginsRef.current.has(currentMissionId)) {
+        return missionOriginsRef.current.get(currentMissionId)!;
+      }
+      return activeMissionOrigin;
+    }, [researchMission.mission?.id, activeMissionOrigin]);
 
     const dossiers = useMemo(() => {
       const merged = [...initialDossiers];
+      const origin = getOriginForCurrentMission();
       if (
         researchMission.dossier &&
-        activeMissionOrigin !== 'section2' &&
+        origin !== 'section2' &&
         !merged.some((d) => d.id === researchMission.dossier?.id)
       ) {
         merged.unshift(researchMission.dossier);
       }
       return merged;
-    }, [initialDossiers, researchMission.dossier, activeMissionOrigin]);
+    }, [initialDossiers, researchMission.dossier, getOriginForCurrentMission]);
 
     // Auto-expand newly generated dossier and route to correct section
     useEffect(() => {
       if (researchMission.dossier?.id) {
-        if (activeMissionOrigin === 'section2') {
+        const origin = getOriginForCurrentMission();
+        if (origin === 'section2') {
           setActiveInvestigationDossier(researchMission.dossier);
           setExpandedSection2Dossier(true);
         } else {
           setExpandedDossierId(researchMission.dossier.id);
         }
       }
-    }, [researchMission.dossier?.id, activeMissionOrigin]);
+    }, [researchMission.dossier?.id, getOriginForCurrentMission]);
 
     const handleCommissionQuickTopic = useCallback(
       async (topic: string, origin: 'section2' | 'section3' = 'section2') => {
         if (!topic.trim()) return;
         setActiveMissionOrigin(origin);
-        await researchMission.commissionMission(topic);
+        const missionId = await researchMission.commissionMission(topic);
+        if (missionId) {
+          missionOriginsRef.current.set(missionId, origin);
+        }
         if (origin === 'section2') {
           setQuickTopic('');
         } else {
@@ -112,8 +124,12 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
     );
 
     const handleRefreshInvestigation = useCallback(
-      async (topicOrEntity: string) => {
-        await researchMission.commissionMission(`Refresh investigation for ${topicOrEntity}`);
+      async (topicOrEntity: string, origin: 'section2' | 'section3' = 'section2') => {
+        setActiveMissionOrigin(origin);
+        const missionId = await researchMission.commissionMission(`Refresh investigation for ${topicOrEntity}`);
+        if (missionId) {
+          missionOriginsRef.current.set(missionId, origin);
+        }
       },
       [researchMission],
     );
@@ -376,7 +392,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                     dossier={activeInvestigationDossier}
                     isExpanded={expandedSection2Dossier}
                     onToggleExpand={() => setExpandedSection2Dossier((prev) => !prev)}
-                    onRefreshInvestigation={handleRefreshInvestigation}
+                    onRefreshInvestigation={(topic) => handleRefreshInvestigation(topic, 'section2')}
                     onSubmitFeedback={async (rating, notes, actions) => {
                       return await researchMission.submitFeedback(rating, notes, actions);
                     }}
@@ -406,7 +422,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
               <div className="flex items-center gap-2">
                 {dossiers.length > 0 && (
                   <span className="text-xs font-semibold text-brand-on-surface-variant bg-brand-surface-low px-2.5 py-0.5 rounded-full">
-                    {dossiers.length} {dossiers.length === 1 ? 'Ready' : 'Ready'}
+                    {dossiers.length} Ready
                   </span>
                 )}
                 {dossiers.length > 0 && (
@@ -418,7 +434,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                         setTimeout(() => section3InputRef.current?.focus(), 50);
                       }
                     }}
-                    className="px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-2xs cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isSection3PromptOpen ? 'Close Prompt' : 'New Cheat Sheet'}</span>
@@ -440,9 +456,12 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                 <button
                   type="button"
                   onClick={() => {
+                    const retryTopic =
+                      researchMission.mission?.rawPrompt ||
+                      (targetCompanies && targetCompanies[0] ? `Interview prep for ${targetCompanies[0]}` : 'Tech Industry Trends');
                     researchMission.clearError();
-                    if (targetCompanies && targetCompanies[0]) {
-                      handleCommissionQuickTopic(`Interview prep for ${targetCompanies[0]}`, 'section3');
+                    if (retryTopic) {
+                      handleCommissionQuickTopic(retryTopic, 'section3');
                     }
                   }}
                   className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs shrink-0 cursor-pointer"
@@ -684,7 +703,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                     onToggleExpand={() =>
                       setExpandedDossierId((current) => (current === dossier.id ? null : dossier.id))
                     }
-                    onRefreshInvestigation={handleRefreshInvestigation}
+                    onRefreshInvestigation={(topic) => handleRefreshInvestigation(topic, 'section3')}
                     onSubmitFeedback={async (rating, notes, actions) => {
                       return await researchMission.submitFeedback(rating, notes, actions, dossier.id);
                     }}

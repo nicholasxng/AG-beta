@@ -52,6 +52,8 @@ export async function searchWithExa(
   // Exa's company category uses a dedicated semantic index that rejects published date filters
   if (options.category !== 'company') {
     searchConfig.startPublishedDate = startPublishedDate;
+  } else if (options.daysBack !== undefined) {
+    logger.warn('[ExaClient] Dropping requested startPublishedDate for company category: Exa index rejects published date filters for company category');
   }
 
   if (options.useAutoprompt !== undefined) {

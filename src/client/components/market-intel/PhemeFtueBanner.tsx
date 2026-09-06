@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Sparkles,
   X,
@@ -131,16 +131,14 @@ export const PhemeFtueBanner: React.FC<PhemeFtueBannerProps> = React.memo(
     }
 
     return (
-      <AnimatePresence>
-        <motion.section
-          data-testid="pheme-ftue-banner"
-          aria-label="Market Intelligence Introduction"
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.2 }}
-          className={`bg-gradient-to-br from-blue-50/90 via-white to-indigo-50/40 dark:from-blue-950/40 dark:via-brand-surface dark:to-indigo-950/20 border border-blue-200/80 dark:border-blue-900/60 rounded-2xl p-5 shadow-2xs space-y-4 ${className}`}
-        >
+      <motion.section
+        data-testid="pheme-ftue-banner"
+        aria-label="Market Intelligence Introduction"
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className={`bg-gradient-to-br from-blue-50/90 via-white to-indigo-50/40 dark:from-blue-950/40 dark:via-brand-surface dark:to-indigo-950/20 border border-blue-200/80 dark:border-blue-900/60 rounded-2xl p-5 shadow-2xs space-y-4 ${className}`}
+      >
           {/* Header Row */}
           <div className="flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
             <div className="flex items-center gap-3">
@@ -271,7 +269,6 @@ export const PhemeFtueBanner: React.FC<PhemeFtueBannerProps> = React.memo(
             </span>
           </div>
         </motion.section>
-      </AnimatePresence>
     );
   }
 );

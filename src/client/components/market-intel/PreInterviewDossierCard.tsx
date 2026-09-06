@@ -251,7 +251,7 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
                 {dossier.sections.standard.summary}
               </p>
               <ul className="space-y-1 pl-4 list-disc text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-                {dossier.sections.standard.bulletPoints.map((bp, i) => (
+                {(dossier.sections.standard.bulletPoints || []).map((bp, i) => (
                   <li key={i}>{bp}</li>
                 ))}
               </ul>
@@ -269,7 +269,7 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
                 {dossier.sections.modernEdge.summary}
               </p>
               <ul className="space-y-1 pl-4 list-disc text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                {dossier.sections.modernEdge.bulletPoints.map((bp, i) => (
+                {(dossier.sections.modernEdge.bulletPoints || []).map((bp, i) => (
                   <li key={i}>{bp}</li>
                 ))}
               </ul>
@@ -287,7 +287,7 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
                 {dossier.sections.traps.summary}
               </p>
               <ul className="space-y-1 pl-4 list-disc text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                {dossier.sections.traps.bulletPoints.map((bp, i) => (
+                {(dossier.sections.traps.bulletPoints || []).map((bp, i) => (
                   <li key={i}>{bp}</li>
                 ))}
               </ul>
@@ -305,7 +305,7 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
                 {dossier.sections.positioningPlaybook.summary}
               </p>
               <ul className="space-y-1 pl-4 list-disc text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                {dossier.sections.positioningPlaybook.bulletPoints.map((bp, i) => (
+                {(dossier.sections.positioningPlaybook.bulletPoints || []).map((bp, i) => (
                   <li key={i}>{bp}</li>
                 ))}
               </ul>
