@@ -104,7 +104,7 @@ As a candidate who finds relevant industry articles or posts, I want to paste a 
 - **FR-011**: System MUST gracefully handle paywalled, redirected, or inaccessible URLs during in-chat distillation by reporting the access issue and offering text-paste fallback.
 - **FR-012**: System MUST present intelligence through progressive disclosure:
   - Conversational coach summarizes the top takeaway in 2–3 sentences during chat turns.
-  - Dedicated Market Intel navigation workspace displays a constrained collection of ≤5 active signals with clickable source citations, completely decoupled from the job application pipeline to prevent cognitive fatigue.
+  - Dashboard briefing card displays a constrained collection of ≤5 active signals with clickable source citations.
 - **FR-013**: System MUST flag intelligence dossiers older than 30 days as stale and allow one-click or conversational refresh.
 - **FR-014**: System MUST assert that outbound search queries are strictly anonymized and contain zero candidate personally identifiable information (PII).
 - **FR-015**: System MUST halt ambient sweeps and prompt the candidate to complete target company preferences if the candidate profile is sparse.
