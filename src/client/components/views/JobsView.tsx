@@ -204,7 +204,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const offerCount = jobs.filter((j) => j.stage === 'offer').length;
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden">
+    <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">
       {/* Top Header Bar */}
       <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -249,7 +249,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       </header>
 
       {/* Sub-toolbar: Error banner & Search/Filter Controls */}
-      <div className="px-6 py-3.5 border-b border-brand-outline-variant bg-white dark:bg-brand-surface/50 shrink-0 space-y-3">
+      <div className="px-6 py-3.5 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shrink-0 space-y-3">
 
         {/* Pipeline Error or Discovery Toast */}
         {(pipelineError || discoveryNotification) && (

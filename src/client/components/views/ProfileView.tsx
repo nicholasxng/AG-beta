@@ -148,7 +148,7 @@ export const ProfileView = React.memo(function ProfileView({
     fitExcellent.length > 0 || fitGood.length > 0 || fitBorderline.length > 0 || fitNotAFit.length > 0;
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden font-['Epilogue',sans-serif]">
+    <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden font-['Epilogue',sans-serif]">
       {/* Top Header Bar */}
       <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px] relative">
         <div className="flex items-center gap-2.5 min-w-0">

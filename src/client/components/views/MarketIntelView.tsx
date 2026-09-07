@@ -135,7 +135,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
     );
 
     return (
-      <div className="flex-1 flex flex-col h-full bg-brand-surface-low/30 overflow-hidden font-sans">
+      <div className="flex-1 flex flex-col h-full bg-brand-surface-low overflow-hidden font-sans">
         {/* Executive Header Bar */}
         <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
           <div className="flex items-center gap-2.5 min-w-0">
