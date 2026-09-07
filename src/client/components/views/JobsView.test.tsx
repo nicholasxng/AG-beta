@@ -407,4 +407,194 @@ describe('JobsView', () => {
     expect(screen.queryByRole('button', { name: /Research Playbooks/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('dossier-drawer')).not.toBeInTheDocument();
   });
+
+  it('filters jobs by the ✨ 90%+ Match and Staff / Lead quick filter chips', () => {
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    // high_match: compositeScore >= 90 keeps Headway(94)/Roblox(91)/Anthropic(96), drops Figma(89)
+    fireEvent.click(screen.getByRole('button', { name: /90%\+ Match/i }));
+    expect(screen.getByText('Anthropic')).toBeInTheDocument();
+    expect(screen.getByText('Roblox')).toBeInTheDocument();
+    expect(screen.queryByText('Figma')).not.toBeInTheDocument();
+
+    // staff: level in staff/principal/lead drops senior Figma
+    fireEvent.click(screen.getByRole('button', { name: /Staff \/ Lead/i }));
+    expect(screen.getByText('Headway')).toBeInTheDocument();
+    expect(screen.queryByText('Figma')).not.toBeInTheDocument();
+  });
+
+  it('shows "Dock Panel" and "Dock to panel" title when Focus Mode is maximized', () => {
+    render(<JobsView isMaximized={true} onToggleMaximize={vi.fn()} initialJobs={MOCK_TRACKED_JOBS} />);
+
+    expect(screen.getByText('Dock Panel')).toBeInTheDocument();
+    expect(screen.getByTitle('Dock to panel')).toBeInTheDocument();
+    expect(screen.queryByText('Focus Mode')).not.toBeInTheDocument();
+  });
+
+  it('closes drawer without invoking Atlas when onDiscussWithAtlas is not provided', () => {
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getByText('Staff Technical Program Manager'));
+    expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Discuss with Atlas in Chat'));
+
+    expect(screen.queryByText('Overall Artemis Compatibility')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { stage: 'applied' as const, expected: 'PRESENTED' },
+    { stage: 'inbox' as const, expected: 'PENDING_PRESENTATION' },
+  ])('derives fallback presentationStatus "$expected" when the updated job omits it (stage: $stage)', async ({ stage, expected }) => {
+    const fallbackJob = createMockTrackedJob({
+      identityHash: 'job-no-presentation',
+      company: 'Fallback Inc',
+      title: 'Fallback Job',
+      stage,
+      presentationStatus: undefined as any,
+    });
+    vi.mocked(apiClient.updateTrackedJobApi).mockResolvedValueOnce(fallbackJob);
+
+    render(<JobsView initialJobs={[fallbackJob]} />);
+
+    fireEvent.click(screen.getByText('Fallback Job'));
+    fireEvent.click(screen.getByRole('button', { name: /Application Tracker/i }));
+
+    const salaryInput = screen.getByPlaceholderText(/e\.g\. \$240,000 \+ Equity/i);
+    fireEvent.change(salaryInput, { target: { value: '$255,000' } });
+    fireEvent.blur(salaryInput);
+
+    await waitFor(() => {
+      expect(apiClient.updateTrackedJobApi).toHaveBeenCalledWith(
+        'job-no-presentation',
+        expect.objectContaining({ presentationStatus: expected }),
+      );
+    });
+  });
+
+  it('surfaces a save-failure banner when an in-drawer edit fails to persist', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(new Error('save boom'));
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getByText('Staff Technical Program Manager'));
+    fireEvent.click(screen.getByRole('button', { name: /Application Tracker/i }));
+
+    const notesInput = screen.getByPlaceholderText(/Add recruiter notes, referral names, or discussion topics\.\.\./i);
+    fireEvent.change(notesInput, { target: { value: 'Edited notes' } });
+    fireEvent.blur(notesInput);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Failed to update job: save boom\. Rolled back changes\./i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows memory-update toast when archive succeeds with exclusions empty but memoryUpdated set', async () => {
+    vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
+      success: true,
+      identityHash: 'anthropic-systems-lead-105',
+      memoryUpdated: true,
+      exclusionsAppended: [],
+    });
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getAllByTitle('Archive or dismiss role')[0]);
+    fireEvent.click(screen.getByText('Archive & Train Agent'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Atlas noted your feedback in long-term memory/i)).toBeInTheDocument();
+    });
+  });
+
+  it('closes the detail drawer when the currently selected job is archived', async () => {
+    vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
+      success: true,
+      identityHash: 'headway-staff-tpm-101',
+      memoryUpdated: false,
+      exclusionsAppended: [],
+    });
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getByText('Staff Technical Program Manager'));
+    expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
+
+    const drawerArchiveBtn = screen.getByTitle('Archive or dismiss this role');
+    fireEvent.click(drawerArchiveBtn);
+    fireEvent.click(screen.getByText('Archive & Train Agent'));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Overall Artemis Compatibility')).not.toBeInTheDocument();
+    });
+  });
+
+  it('surfaces a discovery failure banner when the Artemis scan rejects', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockRejectedValueOnce(new Error('Rate limited'));
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Run Artemis Scan/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Rate limited/i)).toBeInTheDocument();
+    });
+  });
+
+  it('dismisses a non-error discovery notification and clears it from the banner', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: { jobsDiscoveredCount: 5, jobsPersistedCount: 2 } as any,
+    });
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Run Artemis Scan/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Artemis completed discovery: 2 high-fit matches in Inbox\./i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Dismiss$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Artemis completed discovery: 2 high-fit matches in Inbox\./i)).not.toBeInTheDocument();
+    });
+  });
+
+  it('sorts inbox by publishedAt as a fallback when retrievedAt is absent per FR-004', () => {
+    const alpha = createMockTrackedJob({
+      identityHash: 'job-alpha',
+      company: 'Alpha Corp',
+      title: 'Alpha Eng',
+      stage: 'inbox',
+      retrievedAt: undefined as any,
+      publishedAt: '2026-08-20T10:00:00.000Z',
+    });
+    const beta = createMockTrackedJob({
+      identityHash: 'job-beta',
+      company: 'Beta Corp',
+      title: 'Beta Eng',
+      stage: 'inbox',
+      retrievedAt: undefined as any,
+      publishedAt: '2026-08-25T10:00:00.000Z',
+    });
+    const gamma = createMockTrackedJob({
+      identityHash: 'job-gamma',
+      company: 'Gamma Corp',
+      title: 'Gamma Eng',
+      stage: 'inbox',
+      retrievedAt: undefined as any,
+      publishedAt: undefined as any,
+    });
+
+    render(<JobsView initialJobs={[alpha, beta, gamma]} />);
+
+    const titles = screen.getAllByRole('heading', { level: 4 });
+    const betaIndex = titles.findIndex((t) => t.textContent === 'Beta Eng');
+    const alphaIndex = titles.findIndex((t) => t.textContent === 'Alpha Eng');
+    const gammaIndex = titles.findIndex((t) => t.textContent === 'Gamma Eng');
+
+    expect(betaIndex).toBeLessThan(alphaIndex);
+    expect(alphaIndex).toBeLessThan(gammaIndex);
+  });
 });

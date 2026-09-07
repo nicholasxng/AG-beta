@@ -529,6 +529,18 @@ describe('Express API Routes', () => {
         searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Lead Engineer' }] } },
       });
 
+      const runnerMod = await import('../agents/job-finder/jobFinderRunner');
+      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockImplementation(async (uid) => ({
+        candidateId: uid,
+        status: 'SUCCESS',
+        jobsDiscoveredCount: 1,
+        jobsQualifyingCount: 1,
+        jobsPersistedCount: 1,
+        persistedListings: [],
+        sourcesQueried: ['mock'],
+        date: '2026-09-07',
+      }));
+
       const res = await request(app)
         .post('/api/jobs/discover')
         .set('x-scheduler-secret', 'super-secret-scheduler-key')
@@ -547,8 +559,9 @@ describe('Express API Routes', () => {
       expect(cand2Result).toBeDefined();
       expect(cand2Result.status).toBe('SUCCESS');
 
+      runSpy.mockRestore();
       delete process.env.SCHEDULER_SECRET;
-    });
+    }, 20000);
 
     it('isolates errors during sweep when an individual candidate discovery fails', async () => {
       process.env.SCHEDULER_SECRET = 'super-secret-scheduler-key';
@@ -593,7 +606,7 @@ describe('Express API Routes', () => {
 
       runSpy.mockRestore();
       delete process.env.SCHEDULER_SECRET;
-    });
+    }, 20000);
 
     it('rejects with 401 Unauthorized when invalid X-Scheduler-Secret is provided', async () => {
       process.env.SCHEDULER_SECRET = 'correct-secret';

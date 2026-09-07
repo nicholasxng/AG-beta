@@ -204,4 +204,154 @@ describe('useMarketBriefing hook (T021)', () => {
     // Called once on mount, once after sweep
     expect(apiClient.fetchMarketBriefingApi).toHaveBeenCalledTimes(2);
   });
+
+  it('sets error when briefing fetch fails', async () => {
+    vi.mocked(apiClient.fetchMarketBriefingApi).mockRejectedValue(new Error('boom'));
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.error).toContain('boom');
+  });
+
+  it('falls back to default message when briefing fetch fails with empty message', async () => {
+    vi.mocked(apiClient.fetchMarketBriefingApi).mockRejectedValue(new Error());
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.error).toBe('Failed to load market intelligence briefing');
+  });
+
+  it('handles a briefing response without signals or provenance keys', async () => {
+    vi.mocked(apiClient.fetchMarketBriefingApi).mockResolvedValue({ isSparseProfile: true } as BriefingApiResponse);
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.signals).toEqual([]);
+    expect(result.current.provenance).toBeNull();
+    expect(result.current.isSparseProfile).toBe(true);
+  });
+
+  it('rolls back optimistic save-to-prep and surfaces message on failure', async () => {
+    vi.mocked(apiClient.saveMarketSignalToPrepApi).mockRejectedValue(new Error('Network error'));
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.signals).toHaveLength(2);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.saveSignalToPrep('sig-2');
+      } catch {
+        // Hook rethrows after rollback
+      }
+    });
+
+    expect(result.current.signals).toHaveLength(2);
+    expect(result.current.signals.some((s) => s.id === 'sig-2')).toBe(true);
+    expect(result.current.error).toContain('Network error');
+  });
+
+  it('uses default message when save-to-prep fails with empty error message', async () => {
+    vi.mocked(apiClient.saveMarketSignalToPrepApi).mockRejectedValue(new Error());
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.signals).toHaveLength(2);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.saveSignalToPrep('sig-2');
+      } catch {
+        // Hook rethrows after rollback
+      }
+    });
+
+    expect(result.current.error).toBe('Failed to save signal to prep');
+    expect(result.current.signals).toHaveLength(2);
+  });
+
+  it('surfaces error and clears isSweeping when sweep fails', async () => {
+    vi.mocked(apiClient.triggerMarketSweepApi).mockRejectedValue(new Error('Sweep failed'));
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.triggerSweep('monthly');
+      } catch {
+        // Hook rethrows
+      }
+    });
+
+    expect(apiClient.triggerMarketSweepApi).toHaveBeenCalledWith('monthly');
+    expect(result.current.error).toContain('Sweep failed');
+    expect(result.current.isSweeping).toBe(false);
+  });
+
+  it('uses default message when sweep fails with empty error message', async () => {
+    vi.mocked(apiClient.triggerMarketSweepApi).mockRejectedValue(new Error());
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.triggerSweep();
+      } catch {
+        // Hook rethrows
+      }
+    });
+
+    expect(apiClient.triggerMarketSweepApi).toHaveBeenCalledWith('weekly');
+    expect(result.current.error).toBe('Failed to trigger market sweep');
+  });
+
+  it('clears error state on clearError', async () => {
+    vi.mocked(apiClient.triggerMarketSweepApi).mockRejectedValue(new Error('boom'));
+
+    const { result } = renderHook(() => useMarketBriefing());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.triggerSweep();
+      } catch {
+        // Hook rethrows
+      }
+    });
+
+    expect(result.current.error).not.toBeNull();
+
+    act(() => {
+      result.current.clearError();
+    });
+
+    expect(result.current.error).toBeNull();
+  });
 });

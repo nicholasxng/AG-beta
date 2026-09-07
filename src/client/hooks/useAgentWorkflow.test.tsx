@@ -79,6 +79,19 @@ describe('useAgentWorkflow', () => {
     vi.clearAllMocks();
   });
 
+  it('throws when used outside WorkflowStateProvider', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    function OutsideProviderComponent() {
+      useWorkflowState();
+      return <div>should not render</div>;
+    }
+
+    expect(() => render(<OutsideProviderComponent />)).toThrow(/must be used within a WorkflowStateProvider/);
+
+    consoleErrorSpy.mockRestore();
+  });
+
   it('populates and resets jobs in state', async () => {
     renderWithProviders(<TestComponent />);
 

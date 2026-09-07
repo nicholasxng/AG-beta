@@ -489,4 +489,256 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
       expect(screen.getByText('Distilling candidate positioning playbook...')).toBeInTheDocument();
     });
   });
+
+  describe('Mission errors, retries, refresh, and prompt intake edge paths (AGY-230 / AGY-204)', () => {
+    it('renders the mission error banner and retries using the stored mission origin', async () => {
+      const { rerender } = render(<MarketIntelView />);
+
+      // Prime a Section 2 mission so the view records its origin
+      const input = screen.getByPlaceholderText(/e\.g\. Interview prep for/i);
+      fireEvent.change(input, { target: { value: 'Distributed Transactions' } });
+      fireEvent.click(screen.getByRole('button', { name: /Launch Investigation/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('Distributed Transactions');
+      });
+
+      // Hook now reports that exact mission failed
+      vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({
+        ...mockResearchMissionState,
+        error: 'Mission execution failed: provider timeout',
+        mission: {
+          id: 'new-mission-id',
+          candidateId: 'test-user',
+          rawPrompt: 'Distributed Transactions',
+          refinedObjective: 'Distributed Transactions',
+          status: 'failed',
+          requestedAt: new Date().toISOString(),
+        },
+      });
+
+      rerender(<MarketIntelView isMaximized={true} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('mission-error-banner')).toBeInTheDocument();
+      });
+      expect(screen.getByText('Synthesis Incomplete')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+      await waitFor(() => {
+        // Priming call + retry call both carry the raw prompt (origin is tracked internally)
+        expect(mockCommissionMission).toHaveBeenCalledTimes(2);
+      });
+      expect(mockCommissionMission).toHaveBeenLastCalledWith('Distributed Transactions');
+    });
+
+    it('retries with a target-company fallback prompt when the failed mission has no prompt', async () => {
+      vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({
+        ...mockResearchMissionState,
+        error: 'boom',
+      });
+
+      render(<MarketIntelView targetCompanies={['Stripe']} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('Interview prep for Stripe');
+      });
+    });
+
+    it('retries with a generic topic when there is no mission or target company', async () => {
+      vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({
+        ...mockResearchMissionState,
+        error: 'boom',
+      });
+
+      render(<MarketIntelView />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('Tech Industry Trends');
+      });
+    });
+
+    it('ignores empty Enter submissions but commissions on a non-empty Enter in Section 2', async () => {
+      render(<MarketIntelView />);
+
+      const input = screen.getByPlaceholderText(/e\.g\. Interview prep for/i);
+
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(mockCommissionMission).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: 'PostgreSQL Migrations' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('PostgreSQL Migrations');
+      });
+    });
+
+    it('pre-fills the investigation input from a prompt archetype chip', () => {
+      render(<MarketIntelView />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Interview Prep/i }));
+
+      const input = screen.getByPlaceholderText(/e\.g\. Interview prep for/i) as HTMLInputElement;
+      expect(input.value).toBe('Interview prep for ');
+    });
+
+    it('renders suggestedTopics pills and commissions on click', async () => {
+      render(<MarketIntelView suggestedTopics={['2026 SRE trends']} />);
+
+      const topicPill = screen.getByRole('button', { name: /2026 SRE trends/i });
+      expect(topicPill).toBeInTheDocument();
+
+      fireEvent.click(topicPill);
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('2026 SRE trends');
+      });
+    });
+
+    it('commissions a Section 3 topic via Enter key in the inline prompt station', async () => {
+      render(<MarketIntelView />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Commission a Cheat Sheet for My Next Call/i }));
+      const station = screen.getByTestId('section3-inline-prompt-station');
+      const promptInput = within(station).getByPlaceholderText(/e\.g\. Anthropic, Stripe, Figma/i);
+
+      fireEvent.change(promptInput, { target: { value: 'Anthropic Claude Team' } });
+      fireEvent.keyDown(promptInput, { key: 'Enter' });
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('Anthropic Claude Team');
+      });
+    });
+
+    it('commissions a Section 3 cheat sheet from a target-company pill in the prompt station', async () => {
+      render(<MarketIntelView targetCompanies={['Stripe', 'Netflix']} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Commission a Cheat Sheet for My Next Call/i }));
+      const station = screen.getByTestId('section3-inline-prompt-station');
+
+      fireEvent.click(within(station).getByRole('button', { name: /\+ Prep for Netflix/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('Interview prep for Netflix');
+      });
+    });
+
+    it('switches Section 3 buttons and progress card into synthesizing state when a Section 3 mission is running', async () => {
+      vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({
+        ...mockResearchMissionState,
+        isLoading: true,
+        isPolling: true,
+        mission: {
+          id: 'mission-sec3-loading',
+          candidateId: 'test-user',
+          rawPrompt: 'Stripe Staff SWE',
+          refinedObjective: 'Stripe Staff SWE',
+          status: 'in_progress',
+          progressState: 'Distilling candidate positioning playbook...',
+          requestedAt: new Date().toISOString(),
+        },
+      });
+
+      render(<MarketIntelView />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Commission a Cheat Sheet for My Next Call/i }));
+      const station = screen.getByTestId('section3-inline-prompt-station');
+      const promptInput = within(station).getByPlaceholderText(/e\.g\. Anthropic, Stripe, Figma/i);
+      fireEvent.change(promptInput, { target: { value: 'Stripe Staff SWE' } });
+      fireEvent.click(within(station).getByRole('button', { name: /Generate Cheat Sheet/i }));
+
+      await waitFor(() => {
+        const synthesizingButtons = screen.getAllByRole('button', { name: /Synthesizing Cheat Sheet\.\.\./i });
+        expect(synthesizingButtons.length).toBeGreaterThanOrEqual(1);
+        expect(synthesizingButtons[0]).toBeDisabled();
+        expect(screen.getByTestId('dossier-synthesizing-card')).toBeInTheDocument();
+      });
+    });
+
+    it('adds a Section 3 dossier to the shelf and auto-expands it on generation', async () => {
+      const { rerender } = render(<MarketIntelView />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Commission a Cheat Sheet for My Next Call/i }));
+      const station = screen.getByTestId('section3-inline-prompt-station');
+      const promptInput = within(station).getByPlaceholderText(/e\.g\. Anthropic, Stripe, Figma/i);
+      fireEvent.change(promptInput, { target: { value: 'Stripe Staff SWE' } });
+      fireEvent.click(within(station).getByRole('button', { name: /Generate Cheat Sheet/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith('Stripe Staff SWE');
+      });
+
+      vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({
+        ...mockResearchMissionState,
+        dossier: mockDossier,
+      });
+
+      rerender(<MarketIntelView isMaximized={true} />);
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('dossiers-empty-state')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText('1 Ready')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Workday AI Screening Litigation \(Mobley v\. Workday\)/i),
+      ).toBeInTheDocument();
+      // Auto-expanded from Section 3 generation (no manual expand click)
+      expect(screen.getByText('The Industry Standard')).toBeInTheDocument();
+    });
+
+    it('refreshes the Section 2 investigation result through its onRefreshInvestigation handler', async () => {
+      const { rerender } = render(<MarketIntelView />);
+
+      const input = screen.getByPlaceholderText(/e\.g\. Interview prep for/i);
+      fireEvent.change(input, {
+        target: { value: 'Workday AI Screening Litigation (Mobley v. Workday)' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Launch Investigation/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith(
+          'Workday AI Screening Litigation (Mobley v. Workday)',
+        );
+      });
+
+      vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({
+        ...mockResearchMissionState,
+        dossier: { ...mockDossier, isStale: true },
+      });
+
+      rerender(<MarketIntelView isMaximized={true} />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('section2-investigation-result')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith(
+          'Refresh investigation for Workday AI Screening Litigation (Mobley v. Workday)',
+        );
+      });
+    });
+
+    it('refreshes a stale Section 3 cheat sheet dossier via its refresh banner', async () => {
+      const staleDossier = { ...mockDossier, isStale: true };
+      render(<MarketIntelView initialDossiers={[staleDossier]} />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Expand Cheat Sheet/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Refresh/i }));
+
+      await waitFor(() => {
+        expect(mockCommissionMission).toHaveBeenCalledWith(
+          'Refresh investigation for Workday AI Screening Litigation (Mobley v. Workday)',
+        );
+      });
+    });
+  });
 });

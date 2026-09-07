@@ -174,4 +174,275 @@ describe('useResearchMission Hook (T034)', () => {
       traceableActions: [],
     });
   });
+
+  it('rejects empty and whitespace-only mission prompts without calling the API', async () => {
+    const { result } = renderHook(() => useResearchMission());
+
+    let emptyResult: string | null = 'sentinel';
+    let blankResult: string | null = 'sentinel';
+    await act(async () => {
+      emptyResult = await result.current.commissionMission('');
+      blankResult = await result.current.commissionMission('   ');
+    });
+
+    expect(emptyResult).toBeNull();
+    expect(blankResult).toBeNull();
+    expect(apiClient.commissionResearchMissionApi).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('Please provide a research inquiry');
+  });
+
+  it('sets error and returns null when commission fails', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockRejectedValueOnce(new Error('commission boom'));
+
+    const { result } = renderHook(() => useResearchMission());
+
+    let commissioned: string | null = 'sentinel';
+    await act(async () => {
+      commissioned = await result.current.commissionMission('Investigate Stripe');
+    });
+
+    expect(commissioned).toBeNull();
+    expect(result.current.error).toBe('commission boom');
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('falls back to the default progress message when acknowledgedMessage is absent', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-nomsg' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-nomsg', status: 'in_progress', progressState: 'Queued for investigation...' },
+    });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+    });
+
+    expect(result.current.mission?.progressState).toBe('Queued for investigation...');
+  });
+
+  it('sets fallback message when a failed mission carries no diagnostics', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-fail' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-fail', status: 'failed' },
+    });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+    });
+
+    expect(result.current.error).toBe('Research mission failed');
+    expect(result.current.isPolling).toBe(false);
+  });
+
+  it.each([
+    { errorDiagnostics: { error: 'Gemini call failed' }, missionError: undefined, expected: 'Gemini call failed' },
+    { errorDiagnostics: undefined, missionError: 'custom mission error', expected: 'custom mission error' },
+  ])('surfaces the failure detail ($expected) from a failed mission', async ({ errorDiagnostics, missionError, expected }) => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-fail' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValueOnce({
+      mission: {
+        id: 'msn-fail',
+        status: 'failed',
+        ...(errorDiagnostics ? { errorDiagnostics } : {}),
+        ...(missionError ? { error: missionError } : {}),
+      },
+    });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+    });
+
+    expect(result.current.error).toBe(expected);
+    expect(result.current.isPolling).toBe(false);
+  });
+
+  it('discards fetch responses for stale mission ids', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-a' });
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-b' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-b', status: 'in_progress' },
+    });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Mission A');
+    });
+    await act(async () => {
+      await result.current.commissionMission('Mission B');
+    });
+
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValueOnce({
+      mission: { id: 'msn-a', status: 'completed' },
+    });
+    await act(async () => {
+      await result.current.pollMission('msn-a');
+    });
+
+    expect(result.current.mission?.id).toBe('msn-b');
+    expect(result.current.mission?.status).toBe('in_progress');
+  });
+
+  it('ignores poll errors for stale mission ids', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-a' });
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-b' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-b', status: 'in_progress' },
+    });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Mission A');
+    });
+    await act(async () => {
+      await result.current.commissionMission('Mission B');
+    });
+
+    (apiClient.fetchResearchMissionApi as any).mockRejectedValueOnce(new Error('stale read failed'));
+    await act(async () => {
+      await result.current.pollMission('msn-a');
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.isPolling).toBe(true);
+  });
+
+  it('sets error and stops polling when the active mission fetch rejects', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-x' });
+    (apiClient.fetchResearchMissionApi as any).mockRejectedValueOnce(new Error('fetch boom'));
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+      await result.current.pollMission('msn-x');
+    });
+
+    expect(result.current.error).toBe('fetch boom');
+    expect(result.current.isPolling).toBe(false);
+  });
+
+  it('uses the default message when the active mission fetch rejects with an empty error', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-x' });
+    (apiClient.fetchResearchMissionApi as any).mockRejectedValueOnce(new Error());
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+      await result.current.pollMission('msn-x');
+    });
+
+    expect(result.current.error).toBe('Failed to poll research mission');
+    expect(result.current.isPolling).toBe(false);
+  });
+
+  it('returns false with an error when feedback has no active mission or dossier', async () => {
+    const { result } = renderHook(() => useResearchMission());
+
+    let success = true;
+    await act(async () => {
+      success = await result.current.submitFeedback(5);
+    });
+
+    expect(success).toBe(false);
+    expect(result.current.error).toBe('No active research mission or dossier to submit feedback for');
+    expect(apiClient.submitMissionFeedbackApi).not.toHaveBeenCalled();
+  });
+
+  it('falls back to mission.dossierId when only a mission is present', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-dossid' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-dossid', status: 'in_progress', dossierId: 'dos-from-mission' },
+    });
+    (apiClient.submitMissionFeedbackApi as any).mockResolvedValueOnce({ success: true });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+    });
+
+    let success = false;
+    await act(async () => {
+      success = await result.current.submitFeedback(5);
+    });
+
+    expect(success).toBe(true);
+    expect(apiClient.submitMissionFeedbackApi).toHaveBeenCalledWith('dos-from-mission', expect.anything());
+  });
+
+  it('falls back to mission.id when a mission has no dossierId', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-only' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-only', status: 'in_progress' },
+    });
+    (apiClient.submitMissionFeedbackApi as any).mockResolvedValueOnce({ success: true });
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+    });
+
+    let success = false;
+    await act(async () => {
+      success = await result.current.submitFeedback(5);
+    });
+
+    expect(success).toBe(true);
+    expect(apiClient.submitMissionFeedbackApi).toHaveBeenCalledWith('msn-only', expect.anything());
+  });
+
+  it('returns false with an error when submitting feedback rejects', async () => {
+    (apiClient.commissionResearchMissionApi as any).mockResolvedValueOnce({ missionId: 'msn-fb' });
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-fb', status: 'in_progress', dossierId: 'dos-fb' },
+    });
+    (apiClient.submitMissionFeedbackApi as any).mockRejectedValueOnce(new Error('feedback boom'));
+
+    const { result } = renderHook(() => useResearchMission());
+
+    await act(async () => {
+      await result.current.commissionMission('Investigate Stripe');
+    });
+
+    let success = true;
+    await act(async () => {
+      success = await result.current.submitFeedback(5);
+    });
+
+    expect(success).toBe(false);
+    expect(result.current.error).toBe('feedback boom');
+  });
+
+  it('starts polling on mount when an initial mission id is provided, and reset clears state', async () => {
+    (apiClient.fetchResearchMissionApi as any).mockResolvedValue({
+      mission: { id: 'msn-init', status: 'in_progress' },
+    });
+
+    const { result } = renderHook(() => useResearchMission('msn-init'));
+
+    await act(async () => {
+      await result.current.pollMission('msn-init');
+    });
+
+    expect(result.current.isPolling).toBe(true);
+    expect(result.current.mission?.id).toBe('msn-init');
+
+    act(() => {
+      result.current.clearError();
+      result.current.reset();
+    });
+
+    expect(result.current.mission).toBeNull();
+    expect(result.current.isPolling).toBe(false);
+    expect(result.current.isLoading).toBe(false);
+  });
 });

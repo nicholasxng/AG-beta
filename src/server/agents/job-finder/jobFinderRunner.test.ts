@@ -43,6 +43,18 @@ vi.mock('./adapters/exaAdapter', () => ({
   extractCompanyFromUrl: vi.fn().mockReturnValue('TechCorp'),
 }));
 
+vi.mock('./adapters/greenhouseAdapter', () => ({
+  fetchGreenhouseJobs: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('./adapters/leverAdapter', () => ({
+  fetchLeverJobs: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('./adapters/ashbyAdapter', () => ({
+  fetchAshbyJobs: vi.fn().mockResolvedValue([]),
+}));
+
 describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
   const candidateId = 'cand-runner-test-101';
   const today = getTodayDateStringUTC();

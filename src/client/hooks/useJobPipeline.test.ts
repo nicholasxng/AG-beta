@@ -220,4 +220,202 @@ describe('useJobPipeline hook', () => {
     // refetch called
     expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledTimes(2);
   });
+
+  it('handles a fetch response without a jobs key', async () => {
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValueOnce({ total: 0 } as any);
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.jobs).toEqual([]);
+  });
+
+  it('uses the default message when the load request rejects with an empty error', async () => {
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockRejectedValueOnce(new Error());
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(result.current.error).toBe('Failed to load tracked jobs');
+  });
+
+  it('sets PENDING_PRESENTATION when moving a job back to inbox', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockResolvedValue({
+      ...mockJob1,
+      stage: 'inbox',
+      presentationStatus: 'PENDING_PRESENTATION' as const,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.moveJobStage('job-1', 'inbox');
+    });
+
+    expect(apiClient.updateTrackedJobApi).toHaveBeenCalledWith('job-1', {
+      stage: 'inbox',
+      appliedDate: undefined,
+      presentationStatus: 'PENDING_PRESENTATION',
+    });
+  });
+
+  it('rolls back optimistic updateJob patch when the server rejects', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(new Error('update boom'));
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.updateJob('job-1', { userNotes: 'Should be rolled back' });
+      } catch (_) {}
+    });
+
+    const job = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(job?.userNotes).not.toBe('Should be rolled back');
+    expect(result.current.error).toContain('Failed to update job');
+  });
+
+  it('restores a soft-archived job when the archive request rejects', async () => {
+    vi.mocked(apiClient.archiveTrackedJobApi).mockRejectedValueOnce(new Error('archive boom'));
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.archiveJob('job-1', {
+          reasonChips: ['culture'],
+          note: '',
+          updateMemory: false,
+          permanentDelete: false,
+        });
+      } catch (_) {}
+    });
+
+    const job = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(job?.stage).toBe('inbox');
+    expect(job?.presentationStatus).not.toBe('DISMISSED');
+    expect(result.current.error).toContain('Failed to archive job');
+  });
+
+  it('re-appends a permanently deleted job when the archive request rejects', async () => {
+    vi.mocked(apiClient.archiveTrackedJobApi).mockRejectedValueOnce(new Error('archive boom'));
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.archiveJob('job-1', {
+          reasonChips: ['tech'],
+          note: '',
+          updateMemory: true,
+          permanentDelete: true,
+        });
+      } catch (_) {}
+    });
+
+    const job = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(job?.stage).toBe('inbox');
+    expect(result.current.jobs).toHaveLength(2);
+  });
+
+  it('does not crash when moving a non-existent job that fails on the server', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(new Error('boom'));
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.moveJobStage('ghost-job', 'offer');
+      } catch (_) {}
+    });
+
+    expect(result.current.jobs).toHaveLength(2);
+    expect(result.current.error).toContain('Failed to update job stage');
+  });
+
+  it('reports zero matches when discovery returns no execution record', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({ success: true } as any);
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValue({ jobs: [], total: 0 });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.message).toContain('0 high-fit matches');
+  });
+
+  it('falls back to jobsDiscoveredCount when jobsPersistedCount is null', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: { jobsPersistedCount: null, jobsDiscoveredCount: 4 } as any,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.message).toContain('4 high-fit matches');
+  });
+
+  it('sets error and rethrows when discovery fails', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockRejectedValueOnce(new Error('discovery boom'));
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let threw = false;
+    await act(async () => {
+      try {
+        await result.current.triggerDiscovery();
+      } catch {
+        threw = true;
+      }
+    });
+
+    expect(threw).toBe(true);
+    expect(result.current.error).toBe('discovery boom');
+  });
 });
