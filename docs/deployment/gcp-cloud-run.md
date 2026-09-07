@@ -373,16 +373,32 @@ When Cloud Scheduler triggers the discovery endpoint without a specific `candida
        --update-secrets=SCHEDULER_SECRET=SCHEDULER_SECRET:latest
    ```
 
-3. **Create the Daily Cron Job in Cloud Scheduler**:
+3. **Create the Recurring Cron Jobs in Cloud Scheduler**:
+
+   Atlas employs two distinct autonomous cron triggers for ambient discovery:
+   - **Artemis (Daily Candidate Job Discovery)**: `POST /api/jobs/discover`
+   - **Pheme (Weekly Ambient Market Intel Sweep)**: `POST /api/market-intel/sweep`
+
    ```bash
+   # 1. Artemis Daily Job Discovery (Every day at 10:00 AM UTC / 3:00 AM PT)
    gcloud scheduler jobs create http daily-job-discovery \
        --location=$REGION \
        --schedule="0 10 * * *" \
        --time-zone="Etc/UTC" \
        --uri="https://atlas.nicholasng.me/api/jobs/discover" \
        --http-method="POST" \
-       --headers="Content-Type=application/json,X-Scheduler-Secret=<YOUR_CHOSEN_SECRET>" \
+       --headers="Content-Type=application/json,User-Agent=Google-Cloud-Scheduler,X-Scheduler-Secret=<YOUR_CHOSEN_SECRET>" \
        --message-body='{"forceRun": false}'
+
+   # 2. Pheme Weekly Market Intel Sweep (Mondays at 10:00 AM UTC / 3:00 AM PT)
+   gcloud scheduler jobs create http weekly-market-intel-sweep \
+       --location=$REGION \
+       --schedule="0 10 * * 1" \
+       --time-zone="Etc/UTC" \
+       --uri="https://atlas.nicholasng.me/api/market-intel/sweep" \
+       --http-method="POST" \
+       --headers="Content-Type=application/json,User-Agent=Google-Cloud-Scheduler,X-Scheduler-Secret=<YOUR_CHOSEN_SECRET>" \
+       --message-body='{"cadence": "weekly"}'
    ```
    *(Or in GCP Console $\rightarrow$ **Cloud Scheduler** $\rightarrow$ **+ Create Job**).*
 
@@ -393,27 +409,30 @@ When Cloud Scheduler triggers the discovery endpoint without a specific `candida
    > 
    > This label can look like it is asking for a weekly recurrence, but it is standard 5-part unix-cron where the parenthetical merely notes the allowed values for the **5th field**:
    > ```text
-   >  0     10     *     *     *
+   >  0     10     *     *     * (daily: Artemis)
+   >  0     10     *     *     1 (weekly on Monday: Pheme)
    >  │      │     │     │     │
-   >  │      │     │     │     └─ Day of week: * (Every day, Mon–Sun)
+   >  │      │     │     │     └─ Day of week: * (Every day) OR 1 (Monday)
    >  │      │     │     └─────── Month: * (Every month)
    >  │      │     └───────────── Day of month: * (Every day of the month)
    >  │      └─────────────────── Hour: 10 (10 AM)
    >  └────────────────────────── Minute: 0
    > ```
-   > You can verify this in the grey summary box immediately below the input:
-   > - `• Minute and Hour:`
-   >   - `• At 10:00 AM`
-   >
-   > The absence of any day-of-week restriction confirms it runs **every day at 10:00 AM**.
 
-4. **Testing Discovery Execution**:
-   Click **Force a run** in the Cloud Scheduler console or send a manual `curl`:
+4. **Testing Scheduled Execution**:
+   Click **Force a run** in the Cloud Scheduler console or test endpoints with manual `curl` requests:
    ```bash
+   # Test Artemis Job Discovery
    curl -X POST https://atlas.nicholasng.me/api/jobs/discover \
         -H "Content-Type: application/json" \
         -H "X-Scheduler-Secret: <YOUR_CHOSEN_SECRET>" \
         -d '{"forceRun": true}'
+
+   # Test Pheme Market Intel Ambient Sweep
+   curl -X POST https://atlas.nicholasng.me/api/market-intel/sweep \
+        -H "Content-Type: application/json" \
+        -H "X-Scheduler-Secret: <YOUR_CHOSEN_SECRET>" \
+        -d '{"cadence": "weekly"}'
    ```
 
 ---

@@ -375,6 +375,9 @@ Pheme acts as an autonomous back-office market intelligence and research analyst
    - Each of the three sections in `MarketIntelView.tsx` operates as an autonomous unit where progress state and resulting dossiers render strictly inside the originating container element (`missionOriginsRef` mapping per `missionId`).
    - Mutual disabled locks prevent rapid cross-section commissioning races from abandoning active in-flight polling loops.
 3. **Passive Container Boots ($0 Boot Spend)**:
-   - On Cloud Run container cold starts, automated sweeps perform zero outbound external searches (`ENABLE_IN_PROCESS_SCHEDULER=false` by default).
-   - Google Cloud Scheduler acts as the sole recurring sweep trigger in production via authenticated HTTP POST (`x-scheduler-secret`), with dual-channel auth supporting authenticated candidate UI manual sweeps.
+   - On Cloud Run container cold starts, automated sweeps perform zero outbound external searches (`ENABLE_IN_PROCESS_SCHEDULER=false` and `ENABLE_PHEME_SCHEDULER=false` by default).
+   - Google Cloud Scheduler acts as the sole recurring sweep trigger in production via authenticated HTTP POST (`x-scheduler-secret`):
+     - **Artemis Daily Discovery**: `POST /api/jobs/discover`
+     - **Pheme Weekly Sweep**: `POST /api/market-intel/sweep`
+   - Dual-channel authentication seamlessly supports both scheduled cron sweeps (`x-scheduler-secret`) and interactive candidate UI manual sweeps (`Authorization: Bearer <ID_TOKEN>`).
 

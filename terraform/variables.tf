@@ -39,3 +39,15 @@ variable "scheduler_timezone" {
   type        = string
   default     = "America/Los_Angeles"
 }
+
+variable "market_intel_scheduler_job_name" {
+  description = "The Cloud Scheduler weekly trigger job name for Pheme Market Intel"
+  type        = string
+  default     = "Atlas-Pheme_market_intel_sweep"
+}
+
+variable "market_intel_scheduler_cron" {
+  description = "Cron expression for the weekly Pheme ambient market intelligence sweep (e.g. Mondays at 10 AM UTC / 3 AM PT)"
+  type        = string
+  default     = "0 3 * * 1"
+}
