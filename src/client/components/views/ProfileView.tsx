@@ -8,6 +8,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Info,
+  User,
   ChevronDown,
   X,
   Briefcase,
@@ -147,39 +148,43 @@ export const ProfileView = React.memo(function ProfileView({
     fitExcellent.length > 0 || fitGood.length > 0 || fitBorderline.length > 0 || fitNotAFit.length > 0;
 
   return (
-    <div className="p-8 font-['Epilogue',sans-serif]">
-      <div className="relative flex items-center justify-between mb-8">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-semibold text-brand-on-surface">Profile</h2>
-          <Info size={16} className="text-brand-outline" />
-        </div>
-        <div className="flex items-center gap-3 sm:gap-4">
+    <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden font-['Epilogue',sans-serif]">
+      {/* Top Header Bar */}
+      <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px] relative">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-brand-primary flex items-center justify-center font-bold shadow-2xs shrink-0">
+            <User size={16} />
+          </div>
+          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">Profile</h2>
+          
           {/* Interactive Score Badge Button */}
           <button
             type="button"
             data-testid="profile-strength-badge"
             onClick={() => setShowScoreBreakdown((prev) => !prev)}
-            className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[13px] font-medium px-3 py-1.5 rounded-lg border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            className="bg-brand-primary-container hover:bg-blue-100 dark:hover:bg-brand-surface-container text-brand-primary dark:text-blue-300 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-blue-100 dark:border-brand-outline-variant flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
             aria-expanded={showScoreBreakdown}
             aria-haspopup="dialog"
           >
             <span>Profile strength: {strengthLabel} ({score}/100)</span>
             <ChevronDown
-              size={14}
+              size={12}
               className={`transition-transform duration-200 ${showScoreBreakdown ? 'rotate-180' : ''}`}
             />
           </button>
+        </div>
 
+        <div className="flex items-center gap-3">
           <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg shrink-0">
             <button
               onClick={() => setActiveTab('summary')}
-              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
               Summary
             </button>
             <button
               onClick={() => setActiveTab('editor')}
-              className={`px-4 py-1.5 text-[13px] font-medium rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-sm' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
               Editor
             </button>
@@ -193,7 +198,7 @@ export const ProfileView = React.memo(function ProfileView({
             role="dialog"
             aria-label="Profile Strength Breakdown"
             data-testid="profile-strength-breakdown-popover"
-            className="absolute right-0 top-full mt-2 w-80 sm:w-84 max-w-[calc(100%-1rem)] p-4 rounded-xl bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150"
+            className="absolute left-6 top-full mt-2 w-80 sm:w-84 max-w-[calc(100%-1rem)] p-4 rounded-xl bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150"
           >
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-brand-outline-variant pb-3 mb-3">
               <div>
@@ -269,10 +274,12 @@ export const ProfileView = React.memo(function ProfileView({
             </div>
           </div>
         )}
-      </div>
+      </header>
 
-      {activeTab === 'summary' && (
-        <div className="space-y-8">
+      {/* Scrollable Page Canvas */}
+      <div className="flex-1 overflow-y-auto p-8">
+        {activeTab === 'summary' && (
+          <div className="space-y-8">
           {/* 1. Header Identity Card */}
           <div className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs relative overflow-hidden">
             <div className="flex justify-between items-start mb-6">
@@ -586,6 +593,7 @@ export const ProfileView = React.memo(function ProfileView({
           onClearTargetSection={onClearTargetSection}
         />
       )}
+      </div>
     </div>
   );
 });

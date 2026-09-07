@@ -205,53 +205,54 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
   return (
     <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden">
-      {/* Top Header */}
-      <div className="p-6 border-b border-brand-outline-variant shrink-0 space-y-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center font-bold">
-                <Briefcase size={18} />
-              </div>
-              <h2 className="text-xl font-bold text-brand-on-surface">Job Pipeline</h2>
-              <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[12px] font-bold px-2.5 py-0.5 rounded-full">
-                {activeCount} Active
-              </span>
-            </div>
+      {/* Top Header Bar */}
+      <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-brand-primary flex items-center justify-center font-bold shadow-2xs shrink-0">
+            <Briefcase size={16} />
           </div>
+          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">Job Pipeline</h2>
+          <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+            {activeCount} Active
+          </span>
+        </div>
 
-          {/* Action buttons */}
-          <div className="flex items-center gap-2.5">
+        {/* Action buttons */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleTriggerDiscovery}
+            disabled={isDiscovering || isLoading}
+            className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            title={isLoading ? 'Connecting to pipeline...' : 'Run Artemis Scan'}
+          >
+            <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-white' : ''} />
+            <span>{isDiscovering ? 'Scanning boards...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}</span>
+          </button>
+
+          {onToggleMaximize && (
             <button
               type="button"
-              onClick={handleTriggerDiscovery}
-              disabled={isDiscovering || isLoading}
-              className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-              title={isLoading ? 'Connecting to pipeline...' : 'Run Artemis Scan'}
+              onClick={onToggleMaximize}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
+              title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
             >
-              <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-white' : ''} />
-              <span>{isDiscovering ? 'Scanning boards...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}</span>
+              {isMaximized ? (
+                <>
+                  <Minimize2 size={14} /> Dock Panel
+                </>
+              ) : (
+                <>
+                  <Maximize2 size={14} /> Focus Mode
+                </>
+              )}
             </button>
-
-            {onToggleMaximize && (
-              <button
-                onClick={onToggleMaximize}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
-                title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
-              >
-                {isMaximized ? (
-                  <>
-                    <Minimize2 size={14} /> Dock Panel
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 size={14} /> Focus Mode
-                  </>
-                )}
-              </button>
-            )}
-          </div>
+          )}
         </div>
+      </header>
+
+      {/* Sub-toolbar: Error banner & Search/Filter Controls */}
+      <div className="px-6 py-3.5 border-b border-brand-outline-variant bg-white dark:bg-brand-surface/50 shrink-0 space-y-3">
 
         {/* Pipeline Error or Discovery Toast */}
         {(pipelineError || discoveryNotification) && (

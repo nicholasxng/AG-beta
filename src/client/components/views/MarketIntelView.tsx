@@ -137,17 +137,17 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
     return (
       <div className="flex-1 flex flex-col h-full bg-brand-surface-low/30 overflow-hidden font-sans">
         {/* Executive Header Bar */}
-        <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-brand-primary flex items-center justify-center font-bold shadow-2xs">
+        <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-brand-primary flex items-center justify-center font-bold shadow-2xs shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold font-epilogue text-brand-on-surface tracking-tight">
+                <h1 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">
                   Market Intelligence & Research
                 </h1>
-                <span className="text-[10px] font-bold text-brand-primary bg-brand-primary-container px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-bold text-brand-primary bg-brand-primary-container px-2.5 py-0.5 rounded-full">
                   Pheme Analyst
                 </span>
               </div>
