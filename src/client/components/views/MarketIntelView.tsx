@@ -137,23 +137,23 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
     return (
       <div className="flex-1 flex flex-col h-full bg-brand-surface-low/30 overflow-hidden font-sans">
         {/* Executive Header Bar */}
-        <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px]">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">
+        <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">
               Market Intelligence & Research
             </h1>
-            <span className="text-[11px] font-bold text-brand-primary bg-brand-primary-container px-2.5 py-0.5 rounded-full">
+            <span className="text-[11px] font-bold text-brand-primary bg-brand-primary-container px-2.5 py-0.5 rounded-full shrink-0">
               Pheme Analyst
             </span>
           </div>
 
           {/* Action buttons: Focus Mode reused from Job Pipeline (FR-017) */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             {onToggleMaximize && (
               <button
                 type="button"
                 onClick={onToggleMaximize}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors shrink-0"
                 title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
               >
                 {isMaximized ? (

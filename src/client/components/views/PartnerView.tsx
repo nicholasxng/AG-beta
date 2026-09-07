@@ -14,9 +14,9 @@ export const PartnerView = React.memo(function PartnerView() {
   return (
     <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden font-['Epilogue',sans-serif]">
       {/* Top Header Bar */}
-      <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px]">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">Partner</h2>
+      <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">Partner</h2>
         </div>
       </header>
 

@@ -206,16 +206,16 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   return (
     <div className="h-full flex flex-col bg-white dark:bg-brand-surface overflow-hidden">
       {/* Top Header Bar */}
-      <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px]">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">Job Pipeline</h2>
-          <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+      <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">Job Pipeline</h2>
+          <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0">
             {activeCount} Active
           </span>
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={handleTriggerDiscovery}
