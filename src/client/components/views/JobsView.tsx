@@ -223,13 +223,14 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
           {/* Action buttons */}
           <div className="flex items-center gap-2.5">
             <button
+              type="button"
               onClick={handleTriggerDiscovery}
               disabled={isDiscovering || isLoading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-[13px] font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               title={isLoading ? 'Connecting to pipeline...' : 'Run Artemis Scan'}
             >
-              <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-brand-primary' : ''} />
-              {isDiscovering ? 'Scanning boards...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}
+              <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-white' : ''} />
+              <span>{isDiscovering ? 'Scanning boards...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}</span>
             </button>
 
             {onToggleMaximize && (
