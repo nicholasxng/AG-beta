@@ -142,19 +142,12 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
             <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-brand-primary flex items-center justify-center font-bold shadow-2xs shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">
-                  Market Intelligence & Research
-                </h1>
-                <span className="text-[11px] font-bold text-brand-primary bg-brand-primary-container px-2.5 py-0.5 rounded-full">
-                  Pheme Analyst
-                </span>
-              </div>
-              <p className="text-xs text-brand-on-surface-variant mt-0.5">
-                Autonomous industry signals, company developments, and commissioned tactical playbooks.
-              </p>
-            </div>
+            <h1 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">
+              Market Intelligence & Research
+            </h1>
+            <span className="text-[11px] font-bold text-brand-primary bg-brand-primary-container px-2.5 py-0.5 rounded-full">
+              Pheme Analyst
+            </span>
           </div>
 
           {/* Action buttons: Focus Mode reused from Job Pipeline (FR-017) */}
