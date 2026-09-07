@@ -208,9 +208,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       {/* Top Header Bar */}
       <header className="px-6 py-4 border-b border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-4 flex-wrap shrink-0 min-h-[64px]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-brand-primary flex items-center justify-center font-bold shadow-2xs shrink-0">
-            <Briefcase size={16} />
-          </div>
           <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight">Job Pipeline</h2>
           <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-full">
             {activeCount} Active
