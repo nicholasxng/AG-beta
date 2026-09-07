@@ -272,9 +272,9 @@ describe('AppShell', () => {
     // Collapse sidebar
     fireEvent.click(toggleBtn);
 
-    // Collapsed: Atlas title and label text hidden
+    // Collapsed: Atlas title hidden, floating tooltips rendered for navigation items
     expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
-    expect(screen.queryByText('Inbox')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tooltip')).toHaveLength(6);
     expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
 
     // Expand sidebar back

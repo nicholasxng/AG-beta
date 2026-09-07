@@ -359,8 +359,8 @@ export default function AppShell() {
       {/* 1. LEFT COLUMN: Sidebar (Width ~260px or 64px when collapsed) */}
       <aside
         className={`${
-          isSidebarCollapsed ? 'w-16' : 'w-[260px]'
-        } flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full overflow-y-auto overflow-x-hidden transition-[width] duration-200 ease-in-out select-none`}
+          isSidebarCollapsed ? 'w-16 overflow-visible z-20' : 'w-[260px] overflow-y-auto overflow-x-hidden'
+        } flex flex-col justify-between py-4 border-r border-brand-outline-variant bg-brand-surface-low shrink-0 h-full transition-[width] duration-200 ease-in-out select-none`}
         aria-label="Main Navigation"
       >
         <div className={`mb-6 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>

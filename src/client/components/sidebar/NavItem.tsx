@@ -38,7 +38,7 @@ export const NavItem = React.memo(function NavItem({
           onClick(id);
         }
       }}
-      className={`relative flex items-center ${
+      className={`group relative flex items-center ${
         collapsed ? 'justify-center p-2.5 my-0.5 rounded-lg' : 'justify-between px-3 py-[7px] rounded-md'
       } cursor-pointer transition-all duration-200 ${
         active
@@ -71,6 +71,27 @@ export const NavItem = React.memo(function NavItem({
             {badge}
           </div>
         )
+      )}
+
+      {/* Hover Tooltip when sidebar is collapsed */}
+      {collapsed && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 hidden group-hover:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-900 dark:bg-brand-surface-highest text-white text-xs font-semibold shadow-xl whitespace-nowrap z-50 animate-in fade-in zoom-in-95 duration-100"
+        >
+          <span>{label}</span>
+          {badge && (
+            <span
+              className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
+                isSoonBadge
+                  ? 'bg-gray-800 dark:bg-gray-700 text-gray-300'
+                  : 'bg-brand-primary text-white'
+              }`}
+            >
+              {badge}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

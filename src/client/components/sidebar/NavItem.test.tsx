@@ -26,7 +26,7 @@ describe('NavItem (AGY-183)', () => {
     expect(handleClick).toHaveBeenCalledWith('jobs');
   });
 
-  it('renders collapsed mode without text label, setting title tooltip and collapsed dot', () => {
+  it('renders collapsed mode with floating hover tooltip and collapsed dot indicator', () => {
     const handleClick = vi.fn();
     const { container } = render(
       <NavItem
@@ -40,11 +40,13 @@ describe('NavItem (AGY-183)', () => {
       />,
     );
 
-    expect(screen.queryByText('Jobs')).not.toBeInTheDocument();
-    expect(screen.queryByText('6')).not.toBeInTheDocument();
-
     const button = screen.getByRole('button', { name: /Jobs/i });
     expect(button).toHaveAttribute('title', 'Jobs');
+
+    // Floating hover tooltip exists
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip).toBeInTheDocument();
+    expect(tooltip).toHaveTextContent('Jobs');
 
     // Dot indicator exists for collapsed badge
     const dot = container.querySelector('.rounded-full.bg-blue-500, .rounded-full.bg-brand-primary');
