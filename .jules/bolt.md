@@ -38,3 +38,7 @@
 ## 2026-09-05 - Breaking React.memo with inline callbacks
 **Learning:** Wrapping a component in `React.memo` is entirely defeated if parent components pass inline arrow functions (e.g., `onArchive={(j) => setArchive(j)}`) as props. This forces the child to re-render on every parent state change anyway.
 **Action:** Always wrap event handlers in `useCallback` when passing them down to `React.memo` child components, especially in heavy list/grid views like Kanban boards.
+## 2024-05-24 - React Memoization and Inline Arrow Functions
+
+**Learning:** Wrapping a component in `React.memo()` is defeated if parent components pass inline arrow functions (e.g., `onClick={() => handler(item)}`) as props, which creates a new reference every render. This forces the child to re-render on every parent state change, entirely defeating the performance benefits of memoization.
+**Action:** When a parent passes down functions to a memoized child component, update the child component's prop types to accept the necessary payload directly, and pass the callback function reference (`onClick={handler}`) from the parent instead of wrapping it in an inline arrow function.

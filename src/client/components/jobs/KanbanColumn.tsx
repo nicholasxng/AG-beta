@@ -53,7 +53,7 @@ export const KanbanColumn = React.memo(function KanbanColumn({
             <KanbanCard
               key={job.identityHash}
               job={job}
-              onClick={() => onSelectJob(job)}
+              onClick={onSelectJob}
               onMoveStage={onMoveStage}
               onDiscussWithAtlas={onDiscussWithAtlas}
               onArchiveJob={onArchiveJob}
