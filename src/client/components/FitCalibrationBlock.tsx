@@ -33,13 +33,13 @@ export const FitCalibrationBlock: React.FC<FitCalibrationBlockProps> = ({
   formatSubFieldLabel,
 }) => {
   return (
-    <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-      <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Fit Calibration</h4>
+    <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-4">
+      <h4 className="text-sm font-bold text-brand-on-surface border-b border-brand-outline-variant pb-2">Fit Calibration</h4>
       <div className="flex flex-col gap-3">
         {(['excellent', 'good', 'borderline', 'notAFit'] as const).map((sub) => (
           <div
             key={sub}
-            className="p-3.5 rounded-xl bg-neutral-50/70 dark:bg-brand-surface-low border border-neutral-200 dark:border-brand-outline-variant flex flex-col gap-2.5 overflow-hidden"
+            className="p-3.5 rounded-xl bg-brand-surface-low border border-brand-outline-variant flex flex-col gap-2.5 overflow-hidden"
           >
             <div className="flex items-center justify-between">
               <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${getSubFieldBadge(sub)}`}>

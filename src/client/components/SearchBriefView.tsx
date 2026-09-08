@@ -148,7 +148,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
       case 'levelFloor':
         return 'bg-amber-50 text-amber-900 border-amber-300 font-semibold dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60';
       default:
-        return 'bg-neutral-50 text-neutral-800 border-neutral-200 dark:bg-brand-surface-container dark:text-brand-on-surface dark:border-brand-outline-variant';
+        return 'bg-brand-surface-low text-brand-on-surface border-brand-outline-variant dark:bg-brand-surface-container dark:text-brand-on-surface dark:border-brand-outline-variant';
     }
   };
 
@@ -178,8 +178,8 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
       {/* Top Banner & Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-bold text-neutral-900 dark:text-brand-on-surface">Search Brief</h3>
-          <p className="text-xs text-neutral-500 dark:text-brand-on-surface-variant">
+          <h3 className="text-lg font-bold text-brand-on-surface">Search Brief</h3>
+          <p className="text-xs text-brand-on-surface-variant">
             The durable truth about candidate preferences and hard constraints.
           </p>
         </div>
@@ -191,9 +191,9 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
       </div>
 
       {/* Block 1: Overview Narrative */}
-      <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-2">
+      <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-2">
         <div className="flex items-center justify-between">
-          <label className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface flex items-center gap-2">
+          <label className="text-sm font-bold text-brand-on-surface flex items-center gap-2">
             Overview Summary
             {searchBrief?.overview?.provenance === 'ai' && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-primary dark:text-blue-300 bg-brand-primary-container px-2 py-0.5 rounded-full border border-blue-200 dark:border-brand-outline-variant">
@@ -209,15 +209,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
           placeholder="Candidate background, seniority, and strategic positioning..."
           rows={3}
           disabled={isReadOnly}
-          className="w-full text-sm p-3 rounded-lg border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface-low text-neutral-900 dark:text-brand-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-primary leading-relaxed resize-y"
+          className="w-full text-sm p-3 rounded-lg border border-brand-outline-variant bg-brand-surface-low text-brand-on-surface focus:outline-hidden focus:ring-2 focus:ring-brand-primary leading-relaxed resize-y"
         />
       </div>
 
       {/* Section Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Block 2: Target Sectors */}
-        <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Target Sectors</h4>
+        <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-4">
+          <h4 className="text-sm font-bold text-brand-on-surface border-b border-brand-outline-variant pb-2">Target Sectors</h4>
           {(['ideal', 'openTo', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -256,14 +256,14 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         <div
           ref={targetCompaniesRef}
           id="search-brief-target-companies"
-          className={`p-5 rounded-xl border transition-all duration-500 bg-white dark:bg-brand-surface shadow-xs space-y-4 ${
+          className={`p-5 rounded-xl border transition-all duration-500 bg-brand-surface shadow-xs space-y-4 ${
             highlightTarget
               ? 'border-brand-primary ring-2 ring-brand-primary/40 shadow-sm'
-              : 'border-neutral-200 dark:border-brand-outline-variant'
+              : 'border-brand-outline-variant'
           }`}
         >
-          <div className="flex items-center justify-between border-b border-neutral-100 dark:border-brand-outline-variant pb-2">
-            <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface">Target Companies</h4>
+          <div className="flex items-center justify-between border-b border-brand-outline-variant pb-2">
+            <h4 className="text-sm font-bold text-brand-on-surface">Target Companies</h4>
             {highlightTarget && (
               <span className="text-[11px] font-semibold text-brand-primary animate-pulse flex items-center gap-1 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
                 <Sparkles size={12} /> Direct Focus
@@ -305,8 +305,8 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         </div>
 
         {/* Block 4: Target Jobs */}
-        <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Target Jobs</h4>
+        <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-4">
+          <h4 className="text-sm font-bold text-brand-on-surface border-b border-brand-outline-variant pb-2">Target Jobs</h4>
           
           {/* Level floor scalar */}
           <div className="space-y-1">
@@ -319,7 +319,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               onChange={(e) => handleScalarChange('targetJobs', 'levelFloor', e.target.value)}
               placeholder="e.g. Senior Technical Program Manager — Mid-level and below out"
               disabled={isReadOnly}
-              className="w-full text-xs p-2 rounded-lg border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface-low text-neutral-900 dark:text-brand-on-surface focus:ring-1 focus:ring-brand-primary"
+              className="w-full text-xs p-2 rounded-lg border border-brand-outline-variant bg-brand-surface-low text-brand-on-surface focus:ring-1 focus:ring-brand-primary"
             />
           </div>
 
@@ -358,8 +358,8 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         </div>
 
         {/* Block 5: Location */}
-        <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Location</h4>
+        <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-4">
+          <h4 className="text-sm font-bold text-brand-on-surface border-b border-brand-outline-variant pb-2">Location</h4>
           {(['mustHave', 'wouldLike', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -395,8 +395,8 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         </div>
 
         {/* Block 6: Compensation */}
-        <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Compensation</h4>
+        <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-4">
+          <h4 className="text-sm font-bold text-brand-on-surface border-b border-brand-outline-variant pb-2">Compensation</h4>
           
           {/* Minimum scalar */}
           <div className="space-y-1">
@@ -409,7 +409,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
               onChange={(e) => handleScalarChange('compensation', 'minimum', e.target.value)}
               placeholder="e.g. $180,000"
               disabled={isReadOnly}
-              className="w-full text-xs p-2 rounded-lg border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface-low text-neutral-900 dark:text-brand-on-surface focus:ring-1 focus:ring-brand-primary font-semibold"
+              className="w-full text-xs p-2 rounded-lg border border-brand-outline-variant bg-brand-surface-low text-brand-on-surface focus:ring-1 focus:ring-brand-primary font-semibold"
             />
           </div>
 
@@ -446,8 +446,8 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = ({
         </div>
 
         {/* Block 7: Skills and Tools */}
-        <div className="p-5 rounded-xl border border-neutral-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shadow-xs space-y-4">
-          <h4 className="text-sm font-bold text-neutral-900 dark:text-brand-on-surface border-b border-neutral-100 dark:border-brand-outline-variant pb-2">Skills & Tools</h4>
+        <div className="p-5 rounded-xl border border-brand-outline-variant bg-brand-surface shadow-xs space-y-4">
+          <h4 className="text-sm font-bold text-brand-on-surface border-b border-brand-outline-variant pb-2">Skills & Tools</h4>
           {(['wantsToWorkWith', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
               <div className="flex items-center justify-between">
