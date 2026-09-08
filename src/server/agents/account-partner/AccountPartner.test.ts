@@ -32,6 +32,7 @@ const { mockLlmInvoke, mockStructuredInvoke, mockPhemeService } = vi.hoisted(() 
   mockPhemeService: {
     detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
     getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
+    commissionMission: vi.fn().mockResolvedValue({ missionId: 'mock-msn', acknowledgedMessage: 'Mock queued' }),
   },
 }));
 
@@ -49,6 +50,9 @@ vi.mock('@langchain/google-genai', () => {
         return this;
       },
     };
+  };
+  MockChatGoogleGenerativeAI.prototype.bindTools = function () {
+    return this;
   };
   MockChatGoogleGenerativeAI.prototype.withFallbacks = function () {
     return this;
@@ -138,6 +142,7 @@ describe('AccountPartner job_context State Annotation & Reducer (US3 / T016)', (
 describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US3 / T016)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockPhemeService.getDossierForTopicOrEntity.mockReset().mockResolvedValue(null);
   });
 
   it('injects immutable <ACTIVE_JOB_CONTEXT> block when job_context is present', async () => {
@@ -247,7 +252,8 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(promptText).toContain('</ACTIVE_MARKET_PULSE>');
   });
 
-  it('injects <ACTIVE_DOSSIER_PLAYBOOK> and <STALE_DOSSIER_WARNING> via candidateId resolved from config.configurable.thread_id (CR-HIGH-1 / T032)', async () => {
+
+  it('executes lookup_dossier tool and injects <ACTIVE_DOSSIER_PLAYBOOK> and <STALE_DOSSIER_WARNING>', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 
     const mockDossier = {
@@ -255,9 +261,21 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
       executiveSummary: 'Stripe infrastructure expansion and ledger restructuring.',
       isStale: true,
       sections: {
-        standard: { heading: 'Standard', summary: 'Distributed transactions baseline.', bulletPoints: [] },
-        modernEdge: { heading: 'Modern Edge', summary: 'FinOps cost attribution.', bulletPoints: [] },
-        traps: { heading: 'Traps', summary: 'Ignoring multi-region consensus.', bulletPoints: [] },
+        standard: {
+          heading: 'Industry Standard',
+          summary: 'Global financial infrastructure and multi-region ledger replication.',
+          bulletPoints: ['Distributed transaction management across regions.'],
+        },
+        modernEdge: {
+          heading: 'Modern Edge',
+          summary: 'Moving away from centralized database topologies towards cell-based architecture.',
+          bulletPoints: ['Partitioned database architecture.'],
+        },
+        traps: {
+          heading: 'Traps',
+          summary: 'Assuming single-leader consensus scales globally without partitioning.',
+          bulletPoints: ['Relying on cross-region synchronous round-trips.'],
+        },
         positioningPlaybook: {
           heading: 'Playbook',
           summary: 'Highlight multi-region ledger reconciliation.',
@@ -267,6 +285,24 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     };
 
     mockPhemeService.getDossierForTopicOrEntity.mockResolvedValueOnce(mockDossier);
+
+    // Initial response invokes lookup_dossier tool
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_dossier_1',
+          name: 'lookup_dossier',
+          args: { entityOrTopic: 'Stripe' },
+        },
+      ],
+    });
+
+    // Final response synthesizes tool message
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: 'Here is the playbook for Stripe: note that this dossier is older than 30 days.',
+      _getType: () => 'ai',
+    });
 
     const state = {
       mode: 'chat',
@@ -282,20 +318,20 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
 
     expect(mockPhemeService.getDossierForTopicOrEntity).toHaveBeenCalledWith(
       'candidate-user-789',
-      expect.stringContaining('Stripe')
+      'Stripe'
     );
 
-    const callArgs = mockLlmInvoke.mock.calls[0][0];
-    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
-    const promptText = systemPromptMsg.content as string;
-
-    expect(promptText).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
-    expect(promptText).toContain('Stripe infrastructure expansion and ledger restructuring.');
-    expect(promptText).toContain('<STALE_DOSSIER_WARNING>');
-    expect(promptText).toContain('This dossier is older than 30 days — would you like me to re-investigate?');
+    expect(mockLlmInvoke).toHaveBeenCalledTimes(2);
+    const secondCallArgs = mockLlmInvoke.mock.calls[1][0];
+    const toolMsg = secondCallArgs.find((m: any) => m.tool_call_id === 'call_dossier_1');
+    expect(toolMsg).toBeDefined();
+    expect(toolMsg.content).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
+    expect(toolMsg.content).toContain('Stripe infrastructure expansion and ledger restructuring.');
+    expect(toolMsg.content).toContain('<STALE_DOSSIER_WARNING>');
+    expect(toolMsg.content).toContain('This dossier is older than 30 days — would you like me to re-investigate?');
   });
 
-  it('injects <ACTIVE_DOSSIER_PLAYBOOK> without <STALE_DOSSIER_WARNING> when dossier is fresh (isStale = false)', async () => {
+  it('executes lookup_dossier tool without <STALE_DOSSIER_WARNING> when dossier is fresh (isStale = false)', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 
     const freshDossier = {
@@ -312,6 +348,22 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
 
     mockPhemeService.getDossierForTopicOrEntity.mockResolvedValueOnce(freshDossier);
 
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_dossier_fresh',
+          name: 'lookup_dossier',
+          args: { entityOrTopic: 'Stripe' },
+        },
+      ],
+    });
+
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: 'Here are the fresh insights on Stripe.',
+      _getType: () => 'ai',
+    });
+
     const state = {
       mode: 'chat',
       profile: { name: 'Bob Developer', status: 'COMPLETE' as const },
@@ -321,19 +373,17 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'cand-fresh-1' } });
     await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'cand-fresh-1' } });
 
-    const callArgs = mockLlmInvoke.mock.calls[0][0];
-    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
-    const promptText = systemPromptMsg.content as string;
-
-    expect(promptText).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
-    expect(promptText).toContain('Fresh Stripe infrastructure analysis.');
-    expect(promptText).not.toContain('<STALE_DOSSIER_WARNING>');
+    expect(mockLlmInvoke).toHaveBeenCalledTimes(2);
+    const secondCallArgs = mockLlmInvoke.mock.calls[1][0];
+    const toolMsg = secondCallArgs.find((m: any) => m.tool_call_id === 'call_dossier_fresh');
+    expect(toolMsg).toBeDefined();
+    expect(toolMsg.content).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
+    expect(toolMsg.content).toContain('Fresh Stripe infrastructure analysis.');
+    expect(toolMsg.content).not.toContain('<STALE_DOSSIER_WARNING>');
   });
 
   it('omits both <ACTIVE_DOSSIER_PLAYBOOK> and <STALE_DOSSIER_WARNING> when no dossier exists', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
-
-    mockPhemeService.getDossierForTopicOrEntity.mockResolvedValueOnce(null);
 
     const state = {
       mode: 'chat',
@@ -352,14 +402,12 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(promptText).not.toContain('<STALE_DOSSIER_WARNING>');
   });
 
-  it('multi-turn: dossier appears in a later turn on the same thread', async () => {
+  it('multi-turn: dossier lookup can be called in a later turn on the same thread', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 
     const threadId = 'multiturn-dossier-thread-1';
 
-    // Turn 1: No dossier requested or found
-    mockPhemeService.getDossierForTopicOrEntity.mockResolvedValueOnce(null);
-
+    // Turn 1: No tool call
     const stateTurn1 = {
       mode: 'chat',
       profile: { name: 'Alice Developer', status: 'COMPLETE' as const },
@@ -369,14 +417,11 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     await AccountPartnerWorkflow.invoke(stateTurn1, { configurable: { thread_id: threadId } });
     await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: threadId } });
 
-    // Verify Turn 1 has no dossier injected
+    // Verify Turn 1 had regular conversational invoke without tool_calls
     expect(mockLlmInvoke).toHaveBeenCalledTimes(1);
-    const turn1Args = mockLlmInvoke.mock.calls[0][0];
-    const turn1SystemPrompt = turn1Args.find((m: any) => m.role === 'system').content as string;
-    expect(turn1SystemPrompt).not.toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
     mockLlmInvoke.mockClear();
 
-    // Turn 2: User asks about Stripe in subsequent message on same thread
+    // Turn 2: User asks about Stripe, model invokes lookup_dossier
     const mockDossier = {
       topicOrEntity: 'Stripe',
       executiveSummary: 'Stripe platform expansion dossier.',
@@ -388,7 +433,26 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
         positioningPlaybook: { heading: 'Playbook', summary: 'Playbook', bulletPoints: [] },
       },
     };
-    mockPhemeService.getDossierForTopicOrEntity.mockResolvedValueOnce(mockDossier);
+    mockPhemeService.getDossierForTopicOrEntity.mockImplementation(async (_candId: string, entityOrTopic: string) => {
+      if (entityOrTopic === 'Stripe') return mockDossier;
+      return null;
+    });
+
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_dossier_turn2',
+          name: 'lookup_dossier',
+          args: { entityOrTopic: 'Stripe' },
+        },
+      ],
+    });
+
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: 'Here is what I found on Stripe.',
+      _getType: () => 'ai',
+    });
 
     const stateTurn2 = {
       messages: [new HumanMessage('Show me the research playbook for Stripe')],
@@ -397,12 +461,13 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     await AccountPartnerWorkflow.invoke(stateTurn2, { configurable: { thread_id: threadId } });
     await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: threadId } });
 
-    // Verify Turn 2 now injects the dossier playbook
-    expect(mockLlmInvoke).toHaveBeenCalledTimes(1);
-    const turn2Args = mockLlmInvoke.mock.calls[0][0];
-    const turn2SystemPrompt = turn2Args.find((m: any) => m.role === 'system').content as string;
-    expect(turn2SystemPrompt).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
-    expect(turn2SystemPrompt).toContain('Stripe platform expansion dossier.');
+    // Verify Turn 2 executed the tool and supplied ToolMessage
+    expect(mockLlmInvoke).toHaveBeenCalledTimes(2);
+    const turn2Args = mockLlmInvoke.mock.calls[1][0];
+    const toolMsg = turn2Args.find((m: any) => m.tool_call_id === 'call_dossier_turn2');
+    expect(toolMsg).toBeDefined();
+    expect(toolMsg.content).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
+    expect(toolMsg.content).toContain('Stripe platform expansion dossier.');
   });
 
   it('multi-turn: market_context set in turn 1 is preserved in turn 2 when omitted from update', async () => {
@@ -445,5 +510,49 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     const turn2SystemPrompt = turn2Args.find((m: any) => m.role === 'system').content as string;
     expect(turn2SystemPrompt).toContain('<ACTIVE_MARKET_PULSE>');
     expect(turn2SystemPrompt).toContain('Figma hiring senior platform engineers for design systems.');
+  });
+
+  it('casualChatNode executes tool_calls and supplies ToolMessage back to model', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+    const threadId = 'test-thread-tool-calling-1';
+
+    // Mock initial LLM response with a tool call
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_12345',
+          name: 'commission_research_mission',
+          args: { companyOrTopic: 'Anthropic' },
+        },
+      ],
+    });
+
+    // Mock final LLM response after tool output
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: 'I have dispatched Pheme to investigate Anthropic for you.',
+      _getType: () => 'ai',
+    });
+
+    mockPhemeService.commissionMission = vi.fn().mockResolvedValueOnce({
+      missionId: 'msn-anthropic-1',
+      acknowledgedMessage: 'Pheme queued mission for Anthropic',
+    });
+
+    const state = {
+      mode: 'chat',
+      profile: { name: 'Alice Developer', status: 'COMPLETE' as const },
+      messages: [new HumanMessage('Please research Anthropic')],
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: threadId } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: threadId } });
+
+    // LLM should have been invoked twice (initial tool call + final response with ToolMessage)
+    expect(mockLlmInvoke).toHaveBeenCalledTimes(2);
+    const secondCallArgs = mockLlmInvoke.mock.calls[1][0];
+    const toolMsg = secondCallArgs.find((m: any) => m.constructor.name === 'ToolMessage' || m.tool_call_id === 'call_12345');
+    expect(toolMsg).toBeDefined();
+    expect(toolMsg.content).toContain('msn-anthropic-1');
   });
 });

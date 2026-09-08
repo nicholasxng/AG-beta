@@ -274,31 +274,6 @@ router.post('/chat', async (req, res) => {
       logger.warn('[Supervisor] Failed to hydrate market context', { error: pulseErr.message });
     }
 
-    // Pre-flight chat intent detection for market intelligence (T031 / T042 / US2 & US3)
-    const chatIntent = phemeService.detectChatIntelligenceIntent(message);
-    if (chatIntent.type === 'COMMISSION_MISSION') {
-      try {
-        await phemeService.commissionMission(thread_id, chatIntent.prompt);
-      } catch (missionErr: any) {
-        logger.warn('[Supervisor] Failed to dispatch research mission', { error: missionErr.message });
-      }
-    } else if (chatIntent.type === 'DISTILL_URL' || chatIntent.type === 'DISTILL_TEXT') {
-      try {
-        const distillResult = await phemeService.distillInChatContent(
-          thread_id,
-          chatIntent.type === 'DISTILL_URL' ? { url: chatIntent.url } : { textExcerpt: chatIntent.excerpt }
-        );
-        if (distillResult?.takeaways && distillResult.takeaways.length > 0) {
-          const formattedTakeaways = distillResult.takeaways
-            .map((t) => `• ${t.insight} (Tactical Advice: ${t.tacticalApplication})`)
-            .join('\n');
-          const distillationBlock = `\n\n[PHEME IN-CHAT DISTILLATION TAKEAWAYS]:\n${distillResult.summaryMessage}\n${formattedTakeaways}\n`;
-          memoryContext = (memoryContext ? memoryContext + '\n' : '') + distillationBlock;
-        }
-      } catch (distillErr: any) {
-        logger.warn('[Supervisor] In-chat distillation failed or paywalled', { error: distillErr.message });
-      }
-    }
 
     // Start or resume with the user's message, active job context, and market context.
     let state = await SupervisorWorkflow.invoke(

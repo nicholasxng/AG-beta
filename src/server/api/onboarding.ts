@@ -470,39 +470,6 @@ router.post('/message/:threadId', async (req, res) => {
       logger.warn('[Onboarding] Failed to hydrate market context', { threadId, error: pulseErr.message });
     }
 
-    // Pre-flight chat intent detection for market intelligence (T031 / T042 / US2 & US3 / Finding I1)
-    try {
-      const chatIntent = phemeService.detectChatIntelligenceIntent(message);
-      if (chatIntent.type === 'COMMISSION_MISSION') {
-        try {
-          await phemeService.commissionMission(uid, chatIntent.prompt);
-        } catch (missionErr: any) {
-          logger.warn('[Onboarding] Failed to dispatch research mission', { threadId, error: missionErr.message });
-        }
-      } else if (chatIntent.type === 'DISTILL_URL' || chatIntent.type === 'DISTILL_TEXT') {
-        try {
-          const distillResult = await phemeService.distillInChatContent(
-            uid,
-            chatIntent.type === 'DISTILL_URL' ? { url: chatIntent.url } : { textExcerpt: chatIntent.excerpt }
-          );
-          if (distillResult?.takeaways && distillResult.takeaways.length > 0) {
-            const formattedTakeaways = distillResult.takeaways
-              .map((t) => `• ${t.insight} (Tactical Advice: ${t.tacticalApplication})`)
-              .join('\n');
-            const distillationBlock = `\n\n[PHEME IN-CHAT DISTILLATION TAKEAWAYS]:\n${distillResult.summaryMessage}\n${formattedTakeaways}\n`;
-            if (marketContext) {
-              marketContext.briefingSummary = (marketContext.briefingSummary ? marketContext.briefingSummary + '\n\n' : '') + distillationBlock;
-            } else {
-              marketContext = { briefingSummary: distillationBlock, reportAgeDays: 0, isStale: false };
-            }
-          }
-        } catch (distillErr: any) {
-          logger.warn('[Onboarding] In-chat distillation failed or paywalled', { threadId, error: distillErr.message });
-        }
-      }
-    } catch (intentErr: any) {
-      logger.warn('[Onboarding] Failed during chat intelligence pre-flight', { threadId, error: intentErr.message });
-    }
 
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
