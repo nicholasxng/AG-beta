@@ -1,5 +1,6 @@
-import { StateGraph, Annotation, MemorySaver } from '@langchain/langgraph';
+import { StateGraph, Annotation } from '@langchain/langgraph';
 import { callLLM, LLMConfig } from '../lib/llm';
+import { FirestoreSaver } from './firestoreSaver';
 import { RECRUITING_AGENT_PROMPT, RESUME_WRITER_PROMPT, APPLICATION_AGENT_PROMPT } from './prompts';
 import { Job, Assessment, ApplicationMapping } from '../types';
 import { z } from 'zod';
@@ -274,8 +275,8 @@ const applicationNode = async (state: typeof GraphState.State) => {
 /**
  * Create the Graph
  */
-// Global checkpointer for the server
-export const checkpointer = new MemorySaver();
+// Persistent checkpointer so application threads survive restarts / multi-instance
+export const checkpointer = new FirestoreSaver();
 
 export function createWorkflow(cp: any = checkpointer) {
   const workflow = new StateGraph(GraphState)
