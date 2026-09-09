@@ -393,14 +393,6 @@ export default function AppShell() {
             onClick={handleNavClick}
           />
           <NavItem
-            id="partner"
-            icon={Users}
-            label="Partner"
-            active={activeView === 'partner'}
-            collapsed={isSidebarCollapsed}
-            onClick={handleNavClick}
-          />
-          <NavItem
             id="intel"
             icon={Sparkles}
             label="Market Intel"
@@ -416,12 +408,18 @@ export default function AppShell() {
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
+
+          {/* Roadmap & Advisory separator */}
+          <div className="pt-2 pb-1 px-1">
+            <div className="border-t border-brand-outline-variant/60" />
+          </div>
+
           <NavItem
-            id="documents"
-            icon={FileText}
-            label="Documents"
+            id="partner"
+            icon={Users}
+            label="Partner"
             badge="Soon"
-            active={activeView === 'documents'}
+            active={activeView === 'partner'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -431,6 +429,15 @@ export default function AppShell() {
             label="Inbox"
             badge="Soon"
             active={activeView === 'inbox'}
+            collapsed={isSidebarCollapsed}
+            onClick={handleNavClick}
+          />
+          <NavItem
+            id="documents"
+            icon={FileText}
+            label="Documents"
+            badge="Soon"
+            active={activeView === 'documents'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
