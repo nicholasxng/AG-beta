@@ -55,7 +55,9 @@ describe('JobsView', () => {
   it('renders pipeline title and all 5 MVP Kanban columns', async () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
-    expect(screen.getByText('Job Pipeline')).toBeInTheDocument();
+    const title = screen.getByRole('heading', { level: 2, name: 'Job Pipeline' });
+    expect(title).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Run Artemis Scan/i })).toBeInTheDocument();
     expect(screen.getByText('Inbox')).toBeInTheDocument();
     expect(screen.getByText('Saved')).toBeInTheDocument();
     expect(screen.getByText('Applied')).toBeInTheDocument();

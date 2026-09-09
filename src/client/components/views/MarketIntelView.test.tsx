@@ -124,7 +124,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
     const onToggleMaximize = vi.fn();
     render(<MarketIntelView onToggleMaximize={onToggleMaximize} />);
 
-    expect(screen.getByRole('heading', { name: /Market Intelligence & Research/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /Market Intelligence & Research/i })).toBeInTheDocument();
     expect(screen.getByText(/Pheme Analyst/i)).toBeInTheDocument();
 
     // Focus Mode button present
