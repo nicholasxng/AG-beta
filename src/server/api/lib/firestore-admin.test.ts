@@ -83,7 +83,7 @@ describe('firestore-admin chat functions', () => {
       );
     });
 
-    it('respects maxResults limit', async () => {
+    it('chains orderBy/limit on maxResults without error', async () => {
         const userId = 'user123';
         const messagesRef = mockAdminDb.collection('user_profiles').doc(userId).collection('messages');
 
