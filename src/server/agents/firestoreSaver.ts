@@ -18,25 +18,70 @@ export class FirestoreSaver extends BaseCheckpointSaver {
     if (snapshot.exists) {
       const data = snapshot.data() as any;
       if (data && data.checkpointData) {
-        let checkpoint;
-        let metadata;
+        let checkpoint: Checkpoint;
+        let metadata: CheckpointMetadata;
         try {
-          checkpoint = await this.serde.loadsTyped('json', data.checkpointData);
-          metadata = data.metadataData ? await this.serde.loadsTyped('json', data.metadataData) : {};
+          checkpoint = (await this.serde.loadsTyped('json', data.checkpointData)) as Checkpoint;
+          metadata = data.metadataData
+            ? ((await this.serde.loadsTyped('json', data.metadataData)) as CheckpointMetadata)
+            : ({} as CheckpointMetadata);
         } catch (e) {
           // Fallback for older checkpoints written with JSON.stringify
           checkpoint = JSON.parse(data.checkpointData);
           metadata = data.metadataData ? JSON.parse(data.metadataData) : {};
         }
 
+        // Fetch all pending writes for this thread and filter in JS by checkpoint.id
+        // Avoids requiring composite indexes on Firestore and handles fallback/default IDs defensively
+        const pendingWrites = await this._loadPendingWrites(thread_id, checkpoint.id);
+
         return {
           config,
-          checkpoint: checkpoint as Checkpoint,
-          metadata: metadata as CheckpointMetadata,
+          checkpoint,
+          metadata,
+          pendingWrites,
         };
       }
     }
     return undefined;
+  }
+
+  private async _loadPendingWrites(threadId: string, checkpointId: string): Promise<[string, string, any][]> {
+    try {
+      const writesCollection = adminDb.collection('checkpoints').doc(threadId).collection('writes');
+      const writesSnapshot = await writesCollection.get();
+
+      if (writesSnapshot.empty) {
+        return [];
+      }
+
+      const pendingWrites: [string, string, any][] = [];
+
+      for (const doc of writesSnapshot.docs) {
+        const d = doc.data();
+        // Match writes specifically for this checkpoint or legacy unkeyed writes
+        if (d.checkpoint_id === checkpointId || !d.checkpoint_id) {
+          const rawWrites: Array<{ channel: string; value: string; idx: number }> = d.writes || [];
+          // Preserve idx creation order for channel reducers
+          const sortedWrites = [...rawWrites].sort((a, b) => a.idx - b.idx);
+
+          for (const w of sortedWrites) {
+            let deserializedVal;
+            try {
+              deserializedVal = await this.serde.loadsTyped('json', w.value);
+            } catch (err) {
+              deserializedVal = typeof w.value === 'string' ? JSON.parse(w.value) : w.value;
+            }
+            pendingWrites.push([d.taskId, w.channel, deserializedVal]);
+          }
+        }
+      }
+
+      return pendingWrites;
+    } catch (err: any) {
+      // If subcollection read fails, return empty array rather than failing whole getTuple
+      return [];
+    }
   }
 
   async *list(config: RunnableConfig, options?: any): AsyncGenerator<CheckpointTuple> {
@@ -48,20 +93,25 @@ export class FirestoreSaver extends BaseCheckpointSaver {
     if (snapshot.exists) {
       const data = snapshot.data() as any;
       if (data && data.checkpointData) {
-        let checkpoint;
-        let metadata;
+        let checkpoint: Checkpoint;
+        let metadata: CheckpointMetadata;
         try {
-          checkpoint = await this.serde.loadsTyped('json', data.checkpointData);
-          metadata = data.metadataData ? await this.serde.loadsTyped('json', data.metadataData) : {};
+          checkpoint = (await this.serde.loadsTyped('json', data.checkpointData)) as Checkpoint;
+          metadata = data.metadataData
+            ? ((await this.serde.loadsTyped('json', data.metadataData)) as CheckpointMetadata)
+            : ({} as CheckpointMetadata);
         } catch (e) {
           checkpoint = JSON.parse(data.checkpointData);
           metadata = data.metadataData ? JSON.parse(data.metadataData) : {};
         }
 
+        const pendingWrites = await this._loadPendingWrites(thread_id, checkpoint.id);
+
         yield {
           config,
-          checkpoint: checkpoint as Checkpoint,
-          metadata: metadata as CheckpointMetadata,
+          checkpoint,
+          metadata,
+          pendingWrites,
         };
       }
     }
@@ -96,6 +146,32 @@ export class FirestoreSaver extends BaseCheckpointSaver {
       updatedAt: new Date().toISOString(),
     });
 
+    // Parent-scoped purge: delete writes created against the parent checkpoint that was just committed/folded
+    // In-flight tasks writing against the new checkpoint or other active branches are preserved.
+    const parentCheckpointId = config.configurable?.checkpoint_id;
+    if (parentCheckpointId) {
+      try {
+        const writesCollection = adminDb.collection('checkpoints').doc(thread_id).collection('writes');
+        const writesSnap = await writesCollection.get();
+        if (!writesSnap.empty) {
+          const batch = adminDb.batch();
+          let hasDeletes = false;
+          writesSnap.docs.forEach((doc: any) => {
+            const d = doc.data();
+            if (d.checkpoint_id === parentCheckpointId) {
+              batch.delete(doc.ref);
+              hasDeletes = true;
+            }
+          });
+          if (hasDeletes) {
+            await batch.commit().catch(() => {});
+          }
+        }
+      } catch (purgeErr: any) {
+        // Non-blocking: failure to purge should not fail checkpoint commitment
+      }
+    }
+
     return config;
   }
 
@@ -121,7 +197,9 @@ export class FirestoreSaver extends BaseCheckpointSaver {
     );
 
     const writesCollection = adminDb.collection('checkpoints').doc(thread_id).collection('writes');
-    const writeDocRef = writesCollection.doc(`${taskId}_${checkpoint_id || 'default'}`);
+    // Unique document key prevents silent overwrites if multiple batches are written for the same task
+    const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const writeDocRef = writesCollection.doc(`${taskId}_${checkpoint_id || 'default'}_${uniqueSuffix}`);
 
     await writeDocRef.set({
       taskId,

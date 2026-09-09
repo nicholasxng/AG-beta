@@ -74,9 +74,66 @@ describe('FirestoreSaver', () => {
     const tuple = await saver.getTuple(config);
     expect(tuple).toBeDefined();
     expect(tuple?.checkpoint.id).toBe('chk-1');
+    expect(tuple?.pendingWrites).toEqual([]);
   });
 
-  it('serializes and puts pending writes to writes subcollection', async () => {
+  it('retrieves and deserializes pendingWrites matching checkpoint.id in idx order', async () => {
+    const config = { configurable: { thread_id: 'thread-test-pending' } };
+    const checkpoint: any = {
+      v: 1,
+      id: 'chk-target-1',
+      ts: '2026-08-20T00:00:00Z',
+      channel_values: {},
+      channel_versions: {},
+      versions_seen: {},
+      pending_sends: [],
+    };
+    const metadata: any = { source: 'loop', step: 2 };
+
+    const docMock = vi.mocked(adminDb.collection('checkpoints').doc);
+    const getMock = docMock().get;
+    vi.mocked(getMock).mockResolvedValueOnce({
+      exists: true,
+      data: () => ({
+        checkpointData: JSON.stringify(checkpoint),
+        metadataData: JSON.stringify(metadata),
+      }),
+    } as any);
+
+    // Mock writes subcollection: one doc matching chk-target-1 (with out-of-order idx), one doc matching another checkpoint
+    const subColMock = docMock().collection;
+    vi.mocked(subColMock('writes').get).mockResolvedValueOnce({
+      empty: false,
+      docs: [
+        {
+          data: () => ({
+            taskId: 'task-other',
+            checkpoint_id: 'chk-other-999',
+            writes: [{ channel: 'ignored', value: JSON.stringify('should not be included'), idx: 0 }],
+          }),
+        },
+        {
+          data: () => ({
+            taskId: 'task-match',
+            checkpoint_id: 'chk-target-1',
+            writes: [
+              { channel: 'messages', value: JSON.stringify({ content: 'second message' }), idx: 1 },
+              { channel: 'messages', value: JSON.stringify({ content: 'first message' }), idx: 0 },
+            ],
+          }),
+        },
+      ],
+    } as any);
+
+    const tuple = await saver.getTuple(config);
+    expect(tuple).toBeDefined();
+    expect(tuple?.pendingWrites).toHaveLength(2);
+    // idx ordering must be preserved: idx 0 then idx 1
+    expect(tuple?.pendingWrites?.[0]).toEqual(['task-match', 'messages', { content: 'first message' }]);
+    expect(tuple?.pendingWrites?.[1]).toEqual(['task-match', 'messages', { content: 'second message' }]);
+  });
+
+  it('serializes and puts pending writes to writes subcollection with collision-free key', async () => {
     const config = { configurable: { thread_id: 'thread-test-1', checkpoint_id: 'chk-1' } };
     const writes: [string, any][] = [
       ['messages', { content: 'test message', role: 'user' }],
@@ -89,6 +146,44 @@ describe('FirestoreSaver', () => {
     const docMock = vi.mocked(adminDb.collection('checkpoints').doc);
     const subColMock = docMock().collection;
     expect(subColMock).toHaveBeenCalledWith('writes');
+    const writeDocMock = subColMock('writes').doc;
+    expect(writeDocMock).toHaveBeenCalled();
+    const docKey = writeDocMock.mock.calls[0][0];
+    expect(docKey).toContain('task-123_chk-1_');
+  });
+
+  it('purges only parent-scoped writes when put commits a new checkpoint', async () => {
+    const config = { configurable: { thread_id: 'thread-test-purge', checkpoint_id: 'chk-parent-1' } };
+    const checkpoint: any = { id: 'chk-new-2' };
+    const metadata: any = { source: 'loop', step: 3 };
+
+    const docMock = vi.mocked(adminDb.collection('checkpoints').doc);
+    const subColMock = docMock().collection;
+    const batchMock = vi.mocked(adminDb.batch());
+
+    const parentWriteDocRef = { id: 'parent-write-doc' };
+    const inFlightWriteDocRef = { id: 'inflight-write-doc' };
+
+    vi.mocked(subColMock('writes').get).mockResolvedValueOnce({
+      empty: false,
+      docs: [
+        {
+          ref: parentWriteDocRef,
+          data: () => ({ checkpoint_id: 'chk-parent-1', taskId: 't1' }),
+        },
+        {
+          ref: inFlightWriteDocRef,
+          data: () => ({ checkpoint_id: 'chk-new-2', taskId: 't2' }),
+        },
+      ],
+    } as any);
+
+    await saver.put(config, checkpoint, metadata);
+
+    // Only the parent write doc must be purged; in-flight write doc must survive
+    expect(batchMock.delete).toHaveBeenCalledWith(parentWriteDocRef);
+    expect(batchMock.delete).not.toHaveBeenCalledWith(inFlightWriteDocRef);
+    expect(batchMock.commit).toHaveBeenCalled();
   });
 
   it('deletes thread idempotently', async () => {
@@ -125,7 +220,7 @@ describe('FirestoreSaver', () => {
   });
 
   // Tests: async generator list method fallback logic for older JSON.stringify checkpoints
-  it('lists checkpoint tuples using generator', async () => {
+  it('lists checkpoint tuples using generator including pendingWrites', async () => {
     const config = { configurable: { thread_id: 'thread-test-list' } };
     const checkpoint: any = { id: 'chk-list' };
     const metadata: any = { source: 'list' };
@@ -151,5 +246,6 @@ describe('FirestoreSaver', () => {
     expect(results).toHaveLength(1);
     expect(results[0].checkpoint.id).toBe('chk-list');
     expect(results[0]?.metadata?.source).toBe('list');
+    expect(results[0].pendingWrites).toEqual([]);
   });
 });
