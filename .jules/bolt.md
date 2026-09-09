@@ -38,3 +38,6 @@
 ## 2026-09-05 - Breaking React.memo with inline callbacks
 **Learning:** Wrapping a component in `React.memo` is entirely defeated if parent components pass inline arrow functions (e.g., `onArchive={(j) => setArchive(j)}`) as props. This forces the child to re-render on every parent state change anyway.
 **Action:** Always wrap event handlers in `useCallback` when passing them down to `React.memo` child components, especially in heavy list/grid views like Kanban boards.
+## 2026-09-09 - React Memoization Anti-pattern with inline helper functions
+**Learning:** Pure helper functions (e.g., formatters, label generators, or simple condition checks) defined inside a React component body will break `React.memo` on child components if passed as props because they are recreated on every render.
+**Action:** Extract these functions completely outside the component's module scope to guarantee stable references without the overhead of `useCallback`.
