@@ -220,7 +220,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
             type="button"
             onClick={handleTriggerDiscovery}
             disabled={isDiscovering || isLoading}
-            className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="h-9 px-3.5 py-2 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             title={isLoading ? 'Connecting to pipeline...' : 'Run Artemis Scan'}
           >
             <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-white' : ''} />
@@ -231,7 +231,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
             <button
               type="button"
               onClick={onToggleMaximize}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
+              className="h-9 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors"
               title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
             >
               {isMaximized ? (

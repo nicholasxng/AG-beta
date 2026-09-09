@@ -133,14 +133,14 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="space-y-1.5 flex-1 min-w-[240px]">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+            <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
               <Sparkles className="w-3 h-3" />
               <span>Pre-Interview Cheat Sheet</span>
             </span>
 
             {dossier.overallConfidence && (
               <span
-                className={`inline-flex items-center rounded-sm px-2 py-0.5 text-[10px] font-semibold ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                   CONFIDENCE_CONFIG[dossier.overallConfidence]?.badgeClass || 'bg-gray-100 text-gray-800'
                 }`}
               >
@@ -149,7 +149,7 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
             )}
 
             {isDossierStale && (
-              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
                 <Clock className="w-3 h-3" />
                 <span>Stale (30+ days)</span>
               </span>
@@ -180,7 +180,7 @@ export const PreInterviewDossierCard: React.FC<PreInterviewDossierCardProps> = (
           <button
             type="button"
             onClick={toggleExpand}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-xs font-semibold transition-colors"
+            className="h-8 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-xs font-semibold transition-colors"
             aria-expanded={isExpanded}
           >
             <span>{isExpanded ? 'Collapse Cheat Sheet' : 'Expand Cheat Sheet'}</span>

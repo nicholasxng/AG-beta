@@ -175,13 +175,13 @@ export const ProfileView = React.memo(function ProfileView({
           <div className="flex gap-1 bg-brand-surface-container p-1 rounded-lg shrink-0">
             <button
               onClick={() => setActiveTab('summary')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+              className={`h-8 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'summary' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
               Summary
             </button>
             <button
               onClick={() => setActiveTab('editor')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
+              className={`h-8 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
               Editor
             </button>

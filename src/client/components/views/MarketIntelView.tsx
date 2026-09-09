@@ -139,9 +139,9 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
         {/* Executive Header Bar */}
         <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">
+            <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">
               Market Intelligence & Research
-            </h1>
+            </h2>
             <span className="text-[11px] font-bold text-brand-primary bg-brand-primary-container px-2.5 py-0.5 rounded-full shrink-0">
               Pheme Analyst
             </span>
@@ -153,7 +153,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
               <button
                 type="button"
                 onClick={onToggleMaximize}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors shrink-0"
+                className="h-9 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-[13px] font-semibold transition-colors shrink-0"
                 title={isMaximized ? 'Dock to panel' : 'Expand full screen'}
               >
                 {isMaximized ? (
@@ -203,7 +203,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                     <h2 className="text-sm font-bold font-epilogue text-brand-on-surface">
                       Commission Custom Investigation
                     </h2>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-brand-primary border border-blue-200 dark:border-blue-900">
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-brand-primary border border-blue-200 dark:border-blue-900">
                       On-Demand (&lt;60s)
                     </span>
                   </div>
@@ -240,7 +240,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                     (activeMissionOrigin === 'section3' && (researchMission.isLoading || researchMission.isPolling))
                   }
                   onClick={() => handleCommissionQuickTopic(quickTopic, 'section2')}
-                  className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+                  className="h-9 px-3.5 py-2 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
                 >
                   {researchMission.isLoading && activeMissionOrigin === 'section2' ? (
                     <>
@@ -423,7 +423,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
 
               <div className="flex items-center gap-2">
                 {dossiers.length > 0 && (
-                  <span className="text-xs font-semibold text-brand-on-surface-variant bg-brand-surface-low px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold text-brand-on-surface-variant bg-brand-surface-low px-2.5 py-0.5 rounded-full">
                     {dossiers.length} Ready
                   </span>
                 )}
@@ -436,7 +436,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                         setTimeout(() => section3InputRef.current?.focus(), 50);
                       }
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-2xs cursor-pointer"
+                    className="h-8 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-2xs cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isSection3PromptOpen ? 'Close Prompt' : 'New Cheat Sheet'}</span>
@@ -525,7 +525,7 @@ export const MarketIntelView: React.FC<MarketIntelViewProps> = React.memo(
                       (activeMissionOrigin === 'section2' && (researchMission.isLoading || researchMission.isPolling))
                     }
                     onClick={() => handleCommissionQuickTopic(section3Topic, 'section3')}
-                    className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+                    className="h-9 px-3.5 py-2 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
                   >
                     {researchMission.isLoading && activeMissionOrigin === 'section3' ? (
                       <>

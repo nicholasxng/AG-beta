@@ -100,7 +100,7 @@ export const MarketBriefingCard: React.FC<MarketBriefingCardProps> = React.memo(
                     Market Signals & Radar
                   </h2>
                   {!isLoading && (
-                    <span className="bg-brand-primary-container text-brand-primary text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    <span className="bg-brand-primary-container text-brand-primary text-[11px] font-bold px-2.5 py-0.5 rounded-full">
                       {displayedSignals.length} Active
                     </span>
                   )}
@@ -126,7 +126,7 @@ export const MarketBriefingCard: React.FC<MarketBriefingCardProps> = React.memo(
                 disabled={isSweeping || isLoading}
                 aria-label="Run sweep scan"
                 title="Run ambient market sweep"
-                className="py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="h-9 px-3.5 py-2 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSweeping ? 'animate-spin text-white' : ''}`} />
                 <span>{isSweeping ? 'Sweeping Market...' : 'Run Sweep'}</span>
@@ -359,7 +359,7 @@ export const MarketBriefingCard: React.FC<MarketBriefingCardProps> = React.memo(
               disabled={isSweeping || isLoading}
               aria-label="Run sweep scan"
               title="Run ambient market sweep"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-brand-outline-variant hover:bg-brand-surface-low text-brand-on-surface text-xs font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSweeping ? 'animate-spin text-brand-primary' : ''}`} />
               <span>{isSweeping ? 'Sweeping Market...' : 'Run Sweep'}</span>
