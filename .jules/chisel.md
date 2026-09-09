@@ -102,3 +102,7 @@
 
 **Learning:** `src/server/agents/market-pulse/marketPulseRunner.ts` was over 500 lines long and contained complex fallback search logic directly inline.
 **Action:** Extracting the search execution logic into a helper file `helpers/searchExecution.ts` improves readability and maintainability without changing behavior.
+## 2026-09-09 - Extract PreInterviewEmptyState from MarketIntelView
+
+**Learning:** `MarketIntelView.tsx` contained a large, statically rendered empty state guide ("What You Get When You Commission a Dossier") taking up nearly 100 lines. Extracting such large, pure-UI blocks is a low-risk, high-reward refactor to improve layout readability.
+**Action:** Always look for and extract large, standalone presentation components (like empty states or visual guides) from overgrown view orchestrators to enforce single responsibility.
