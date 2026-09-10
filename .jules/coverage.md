@@ -7,3 +7,6 @@
 ## 2026-09-03 - profileScorer branch coverage
 **Learning:** Testing branch logic related to `Array.length` checks (like `length >= 5` vs `length >= 3` vs `length >= 1` vs `length === 0`) often requires multiple dedicated tests to ensure exhaustive branch traversal rather than a single test object.
 **Action:** Always generate explicit test cases for each specific array length boundary when dealing with conditional assignment based on list count.
+## 2026-09-08 - Firestore Mock Document ID Collisions
+**Learning:** In this project's `firestore-mock.ts`, the `MockCollectionReference.doc()` auto-generates IDs using `Date.now()`. When rapidly adding multiple documents in tests via `.add()` (which relies on `doc()`), ID collisions can occur, overwriting previous documents and failing array length assertions.
+**Action:** When mocking multiple sequential document creations in a Firestore test, bypass `.add()` and explicitly assign distinct document IDs using `.doc('unique-id').set(...)` to guarantee separation.
