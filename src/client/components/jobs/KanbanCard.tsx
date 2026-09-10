@@ -15,7 +15,7 @@ import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../typ
 
 export interface KanbanCardProps {
   job: TrackedJobApplication;
-  onClick: () => void;
+  onClick: (job: TrackedJobApplication) => void;
   onMoveStage: (jobId: string, newStage: PipelineStage) => void;
   onDiscussWithAtlas?: (job: TrackedJobApplication) => void;
   onArchiveJob?: (job: TrackedJobApplication) => void;
@@ -47,7 +47,7 @@ export const KanbanCard = React.memo(function KanbanCard({
 
   return (
     <div
-      onClick={onClick}
+      onClick={() => onClick(job)}
       className="group relative bg-white dark:bg-brand-surface-lowest p-4 rounded-xl border border-gray-200 dark:border-brand-outline-variant shadow-sm hover:shadow-md hover:border-brand-primary/50 dark:hover:border-brand-primary/50 transition-all cursor-pointer flex flex-col justify-between gap-3"
     >
       {/* Header: Company Avatar + Title + Match Score */}
