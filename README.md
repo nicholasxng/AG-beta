@@ -1,4 +1,4 @@
-# Atlas — AI Account Partner (AI-AGY)
+# Atlas — AI Account Partner
 
 Atlas is a full-stack, Human-in-the-Loop (HITL) candidate intelligence platform. It acts as an elite personal recruiting agency partner—diagnostically profiling your career history, dynamically synthesizing your 1:1 Search Brief narrative, and aligning high-impact career opportunities.
 
