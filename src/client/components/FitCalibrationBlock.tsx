@@ -21,7 +21,9 @@ interface FitCalibrationBlockProps {
   formatSubFieldLabel: (field: string) => string;
 }
 
-export const FitCalibrationBlock: React.FC<FitCalibrationBlockProps> = ({
+// ⚡ Bolt: Wrapped FitCalibrationBlock in React.memo to isolate its renders from the heavy SearchBriefView parent.
+// Impact: Skips rendering this complex sub-section when unrelated parts of the search brief are updated.
+export const FitCalibrationBlock: React.FC<FitCalibrationBlockProps> = React.memo(({
   searchBrief,
   isReadOnly,
   activeInput,
@@ -85,4 +87,4 @@ export const FitCalibrationBlock: React.FC<FitCalibrationBlockProps> = ({
       </div>
     </div>
   );
-};
+});
