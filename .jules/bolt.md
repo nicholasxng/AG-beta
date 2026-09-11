@@ -41,3 +41,7 @@
 ## 2026-09-09 - React Memoization Anti-pattern with inline helper functions
 **Learning:** Pure helper functions (e.g., formatters, label generators, or simple condition checks) defined inside a React component body will break `React.memo` on child components if passed as props because they are recreated on every render.
 **Action:** Extract these functions completely outside the component's module scope to guarantee stable references without the overhead of `useCallback`.
+
+## 2026-09-11 - [React Performance Anti-pattern: Multiple Array Filters on Render]
+**Learning:** Running multiple array filters on every render for counts or derived state (e.g., `jobs.filter(j => ...).length`) degrades performance, especially as the list size grows. This was observed in `JobsView.tsx` where three separate filters were running on every render.
+**Action:** Replace multiple separate filters with a single-pass loop wrapped in `useMemo` to calculate all related values simultaneously. This turns O(3n) into O(n) and memoizes the result.
