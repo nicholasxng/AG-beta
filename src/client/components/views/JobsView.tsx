@@ -199,9 +199,18 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return map;
   }, [filteredJobs]);
 
-  const activeCount = jobs.filter((j) => j.stage !== 'archived').length;
-  const interviewingCount = jobs.filter((j) => j.stage === 'interviewing').length;
-  const offerCount = jobs.filter((j) => j.stage === 'offer').length;
+  // ⚡ Bolt: Replace 3 O(n) .filter() array allocations with a single O(n) .reduce() pass, memoized to prevent recalculation.
+  const { activeCount, interviewingCount, offerCount } = useMemo(() => {
+    return jobs.reduce(
+      (acc, j) => {
+        if (j.stage !== 'archived') acc.activeCount++;
+        if (j.stage === 'interviewing') acc.interviewingCount++;
+        if (j.stage === 'offer') acc.offerCount++;
+        return acc;
+      },
+      { activeCount: 0, interviewingCount: 0, offerCount: 0 }
+    );
+  }, [jobs]);
 
   return (
     <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">
