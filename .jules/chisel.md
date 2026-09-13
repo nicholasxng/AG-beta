@@ -102,3 +102,7 @@
 
 **Learning:** `src/server/agents/market-pulse/marketPulseRunner.ts` was over 500 lines long and contained complex fallback search logic directly inline.
 **Action:** Extracting the search execution logic into a helper file `helpers/searchExecution.ts` improves readability and maintainability without changing behavior.
+## $(date +%Y-%m-%d) - Extract PreInterviewPromptStation from MarketIntelView
+
+**Learning:** `MarketIntelView.tsx` contained a large inline prompt station for generating "Pre-Interview Tactical Cheat Sheets" (Section 3).
+**Action:** Extracting large inline forms (like the Section 3 prompt station) into dedicated components enforces single responsibility and significantly reduces the size of the parent layout component. Ensure extracted components that accept React refs use `React.RefObject<ElementType | null>` to accommodate the initial null state.
