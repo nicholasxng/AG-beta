@@ -26,7 +26,12 @@ export interface JobsViewProps {
   initialJobs?: TrackedJobApplication[];
 }
 
-export const JobsView = React.memo(function JobsView({ isMaximized = false, onToggleMaximize, onDiscussWithAtlas, initialJobs }: JobsViewProps) {
+export const JobsView = React.memo(function JobsView({
+  isMaximized = false,
+  onToggleMaximize,
+  onDiscussWithAtlas,
+  initialJobs,
+}: JobsViewProps) {
   const {
     jobs,
     isLoading,
@@ -51,12 +56,15 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   // ⚡ Bolt: Memoize event handlers to prevent unnecessary re-renders of memoized child components like KanbanColumn
   const handleSetArchivingJob = useCallback((job: TrackedJobApplication) => setArchivingJob(job), []);
   const handleCloseSelectedJob = useCallback(() => setSelectedJobId(null), []);
-  const handleDiscussWithAtlasDrawer = useCallback((job: TrackedJobApplication) => {
-    setSelectedJobId(null);
-    if (onDiscussWithAtlas) {
-      onDiscussWithAtlas(job);
-    }
-  }, [onDiscussWithAtlas]);
+  const handleDiscussWithAtlasDrawer = useCallback(
+    (job: TrackedJobApplication) => {
+      setSelectedJobId(null);
+      if (onDiscussWithAtlas) {
+        onDiscussWithAtlas(job);
+      }
+    },
+    [onDiscussWithAtlas],
+  );
   const handleCloseArchivingJob = useCallback(() => setArchivingJob(null), []);
   // Select job and clear unread indicator per FR-004
   const handleSelectJob = useCallback(
@@ -199,16 +207,28 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return map;
   }, [filteredJobs]);
 
-  const activeCount = jobs.filter((j) => j.stage !== 'archived').length;
-  const interviewingCount = jobs.filter((j) => j.stage === 'interviewing').length;
-  const offerCount = jobs.filter((j) => j.stage === 'offer').length;
+  // Bolt: Optimized counts using a single-pass loop wrapped in useMemo
+  // This reduces 3 * O(n) filtering operations to a single O(n) pass.
+  const { activeCount, interviewingCount, offerCount } = useMemo(() => {
+    let active = 0;
+    let interviewing = 0;
+    let offer = 0;
+    for (const j of jobs) {
+      if (j.stage !== 'archived') active++;
+      if (j.stage === 'interviewing') interviewing++;
+      if (j.stage === 'offer') offer++;
+    }
+    return { activeCount: active, interviewingCount: interviewing, offerCount: offer };
+  }, [jobs]);
 
   return (
     <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">
       {/* Top Header Bar */}
       <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">Job Pipeline</h2>
+          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">
+            Job Pipeline
+          </h2>
           <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0">
             {activeCount} Active
           </span>
@@ -250,7 +270,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
       {/* Sub-toolbar: Error banner & Search/Filter Controls */}
       <div className="px-6 py-3.5 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface shrink-0 space-y-3">
-
         {/* Pipeline Error or Discovery Toast */}
         {(pipelineError || discoveryNotification) && (
           <div
