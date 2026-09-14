@@ -60,5 +60,23 @@ describe('urlUtils', () => {
       expect(extractCompanyFromUrl('not-a-url')).toBe('Direct Employer');
       expect(extractCompanyFromUrl('')).toBe('Direct Employer');
     });
+
+    it('returns fallback parsed value when slug capture is empty or missing', () => {
+      // Testing missing match[1] logic branches in urlUtils
+      expect(extractCompanyFromUrl('https://boards.greenhouse.io/')).toBe('Greenhouse');
+      expect(extractCompanyFromUrl('https://jobs.lever.co/')).toBe('Lever');
+      expect(extractCompanyFromUrl('https://jobs.ashbyhq.com/')).toBe('Ashbyhq');
+      expect(extractCompanyFromUrl('https://jobs.gem.com/')).toBe('Gem');
+      expect(extractCompanyFromUrl('https://careers.workable.com/')).toBe('Workable');
+    });
+
+    it('returns Direct Employer when domain parts filter to empty', () => {
+      expect(extractCompanyFromUrl('https://jobs.careers.com/')).toBe('Direct Employer');
+    });
+    it('returns Direct Employer when hostname has only one part', () => {
+      expect(extractCompanyFromUrl('https://localhost/jobs')).toBe('Direct Employer');
+      expect(extractCompanyFromUrl('https://intranet/careers')).toBe('Direct Employer');
+    });
+
   });
 });
