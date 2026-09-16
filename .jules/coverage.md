@@ -10,7 +10,7 @@
 ## 2026-09-08 - Firestore Mock Document ID Collisions
 **Learning:** In this project's `firestore-mock.ts`, the `MockCollectionReference.doc()` auto-generates IDs using `Date.now()`. When rapidly adding multiple documents in tests via `.add()` (which relies on `doc()`), ID collisions can occur, overwriting previous documents and failing array length assertions.
 **Action:** When mocking multiple sequential document creations in a Firestore test, bypass `.add()` and explicitly assign distinct document IDs using `.doc('unique-id').set(...)` to guarantee separation.
-## $(date +%Y-%m-%d) - Winston Logger Test Output
+## 2026-09-13 - Winston Logger Test Output
 
 **Learning:** When invoking Winston format transformers directly (e.g., `formatObj.transform(info, options)`), the timestamp is dynamically injected using the current execution time, making exact string matching brittle without heavy mocking. Additionally, meta filters in complex transports may behave slightly differently when the transport transform pipeline is evaluated in isolation versus fully wired up.
 
