@@ -9,9 +9,6 @@ describe('Logger', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-    if (fs.existsSync('server.log')) {
-      fs.rmSync('server.log', { force: true });
-    }
   });
 
   // Tests: default logger instantiation falls back to 'info' and retains default Meta
