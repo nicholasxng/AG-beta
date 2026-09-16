@@ -25,9 +25,9 @@ jobs:
     env:
       NODE_ENV: test
       GEMINI_API_KEY: test-key
-      GEMINI_PRIMARY_MODEL: gemini-3.7-flash
-      GEMINI_FALLBACK_MODEL: gemini-3.6-flash
-      GEMINI_GROUNDING_MODEL: gemini-3.7-flash
+      GEMINI_PRIMARY_MODEL: gemini-3.8-flash
+      GEMINI_FALLBACK_MODEL: gemini-3.7-flash
+      GEMINI_GROUNDING_MODEL: gemini-3.8-flash
       GEMINI_GROUNDING_API_KEY: test-key
       GOOGLE_API_KEY: test-key
       MEM0_ATLAS_API_KEY: test-key

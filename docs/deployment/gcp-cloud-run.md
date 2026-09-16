@@ -331,20 +331,21 @@ Update the active models on your live Cloud Run service in seconds via CLI:
 ```bash
 gcloud run services update ag-beta-service \
     --region=$REGION \
-    --update-env-vars=GEMINI_PRIMARY_MODEL="gemini-3.7-flash",GEMINI_FALLBACK_MODEL="gemini-3.6-flash"
+    --update-env-vars=GEMINI_PRIMARY_MODEL="gemini-3.8-flash",GEMINI_FALLBACK_MODEL="gemini-3.7-flash",GEMINI_GROUNDING_MODEL="gemini-3.8-flash"
 ```
 *(Or in GCP Console $\rightarrow$ Cloud Run $\rightarrow$ `ag-beta-service` $\rightarrow$ **Edit & Deploy New Revision** $\rightarrow$ **Variables & Secrets** tab $\rightarrow$ edit environment variables).*
 
 #### B. Permanent CI/CD Default (Git)
 To make model updates permanent for future automated builds, update `cloudbuild.yaml`:
-* **Step 0 `env` block** (CI tests): `GEMINI_PRIMARY_MODEL` and `GEMINI_FALLBACK_MODEL`
-* **Step 4 `--set-env-vars`** (Cloud Run deploy): `GEMINI_PRIMARY_MODEL` and `GEMINI_FALLBACK_MODEL`
+* **Step 0 `env` block** (CI tests): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
+* **Step 4 `--set-env-vars`** (Cloud Run deploy): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
 
 #### C. Local Development
 For local testing (`npm run dev`), update your local `.env` file:
 ```env
-GEMINI_PRIMARY_MODEL=gemini-3.7-flash
-GEMINI_FALLBACK_MODEL=gemini-3.6-flash
+GEMINI_PRIMARY_MODEL=gemini-3.8-flash
+GEMINI_FALLBACK_MODEL=gemini-3.7-flash
+GEMINI_GROUNDING_MODEL=gemini-3.8-flash
 ```
 
 ### 5. Automated Daily Job Discovery (Cloud Scheduler Multi-Account Sweep)

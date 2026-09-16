@@ -29,15 +29,15 @@ resource "google_cloud_run_v2_service" "app" {
       }
       env {
         name  = "GEMINI_PRIMARY_MODEL"
-        value = "gemini-3.7-flash"
+        value = "gemini-3.8-flash"
       }
       env {
         name  = "GEMINI_FALLBACK_MODEL"
-        value = "gemini-3.6-flash"
+        value = "gemini-3.7-flash"
       }
       env {
         name  = "GEMINI_GROUNDING_MODEL"
-        value = "gemini-3.7-flash"
+        value = "gemini-3.8-flash"
       }
       env {
         name  = "GOOGLE_CLOUD_PROJECT"

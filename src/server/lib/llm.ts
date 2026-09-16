@@ -169,14 +169,15 @@ async function executeLLMWithResponse(
   const isThinkingSupported =
     targetModel.includes('thinking') ||
     targetModel.startsWith('gemini-2.5') ||
-    targetModel.startsWith('gemini-3.7');
+    targetModel.startsWith('gemini-3.7') ||
+    targetModel.startsWith('gemini-3.8');
 
   if (config.thinkingBudget !== undefined && isThinkingSupported) {
     genConfig.thinkingConfig = { thinkingBudget: config.thinkingBudget };
   } else if (config.thinkingLevel) {
     if (
       config.thinkingLevel === 'MINIMAL' &&
-      (targetModel.startsWith('gemini-2.5') || targetModel.startsWith('gemini-3.7'))
+      (targetModel.startsWith('gemini-2.5') || targetModel.startsWith('gemini-3.7') || targetModel.startsWith('gemini-3.8'))
     ) {
       genConfig.thinkingConfig = { thinkingBudget: 0 };
     } else if (targetModel.includes('thinking')) {
