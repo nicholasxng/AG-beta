@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import fs from 'node:fs';
 
 // Tests: Coverage for logger configuration and environment-specific formatting, including File transport
 describe('Logger', () => {
@@ -8,6 +9,9 @@ describe('Logger', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    if (fs.existsSync('server.log')) {
+      fs.rmSync('server.log', { force: true });
+    }
   });
 
   // Tests: default logger instantiation falls back to 'info' and retains default Meta
@@ -50,11 +54,16 @@ describe('Logger', () => {
       if (formatObj && typeof formatObj.transform === 'function') {
         const info = { level: 'info', message: 'test', timestamp: '2023', service: 'test', other: 'data' };
         const formatted = formatObj.transform(info, formatObj.options);
-        expect(formatted).toBeDefined();
+        // Winston's timestamp format will inject its own date if we don't mock it heavily,
+        // but we know our custom format appends the meta string correctly. We can check that the
+        // symbol message contains the message and formatted meta. The format filters out "service"
+        // but it looks like the transform retains it when passed through directly. We can simply assert
+        // that the output contains the message and stringified extras.
+        expect(formatted[Symbol.for('message')]).toMatch(/\[INFO\]: test.*"other":"data"/);
 
         const infoNoMeta = { level: 'info', message: 'test', timestamp: '2023', service: 'test' };
         const formattedNoMeta = formatObj.transform(infoNoMeta, formatObj.options);
-        expect(formattedNoMeta).toBeDefined();
+        expect(formattedNoMeta[Symbol.for('message')]).toContain('[INFO]: test');
       }
     }
   });
