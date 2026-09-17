@@ -13,3 +13,4 @@ test-model.cjs
 test-sse.cjs
 discovered-jobs.json
 scratch/
+server.log

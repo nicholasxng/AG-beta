@@ -29,10 +29,11 @@
 - **No high-frequency state in global context.** Progress ticks, streaming tokens, and timer updates injected into a global React Context cause full component-tree re-renders. This is a hard prohibition.
 - **Isolate ephemeral state.** SSE streams, typing indicators, and any sub-second changing state MUST live in vanilla singleton stores (e.g., `useSyncExternalStore` pattern). Only the components that need it subscribe to it.
 
-## 6. Project Scale & Pragmatism
+## 6. Project Scale & Hosted Application Pragmatism
 
-This is a personal, localhost-first tool for a single user. Optimize for **developer velocity and simplicity**.
+This is a personal tool for a single user, but built as a **cloud-native, hosted application continuously deployed to GCP per commit to `main`**. Optimize for **developer velocity, cloud readiness, and clean architecture**.
 
-- Do not build custom event-sourcing queues, lock managers, or cron dispatchers when a managed SaaS alternative exists (see: Mem0 replacing the AGY-97 custom memory pipeline).
-- Do not over-engineer for multi-tenancy, enterprise compliance, or horizontal scalability unless explicitly requested.
-- Managed cloud services (Firestore, Mem0 SaaS) are acceptable trade-offs for local-first simplicity.
+- Treat every commit to `main` as a release candidate for the GCP production environment.
+- Do not build custom event-sourcing queues, lock managers, or cron dispatchers when a managed cloud/SaaS alternative exists (see: Mem0 replacing the AGY-97 custom memory pipeline).
+- Do not over-engineer for multi-tenancy, enterprise compliance, or horizontal scalability unless explicitly requested, but ensure all server code, container entrypoints, port bindings, and environment configs are cloud-hostable.
+- Managed cloud services (Firestore, Mem0 SaaS, Cloud Run, Cloud Storage) are preferred to keep operational complexity low while maintaining a robust hosted footprint.

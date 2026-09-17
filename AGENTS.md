@@ -74,10 +74,12 @@ Before starting work, any agent MUST read the relevant guide(s):
 - [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — mandatory before any `/speckit-*` command.
 - [Model Selection Rubric](./docs/agent-guidelines/model-selection.md) — mandatory when selecting a model or subagent.
 
-## Project Scale
+## Project Scale & Deployment Model
 
-Personal tool. Single user. Localhost-first. **Optimize for developer velocity and simplicity.**
-Do not over-engineer for enterprise compliance, multi-tenancy, or horizontal scalability.
+Personal tool for a single user, built and continuously deployed to GCP per commit to `main`.
+**Optimize for developer velocity, cloud-native stability, and hosted application practices.**
+- Build and maintain as a real cloud-hosted application on GCP (Cloud Run, Firestore, GCP infrastructure).
+- Do not over-engineer for multi-tenancy or enterprise compliance, but ensure all logic, container entrypoints, and environment configs are cloud-ready and production-deployable.
 
 <!-- PROTECTED -->
 <!-- /PROTECTED -->
