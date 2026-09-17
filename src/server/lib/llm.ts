@@ -42,17 +42,17 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
         errorMessage.includes('429') || errorMessage.includes('quota') || errorMessage.includes('RESOURCE_EXHAUSTED');
 
       const isTimeout = errorMessage.includes('timed out');
+      const isUnavailable = errorMessage.includes('503') || errorMessage.includes('UNAVAILABLE');
       const isToolError = errorMessage.includes('Tool execution error') || errorMessage.includes('MALFORMED_FUNCTION_CALL');
 
       const isTransient =
         isRateLimit ||
         isTimeout ||
+        isUnavailable ||
         isToolError ||
         errorMessage.includes('500') ||
         errorMessage.includes('502') ||
-        errorMessage.includes('503') ||
         errorMessage.includes('504') ||
-        errorMessage.includes('UNAVAILABLE') ||
         errorMessage.includes('INTERNAL') ||
         errorMessage.includes('timeout');
 
@@ -84,6 +84,15 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
           config.useFallback = true;
           backoff = 200; // Reset backoff to 200ms so fallback doesn't inherit primary 60s quota sleep
         }
+      }
+
+      // On 503 UNAVAILABLE (high demand), switch to fallback immediately
+      if (isUnavailable && !config.useFallback && config.fallbackModel) {
+        console.log(
+          `[LLM] 503 High Demand on ${config.primaryModel}. Switching to fallback ${config.fallbackModel} immediately.`,
+        );
+        config.useFallback = true;
+        backoff = 200;
       }
 
       // On timeout, also switch to fallback — model may be too slow for this task

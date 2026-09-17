@@ -11,6 +11,7 @@
 - **Structured state over text blobs.** Agent state must use typed JSON schemas, not raw string fields. Downstream agents receive explicitly typed parameters, not prompts asking them to guess from the full state block.
 - **Prompt-to-parser alignment.** If a prompt specifies JSON output, the parser MUST robustly handle markdown wrappers, truncation, and partial responses. Never assume clean output.
 - **Explicit context injection.** Pass upstream insights (e.g., match rationale, identified gaps) explicitly into downstream prompts. Agents must not be expected to re-derive context from the whole state history.
+- **Automated prompt regression testing over manual spot-checking.** Never rely solely on unit test mocks or manual conversational testing for core prompts. Any system prompt that directs matching or user evaluation MUST have an automated Promptfoo evaluation suite that asserts JSON schema adherence, transferable reasoning, and adversarial injection defense.
 
 ## 3. Graceful Degradation & Resilience
 
