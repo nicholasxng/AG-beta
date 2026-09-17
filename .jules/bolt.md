@@ -44,3 +44,6 @@
 ## 2026-09-10 - O(3N) array filtering in JobsView
 **Learning:** React components calculating multiple derived counts by repeatedly calling `Array.prototype.filter()` on the same large array (e.g., `jobs.filter(...).length`) perform unnecessary O(M*N) traversals on every render, severely impacting performance for long lists.
 **Action:** Replace multiple `.filter()` passes with a single `useMemo` block that uses a `for` loop to calculate all derived counts in one pass, reducing time complexity from O(M*N) to O(N) and preventing recalculation across renders.
+## 2026-09-11 - React Memoization Strategy: Loop Invariant Hoisting
+**Learning:** Calling `.toLowerCase()` (or other deterministic conversions) on static variables inside an array iteration method (like `.filter()`) inside `useMemo` causes redundant string conversions for every element on every render (O(N) operations), which degrades search performance for long lists.
+**Action:** Extract and cache these invariant calculations into local variables *before* the loop but *inside* the `useMemo` hook to reduce time complexity to O(1) for the invariant part.

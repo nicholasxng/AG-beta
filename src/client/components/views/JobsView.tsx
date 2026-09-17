@@ -158,11 +158,14 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
   // Filtered jobs
   const filteredJobs = useMemo(() => {
+    // ⚡ Bolt: Cache lowercase query outside the loop to reduce O(N) string conversions to O(1)
+    // Impact: Prevents N redundant lowercase operations on every keystroke
+    const lowerQuery = searchQuery.toLowerCase();
     return jobs.filter((job) => {
       // Search matching
       const matchesSearch =
-        job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.company.toLowerCase().includes(searchQuery.toLowerCase());
+        job.title.toLowerCase().includes(lowerQuery) ||
+        job.company.toLowerCase().includes(lowerQuery);
 
       if (!matchesSearch) return false;
 
