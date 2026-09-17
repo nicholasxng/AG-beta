@@ -10,3 +10,6 @@
 ## 2026-09-08 - Firestore Mock Document ID Collisions
 **Learning:** In this project's `firestore-mock.ts`, the `MockCollectionReference.doc()` auto-generates IDs using `Date.now()`. When rapidly adding multiple documents in tests via `.add()` (which relies on `doc()`), ID collisions can occur, overwriting previous documents and failing array length assertions.
 **Action:** When mocking multiple sequential document creations in a Firestore test, bypass `.add()` and explicitly assign distinct document IDs using `.doc('unique-id').set(...)` to guarantee separation.
+## $(date +%Y-%m-%d) - urlUtils edge case coverage
+**Learning:** Adding test cases for edge condition branches like missing regex capture groups, empty filtering results, and edge case hostnames (like single part localhost domains) helps to easily increase missing file coverage to 100% when there is robust parsing logic present. Ensure you're appending tests inside the main `describe` block.
+**Action:** In the future when encountering similar branch coverage deficits, look closely at failure conditions in matching blocks (e.g. `if (match && match[1])`), array filtering edge cases, and conditional blocks testing length.
