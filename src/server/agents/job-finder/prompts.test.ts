@@ -36,19 +36,19 @@ describe('Job Finder Prompts', () => {
             exclusions: [{ text: 'Java' }, { text: 'C++' }]
           },
           location: {
-            mustHave: [{ text: 'Remote' }, { text: 'NY' }],
-            wouldLike: [{ text: 'LA' }, { text: 'SF' }],
-            exclusions: [{ text: 'Texas' }, { text: 'Florida' }]
+            mustHave: [{ text: 'LOC_MUST_HAVE_REMOTE' }, { text: 'LOC_MUST_HAVE_NY' }],
+            wouldLike: [{ text: 'LOC_WOULD_LIKE_LA' }, { text: 'LOC_WOULD_LIKE_SF' }],
+            exclusions: [{ text: 'LOC_EXCLUSION_TEXAS' }, { text: 'LOC_EXCLUSION_FLORIDA' }]
           },
           compensation: {
             minimum: { value: '100k' },
             expected: [{ text: '120k' }, { text: '130k' }]
           },
           fitCalibration: {
-            excellent: [{ text: 'A' }, { text: 'B' }],
-            good: [{ text: 'C' }, { text: 'D' }],
-            borderline: [{ text: 'E' }, { text: 'F' }],
-            notAFit: [{ text: 'G' }, { text: 'H' }]
+            excellent: [{ text: 'CALIB_EXCELLENT_1' }, { text: 'CALIB_EXCELLENT_2' }],
+            good: [{ text: 'CALIB_GOOD_1' }, { text: 'CALIB_GOOD_2' }],
+            borderline: [{ text: 'CALIB_BORDERLINE_1' }, { text: 'CALIB_BORDERLINE_2' }],
+            notAFit: [{ text: 'CALIB_NOTAFIT_1' }, { text: 'CALIB_NOTAFIT_2' }]
           }
         } as unknown as SearchBrief
       };
@@ -69,21 +69,35 @@ describe('Job Finder Prompts', () => {
       ];
 
       const prompt = buildBatchedScoringPrompt(context, candidates);
+
+      // Verify the generated JSON block is well-formed and can be parsed
+      const match = prompt.match(/### CANDIDATE CONTEXT SNAPSHOT\n```json\n([\s\S]*?)\n```/);
+      expect(match).toBeTruthy();
+      const parsedContext = JSON.parse(match![1]);
+
+      expect(parsedContext.searchBrief.fitCalibration).toEqual({
+        excellent: ['CALIB_EXCELLENT_1', 'CALIB_EXCELLENT_2'],
+        good: ['CALIB_GOOD_1', 'CALIB_GOOD_2'],
+        borderline: ['CALIB_BORDERLINE_1', 'CALIB_BORDERLINE_2'],
+        notAFit: ['CALIB_NOTAFIT_1', 'CALIB_NOTAFIT_2']
+      });
+      expect(parsedContext.searchBrief.location.mustHave).toEqual(['LOC_MUST_HAVE_REMOTE', 'LOC_MUST_HAVE_NY']);
+
       expect(prompt).toContain('100k');
       expect(prompt).toContain('130k');
-      expect(prompt).toContain('Remote');
-      expect(prompt).toContain('SF');
+      expect(prompt).toContain('LOC_MUST_HAVE_REMOTE');
+      expect(prompt).toContain('LOC_WOULD_LIKE_SF');
       expect(prompt).toContain('Node');
       expect(prompt).toContain('Intern');
       expect(prompt).toContain('Junior');
-      expect(prompt).toContain('A');
-      expect(prompt).toContain('B');
-      expect(prompt).toContain('C');
-      expect(prompt).toContain('D');
-      expect(prompt).toContain('E');
-      expect(prompt).toContain('F');
-      expect(prompt).toContain('G');
-      expect(prompt).toContain('H');
+      expect(prompt).toContain('CALIB_EXCELLENT_1');
+      expect(prompt).toContain('CALIB_EXCELLENT_2');
+      expect(prompt).toContain('CALIB_GOOD_1');
+      expect(prompt).toContain('CALIB_GOOD_2');
+      expect(prompt).toContain('CALIB_BORDERLINE_1');
+      expect(prompt).toContain('CALIB_BORDERLINE_2');
+      expect(prompt).toContain('CALIB_NOTAFIT_1');
+      expect(prompt).toContain('CALIB_NOTAFIT_2');
       expect(prompt).toContain('100000');
     });
 
