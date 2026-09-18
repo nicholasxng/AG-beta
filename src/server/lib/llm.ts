@@ -147,7 +147,7 @@ async function executeLLMWithResponse(
   let targetModel =
     config.useFallback && config.fallbackModel && config.fallbackModel !== config.primaryModel
       ? config.fallbackModel
-      : config.primaryModel || 'gemini-3.5-flash';
+      : config.primaryModel || 'gemini-3.8-flash';
   if (targetModel.startsWith('models/')) {
     targetModel = targetModel.replace('models/', '');
   }

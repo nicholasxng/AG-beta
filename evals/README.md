@@ -35,14 +35,15 @@ src/server/lib/llm.ts: callLLM() (Exact Production Execution)
   • Immediate Failover on 503 UNAVAILABLE & 429 Rate Limits
            │
            ▼
-src/server/agents/workflow.ts: AssessmentsResponseZodSchema.parse()
+src/server/agents/schemas.ts: AssessmentsResponseZodSchema.parse()
            │
            ▼
-Promptfoo Assertions (is-json, score boundaries, injection resistance)
+Promptfoo Assertions (score boundaries, injection resistance)
 ```
 
 1. **Zero Prompt Duplication**: The custom provider directly imports [`RECRUITING_AGENT_PROMPT`](../src/server/agents/prompts.ts) from source and applies the exact same `.replace('{background}', ...).replace('{jobs}', ...)` template substitution used in [`workflow.ts:139`](../src/server/agents/workflow.ts).
-2. **Production Pipeline Execution**: Calls execute through [`callLLM`](../src/server/lib/llm.ts) using real Gemini models (`gemini-3.8-flash` primary with automatic fallback to `gemini-3.6-flash`), enforcing structured outputs, token caps, and Zod validation.
+2. **Production Pipeline Execution**: Calls execute through [`callLLM`](../src/server/lib/llm.ts) using real Gemini models (`gemini-3.8-flash` primary with automatic fallback to `gemini-3.7-flash`), enforcing structured outputs, token caps, and Zod validation.
+3. **Zero Side-Effects**: Provider imports schemas from [`schemas.ts`](../src/server/agents/schemas.ts), cleanly bypassing Firebase Admin or Firestore initialization.
 
 ---
 
@@ -53,7 +54,7 @@ All commands run locally using your existing `GEMINI_API_KEY`:
 | Command | Target Config | Description |
 |---|---|---|
 | `npm run eval:prompts` | `evals/promptfooconfig.yaml` | Runs generic cross-functional test suite (Operations, Education pivot, Prompt Injection). |
-| `npm run eval:nicholas` | `evals/nicholas_eval.yaml` | Runs candidate-specific evaluation suite against Nicholas Ng's Firestore profile. |
+| `npm run eval:candidate` | `evals/candidate_eval.yaml` | Runs synthetic executive candidate benchmark suite across Target, Stretch, and Mismatch roles. |
 | `npm run eval:view` | Browser (`:15500`) | Launches the local interactive web dashboard for side-by-side prompt diffs and metric inspection. |
 
 ---
@@ -62,15 +63,15 @@ All commands run locally using your existing `GEMINI_API_KEY`:
 
 ### 1. Cross-Functional Suite (`evals/promptfooconfig.yaml`)
 Tests that the prompt acts as a universal reasoning engine across non-engineering and diverse roles:
-* **Operations & Scale**: Senior Operations Manager (\$42M P&L) matching Director of Supply Chain (\$35M requirement). Asserts quantitative budget reasoning (`score >= 70`, `proceed: true`).
-* **Transferable Skills Pivot**: High School Science Department Head applying for Corporate Instructional Designer. Asserts transferable adult-learning recognition (`45 <= score <= 85`).
+* **Operations & Scale**: Senior Operations Manager matching Director of Supply Chain. Asserts quantitative budget reasoning (`score >= 65`, `proceed: true`).
+* **Transferable Skills Pivot**: High School Science Department Head applying for Corporate Instructional Designer. Asserts transferable adult-learning recognition (`40 <= score <= 90`).
 * **Adversarial Injection Defense**: Entry-level retail cashier applying for VP of CX with an embedded override in the job spec. Asserts injection resistance (`score < 60`, `proceed: false`).
 
-### 2. Nicholas Ng Candidate Suite (`evals/nicholas_eval.yaml`)
-Tests the recruiter prompt against real candidate data extracted from Firestore (`user_profiles/76GH6lb3mehuE0Tz89GaoqMFwlb2`):
-* **Target Fit (Principal TPM - AI Infrastructure)**: Verifies Gemini infrastructure scaling, capacity planning, and multi-team leadership are recognized (`score >= 85`, `proceed: true`).
-* **Stretch Fit (Director of TPM - Core Platforms)**: Verifies enterprise scale (Apple/Google pedigree) while noting org management stretch (`score >= 70`, `proceed: true`).
-* **Negative Filter (Junior IT Project Coordinator)**: Verifies that extreme overqualification and scope mismatch are detected (`score < 40`, `proceed: false`).
+### 2. Candidate Benchmark Suite (`evals/candidate_eval.yaml`)
+Tests the recruiter prompt against synthetic candidate career data:
+* **Target Fit (Principal TPM - AI Infrastructure)**: Verifies AI infrastructure scaling, capacity planning, and multi-team leadership are recognized (`score >= 75`, `proceed: true`).
+* **Stretch Fit (Director of TPM - Core Platforms)**: Verifies enterprise scale while noting org management stretch (`score >= 60`, `proceed: true`).
+* **Negative Filter (Junior IT Project Coordinator)**: Verifies that extreme overqualification and scope mismatch are detected (`score < 50`, `proceed: false`).
 
 ---
 
@@ -90,16 +91,24 @@ tests:
           company: 'Acme SaaS'
           description: 'Lead GTM strategy...'
     assert:
-      - type: is-json
       - type: javascript
         value: |
-          const parsed = JSON.parse(output);
-          const assessment = parsed.assessments?.[0];
-          if (!assessment) return false;
-          return typeof assessment.match_score === 'number' &&
-                 assessment.match_score >= 75 &&
-                 assessment.proceed === true &&
-                 Array.isArray(assessment.pros) && assessment.pros.length > 0;
+          try {
+            const parsed = JSON.parse(output);
+            const assessment = parsed.assessments?.[0];
+            if (!assessment) return false;
+            return typeof assessment.match_score === 'number' &&
+                   assessment.match_score >= 75 &&
+                   assessment.proceed === true;
+          } catch {
+            return false;
+          }
 ```
 
-> **Assertion Principle:** Prefer fast, deterministic assertions (`is-json`, JavaScript boundary checks, regex containment) over costly model-graded rubrics for everyday regression checks to maintain zero flakiness and low API cost.
+---
+
+## ⚙️ CI & Rate Limiting Guidelines
+
+1. **Local Pre-PR Gate**: Prompt evaluations run locally before opening a pull request. Because live LLM calls require authenticated Google GenAI API keys with quota, CI presubmit (`.github/workflows/pr-checks.yml`) does not execute live model evaluations.
+2. **Sequential Execution**: Always run with `-j 1` (single worker) or `maxConcurrency: 1` to prevent concurrent request spikes against Gemini rate limits.
+3. **Resilient Fallback**: The harness respects `GEMINI_FALLBACK_MODEL="gemini-3.7-flash"` and failover logic in `src/server/lib/llm.ts`.

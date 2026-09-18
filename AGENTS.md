@@ -66,7 +66,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Convergence check against spec | `/speckit-converge` |
 | Committing after a SpecKit phase | `/speckit-git-commit` |
 
-> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/prompts.ts`) or LLM runtime config (`src/server/lib/llm.ts`) MUST run `npm run eval:prompts` with 100% passing assertions before opening a PR.
+> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/prompts.ts`) or LLM runtime config (`src/server/lib/llm.ts`) MUST run `npm run eval:prompts` locally with 100% passing assertions before opening a PR.
 
 ## Required Guide Loading
 

@@ -84,7 +84,7 @@ Create a `.env` file in the root directory:
 # Core LLM Keys
 GEMINI_API_KEY="your-gemini-api-key"
 GEMINI_PRIMARY_MODEL="gemini-3.8-flash"
-GEMINI_FALLBACK_MODEL="gemini-3.6-flash"
+GEMINI_FALLBACK_MODEL="gemini-3.7-flash"
 MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
 
 # Google Search Grounding (Dedicated paid-tier key for web discovery)

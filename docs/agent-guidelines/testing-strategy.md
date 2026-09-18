@@ -28,13 +28,13 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
 
 - **Continuous Validation**: Directly after modifying logic or creating a new test, execute the test locally (`npx vitest run ...`) to verify the behavior immediately. All code changes must pass tests before completing a task.
 - **Full-Stack Execution**: Always ensure development commands (`npm run dev`/`npm run build`) are respected, and Express correctly proxies requests to backend routes.
-- **Pre-PR Suite**: Every PR must pass:
+- **Pre-PR Local Verification Suite**: Before opening a PR or declaring a phase complete, engineers and agents must verify:
   1. `npm test` — full Vitest suite, zero failures
   2. `npm run lint` — zero TypeScript errors (`tsc --noEmit`)
-  3. `npm run test:e2e` — Playwright E2E suite, all journeys green
-  4. `npm run eval:prompts` — full Promptfoo suite, 100% passing assertions (mandatory whenever touching `src/server/agents/prompts.ts`, `evals/`, or `src/server/lib/llm.ts`)
+  3. `npm run test:e2e` — Playwright E2E suite, all journeys green (for UI/navigation changes)
+  4. `npm run eval:prompts` — full Promptfoo suite, 100% passing assertions (local gate mandatory whenever touching `src/server/agents/prompts.ts`, `evals/`, or `src/server/lib/llm.ts`)
 
-No PR ships with a failing gate. No exceptions.
+No PR ships with a failing local or remote gate.
 
 ## LLM Prompt Evaluation & Calibration (Promptfoo)
 

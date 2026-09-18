@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { callLLM } from '../../src/server/lib/llm';
 import { RECRUITING_AGENT_PROMPT } from '../../src/server/agents/prompts';
-import { RecruitingResponseSchema, AssessmentsResponseZodSchema } from '../../src/server/agents/workflow';
+import { RecruitingResponseSchema, AssessmentsResponseZodSchema } from '../../src/server/agents/schemas';
 
 export interface PromptfooContext {
   vars?: Record<string, unknown>;
@@ -43,7 +43,7 @@ export default class RecruiterProductionProvider {
       // Execute through the real production LLM pipeline (with structured outputs & auto-token capping)
       const rawResult = await callLLM(interpolatedPrompt, {
         primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
-        fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash',
+        fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.7-flash',
         responseMimeType: 'application/json',
         responseSchema: RecruitingResponseSchema,
       });
