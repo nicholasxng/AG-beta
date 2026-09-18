@@ -89,7 +89,7 @@ export const ApplicationResponseSchema = {
         },
         required: ['question', 'answer'],
       },
-      description: 'Anticipated screening questions and drafted high-conversion answers based on the tailored resume.',
+      description: 'Anticipated screening questions and drifted high-conversion answers based on the tailored resume.',
     },
     personal_info: {
       type: Type.OBJECT,
@@ -98,15 +98,16 @@ export const ApplicationResponseSchema = {
         github: { type: Type.STRING },
         portfolio: { type: Type.STRING },
       },
+      description: 'Extracted personal links like LinkedIn, GitHub, and portfolio.',
     },
     skills_list: {
       type: Type.STRING,
-      description: 'Comma-separated list of skills for tagged input fields.',
+      description: 'Comma-separated skills list for tagged inputs.',
     },
     education_specifics: {
       type: Type.STRING,
-      description: 'Relevant education specifics formatted for application inputs.',
+      description: 'Education summary, GPA, or relevant coursework.',
     },
   },
-  required: ['work_experience_summaries', 'screening_questions', 'skills_list'],
+  required: ['work_experience_summaries', 'screening_questions', 'personal_info', 'skills_list', 'education_specifics'],
 };
