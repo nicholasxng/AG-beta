@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Automated Prompt Evaluation & Regression Suite (Promptfoo)**:
+  - Integrated `promptfoo` local evaluation harness with zero prompt duplication (`evals/providers/recruiterProvider.ts` directly imports source prompt constants).
+  - Production execution pipeline parity via `callLLM` with `responseMimeType: 'application/json'`, `RecruitingResponseSchema` (constrained decoding), 4096 auto-token capping, and Zod validation.
+  - Added cross-functional test matrix (`evals/promptfooconfig.yaml`) evaluating Operations, Career Pivots, and Adversarial Prompt Injection Defense (100% passing).
+  - Added candidate-specific evaluation suite (`evals/nicholas_eval.yaml`) testing real Firestore profile data against Target Fit, Stretch Directorship, and Negative IT Coordinator filter.
+  - Added npm scripts: `npm run eval:prompts`, `npm run eval:nicholas`, and `npm run eval:view` (local browser viewer on `:15500`).
+  - Added comprehensive developer guide in `evals/README.md`.
+
+### Fixed
+- **Production LLM Failover Hardening (`src/server/lib/llm.ts`)**:
+  - Enhanced `callLLMWithResponse` error classifier to immediately trigger fallback model switch on `503 UNAVAILABLE` (temporary upstream model demand spikes) in addition to 429 rate limits and timeouts, preventing infinite retry stalls.
+
 ## [1.0.0] - 2026-09-06
 
 ### Added
