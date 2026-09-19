@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+## [1.1.0] - 2026-09-18
+
+### Added
+- **Automated Prompt Evaluation & Regression Suite (Promptfoo)**:
+  - Integrated `promptfoo` local evaluation harness with zero prompt duplication (`evals/providers/recruiterProvider.ts` directly imports source prompt constants).
+  - Production execution pipeline parity via `callLLM` with `responseMimeType: 'application/json'`, `RecruitingResponseSchema` (constrained decoding), 4096 auto-token capping, and Zod validation.
+  - Added cross-functional test matrix (`evals/promptfooconfig.yaml`) evaluating Operations, Career Pivots, and Adversarial Prompt Injection Defense (100% passing).
+  - Added synthetic candidate regression suite (`evals/candidate_eval.yaml`) testing profile data against Target Fit, Stretch Directorship, and Negative IT Coordinator filter.
+  - Added npm scripts: `npm run eval:prompts`, `npm run eval:candidate`, and `npm run eval:view` (local browser viewer on `:15500`).
+  - Added comprehensive developer guide in `evals/README.md`.
+- **Infrastructure & Quality Gates (AGY-228)**:
+  - Fortified GitHub Actions CI/CD with production build checks, health probe validation, Gitleaks secret scanning, and 80% test coverage enforcement.
+  - Added Pheme weekly market intel sweep Cloud Scheduler resource and runbook documentation.
+- **UI & UX Enhancements (AGY-229, AGY-230)**:
+  - Re-ordered sidebar navigation flow to Option A and marked Partner as "Soon".
+  - Added floating hover tooltips for navigation icons in collapsed sidebar mode.
+  - Extracted modular components: `ProfileFitCalibration` from `ProfileView`, `PreInterviewPromptStation` and `DossierEmptyState` from `MarketIntelView`.
+
+### Changed
+- **Gemini Model Upgrades**:
+  - Upgraded codebase-wide model defaults to `gemini-3.8-flash` for primary generation and grounding, and `gemini-3.7-flash` for fallback.
+- **Agent Orchestration & Intent Routing**:
+  - Migrated Atlas intent routing from controller regexes to native LangGraph tool calling (`bindTools`).
+- **UI Harmonization & Performance Optimizations**:
+  - Harmonized canvas background color to `bg-brand-surface-low` and locked single-line non-wrapping header layout across Jobs, Profile, and Market Intel views.
+  - Memoized `JobsView` stage counts, search filters, `SearchBriefView`, and `KanbanCard` to prevent unnecessary re-renders.
+
+### Fixed
+- **Production LLM Failover Hardening (`src/server/lib/llm.ts`)**:
+  - Enhanced `callLLMWithResponse` error classifier to immediately trigger fallback model switch on `503 UNAVAILABLE` (temporary upstream model demand spikes) in addition to 429 rate limits and timeouts, preventing infinite retry stalls.
+- **Persistence & Checkpointing**:
+  - Fixed thread state loss by enforcing `FirestoreSaver` checkpointer default in `workflow.ts`.
+  - Implemented `pendingWrites` retrieval and parent-scoped purge in `FirestoreSaver`.
+
+---
+
 ## [1.0.0] - 2026-09-06
 
 ### Added

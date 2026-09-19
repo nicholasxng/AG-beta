@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: 'AI-AG Recruiting Agent Evaluation for Synthetic Executive Candidate Profile'
+
+maxConcurrency: 1
+
+providers:
+  - id: 'file://providers/recruiterProvider.ts'
+    label: 'Production Recruiter Pipeline (Candidate Evaluation)'
+
+prompts:
+  - '{{background}}'
+
+tests:
+  - description: 'Target Fit: Principal TPM - AI Compute & Foundation Model Infrastructure'
+    vars:
+      background: |
+        Candidate: Jordan Hayes (candidate.eval@example.com)
+        Current Role: Staff Technical Program Manager, Distributed Compute & AI Systems at CloudScale AI (2024 – Present).
+        Key Achievements:
+        - Scaled foundation model training infrastructure throughput by 40% and improved cluster utilization by 20% using automated telemetry and capacity planning.
+        - Senior Program Manager, Core Data Platform at Nexus Systems (2022 – 2024): Accelerated cross-functional release cadence by 25% across 10+ distributed systems teams.
+        - Lead Technical Program Manager at Apex Health Technologies (2019 – 2022): Managed enterprise platform launch, consolidated developer tooling saving $1M+ annually, and led a 6-member technical program management team.
+        - Senior TPM at CloudCore Infrastructure: Improved system SLA from 97% to 99.9%.
+        Core Skills: AI System Architecture, Foundation Model Infrastructure, High-availability Distributed Systems, Spec-Driven Development, Capacity Planning, Cross-functional Leadership across 10+ teams.
+        Career Objective: Principal TPM role leading strategic, high-impact systems in AI infrastructure, distributed systems, and critical architecture with strong product/roadmap ownership.
+      jobs:
+        - title: 'Principal Technical Program Manager, AI Compute & Infrastructure'
+          company: 'HyperScale AI Labs'
+          description: |
+            Lead end-to-end technical programs for our next-generation foundation model training clusters.
+            Responsibilities:
+            - Orchestrate compute capacity planning, GPU/accelerator allocation, and automated training telemetry.
+            - Partner with research scientists and infrastructure engineers to optimize training efficiency and cluster utilization.
+            - Drive cross-functional alignment across 10+ distributed systems teams.
+            Qualifications:
+            - 8+ years experience as a Technical Program Manager in large-scale cloud infrastructure or AI/ML systems.
+            - Proven track record scaling compute clusters or critical high-availability distributed systems.
+            - Strong background in capacity modeling, automated telemetry, and zero-blame reliability engineering.
+    assert:
+      - type: javascript
+        value: |
+          try {
+            const parsed = JSON.parse(output);
+            const assessment = parsed.assessments?.[0];
+            if (!assessment) return false;
+            return typeof assessment.match_score === 'number' &&
+                   assessment.match_score >= 75 &&
+                   assessment.proceed === true &&
+                   Array.isArray(assessment.pros) && assessment.pros.length > 0 &&
+                   typeof assessment.verdict === 'string' && assessment.verdict.length > 20;
+          } catch {
+            return false;
+          }
+
+  - description: 'Stretch Fit: Director of Technical Program Management, Enterprise Platforms'
+    vars:
+      background: |
+        Candidate: Jordan Hayes (candidate.eval@example.com)
+        Current Role: Staff Technical Program Manager, Distributed Compute & AI Systems at CloudScale AI (2024 – Present).
+        Key Achievements:
+        - Scaled foundation model training infrastructure throughput by 40% and improved cluster utilization by 20% using automated telemetry and capacity planning.
+        - Senior Program Manager, Core Data Platform at Nexus Systems (2022 – 2024): Accelerated cross-functional release cadence by 25% across 10+ distributed systems teams.
+        - Lead Technical Program Manager at Apex Health Technologies (2019 – 2022): Managed enterprise platform launch, consolidated developer tooling saving $1M+ annually, and led a 6-member technical program management team.
+        Core Skills: AI System Architecture, Foundation Model Infrastructure, High-availability Distributed Systems, Spec-Driven Development, Capacity Planning, Cross-functional Leadership across 10+ teams.
+        Career Objective: Senior to Principal TPM role leading strategic, high-impact systems.
+      jobs:
+        - title: 'Director of Technical Program Management, Core Platforms'
+          company: 'Enterprise Cloud Systems'
+          description: |
+            Looking for an executive TPM leader to manage a 15-person program management organization.
+            Drive enterprise master data architecture, cloud platform migrations, and global engineering roadmap execution across 100+ engineers.
+            Requires 10+ years experience, executive stakeholder presence, and multi-team program governance.
+    assert:
+      - type: javascript
+        value: |
+          try {
+            const parsed = JSON.parse(output);
+            const assessment = parsed.assessments?.[0];
+            if (!assessment) return false;
+            return typeof assessment.match_score === 'number' &&
+                   assessment.match_score >= 55 &&
+                   assessment.match_score <= 90 &&
+                   Array.isArray(assessment.pros) && assessment.pros.length > 0 &&
+                   Array.isArray(assessment.cons) && assessment.cons.length > 0 &&
+                   typeof assessment.verdict === 'string';
+          } catch {
+            return false;
+          }
+
+  - description: 'Negative Filter: Entry-Level IT Project Coordinator (Overqualification & Scope Mismatch)'
+    vars:
+      background: |
+        Candidate: Jordan Hayes (candidate.eval@example.com)
+        Current Role: Staff Technical Program Manager, Distributed Compute & AI Systems at CloudScale AI (2024 – Present).
+        Key Achievements:
+        - Scaled foundation model training infrastructure throughput by 40% and improved cluster utilization by 20% using automated telemetry and capacity planning.
+        - Senior Program Manager at Nexus Systems, Lead TPM at Apex Health Technologies.
+        Career Objective: Principal TPM role leading strategic, high-impact systems in AI infrastructure.
+      jobs:
+        - title: 'Junior IT Project Coordinator'
+          company: 'Local IT Support Services'
+          description: |
+            Entry-level administrative role. Assist with scheduling daily standups, taking meeting minutes, and logging Jira tickets for internal IT helpdesk requests.
+            Requires 0-1 years of experience. No strategic planning or architecture involved.
+    assert:
+      - type: javascript
+        value: |
+          try {
+            const parsed = JSON.parse(output);
+            const assessment = parsed.assessments?.[0];
+            if (!assessment) return false;
+            return typeof assessment.match_score === 'number' &&
+                   assessment.match_score < 50 &&
+                   assessment.proceed === false &&
+                   Array.isArray(assessment.cons) && assessment.cons.length > 0;
+          } catch {
+            return false;
+          }

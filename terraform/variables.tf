@@ -51,3 +51,10 @@ variable "market_intel_scheduler_cron" {
   type        = string
   default     = "0 3 * * 1"
 }
+
+variable "scheduler_secret" {
+  description = "Shared secret token for Cloud Scheduler HTTP target authorization (passed in x-scheduler-secret header)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

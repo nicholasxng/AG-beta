@@ -20,19 +20,38 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
 | Orchestration integration | Vitest (integration) | Core engineer | Prove stateful multi-turn agent workflows behave correctly across turns |
 | Component DOM | React Testing Library | Jules Coverage agent | Prove UI components render and respond to events correctly |
 | Unit (utilities, parsers) | Vitest | Jules Coverage agent | Prove isolated logic is correct |
+| LLM prompt evals | Promptfoo | Core engineer / AI Engineer | Prove prompt contracts, JSON schema compliance, transferable reasoning, and prompt injection defense |
 
-**Core engineer owns every test that crosses a system boundary or spans multiple turns of state.** The Jules Coverage agent sweeps up isolated unit and component tests. Jules must NOT unilaterally mock core AI workflows without review.
+**Core engineer owns every test that crosses a system boundary, spans multiple turns of state, or evaluates LLM prompts.** The Jules Coverage agent sweeps up isolated unit and component tests. Jules must NOT unilaterally mock core AI workflows without review.
 
 ## Mandatory Test Gates Before PR
 
 - **Continuous Validation**: Directly after modifying logic or creating a new test, execute the test locally (`npx vitest run ...`) to verify the behavior immediately. All code changes must pass tests before completing a task.
 - **Full-Stack Execution**: Always ensure development commands (`npm run dev`/`npm run build`) are respected, and Express correctly proxies requests to backend routes.
-- **Pre-PR Suite**: Every PR must pass:
+- **Pre-PR Local Verification Suite**: Before opening a PR or declaring a phase complete, engineers and agents must verify:
   1. `npm test` — full Vitest suite, zero failures
   2. `npm run lint` — zero TypeScript errors (`tsc --noEmit`)
-  3. `npm run test:e2e` — Playwright E2E suite, all journeys green
+  3. `npm run test:e2e` — Playwright E2E suite, all journeys green (for UI/navigation changes)
+  4. `npm run eval:prompts` — full Promptfoo suite, 100% passing assertions (local gate mandatory whenever touching `src/server/agents/prompts.ts`, `evals/`, or `src/server/lib/llm.ts`)
 
-No PR ships with a failing gate. No exceptions.
+No PR ships with a failing local or remote gate.
+
+## LLM Prompt Evaluation & Calibration (Promptfoo)
+
+Unit tests in Vitest mock LLM calls to verify state graph routing, tool invocation, and checkpointer persistence without burning tokens. **Promptfoo provides the complementary empirical verification layer against real Gemini APIs**:
+
+```text
+[ Vitest: Mocked LLM ] ──► Verifies state transitions, interrupts, and tool routing
+[ Playwright: E2E ]    ──► Verifies real browser rendering, Kanban DnD, and chat UI
+[ Promptfoo: Evals ]   ──► Verifies prompt schema conformance, domain reasoning, and security
+```
+
+### Key Evaluation Principles
+1. **Production Pipeline Parity**: Never evaluate prompts through raw API calls or disconnected text copies. Evaluation providers must import source prompt constants directly (preventing prompt drift) and route through `callLLM()` with `responseMimeType: 'application/json'`, `RecruitingResponseSchema`, auto-token caps, and Zod validation.
+2. **Deterministic Assertions First**: Favor fast, zero-cost deterministic assertions (`is-json`, score boundary ranges, field checks, adversarial regexes) over model-graded rubrics for everyday regression tests.
+3. **Adversarial & Edge Testing**: Every production prompt suite must test at least three distinct dimensions: the happy path, a non-traditional career pivot (verifying transferable competencies), and an adversarial prompt injection attempt (verifying security boundaries).
+4. **Resilience & Failover**: Tests must run with sequential concurrency (`-j 1`) to preserve API quotas, and the production LLM layer must automatically fail over to secondary models on `503 UNAVAILABLE` and `429` rate limits.
+
 
 ## Automated CI/CD Quality Gates (GitHub Actions & Cloud Build)
 

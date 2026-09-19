@@ -18,6 +18,9 @@ vi.mock('@google/genai', () => {
           if (model === 'busy-model') {
             throw new Error('500 Internal Server Error');
           }
+          if (model === 'unavailable-503-model') {
+            throw new Error('503 UNAVAILABLE: The model is overloaded. Please try again later.');
+          }
           if (model === 'rate-limited-model') {
             throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 60s');
           }
@@ -175,6 +178,25 @@ test('Fast failover switches immediately to fallbackModel with reset backoff on 
 
   const result = await promise;
   expect(result.text).toBe('Success from gemini-2.5-flash');
+
+  vi.useRealTimers();
+});
+
+test('Fast failover switches immediately to fallbackModel with reset backoff on 503 UNAVAILABLE', async () => {
+  vi.useFakeTimers();
+
+  const promise = (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'unavailable-503-model',
+    fallbackModel: 'gemini-3.7-flash',
+    useFallback: false,
+  });
+
+  // Advance time by 300ms (well below standard exponential backoff, enough for 200ms reset backoff)
+  await vi.advanceTimersByTimeAsync(300);
+
+  const result = await promise;
+  expect(result.text).toBe('Success from gemini-3.7-flash');
 
   vi.useRealTimers();
 });

@@ -52,8 +52,8 @@ export async function extractResumeWithGemini(fileBuffer: Buffer, mimeType: stri
 
   const extractedText = await callLLM(parts, {
     geminiApiKey: apiKey,
-    primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.7-flash',
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.6-flash',
+    primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.7-flash',
   });
 
   logger.info('[Gemini Multimodal] Document extraction complete', {

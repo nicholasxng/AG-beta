@@ -13,7 +13,7 @@ AI-AG is a full-stack web application that automates the job application process
 | Orchestration | LangGraph — `StateGraph` + `FirestoreSaver` — HITL via `interruptBefore` |
 | Memory | Firestore (thread/short-term state) + Mem0 SaaS (long-term semantic memory) |
 | User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
-| QA | Vitest (unit/integration) + Playwright (E2E) |
+| QA | Vitest (unit/integration) + Playwright (E2E) + Promptfoo (LLM prompt evals) |
 
 > **Architecture Reference:** For full topology diagrams and the ecosystem mapping, see the [System Architecture](./docs/designs/system-architecture.md) design doc.
 
@@ -26,6 +26,8 @@ AI-AG is a full-stack web application that automates the job application process
 | Type check (lint) | `npm run lint` |
 | E2E tests | `npm run test:e2e` |
 | Coverage report | `npm run test:coverage` |
+| Prompt evaluation suite | `npm run eval:prompts` |
+| Prompt evaluation dashboard | `npm run eval:view` |
 
 ## Design System
 
@@ -48,6 +50,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Starting any new feature | `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` |
 | Architectural critique during plan | `agency-software-architect` + `agency-multi-agent-systems-architect` |
 | AI/orchestration workflow design | `agency-ai-engineer` + `agency-prompt-engineer` |
+| Prompt tuning & regression evaluation | `agency-prompt-engineer` + Promptfoo (`npm run eval:prompts`) |
 | Realtime/SSE streaming implementation | `agency-realtime-collaboration-engineer` |
 | Frontend layout & component work | `agency-frontend-developer` |
 | Backend API & service layer | `agency-backend-architect` |
@@ -63,7 +66,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Convergence check against spec | `/speckit-converge` |
 | Committing after a SpecKit phase | `/speckit-git-commit` |
 
-> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR.
+> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/prompts.ts`) or LLM runtime config (`src/server/lib/llm.ts`) MUST run `npm run eval:prompts` locally with 100% passing assertions before opening a PR.
 
 ## Required Guide Loading
 

@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "tsx watch server.ts",
@@ -18,7 +18,10 @@
     "smoke:sse": "tsx scripts/smoke-sse.ts",
     "smoke:workflow": "tsx scripts/smoke-workflow.ts",
     "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts",
-    "smoke:exa": "tsx scripts/smoke-exa-artemis.ts"
+    "smoke:exa": "tsx scripts/smoke-exa-artemis.ts",
+    "eval:prompts": "promptfoo eval -c evals/promptfooconfig.yaml -j 1 --no-cache",
+    "eval:candidate": "promptfoo eval -c evals/candidate_eval.yaml -j 1 --no-cache",
+    "eval:view": "promptfoo view -p 15500"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
@@ -42,11 +45,11 @@
     "multer": "^2.2.0",
     "react": "^19.0.1",
     "react-diff-viewer-continued": "^4.2.2",
-    "react-dom": "^19.0.1",
+    "react-dom": "^19.2.8",
     "react-markdown": "^10.1.0",
     "vite": "^6.2.3",
     "winston": "^3.19.0",
-    "zod": "^4.4.3"
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
@@ -74,9 +77,10 @@
     "jsdom": "^29.1.1",
     "msw": "^2.14.6",
     "prettier": "^3.9.6",
+    "promptfoo": "^0.123.0",
     "supertest": "^7.2.2",
     "tailwindcss": "^4.1.14",
-    "tsx": "^4.21.0",
+    "tsx": "4.22.4",
     "typescript": "~5.8.2",
     "typescript-eslint": "^8.65.0",
     "vite": "^6.2.3",

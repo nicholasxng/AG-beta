@@ -14,8 +14,7 @@ resource "google_cloud_scheduler_job" "daily_job_discovery" {
     headers = {
       "Content-Type"       = "application/json"
       "User-Agent"         = "Google-Cloud-Scheduler"
-      # Note: For automated tf deployment, replace with your secret token or secret reference
-      "x-scheduler-secret" = "granddad-ice-etching-boundless-contents-rug"
+      "x-scheduler-secret" = var.scheduler_secret
     }
   }
 
@@ -48,8 +47,7 @@ resource "google_cloud_scheduler_job" "weekly_market_intel_sweep" {
     headers = {
       "Content-Type"       = "application/json"
       "User-Agent"         = "Google-Cloud-Scheduler"
-      # Note: Matches x-scheduler-secret used in daily_job_discovery
-      "x-scheduler-secret" = "granddad-ice-etching-boundless-contents-rug"
+      "x-scheduler-secret" = var.scheduler_secret
     }
   }
 

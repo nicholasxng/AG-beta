@@ -67,7 +67,7 @@ src/
 | **Persistence** | Cloud Firestore (`user_profiles/{uid}/job_listings`), Firebase Admin SDK |
 | **Memory** | Cloud Firestore (thread state & checkpoints) + Mem0 SaaS (semantic memory) |
 | **Security** | Zod boot validation, Bearer token auth, PII search assertion, per-hop SSRF validation |
-| **QA** | Vitest (unit & integration) + Playwright (E2E journeys) |
+| **QA & Evals** | Vitest (unit/integration) + Playwright (E2E) + Promptfoo (LLM prompt evals) |
 
 ---
 
@@ -83,13 +83,13 @@ Create a `.env` file in the root directory:
 ```env
 # Core LLM Keys
 GEMINI_API_KEY="your-gemini-api-key"
-GEMINI_PRIMARY_MODEL="gemini-3.7-flash"
-GEMINI_FALLBACK_MODEL="gemini-3.6-flash"
+GEMINI_PRIMARY_MODEL="gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL="gemini-3.7-flash"
 MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
 
 # Google Search Grounding (Dedicated paid-tier key for web discovery)
 GEMINI_GROUNDING_API_KEY="your-gemini-grounding-api-key"
-GEMINI_GROUNDING_MODEL="gemini-3.6-flash"
+GEMINI_GROUNDING_MODEL="gemini-3.8-flash"
 
 # Exa Neural Search (Primary Channel 2 discovery across major ATS domains)
 EXA_API_KEY="your-exa-api-key"
@@ -120,6 +120,8 @@ npm run dev
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
 | **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding, market intel, chat flows) |
+| **Prompt Evals** | `npm run eval:prompts` | Runs Promptfoo evaluation testing JSON schema, transferable reasoning, and injection defense |
+| **Eval Dashboard** | `npm run eval:view` | Launches local browser dashboard (`http://localhost:15500`) for prompt inspection |
 | **Exa Smoke Runner** | `npm run smoke:exa` | Live CLI runner testing Exa neural discovery, link checker, dealbreakers & 5D scoring |
 
 > **Automated Quality Gates:** Every pull request runs the GitHub Actions Presubmit suite (`.github/workflows/pr-checks.yml`) testing Gitleaks secret scanning, TypeScript compilation, Vitest coverage thresholds, and production Vite/esbuild bundle generation. Production deployments to Cloud Run via Cloud Build execute an automated post-deploy health check probe (`GET /api/health`). See the [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) for architectural details.
@@ -128,6 +130,7 @@ npm run dev
 
 ## 📖 Documentation & Guides
 
+- [Prompt Evaluation Guide (`evals/README.md`)](./evals/README.md) — Architecture, custom provider design, and authoring guidelines for Promptfoo LLM prompt evaluation suites.
 - [System Architecture (`docs/designs/system-architecture.md`)](./docs/designs/system-architecture.md) — Complete end-to-end topology, data flows, multi-channel discovery engine, and Pheme market intelligence.
 - [UI & UX Patterns Contract (`docs/designs/ui-patterns.md`)](./docs/designs/ui-patterns.md) — Azure Minimalist layout patterns, chat ergonomics, and Kanban hydration feedback gates.
 - [Architectural Decision Records (`docs/adr/`)](./docs/adr/) — ADRs 001–008 covering Search Brief Extraction, Multi-Agent Boundaries, State Scoring, Exa Neural Discovery, and Market Intel View Relocation.
