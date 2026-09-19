@@ -503,7 +503,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
         canonicalUrl: 'https://job-boards.greenhouse.io/togetherai/jobs/5135876007',
         location: { isRemote: true, arrangement: 'remote' as const },
         descriptionText: 'Together AI infrastructure design engineer post-Series B.',
-        publishedAt: '2026-08-20T00:00:00.000Z',
+        publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
         retrievedAt: new Date().toISOString(),
         source: {
           type: 'NEURAL_SEARCH' as const,
@@ -548,7 +548,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
         canonicalUrl: 'https://jobs.lever.co/googlesearchcorp/12345',
         location: { isRemote: true },
         descriptionText: 'Grounded infrastructure job description.',
-        publishedAt: '2026-08-25T00:00:00.000Z',
+        publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
         retrievedAt: new Date().toISOString(),
         source: {
           type: 'SEARCH_GROUNDED' as const,
@@ -584,7 +584,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
           canonicalUrl: 'https://jobs.lever.co/iter1/1',
           location: { isRemote: true },
           descriptionText: 'Iteration 1 description',
-          publishedAt: '2026-08-25T00:00:00.000Z',
+          publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           retrievedAt: new Date().toISOString(),
           source: {
             type: 'NEURAL_SEARCH' as const,
@@ -603,7 +603,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
           canonicalUrl: 'https://jobs.lever.co/iter2/2',
           location: { isRemote: true },
           descriptionText: 'Iteration 2 description',
-          publishedAt: '2026-08-25T00:00:00.000Z',
+          publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           retrievedAt: new Date().toISOString(),
           source: {
             type: 'SEARCH_GROUNDED' as const,
