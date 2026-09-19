@@ -47,6 +47,6 @@
 ## 2026-09-11 - React Memoization Strategy: Loop Invariant Hoisting
 **Learning:** Calling `.toLowerCase()` (or other deterministic conversions) on static variables inside an array iteration method (like `.filter()`) inside `useMemo` causes redundant string conversions for every element on every render (O(N) operations), which degrades search performance for long lists.
 **Action:** Extract and cache these invariant calculations into local variables *before* the loop but *inside* the `useMemo` hook to reduce time complexity to O(1) for the invariant part.
-## 2025-02-26 - React Search Filter Short-circuit Optimization
+## 2026-09-17 - React Search Filter Short-circuit Optimization
 **Learning:** In React components rendering large lists (like `JobsView.tsx`), executing `.toLowerCase()` and `.includes()` inside `.filter()` on every render is computationally expensive. When the search query is empty (the default state), these string operations are still executed for every item in the list, creating redundant string allocations and unnecessary O(N) overhead.
 **Action:** Always short-circuit search filter conditions by checking if the search query is empty first (e.g., `!searchQuery || item.toLowerCase().includes(searchQuery)`). This avoids O(N) string operations when the user hasn't entered a query.
