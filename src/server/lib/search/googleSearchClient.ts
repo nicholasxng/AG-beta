@@ -19,7 +19,7 @@ export async function searchWithGoogleGrounding(
 
   const config: LLMConfig = {
     geminiApiKey: process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key',
-    primaryModel: options.model || process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash',
+    primaryModel: options.model || process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
     temperature: options.temperature ?? 0,
     tools: [{ googleSearch: {} }],
   };

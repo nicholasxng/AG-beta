@@ -132,14 +132,14 @@ test('Retries when tool execution returns empty text or MALFORMED_FUNCTION_CALL'
 test('callLLMWithResponse returns structured response with finishReason and text', async () => {
   const result = await (await import('./llm')).callLLMWithResponse('test prompt', {
     geminiApiKey: 'test-key',
-    primaryModel: 'gemini-2.5-flash',
+    primaryModel: 'gemini-3.8-flash',
   });
 
-  expect(result.text).toBe('Success from gemini-2.5-flash');
+  expect(result.text).toBe('Success from gemini-3.8-flash');
   expect(result.rawResponse).toBeDefined();
 });
 
-test('Applies thinkingBudget: 0 to gemini-3.7-flash and gemini-2.5-flash models', async () => {
+test('Applies thinkingBudget: 0 to gemini-3.7-flash and gemini-3.8-flash models', async () => {
   lastGenerateConfig = null;
   await (await import('./llm')).callLLMWithResponse('test prompt', {
     geminiApiKey: 'test-key',
@@ -169,7 +169,7 @@ test('Fast failover switches immediately to fallbackModel with reset backoff on 
   const promise = (await import('./llm')).callLLMWithResponse('test prompt', {
     geminiApiKey: 'test-key',
     primaryModel: 'rate-limited-model',
-    fallbackModel: 'gemini-2.5-flash',
+    fallbackModel: 'gemini-3.8-flash',
     useFallback: false,
   });
 
@@ -177,7 +177,7 @@ test('Fast failover switches immediately to fallbackModel with reset backoff on 
   await vi.advanceTimersByTimeAsync(300);
 
   const result = await promise;
-  expect(result.text).toBe('Success from gemini-2.5-flash');
+  expect(result.text).toBe('Success from gemini-3.8-flash');
 
   vi.useRealTimers();
 });

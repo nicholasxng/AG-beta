@@ -104,13 +104,13 @@ describe('Express API Routes', () => {
     });
 
     it('should return primary and fallback models from environment', async () => {
-      process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash';
-      process.env.GEMINI_FALLBACK_MODEL = 'gemini-2.5-flash';
+      process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
+      process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
 
       const res = await request(app).get('/api/models');
       expect(res.status).toBe(200);
-      expect(res.body.primaryModel).toBe('gemini-3.5-flash');
-      expect(res.body.fallbackModel).toBe('gemini-2.5-flash');
+      expect(res.body.primaryModel).toBe('gemini-3.8-flash');
+      expect(res.body.fallbackModel).toBe('gemini-3.7-flash');
 
       delete process.env.GEMINI_PRIMARY_MODEL;
       delete process.env.GEMINI_FALLBACK_MODEL;

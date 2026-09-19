@@ -5,8 +5,8 @@ import path from 'path';
 // Provide mock environment defaults if running with --mock
 if (process.argv.includes('--mock') || !process.env.GEMINI_API_KEY) {
   process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'mock-api-key';
-  process.env.GEMINI_PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'gemini-2.5-flash';
-  process.env.GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash';
+  process.env.GEMINI_PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
+  process.env.GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.7-flash';
   process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 }
 

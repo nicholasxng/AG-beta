@@ -8,8 +8,8 @@ async function runFallbacksSmokeTest(): Promise<void> {
     process.exit(1);
   }
 
-  const primaryModelName = process.env.PRIMARY_MODEL || 'gemini-2.5-flash';
-  const fallbackModelName = process.env.FALLBACK_MODEL || 'gemini-2.5-pro';
+  const primaryModelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || 'gemini-3.8-flash';
+  const fallbackModelName = process.env.GEMINI_FALLBACK_MODEL || process.env.FALLBACK_MODEL || 'gemini-3.7-flash';
 
   console.log(`🛡️  Setting up LLM Fallback Chain: [${primaryModelName}] -> [${fallbackModelName}]`);
 

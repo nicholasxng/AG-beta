@@ -117,7 +117,7 @@ try {
   const groundedResult = await searchWithGoogleGrounding(
     'Find current news and funding rounds for Mistral AI in 2026',
     {
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       temperature: 0,
     }
   );

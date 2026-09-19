@@ -79,7 +79,7 @@ export interface GroundingChunk {
 export interface GoogleSearchOptions {
   /**
    * Gemini model to use for grounded generation.
-   * Defaults to GEMINI_GROUNDING_MODEL or GEMINI_PRIMARY_MODEL (e.g. 'gemini-2.5-flash').
+   * Defaults to GEMINI_GROUNDING_MODEL or GEMINI_PRIMARY_MODEL (e.g. 'gemini-3.8-flash').
    */
   model?: string;
   /**

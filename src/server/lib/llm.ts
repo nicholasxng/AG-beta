@@ -147,7 +147,7 @@ async function executeLLMWithResponse(
   let targetModel =
     config.useFallback && config.fallbackModel && config.fallbackModel !== config.primaryModel
       ? config.fallbackModel
-      : config.primaryModel || 'gemini-3.8-flash';
+      : config.primaryModel || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
   if (targetModel.startsWith('models/')) {
     targetModel = targetModel.replace('models/', '');
   }
@@ -178,7 +178,6 @@ async function executeLLMWithResponse(
   }
   const isThinkingSupported =
     targetModel.includes('thinking') ||
-    targetModel.startsWith('gemini-2.5') ||
     targetModel.startsWith('gemini-3.7') ||
     targetModel.startsWith('gemini-3.8');
 
@@ -187,7 +186,7 @@ async function executeLLMWithResponse(
   } else if (config.thinkingLevel) {
     if (
       config.thinkingLevel === 'MINIMAL' &&
-      (targetModel.startsWith('gemini-2.5') || targetModel.startsWith('gemini-3.7') || targetModel.startsWith('gemini-3.8'))
+      (targetModel.startsWith('gemini-3.7') || targetModel.startsWith('gemini-3.8'))
     ) {
       genConfig.thinkingConfig = { thinkingBudget: 0 };
     } else if (targetModel.includes('thinking')) {

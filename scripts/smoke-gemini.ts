@@ -9,7 +9,7 @@ async function runGeminiSmokeTest(): Promise<void> {
     process.exit(1);
   }
 
-  const modelName = process.env.PRIMARY_MODEL || 'gemini-2.5-flash';
+  const modelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || 'gemini-3.8-flash';
   console.log(`📡 Connecting to Gemini API model: ${modelName}...`);
 
   const llm = new ChatGoogleGenerativeAI({
