@@ -164,6 +164,8 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return jobs.filter((job) => {
       // Search matching
       const matchesSearch =
+        // ⚡ Bolt: Short-circuit search check when query is empty to avoid O(2N) redundant string allocations
+        !lowerQuery ||
         job.title.toLowerCase().includes(lowerQuery) ||
         job.company.toLowerCase().includes(lowerQuery);
 
