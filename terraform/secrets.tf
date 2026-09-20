@@ -8,7 +8,8 @@ locals {
     "MEM0_ATLAS_API_KEY",
     "GEMINI_GROUNDING_API_KEY",
     "SCHEDULER_SECRET",
-    "EXA_API_KEY"
+    "EXA_API_KEY",
+    "VITE_FIREBASE_API_KEY"
   ]
 }
 
@@ -21,10 +22,19 @@ resource "google_secret_manager_secret" "app_secrets" {
   }
 }
 
-# Grant Cloud Run compute service account permission to access all 4 secrets
+# Grant Cloud Run compute service account permission to access server secrets
 resource "google_secret_manager_secret_iam_member" "cloud_run_access" {
   for_each  = google_secret_manager_secret.app_secrets
   secret_id = each.value.secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${data.google_project.current.number}-compute@developer.gserviceaccount.com"
 }
+
+# Grant Cloud Build service account permission to access secrets during container build
+resource "google_secret_manager_secret_iam_member" "cloud_build_access" {
+  for_each  = google_secret_manager_secret.app_secrets
+  secret_id = each.value.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${data.google_project.current.number}@cloudbuild.gserviceaccount.com"
+}
+
