@@ -53,7 +53,7 @@ describe('firebaseConfig', () => {
     const config = getFirebaseConfig();
 
     expect(config.firestoreDatabaseId).toBe('(default)');
-    expect(config.apiKey).toBe('');
-    expect(config.projectId).toBe('');
+    expect(config.apiKey).toBe('mock-api-key');
+    expect(config.projectId).toBe('mock-project');
   });
 });

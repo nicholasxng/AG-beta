@@ -7,6 +7,13 @@ process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'test-key';
 process.env.GOOGLE_API_KEY = process.env.GOOGLE_API_KEY || 'test-key';
 process.env.GEMINI_PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'test-primary-model';
 process.env.GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'test-fallback-model';
+process.env.VITE_FIREBASE_API_KEY = process.env.VITE_FIREBASE_API_KEY || 'mock-api-key';
+process.env.VITE_FIREBASE_AUTH_DOMAIN = process.env.VITE_FIREBASE_AUTH_DOMAIN || 'mock.firebaseapp.com';
+process.env.VITE_FIREBASE_PROJECT_ID = process.env.VITE_FIREBASE_PROJECT_ID || 'mock-project';
+process.env.VITE_FIREBASE_STORAGE_BUCKET = process.env.VITE_FIREBASE_STORAGE_BUCKET || 'mock.appspot.com';
+process.env.VITE_FIREBASE_MESSAGING_SENDER_ID = process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '123456';
+process.env.VITE_FIREBASE_APP_ID = process.env.VITE_FIREBASE_APP_ID || 'mock-app-id';
+process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID = process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '(default)';
 
 import '@testing-library/jest-dom';
 import { beforeAll, afterEach, afterAll, vi } from 'vitest';
