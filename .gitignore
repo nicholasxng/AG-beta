@@ -24,8 +24,10 @@ promptfoo-output.*
 .cursor/
 .qwen/
 
-# Agent runtime state
-.specify/feature.json
+# Agent Tooling & Framework Harnesses
+.opencode/
+.agents/
+.specify/
 
 # Local Diffs & Patches
 *.diff
