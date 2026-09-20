@@ -29,24 +29,6 @@ steps:
       - |
         docker pull us-central1-docker.pkg.dev/$PROJECT_ID/ag-beta-repo/app:latest || exit 0
 
-  # Step 1.5: Prepare client environment for Vite production build
-  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    entrypoint: 'bash'
-    args:
-      - '-c'
-      - |
-        FIREBASE_KEY=$$(gcloud secrets versions access latest --secret=VITE_FIREBASE_API_KEY --project=$$PROJECT_ID 2>/dev/null || echo "$${_VITE_FIREBASE_API_KEY}")
-        cat <<EOF > .env.production
-        VITE_FIREBASE_API_KEY=$${FIREBASE_KEY}
-        VITE_FIREBASE_AUTH_DOMAIN=${_VITE_FIREBASE_AUTH_DOMAIN}
-        VITE_FIREBASE_PROJECT_ID=${_VITE_FIREBASE_PROJECT_ID}
-        VITE_FIREBASE_STORAGE_BUCKET=${_VITE_FIREBASE_STORAGE_BUCKET}
-        VITE_FIREBASE_MESSAGING_SENDER_ID=${_VITE_FIREBASE_MESSAGING_SENDER_ID}
-        VITE_FIREBASE_APP_ID=${_VITE_FIREBASE_APP_ID}
-        VITE_FIREBASE_FIRESTORE_DATABASE_ID=${_VITE_FIREBASE_FIRESTORE_DATABASE_ID}
-        EOF
-        echo "Generated build-time .env.production"
-
   # Step 2: Build container image with Docker cache
   - name: 'gcr.io/cloud-builders/docker'
     args:
@@ -101,12 +83,3 @@ images:
 
 options:
   logging: CLOUD_LOGGING_ONLY
-
-substitutions:
-  _VITE_FIREBASE_AUTH_DOMAIN: 'ai-career-agency-dev-2026.firebaseapp.com'
-  _VITE_FIREBASE_PROJECT_ID: 'ai-career-agency-dev-2026'
-  _VITE_FIREBASE_STORAGE_BUCKET: 'ai-career-agency-dev-2026.firebasestorage.app'
-  _VITE_FIREBASE_MESSAGING_SENDER_ID: '951268186969'
-  _VITE_FIREBASE_APP_ID: '1:951268186969:web:b620a3837e1be03106ca48'
-  _VITE_FIREBASE_FIRESTORE_DATABASE_ID: '(default)'
-  _VITE_FIREBASE_API_KEY: ''
