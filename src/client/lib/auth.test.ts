@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { googleSignIn, logout, initAuth } from './auth';
 import { signInWithPopup, getAuth, onAuthStateChanged, GoogleAuthProvider } from 'firebase/auth';
 
-vi.mock('../../firebase-applet-config.json', () => ({
-  default: {
+vi.mock('./firebaseConfig', () => ({
+  firebaseConfig: {
     apiKey: 'mock_api_key',
     authDomain: 'mock.firebaseapp.com',
     projectId: 'mock_project_id',
@@ -12,6 +12,15 @@ vi.mock('../../firebase-applet-config.json', () => ({
     appId: 'mock_add_id',
     firestoreDatabaseId: 'mock_db',
   },
+  getFirebaseConfig: () => ({
+    apiKey: 'mock_api_key',
+    authDomain: 'mock.firebaseapp.com',
+    projectId: 'mock_project_id',
+    storageBucket: 'mock.appspot.com',
+    messagingSenderId: 'mock_sender',
+    appId: 'mock_add_id',
+    firestoreDatabaseId: 'mock_db',
+  }),
 }));
 
 vi.mock('firebase/app', () => ({

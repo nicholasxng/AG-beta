@@ -30,3 +30,6 @@ promptfoo-output.*
 # Local Diffs & Patches
 *.diff
 *.patch
+
+# Legacy Applet Config
+firebase-applet-config.json
