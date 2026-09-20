@@ -16,3 +16,17 @@ scratch/
 server.log
 .promptfoo/
 promptfoo-output.*
+
+# IDE & Tool Configs
+*.code-workspace
+.vscode/
+.idea/
+.cursor/
+.qwen/
+
+# Agent runtime state
+.specify/feature.json
+
+# Local Diffs & Patches
+*.diff
+*.patch
