@@ -8,6 +8,8 @@ coverage/
 !.env.example
 playwright-report/
 test-results/
+blob-report/
+playwright/.cache/
 .gemini/
 test-model.cjs
 test-sse.cjs
@@ -16,6 +18,17 @@ scratch/
 server.log
 .promptfoo/
 promptfoo-output.*
+
+# Build & Compiler Caches
+.vite/
+*.tsbuildinfo
+.turbo/
+
+# System Metadata
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
 
 # IDE & Tool Configs
 *.code-workspace
