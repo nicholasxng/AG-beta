@@ -50,3 +50,6 @@
 ## 2026-09-17 - React Search Filter Short-circuit Optimization
 **Learning:** In React components rendering large lists (like `JobsView.tsx`), executing `.toLowerCase()` and `.includes()` inside `.filter()` on every render is computationally expensive. When the search query is empty (the default state), these string operations are still executed for every item in the list, creating redundant string allocations and unnecessary O(N) overhead.
 **Action:** Always short-circuit search filter conditions by checking if the search query is empty first (e.g., `!searchQuery || item.toLowerCase().includes(searchQuery)`). This avoids O(N) string operations when the user hasn't entered a query.
+## 2026-09-21 - Replace expensive Date parsing in sorts with ISO string lexicographical comparison
+**Learning:** Using `new Date(string).getTime()` inside an `Array.prototype.sort()` comparator causes heavy O(N log N) performance overhead from redundant date instantiations and parsing.
+**Action:** Since ISO 8601 string dates sort lexicographically perfectly, use basic string comparison operators (e.g. `a < b`) in the sort comparator to completely avoid `Date` object allocation and parsing.
