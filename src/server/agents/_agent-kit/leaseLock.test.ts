@@ -72,6 +72,29 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
     expect(lockSnap.exists).toBe(true);
   });
 
+  // Tests: releaseLeaseLock handles missing document gracefully
+  it('fails to release lock when no lock exists', async () => {
+    // Ensure no lock exists (already cleared by beforeEach)
+    const released = await releaseLeaseLock(candidateId, 'some-lock-id');
+    expect(released).toBe(false);
+  });
+
+
+  // Tests: acquireLeaseLock handles transaction errors gracefully (Line 55)
+  it('returns TRANSACTION_ERROR if transaction throws', async () => {
+    vi.spyOn(adminDb, 'runTransaction').mockRejectedValueOnce(new Error('DB Error'));
+    const result = await acquireLeaseLock(candidateId, agentId, 100);
+    expect(result.acquired).toBe(false);
+    expect(result.reason).toBe('TRANSACTION_ERROR');
+  });
+
+  // Tests: releaseLeaseLock handles transaction errors gracefully (Line 84)
+  it('returns false if transaction throws', async () => {
+    vi.spyOn(adminDb, 'runTransaction').mockRejectedValueOnce(new Error('DB Error'));
+    const released = await releaseLeaseLock(candidateId, 'some-id');
+    expect(released).toBe(false);
+  });
+
   describe('Drift Pin 5: Lock Crash Self-Healing Pin (T054 / AGY-156)', () => {
     it('automatically recovers and grants lock to next execution after mid-run crash when TTL expires', async () => {
       // 1. Simulate process crash by acquiring lock and abandoning it without release
