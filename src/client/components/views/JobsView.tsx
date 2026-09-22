@@ -196,10 +196,11 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       }
     });
     // FR-004: New jobs in Inbox sort by retrieval timestamp descending
+    // ⚡ Bolt: Use lexicographical string comparison for ISO dates to avoid O(N log N) Date instantiation overhead
     map.inbox.sort((a, b) => {
-      const timeA = new Date(a.retrievedAt || a.publishedAt || 0).getTime();
-      const timeB = new Date(b.retrievedAt || b.publishedAt || 0).getTime();
-      return timeB - timeA;
+      const timeA = a.retrievedAt || a.publishedAt || "";
+      const timeB = b.retrievedAt || b.publishedAt || "";
+      return timeB > timeA ? 1 : timeB < timeA ? -1 : 0;
     });
     return map;
   }, [filteredJobs]);
