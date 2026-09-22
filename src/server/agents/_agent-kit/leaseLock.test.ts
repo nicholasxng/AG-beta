@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { acquireLeaseLock, releaseLeaseLock } from './leaseLock';
 import { adminDb } from '../../api/lib/firestore-admin';
 
@@ -6,10 +6,15 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
   const candidateId = 'test-candidate-123';
   const agentId = 'job-finder';
 
+
   beforeEach(async () => {
     // Clear lock doc before each test
     const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
     await lockRef.delete();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('acquires lease lock when no lock exists', async () => {
@@ -79,8 +84,7 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
     expect(released).toBe(false);
   });
 
-
-  // Tests: acquireLeaseLock handles transaction errors gracefully (Line 55)
+  // Tests: acquireLeaseLock handles transaction errors gracefully in catch block
   it('returns TRANSACTION_ERROR if transaction throws', async () => {
     vi.spyOn(adminDb, 'runTransaction').mockRejectedValueOnce(new Error('DB Error'));
     const result = await acquireLeaseLock(candidateId, agentId, 100);
@@ -88,7 +92,7 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
     expect(result.reason).toBe('TRANSACTION_ERROR');
   });
 
-  // Tests: releaseLeaseLock handles transaction errors gracefully (Line 84)
+  // Tests: releaseLeaseLock handles transaction errors gracefully in catch block
   it('returns false if transaction throws', async () => {
     vi.spyOn(adminDb, 'runTransaction').mockRejectedValueOnce(new Error('DB Error'));
     const released = await releaseLeaseLock(candidateId, 'some-id');
