@@ -1,6 +1,6 @@
-# 🕸️ AI-AG System Architecture
+# 🕸️ Atlas System Architecture
 
-This document maps out the core topologies and ecosystem layers of the AI-AG multi-agent system.
+This document maps out the core topologies and ecosystem layers of the Atlas multi-agent system.
 
 ## 1. Core Component Ecosystem
 
@@ -296,7 +296,7 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
 
 ## 5. Pheme Market Intelligence & Autonomous Research Analyst (`AGY-204` / `AGY-215` / `AGY-230`)
 
-Pheme acts as an autonomous back-office market intelligence and research analyst specialist agent for AI-AG. It monitors macro hiring momentum, company reorganizations, and verified employer developments for candidate target companies (weekly) and curated topics (monthly), while executing on-demand deep-dive research missions and distilling in-chat article URLs and text snippets.
+Pheme acts as an autonomous back-office market intelligence and research analyst specialist agent for Atlas. It monitors macro hiring momentum, company reorganizations, and verified employer developments for candidate target companies (weekly) and curated topics (monthly), while executing on-demand deep-dive research missions and distilling in-chat article URLs and text snippets.
 
 ### Component Topology & Data Flow
 

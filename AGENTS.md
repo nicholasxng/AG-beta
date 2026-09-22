@@ -1,8 +1,8 @@
-# AI AGY — Agent Guidelines
+# Atlas — Agent Guidelines
 
 
 
-AI-AG is a full-stack web application that automates the job application process using a Human-in-the-Loop AI workflow.
+Atlas is a full-stack web application that automates the job application process using a Human-in-the-Loop AI workflow.
 
 ## Stack
 

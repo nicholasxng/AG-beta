@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
-description: 'AI-AG Recruiting Agent Evaluation for Synthetic Executive Candidate Profile'
+description: 'Atlas Recruiting Agent Evaluation for Synthetic Executive Candidate Profile'
 
 maxConcurrency: 1
 

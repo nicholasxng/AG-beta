@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
-description: 'AI-AG Recruiting Agent Production Pipeline Evaluation'
+description: 'Atlas Recruiting Agent Production Pipeline Evaluation'
 
 # Avoid rate limits on Google GenAI API
 maxConcurrency: 1

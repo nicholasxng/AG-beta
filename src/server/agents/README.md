@@ -1,6 +1,6 @@
 # Multi-Agent Orchestration (`src/server/agents`)
 
-> The cognitive engine of AI-AG, housing our LangGraph state machines, domain experts, and memory checkpoints.
+> The cognitive engine of Atlas, housing our LangGraph state machines, domain experts, and memory checkpoints.
 
 ## Why This Exists
 

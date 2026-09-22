@@ -15,7 +15,7 @@ describe('Logger', () => {
   it('initializes with default settings', async () => {
     const { default: logger } = await import('./logger');
     expect(logger.level).toBe('info');
-    expect(logger.defaultMeta).toEqual({ service: 'ai-agy-backend' });
+    expect(logger.defaultMeta).toEqual({ service: 'atlas-backend' });
   });
 
   // Tests: logger honors NODE_ENV=production to adjust internal log levels
