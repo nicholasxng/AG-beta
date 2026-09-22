@@ -27,6 +27,7 @@ Atlas is a full-stack web application that automates the job application process
 | E2E tests | `npm run test:e2e` |
 | Coverage report | `npm run test:coverage` |
 | Prompt evaluation suite | `npm run eval:prompts` |
+| Candidate benchmark eval | `npm run eval:candidate` |
 | Prompt evaluation dashboard | `npm run eval:view` |
 
 ## Design System
