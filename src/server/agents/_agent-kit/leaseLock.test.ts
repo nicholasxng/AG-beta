@@ -6,7 +6,6 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
   const candidateId = 'test-candidate-123';
   const agentId = 'job-finder';
 
-
   beforeEach(async () => {
     // Clear lock doc before each test
     const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
