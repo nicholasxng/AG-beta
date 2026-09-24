@@ -11,7 +11,7 @@ class MockDocumentReference {
   async get() {
     return {
       exists: !!this.data.exists,
-      data: () => this.data,
+      data: () => { const { exists, ...rest } = this.data; return rest; },
       id: this.id,
     };
   }

@@ -16,12 +16,12 @@ describe('firestore-mock', () => {
       let snap = await docRef.get();
       expect(snap.exists).toBe(true);
       expect(snap.id).toBe('user1');
-      expect(snap.data()).toEqual({ name: 'Alice', age: 30, exists: true });
+      expect(snap.data()).toEqual({ name: 'Alice', age: 30 });
 
       // update
       await docRef.update({ age: 31 });
       snap = await docRef.get();
-      expect(snap.data()).toEqual({ name: 'Alice', age: 31, exists: true });
+      expect(snap.data()).toEqual({ name: 'Alice', age: 31 });
 
       // delete
       await docRef.delete();
