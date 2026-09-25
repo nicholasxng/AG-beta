@@ -1,0 +1,505 @@
+{
+  "timestamp": "2026-09-25T03:09:26.717Z",
+  "engine": "TypeSafe AI Jev (System 1)",
+  "model": "jev-1.13.0",
+  "metrics": {
+    "requests": 7,
+    "latency": {
+      "minMs": 87,
+      "maxMs": 620,
+      "avgMs": 227,
+      "p50Ms": 140,
+      "p95Ms": 620,
+      "targetSlaMs": 300,
+      "slaMet": true
+    },
+    "economics": {
+      "totalInputTokens": 7603,
+      "totalOutputTokens": 1386,
+      "costPerMillionInputTokensDollars": 0.042,
+      "totalCostDollars": 0.000319,
+      "costPerCandidateDollars": 0.000046
+    }
+  },
+  "fixtureBStability": {
+    "draws": [
+      "defensible_adjacent_hire",
+      "defensible_adjacent_hire",
+      "defensible_adjacent_hire"
+    ],
+    "allConsistent": true,
+    "verdict": "defensible_adjacent_hire",
+    "transferableCompetencyScoreMean": 3.95,
+    "atsVulnerabilityMean": 0.71,
+    "gapTypeMean": "syntax_or_tooling_only"
+  },
+  "headToHeadComparison": {
+    "fixtureA": {
+      "name": "Staff Platform Engineer (Go/Kafka)",
+      "geminiBaselineScore": 94,
+      "geminiQualified": true,
+      "jevDefensibility": "exceptional_direct_hire",
+      "jevATSKeywordVulnerability": 0.13,
+      "orGateQualified": true
+    },
+    "fixtureB": {
+      "name": "Senior Real-Time Data Engineer (Java/Flink)",
+      "geminiBaselineScore": 62,
+      "geminiQualified": false,
+      "jevDefensibility": "defensible_adjacent_hire",
+      "jevATSKeywordVulnerability": 0.71,
+      "orGateQualified": true,
+      "adjacentRescueConfirmed": true
+    },
+    "fixtureC": {
+      "name": "Sales Operations Manager",
+      "geminiBaselineScore": 23,
+      "geminiQualified": false,
+      "jevDefensibility": "indefensible_mismatch",
+      "jevATSKeywordVulnerability": 0.84,
+      "orGateQualified": false
+    }
+  },
+  "evaluations": [
+    {
+      "id": "fixture-a",
+      "name": "Fixture A: Staff Platform Engineer (Go/Kafka Direct)",
+      "category": "golden-direct",
+      "latencyMs": 337,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.13
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "exceptional_direct_hire",
+            "confidence": 1,
+            "probabilities": {
+              "indefensible_mismatch": 0,
+              "exceptional_direct_hire": 1,
+              "defensible_adjacent_hire": 0,
+              "moderate_stretch_hire": 0
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 4,
+            "confidence": 1,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 1
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "syntax_or_tooling_only",
+            "confidence": 0.87,
+            "probabilities": {
+              "syntax_or_tooling_only": 0.9,
+              "architectural_or_paradigm_shift": 0.01,
+              "unbridgeable_deficit": 0.02,
+              "domain_knowledge_gap": 0.07
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1098,
+          "output_tokens": 197
+        }
+      },
+      "geminiBaselineScore": 94,
+      "geminiQualified": true,
+      "orGateQualified": true
+    },
+    {
+      "id": "fixture-b-draw-1",
+      "name": "Fixture B: Senior Real-Time Data Engineer (Java/Flink Adjacent) (Draw 1)",
+      "category": "golden-adjacent",
+      "iteration": 1,
+      "latencyMs": 132,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.71
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "defensible_adjacent_hire",
+            "confidence": 1,
+            "probabilities": {
+              "exceptional_direct_hire": 0,
+              "defensible_adjacent_hire": 1,
+              "indefensible_mismatch": 0,
+              "moderate_stretch_hire": 0
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 3.96,
+            "confidence": 0.97,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0.03,
+              "4": 0.97
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "syntax_or_tooling_only",
+            "confidence": 0.75,
+            "probabilities": {
+              "unbridgeable_deficit": 0.18,
+              "syntax_or_tooling_only": 0.81,
+              "domain_knowledge_gap": 0,
+              "architectural_or_paradigm_shift": 0.01
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1091,
+          "output_tokens": 198
+        }
+      },
+      "geminiBaselineScore": 62,
+      "geminiQualified": false,
+      "orGateQualified": true
+    },
+    {
+      "id": "fixture-b-draw-2",
+      "name": "Fixture B: Senior Real-Time Data Engineer (Java/Flink Adjacent) (Draw 2)",
+      "category": "golden-adjacent",
+      "iteration": 2,
+      "latencyMs": 105,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.7
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "defensible_adjacent_hire",
+            "confidence": 1,
+            "probabilities": {
+              "exceptional_direct_hire": 0,
+              "indefensible_mismatch": 0,
+              "defensible_adjacent_hire": 1,
+              "moderate_stretch_hire": 0
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 3.95,
+            "confidence": 0.96,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0.04,
+              "4": 0.96
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "syntax_or_tooling_only",
+            "confidence": 0.74,
+            "probabilities": {
+              "syntax_or_tooling_only": 0.8,
+              "unbridgeable_deficit": 0.19,
+              "domain_knowledge_gap": 0,
+              "architectural_or_paradigm_shift": 0.01
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1091,
+          "output_tokens": 198
+        }
+      },
+      "geminiBaselineScore": 62,
+      "geminiQualified": false,
+      "orGateQualified": true
+    },
+    {
+      "id": "fixture-b-draw-3",
+      "name": "Fixture B: Senior Real-Time Data Engineer (Java/Flink Adjacent) (Draw 3)",
+      "category": "golden-adjacent",
+      "iteration": 3,
+      "latencyMs": 140,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.72
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "defensible_adjacent_hire",
+            "confidence": 0.99,
+            "probabilities": {
+              "defensible_adjacent_hire": 1,
+              "indefensible_mismatch": 0,
+              "exceptional_direct_hire": 0,
+              "moderate_stretch_hire": 0
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 3.95,
+            "confidence": 0.96,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0.04,
+              "4": 0.96
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "syntax_or_tooling_only",
+            "confidence": 0.73,
+            "probabilities": {
+              "domain_knowledge_gap": 0,
+              "architectural_or_paradigm_shift": 0.01,
+              "unbridgeable_deficit": 0.19,
+              "syntax_or_tooling_only": 0.8
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1091,
+          "output_tokens": 198
+        }
+      },
+      "geminiBaselineScore": 62,
+      "geminiQualified": false,
+      "orGateQualified": true
+    },
+    {
+      "id": "fixture-c",
+      "name": "Fixture C: Sales Operations Manager (Non-Eng Mismatch)",
+      "category": "golden-mismatch",
+      "latencyMs": 167,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.84
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "indefensible_mismatch",
+            "confidence": 0.96,
+            "probabilities": {
+              "moderate_stretch_hire": 0,
+              "defensible_adjacent_hire": 0.01,
+              "indefensible_mismatch": 0.97,
+              "exceptional_direct_hire": 0.02
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 2.2,
+            "confidence": 0,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0.45,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0.55
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "unbridgeable_deficit",
+            "confidence": 1,
+            "probabilities": {
+              "unbridgeable_deficit": 1,
+              "syntax_or_tooling_only": 0,
+              "architectural_or_paradigm_shift": 0,
+              "domain_knowledge_gap": 0
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1066,
+          "output_tokens": 200
+        }
+      },
+      "geminiBaselineScore": 23,
+      "geminiQualified": false,
+      "orGateQualified": false
+    },
+    {
+      "id": "real-ashby-3001",
+      "name": "Real Listing 1 (Ashby): Principal Distributed Systems Engineer",
+      "category": "real-listing",
+      "latencyMs": 87,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.29
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "exceptional_direct_hire",
+            "confidence": 0.78,
+            "probabilities": {
+              "indefensible_mismatch": 0,
+              "moderate_stretch_hire": 0,
+              "defensible_adjacent_hire": 0.16,
+              "exceptional_direct_hire": 0.84
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 4,
+            "confidence": 1,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 1
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "syntax_or_tooling_only",
+            "confidence": 0.61,
+            "probabilities": {
+              "unbridgeable_deficit": 0.05,
+              "syntax_or_tooling_only": 0.71,
+              "architectural_or_paradigm_shift": 0.02,
+              "domain_knowledge_gap": 0.22
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1091,
+          "output_tokens": 197
+        }
+      },
+      "orGateQualified": true
+    },
+    {
+      "id": "real-gh-1002",
+      "name": "Real Listing 2 (Greenhouse): Staff Infrastructure Architect",
+      "category": "real-listing",
+      "latencyMs": 620,
+      "response": {
+        "model": "jev-1.13.0",
+        "answers": {
+          "ats_keyword_vulnerability": {
+            "type": "noul",
+            "noul": 0.49
+          },
+          "hiring_manager_defensibility": {
+            "type": "choice",
+            "choice": "defensible_adjacent_hire",
+            "confidence": 0.78,
+            "probabilities": {
+              "moderate_stretch_hire": 0.01,
+              "indefensible_mismatch": 0,
+              "defensible_adjacent_hire": 0.83,
+              "exceptional_direct_hire": 0.16
+            }
+          },
+          "transferable_competency_depth": {
+            "type": "score",
+            "score": 3.99,
+            "confidence": 1,
+            "legend": {
+              "0": "Level 0: No relevant distributed systems or engineering experience",
+              "1": "Level 1: Basic knowledge of queues or concurrency, no production high-scale streaming",
+              "2": "Level 2: Moderate backend experience, but limited high-throughput distributed state",
+              "3": "Level 3: Strong core distributed systems background with high-throughput streaming concepts",
+              "4": "Level 4: Staff/Principal-grade mastery of consensus, streaming paradigms, and distributed infrastructure"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 1
+            }
+          },
+          "bridgeable_gap_type": {
+            "type": "choice",
+            "choice": "syntax_or_tooling_only",
+            "confidence": 0.71,
+            "probabilities": {
+              "unbridgeable_deficit": 0.04,
+              "syntax_or_tooling_only": 0.79,
+              "architectural_or_paradigm_shift": 0.04,
+              "domain_knowledge_gap": 0.13
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1075,
+          "output_tokens": 198
+        }
+      },
+      "orGateQualified": true
+    }
+  ]
+}
