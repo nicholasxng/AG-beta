@@ -1,0 +1,93 @@
+{
+  "timestamp": "2026-09-25T03:44:15.970Z",
+  "candidate": "Nicholas Ng",
+  "targetDiscipline": "Technical Program Manager (TPM)",
+  "note": "Evaluated primarily on enterprise & scale TPM track record (Apple, King, Rally Health, Box, Machine Zone). Founder role ignored.",
+  "metrics": {
+    "requests": 7,
+    "latency": {
+      "minMs": 81,
+      "maxMs": 267,
+      "avgMs": 139,
+      "p50Ms": 132,
+      "p95Ms": 267
+    },
+    "economics": {
+      "totalInputTokens": 12518,
+      "totalOutputTokens": 1387,
+      "costDollars": 0.000525756,
+      "costPerCandidateDollars": 0.00007510800000000001
+    }
+  },
+  "fixtureBStability": {
+    "draws": [
+      "defensible_adjacent_hire",
+      "defensible_adjacent_hire",
+      "defensible_adjacent_hire"
+    ],
+    "consistent": true,
+    "verdict": "defensible_adjacent_hire"
+  },
+  "results": [
+    {
+      "company": "CloudCore Systems",
+      "title": "Staff Technical Program Manager - Cloud Platform & Infrastructure",
+      "geminiScore": 92,
+      "geminiQualified": true,
+      "jevDefensibility": "exceptional_direct_hire",
+      "jevConfidence": 0.6,
+      "atsKeywordVulnerability": 0.24,
+      "transferableCompetencyDepth": 3.49,
+      "bridgeableGapType": "syntax_or_tooling_only",
+      "orGateQualified": true
+    },
+    {
+      "company": "NeuralMatrix AI",
+      "title": "Staff Technical Program Manager - AI Platform & GPU Infrastructure",
+      "geminiScore": 88,
+      "geminiQualified": true,
+      "jevDefensibility": "defensible_adjacent_hire",
+      "jevConfidence": 0.96,
+      "atsKeywordVulnerability": 0.67,
+      "transferableCompetencyDepth": 3.34,
+      "bridgeableGapType": "domain_knowledge_gap",
+      "orGateQualified": true
+    },
+    {
+      "company": "RevenueOps Inc",
+      "title": "Enterprise Account Executive - Cloud SaaS Sales",
+      "geminiScore": 25,
+      "geminiQualified": false,
+      "jevDefensibility": "indefensible_mismatch",
+      "jevConfidence": 1,
+      "atsKeywordVulnerability": 0.87,
+      "transferableCompetencyDepth": 3.52,
+      "bridgeableGapType": "unbridgeable_deficit",
+      "orGateQualified": false
+    },
+    {
+      "company": "Crusoe",
+      "title": "Staff Technical Program Manager, Storage",
+      "geminiScore": 87,
+      "geminiQualified": true,
+      "jevDefensibility": "defensible_adjacent_hire",
+      "jevConfidence": 0.77,
+      "atsKeywordVulnerability": 0.42,
+      "transferableCompetencyDepth": 3.37,
+      "bridgeableGapType": "domain_knowledge_gap",
+      "orGateQualified": true
+    },
+    {
+      "company": "Pinterest",
+      "title": "Staff Technical Program Manager, Security",
+      "geminiScore": 75,
+      "geminiQualified": true,
+      "jevDefensibility": "defensible_adjacent_hire",
+      "jevConfidence": 0.9,
+      "atsKeywordVulnerability": 0.69,
+      "transferableCompetencyDepth": 3.46,
+      "bridgeableGapType": "domain_knowledge_gap",
+      "orGateQualified": true
+    }
+  ]
+}
