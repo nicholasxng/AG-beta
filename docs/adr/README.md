@@ -51,3 +51,4 @@ What did we decide to do?
 | [006](./006-exa-neural-search-and-cost-governed-discovery.md) | Exa Neural ATS Search, Market Intelligence & Financial Guardrails | Accepted | 2026-09-02 |
 | [007](./007-decouple-shared-search-pipeline.md) | Decouple Shared Search Pipeline into Agent-Agnostic Infrastructure | Accepted | 2026-09-03 |
 | [008](./008-relocate-market-intel-to-dedicated-view.md) | Relocate Market Intelligence to Dedicated Navigation View & Decouple from Job Pipeline | Accepted | 2026-09-05 |
+| [009](./009-jev-scoring-engine.md) | Jev System 1 Decision Engine for Job Fit & Transferable Competency Underwriting | Accepted | 2026-09-24 |
