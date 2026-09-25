@@ -98,3 +98,66 @@ tests:
           } catch {
             return false;
           }
+
+  - description: 'Job-Finder Artemis Scoring: Calibration & Monotonic Differentiation'
+    provider: 'file://providers/jobFinderScoringProvider.ts'
+    vars:
+      context:
+        candidateId: 'test-cand-01'
+        searchBrief:
+          targetJobs:
+            exampleRoleTitles: ['Staff Platform Engineer', 'Principal Distributed Systems Engineer']
+            levelFloor: { value: 'Staff' }
+          skillsAndTools:
+            wantsToWorkWith: ['Go', 'Kafka', 'Kubernetes', 'Distributed Systems']
+          location:
+            mustHave: ['Remote']
+          compensation:
+            minimum: { value: '$180,000' }
+      candidates:
+        - title: 'Staff Platform Engineer - Distributed Compute'
+          company: 'CloudCore Systems'
+          location: { isRemote: true }
+          descriptionText: 'Lead our core distributed compute platform in Go and Kubernetes. High-throughput streaming and Raft consensus required.'
+          publishedSalary: { raw: '$190,000 - $230,000 / year' }
+        - title: 'Senior Real-Time Data Engineer'
+          company: 'StreamMatrix'
+          location: { isRemote: true }
+          descriptionText: 'Build real-time streaming event processing using Java, Apache Flink, and cloud infrastructure.'
+          publishedSalary: { raw: '$175,000 - $210,000 / year' }
+        - title: 'Sales Operations Manager'
+          company: 'RevenueOps Inc'
+          location: { isRemote: true }
+          descriptionText: 'Oversee CRM operations, pipeline velocity, quota management, and sales commission accounting.'
+          publishedSalary: { raw: '$120,000 / year' }
+    assert:
+      - type: javascript
+        value: |
+          try {
+            const parsed = JSON.parse(output);
+            const evals = parsed.evaluations;
+            if (!evals || evals.length !== 3) return false;
+            
+            const evalDirect = evals.find((e) => e.listingIndex === 0);
+            const evalAdjacent = evals.find((e) => e.listingIndex === 1);
+            const evalMismatch = evals.find((e) => e.listingIndex === 2);
+            if (!evalDirect || !evalAdjacent || !evalMismatch) return false;
+
+            const direct = evalDirect.dimensions;
+            const adjacent = evalAdjacent.dimensions;
+            const mismatch = evalMismatch.dimensions;
+
+            const sumDirect = direct.roleAlignment.score + direct.technicalCompetencies.score + direct.locationArrangement.score;
+            const sumAdjacent = adjacent.roleAlignment.score + adjacent.technicalCompetencies.score + adjacent.locationArrangement.score;
+            const sumMismatch = mismatch.roleAlignment.score + mismatch.technicalCompetencies.score + mismatch.locationArrangement.score;
+
+            // Monotonic ordering: Direct match > Adjacent match > Mismatch
+            const isMonotonic = sumDirect > sumAdjacent && sumAdjacent > sumMismatch;
+
+            // Non-inflation: Mismatch role alignment must be low (<8)
+            const mismatchLow = mismatch.roleAlignment.score < 8;
+
+            return isMonotonic && mismatchLow;
+          } catch {
+            return false;
+          }

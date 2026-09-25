@@ -174,6 +174,13 @@ ${JSON.stringify(serializedListings, null, 2)}
    - Compare candidate's career memories / resume directly to this specific company and role.
    - Highlight leverage points, risks, or interview positioning themes.
 
+### CALIBRATION GUIDANCE:
+- Score each dimension from 0 to 20 strictly based on demonstrated evidence.
+- Reserve 18–20 for direct, flawless, verified alignment (do not default to 20; strong matches typically land around 17–19 as full alignment cannot be verified from a job posting alone).
+- For adjacent, partial, or unverified skills, deduct points proportionally according to the depth of the gap.
+- Genuinely weak, mismatched, or conflicting dimensions must be scored low (<8).
+- Differentiate clearly between strong, moderate, and weak alignment; avoid inflating scores.
+
 ### RESPONSE FORMAT
 Respond ONLY with a valid JSON object matching this schema:
 \`\`\`json
@@ -183,28 +190,28 @@ Respond ONLY with a valid JSON object matching this schema:
       "listingIndex": 0,
       "dimensions": {
         "roleAlignment": {
-          "score": 18,
+          "score": 16,
           "rationale": "Direct match with target Staff Platform Engineer role.",
           "evidenceFieldRefs": ["targetJobs.exampleRoleTitles"]
         },
         "technicalCompetencies": {
-          "score": 19,
-          "rationale": "Strong overlap with TypeScript and backend distributed systems.",
-          "evidenceFieldRefs": ["skillsAndTools.wantsToWorkWith", "resume.skills"]
+          "score": 12,
+          "rationale": "Moderate overlap with TypeScript, but lacks required Rust systems experience.",
+          "evidenceFieldRefs": ["skillsAndTools.wantsToWorkWith"]
         },
         "locationArrangement": {
-          "score": 20,
-          "rationale": "Remote work arrangement perfectly aligns with candidate preference.",
+          "score": 19,
+          "rationale": "Remote work arrangement aligns with candidate preference.",
           "evidenceFieldRefs": ["location.mustHave"]
         },
         "compensationFit": {
-          "score": 18,
-          "rationale": "Published salary meets candidate floor.",
+          "score": 14,
+          "rationale": "Published salary range meets baseline but is slightly below target expectation.",
           "evidenceFieldRefs": ["compensation.minimum"]
         },
         "culturalFit": {
-          "score": 17,
-          "rationale": "Autonomous culture aligns with career memories.",
+          "score": 8,
+          "rationale": "Heavy on-call duty and rigid hierarchy conflicts with candidate preference for autonomy.",
           "evidenceFieldRefs": ["careerMemories"]
         }
       },

@@ -221,5 +221,45 @@ describe('Job Finder Prompts', () => {
       expect(prompt).toContain(`"descriptionSnippet": "${expectedSnippet}"`);
       expect(prompt).not.toContain(`"descriptionSnippet": "${expectedSnippet}a"`);
     });
+
+    // Tests: buildBatchedScoringPrompt contains de-biased calibration guidance and no legacy uniform high-anchors
+    it('contains de-biased calibration guidance and balanced exemplar scores', () => {
+      const context: CandidateContextSnapshot = {
+        candidateId: '123',
+        snapshotTimestamp: '2025-01-01',
+        statusFlags: { searchBrief: 'missing', memories: 'missing', resume: 'missing' } as any,
+        careerMemories: [],
+        resume: null,
+        searchBrief: {} as unknown as SearchBrief,
+      };
+      const candidates: ListingCandidate[] = [
+        {
+          url: 'https://example.com',
+          title: 'Staff Platform Engineer',
+          normalizedTitle: 'staff platform engineer',
+          company: 'Acme',
+          location: { isRemote: true },
+          publishedAt: '2025-01-01',
+          retrievedAt: '2025-01-01',
+          source: { type: 'DIRECT_ATS', sourcePlatform: 'greenhouse' },
+        },
+      ];
+
+      const prompt = buildBatchedScoringPrompt(context, candidates);
+
+      // Regression guard: Legacy high-anchor cluster must NOT exist
+      expect(prompt).not.toMatch(/"roleAlignment":\s*{\s*"score":\s*18/);
+      expect(prompt).not.toMatch(/"culturalFit":\s*{\s*"score":\s*17/);
+
+      // Calibration guidance must be present
+      expect(prompt).toContain('### CALIBRATION GUIDANCE:');
+      expect(prompt).toContain('Reserve 18–20 for direct, flawless, verified alignment');
+      expect(prompt).toContain('Genuinely weak, mismatched, or conflicting dimensions must be scored low (<8)');
+
+      // Balanced exemplar scores must be present
+      expect(prompt).toMatch(/"roleAlignment":\s*{\s*"score":\s*16/);
+      expect(prompt).toMatch(/"technicalCompetencies":\s*{\s*"score":\s*12/);
+      expect(prompt).toMatch(/"culturalFit":\s*{\s*"score":\s*8/);
+    });
   });
 });
