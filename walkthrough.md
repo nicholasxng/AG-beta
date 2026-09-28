@@ -4,7 +4,7 @@
 **Branch:** `poc/jev-prompt-score`  
 **Target Architectural Decision:** [`docs/adr/009-jev-scoring-engine.md`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/docs/adr/009-jev-scoring-engine.md)  
 **Date:** September 28, 2026  
-**Status:** Ready for Review (All gates verified: 112/112 test files, 1,026 tests green, `tsc --noEmit` clean, 5/5 UI E2E passed)
+**Status:** Ready for Review (All runnable gates verified; 2 quota-blocked gates pending staging)
 
 ---
 
@@ -98,7 +98,7 @@ flowchart TD
     2. `transferable_competency_depth` (numeric score: 0.0–4.0)
     3. `ats_keyword_vulnerability` (numeric noul: 0.0–1.0)
     4. `bridgeable_gap_type` (categorical choice: 5 types)
-    5. `cultural_alignment_indicator` (numeric score: 0.0–4.0)
+    5. `cultural_alignment` (numeric score: 0.0–4.0)
   - Pinned model version: `jev-1.13.0`.
   - Completely purged deprecated `PATH_REFERENCED_*` second rubric.
 - **[`src/server/lib/jev/jevEvaluator.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/lib/jev/jevEvaluator.ts)**:
@@ -120,7 +120,7 @@ flowchart TD
     - `moderate_stretch_hire` $\to$ 4 pts
     - `indefensible_mismatch` $\to$ 0 pts
   - Decoupled Qualitative Narrative Generation:
-    - `generateQualitativeNarrativesBatched` is called **only** for `candidatesToScore.filter(c => c.isQualified)`.
+    - Narrative generation (`companyMarketContext`, `advisorTake`) is inlined directly in the chunked loop inside `evaluateListingCandidatesBatched` (lines 369–407) and executed **only** for `qualifyingCandidates` (collected at lines 355–361).
     - If a candidate is not qualified, Gemini is never invoked, drastically reducing token usage and eliminating Gemini 429 quota exhaustion during discovery sweeps.
 - **[`src/server/agents/job-finder/prompts.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/prompts.ts)**:
   - Rewritten (+27/−77): completely purged scoring schemas, numerical calibration rules, and extraction directives; demoted strictly to qualitative narrative generation for Gemini System 2 (`companyMarketContext`, `advisorTake`).
