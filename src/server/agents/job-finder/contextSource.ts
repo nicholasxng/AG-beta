@@ -42,7 +42,23 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
 
         // 2. Resume Hydration
         if (data.resume || data.parsedResume || data.resumeData) {
-          resume = (data.resume || data.parsedResume || data.resumeData) as ResumeData;
+          const rawResume = (data.resume || data.parsedResume || data.resumeData) as any;
+          let bullets = Array.isArray(rawResume.bullets) ? [...rawResume.bullets] : [];
+          if (bullets.length === 0 && Array.isArray(rawResume.skills) && rawResume.skills.length > 0) {
+            bullets = [...rawResume.skills];
+          }
+          if (bullets.length === 0 && (rawResume.experience || data.experience)) {
+            const synth = extractResumeFromExperience(rawResume.experience || data.experience, data, searchBrief);
+            if (synth && synth.bullets.length > 0) {
+              bullets = synth.bullets;
+            }
+          }
+          resume = {
+            role: rawResume.role || 'Professional',
+            company: rawResume.company || 'Unspecified',
+            period: rawResume.period || 'Unspecified',
+            bullets,
+          };
           statusFlags.resume = 'present';
         } else if (data.experience) {
           const synthesized = extractResumeFromExperience(data.experience, data, searchBrief);
@@ -157,7 +173,7 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     const isDegraded =
       statusFlags.searchBrief !== 'present' ||
       statusFlags.memories !== 'present' ||
-      statusFlags.resume !== 'present';
+      (statusFlags.resume !== 'present' && statusFlags.resume !== 'synthesized');
 
     return {
       candidateId,

@@ -196,8 +196,8 @@ Because non-qualifying job listings are not persisted to Firestore as `DISMISSED
 ### 1. Test Suite Results
 Run command: `npm test -- --maxWorkers=4`
 - **Total Test Files:** 112 passed (112 total)
-- **Total Tests:** 1,034 passed, 1 skipped (1,035 total)
-- **Duration:** 20.52s
+- **Total Tests:** 1,037 passed, 1 skipped (1,038 total)
+- **Duration:** 23.99s
 - **Regressions:** 0
 
 ### 2. Type Check (Lint)
@@ -212,8 +212,8 @@ Run command: `npm run lint` (`tsc --noEmit`)
 | [`jobFinderRunner.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/jobFinderRunner.test.ts)<br>`persists zero DISMISSED tombstones to Firestore when candidates are unqualified` | Runs a discovery iteration where all candidates are disqualified. Asserts that `adminDb.batch().commit()` is never called with reject tombstones and Firestore contains 0 unwritten documents. | **PASS** |
 | [`scoringEngine.golden.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/scoringEngine.golden.test.ts)<br>`Technical Program Manager, Clinical Nurse Manager, Master Electrician` | Exercises three distinct personas across Direct, Adjacent, and Mismatch job fixtures using the universal rubric. Verifies monotonicity ($Direct > Adjacent > Mismatch$) and native `jev.defensibility` assertions. | **PASS** (3/3) |
 | [`JobsView.test.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/views/JobsView.test.tsx)<br>`tier-authoritative high_match filtering` | Renders the Jobs view with candidate listings having different Jev tiers. Proves that clicking `high_match` filters strictly by Jev tier rather than legacy numeric scores alone. | **PASS** (32/32) |
-| [`contextSource.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.test.ts)<br>`Resume Hydration, Synthesized Status & Robust aiNote Splitting` | Verifies that `contextSource.hydrate()` pulls resume accomplishments from `data.experience`, records `statusFlags.resume = 'synthesized'`, defaults `company = 'Unspecified'`, and robustly splits multi-company narratives without corrupting prose dates. | **PASS** (13/13) |
-| [`jevEvaluator.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/lib/jev/jevEvaluator.test.ts)<br>`input-side degradation guard on empty candidate resume evidence` | Enforces that `evaluateListing` refuses to underwrite listings when candidate context has no resume bullets, immediately returning `UNSCORED` with `MISSING_RESUME_EVIDENCE`. | **PASS** (7/7) |
+| [`contextSource.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.test.ts)<br>`Resume Hydration, Synthesized Status & Robust aiNote Splitting` | Verifies that `contextSource.hydrate()` pulls resume accomplishments from `data.experience`, records `statusFlags.resume = 'synthesized'`, keeps `isDegraded === false`, defaults `company = 'Unspecified'`, and robustly splits multi-company narratives without corrupting prose dates. | **PASS** (15/15) |
+| [`jevEvaluator.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/lib/jev/jevEvaluator.test.ts)<br>`input-side degradation guard on empty candidate resume evidence` | Enforces that `evaluateListing` refuses to underwrite listings when candidate context has no resume bullets, immediately returning `UNSCORED` with `MISSING_RESUME_EVIDENCE`. | **PASS** (8/8) |
 | [`jobFinderRunner.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/jobFinderRunner.test.ts)<br>`transient Jev failure records unscoredCount and JEV_UNAVAILABLE telemetry` | Simulates an API network drop from Jev. Proves that execution attempt records `unscoredCount: 1`, `zeroYield: true`, and `degradedReasons: ['JEV_UNAVAILABLE']` without crashing. | **PASS** |
 
 ### 4. End-to-End (E2E) Browser UI Tests

@@ -199,6 +199,54 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(snapshot.degradedReasons).toContain('SYNTHESIZED_RESUME');
     });
 
+    it('does not flag isDegraded when resume is synthesized and other components are present', async () => {
+      process.env.MEM0_ATLAS_API_KEY = 'mock-mem0-key';
+      vi.mocked(MemoryService.getCareerMemories).mockResolvedValueOnce([
+        { id: 'm1', memory: 'Prefers remote work', confidence: 0.9 },
+      ]);
+
+      await adminDb.doc(`user_profiles/${candidateId}`).set({
+        uid: candidateId,
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+        experience: [
+          {
+            role: 'Senior Staff Engineer',
+            company: 'TechCorp',
+            period: '2021 - 2024',
+            aiNote: 'Led core cloud infrastructure scaling across distributed clusters.',
+          },
+        ],
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(candidateId);
+      expect(snapshot.statusFlags.resume).toBe('synthesized');
+      expect(snapshot.statusFlags.searchBrief).toBe('present');
+      expect(snapshot.statusFlags.memories).toBe('present');
+      expect(snapshot.isDegraded).toBe(false);
+      expect(snapshot.degradedReasons).toContain('SYNTHESIZED_RESUME');
+      expect(snapshot.degradedReasons).not.toContain('MISSING_RESUME');
+    });
+
+    it('populates bullets from skills when raw resume has skills but no bullets', async () => {
+      await adminDb.doc(`user_profiles/${candidateId}`).set({
+        uid: candidateId,
+        resume: {
+          role: 'Full Stack Engineer',
+          company: 'Acme',
+          period: '2020 - 2023',
+          skills: ['TypeScript', 'React', 'Node.js'],
+        },
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(candidateId);
+      expect(snapshot.statusFlags.resume).toBe('present');
+      expect(snapshot.resume?.bullets).toEqual(['TypeScript', 'React', 'Node.js']);
+    });
+
     it('marks resume missing when neither data.resume nor data.experience is present', async () => {
       await adminDb.doc(`user_profiles/${candidateId}`).set({
         uid: candidateId,

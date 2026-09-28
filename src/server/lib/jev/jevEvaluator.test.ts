@@ -122,6 +122,19 @@ describe('JevEvaluator (ADR-009 / Component 2)', () => {
       expect(result.error).toContain('MISSING_RESUME_EVIDENCE');
       expect(mockClient.systemOne).not.toHaveBeenCalled();
     });
+
+    it('returns UNSCORED when candidate context has empty bullets array', async () => {
+      const mockClient = { systemOne: vi.fn() } as any;
+      const evaluator = new DefaultJevEvaluator(mockClient);
+      const result = await evaluator.evaluateListing(
+        { ...mockContext, resume: { role: 'Dev', company: 'Acme', period: '2020', bullets: [] } },
+        mockCandidate
+      );
+
+      expect(result.status).toBe('UNSCORED');
+      expect(result.error).toContain('MISSING_RESUME_EVIDENCE');
+      expect(mockClient.systemOne).not.toHaveBeenCalled();
+    });
   });
 
   describe('evaluateListingsBatched', () => {
