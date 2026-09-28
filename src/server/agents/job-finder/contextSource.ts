@@ -171,9 +171,12 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     }
 
     const isDegraded =
-      statusFlags.searchBrief !== 'present' ||
-      statusFlags.memories !== 'present' ||
-      (statusFlags.resume !== 'present' && statusFlags.resume !== 'synthesized');
+      statusFlags.searchBrief === 'failed' ||
+      statusFlags.searchBrief === 'missing' ||
+      statusFlags.memories === 'failed' ||
+      statusFlags.memories === 'missing' ||
+      statusFlags.resume === 'missing' ||
+      statusFlags.resume === 'failed';
 
     return {
       candidateId,

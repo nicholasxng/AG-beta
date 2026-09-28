@@ -175,6 +175,14 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       await adminDb.doc(`user_profiles/${candidateId}`).set({
         uid: candidateId,
         nextRole: 'Staff Technical Program Manager',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Technical Program Manager', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+        careerMemories: [
+          { id: 'mem-1', memory: 'Prefers remote leadership roles', confidence: 0.9 },
+        ],
         experience: [
           {
             id: '1',
@@ -189,6 +197,8 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
 
       const snapshot = await jobFinderContextSource.hydrate(candidateId);
       expect(snapshot.statusFlags.resume).toBe('synthesized');
+      expect(snapshot.degradedReasons).toContain('SYNTHESIZED_RESUME');
+      expect(snapshot.isDegraded).toBe(false);
       expect(snapshot.resume?.role).toBe('Staff Technical Program Manager');
       expect(snapshot.resume?.company).toBe('Unspecified');
       expect(snapshot.resume?.period).toBe('Unspecified');
@@ -196,7 +206,6 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(snapshot.resume?.bullets[0]).toContain('Google');
       expect(snapshot.resume?.bullets[1]).toContain('Apple');
       expect(snapshot.degradedReasons).not.toContain('MISSING_RESUME');
-      expect(snapshot.degradedReasons).toContain('SYNTHESIZED_RESUME');
     });
 
     it('does not flag isDegraded when resume is synthesized and other components are present', async () => {
