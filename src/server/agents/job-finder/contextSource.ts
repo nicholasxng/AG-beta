@@ -44,6 +44,15 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
         if (data.resume || data.parsedResume || data.resumeData) {
           resume = (data.resume || data.parsedResume || data.resumeData) as ResumeData;
           statusFlags.resume = 'present';
+        } else if (data.experience) {
+          const synthesized = extractResumeFromExperience(data.experience, data, searchBrief);
+          if (synthesized && synthesized.bullets.length > 0) {
+            resume = synthesized;
+            statusFlags.resume = 'present';
+          } else {
+            statusFlags.resume = 'missing';
+            degradedReasons.push('MISSING_RESUME');
+          }
         } else {
           statusFlags.resume = 'missing';
           degradedReasons.push('MISSING_RESUME');
@@ -191,3 +200,65 @@ export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
     return [];
   }
 }
+
+/**
+ * Extracts or synthesizes structured ResumeData from profile experience timeline / aiNote.
+ * Handles single-item aiNote summaries with multi-company histories, multi-item timelines, and raw strings.
+ */
+export function extractResumeFromExperience(
+  experience: any,
+  data: any = {},
+  searchBrief?: SearchBrief
+): ResumeData | null {
+  if (!experience) return null;
+
+  const bullets: string[] = [];
+  let role =
+    (typeof data.nextRole === 'string' && data.nextRole.trim()) ||
+    (typeof data.profile?.nextRole === 'string' && data.profile.nextRole.trim()) ||
+    searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text ||
+    'Professional';
+  let company = 'Verified Work History';
+  let period = 'Past - Present';
+
+  if (Array.isArray(experience)) {
+    for (const item of experience) {
+      if (!item) continue;
+      if (item.aiNote && typeof item.aiNote === 'string') {
+        // Split multi-company career histories if present (e.g. 'Google (Dec 2025...): ... Apple (Sep 2022...): ...')
+        const parts = item.aiNote
+          .split(/(?<=[.!?])\s+(?=[A-Z][A-Za-z0-9&.\s]{1,40}\s*\([A-Za-z]{3}\s*[\d–— -]+)/g)
+          .map((s: string) => s.trim())
+          .filter(Boolean);
+        if (parts.length > 1) {
+          bullets.push(...parts);
+        } else {
+          bullets.push(item.aiNote.trim());
+        }
+      } else if (item.role && item.company) {
+        bullets.push(`${item.role} at ${item.company} (${item.period || 'Past'})`);
+      }
+    }
+    if (experience[0]?.role && experience[0].role !== 'Extracted Experience') {
+      role = experience[0].role;
+    }
+    if (experience[0]?.company && experience[0].company !== 'Analyzed from Resume') {
+      company = experience[0].company;
+    }
+    if (experience[0]?.period) {
+      period = experience[0].period;
+    }
+  } else if (typeof experience === 'string' && experience.trim()) {
+    bullets.push(experience.trim());
+  }
+
+  if (bullets.length === 0) return null;
+
+  return {
+    role,
+    company,
+    period,
+    bullets,
+  };
+}
+

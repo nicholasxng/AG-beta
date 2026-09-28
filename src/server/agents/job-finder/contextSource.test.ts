@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { jobFinderContextSource, findActiveCandidatesWithBriefs } from './contextSource';
+import { jobFinderContextSource, findActiveCandidatesWithBriefs, extractResumeFromExperience } from './contextSource';
 import { adminDb } from '../../api/lib/firestore-admin';
 import { MemoryService } from '../../api/memoryService';
 
@@ -151,4 +151,70 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(activeUids).toEqual([]);
     });
   });
+
+  describe('Resume Hydration & Experience Fallback', () => {
+    it('hydrates resume directly from data.resume when present', async () => {
+      await adminDb.doc(`user_profiles/${candidateId}`).set({
+        uid: candidateId,
+        resume: {
+          role: 'Principal TPM',
+          company: 'Tech Corp',
+          period: '2020 - Present',
+          bullets: ['Led enterprise migrations', 'Managed $10M budget'],
+        },
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(candidateId);
+      expect(snapshot.statusFlags.resume).toBe('present');
+      expect(snapshot.resume?.role).toBe('Principal TPM');
+      expect(snapshot.resume?.bullets).toHaveLength(2);
+      expect(snapshot.degradedReasons).not.toContain('MISSING_RESUME');
+    });
+
+    it('synthesizes resume from data.experience when data.resume is absent', async () => {
+      await adminDb.doc(`user_profiles/${candidateId}`).set({
+        uid: candidateId,
+        nextRole: 'Staff Technical Program Manager',
+        experience: [
+          {
+            id: '1',
+            role: 'Extracted Experience',
+            company: 'Analyzed from Resume',
+            period: 'Past - Present',
+            aiNote:
+              'Google (Dec 2025 – Present): Technical Program Manager, Gemini Infrastructure. Scaled Gemini training infrastructure by 40%. Apple (Sep 2022 – May 2024): Senior Program Manager. Reduced sales motion cycles by 15%.',
+          },
+        ],
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(candidateId);
+      expect(snapshot.statusFlags.resume).toBe('present');
+      expect(snapshot.resume?.role).toBe('Staff Technical Program Manager');
+      expect(snapshot.resume?.bullets.length).toBeGreaterThanOrEqual(2);
+      expect(snapshot.resume?.bullets[0]).toContain('Google');
+      expect(snapshot.resume?.bullets[1]).toContain('Apple');
+      expect(snapshot.degradedReasons).not.toContain('MISSING_RESUME');
+    });
+
+    it('marks resume missing when neither data.resume nor data.experience is present', async () => {
+      await adminDb.doc(`user_profiles/${candidateId}`).set({
+        uid: candidateId,
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(candidateId);
+      expect(snapshot.statusFlags.resume).toBe('missing');
+      expect(snapshot.resume).toBeNull();
+      expect(snapshot.degradedReasons).toContain('MISSING_RESUME');
+    });
+
+    it('extractResumeFromExperience handles raw string experience', () => {
+      const res = extractResumeFromExperience('Senior TPM with 10 years experience leading cloud platforms.', {
+        nextRole: 'Lead TPM',
+      });
+      expect(res).not.toBeNull();
+      expect(res?.role).toBe('Lead TPM');
+      expect(res?.bullets).toEqual(['Senior TPM with 10 years experience leading cloud platforms.']);
+    });
+  });
 });
+
