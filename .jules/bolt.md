@@ -53,3 +53,6 @@
 ## 2026-09-21 - Replace expensive Date parsing in sorts with ISO string lexicographical comparison
 **Learning:** Using `new Date(string).getTime()` inside an `Array.prototype.sort()` comparator causes heavy O(N log N) performance overhead from redundant date instantiations and parsing.
 **Action:** Since ISO 8601 string dates sort lexicographically perfectly, use basic string comparison operators (e.g. `a < b`) in the sort comparator to completely avoid `Date` object allocation and parsing.
+## 2026-09-25 - Replace expensive Date parsing in sort with lexicographical string comparison
+**Learning:** Using `new Date(string).getTime()` inside an `Array.prototype.sort()` comparator causes heavy O(N log N) performance overhead from redundant date instantiations and parsing. This issue appeared again in background job queues (`missionWorker.ts`), not just frontend list views.
+**Action:** Since ISO 8601 string dates sort lexicographically perfectly, use basic string comparison operators (e.g. `a < b`) in the sort comparator to completely avoid `Date` object allocation and parsing. For missing values, use empty strings (`""`) to ensure they sort first when ascending.
