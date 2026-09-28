@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { isMockEnv, validateEnv, getPhemeConfig } from './env';
+import { isMockEnv, validateEnv, getPhemeConfig, getJevConfig } from './env';
 
 describe('Environment Validator', () => {
   afterEach(() => {
@@ -60,6 +60,30 @@ describe('Environment Validator', () => {
       expect(config.monthlyCadenceHours).toBe(100);
       expect(config.maxSignalsPerSweep).toBe(10);
       expect(config.maxDossierAgeDays).toBe(14);
+    });
+  });
+
+  describe('getJevConfig (ADR-009)', () => {
+    it('returns default operational settings when env vars are unset', () => {
+      delete (process.env as any).JEV_API_KEY;
+      delete (process.env as any).JEV_MODEL;
+      delete (process.env as any).JEV_TIMEOUT_MS;
+
+      const config = getJevConfig();
+      expect(config.apiKey).toBeUndefined();
+      expect(config.model).toBe('jev-1.13.0');
+      expect(config.timeoutMs).toBe(1500);
+    });
+
+    it('respects environment overrides when configured', () => {
+      vi.stubEnv('JEV_API_KEY', 'test-api-key');
+      vi.stubEnv('JEV_MODEL', 'jev-custom-model');
+      vi.stubEnv('JEV_TIMEOUT_MS', '2500');
+
+      const config = getJevConfig();
+      expect(config.apiKey).toBe('test-api-key');
+      expect(config.model).toBe('jev-custom-model');
+      expect(config.timeoutMs).toBe(2500);
     });
   });
 });

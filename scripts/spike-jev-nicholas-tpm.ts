@@ -4,6 +4,7 @@ import path from 'path';
 import { evaluateListingCandidatesBatched } from '../src/server/agents/job-finder/scoringEngine';
 import { CandidateContextSnapshot, ListingCandidate } from '../src/server/agents/job-finder/types';
 import { SearchBrief } from '../src/shared/types';
+import { UNIVERSAL_JOB_UNDERWRITING_QUESTIONS } from '../src/server/lib/jev/rubrics';
 
 interface JevResponse {
   model: string;
@@ -38,9 +39,9 @@ interface JevResponse {
   };
 }
 
-const NICHOLAS_RESUME_PROSE = `
-Candidate Profile: Nicholas Ng
-Email: nicholas@nicholasng.me | Location: San Francisco Bay Area | Target: Senior / Staff / Lead Technical Program Manager (TPM)
+const TPM_RESUME_PROSE = `
+Candidate Profile: candidate-real-tpm
+Email: [REDACTED] | Location: San Francisco Bay Area | Target: Senior / Staff / Lead Technical Program Manager (TPM)
 NOTE ON CANDIDATE TRAJECTORY: Candidate is seeking a dedicated Staff / Lead / Senior TPM role. Do NOT index on the recent stealth startup founder project (it was an interim exploratory project). Evaluate candidate primarily on their proven enterprise and scale TPM track record at Apple, King Games, Rally Health, Box, and Machine Zone.
 
 EXPERIENCE:
@@ -78,7 +79,7 @@ EDUCATION:
 `;
 
 const CANDIDATE_CONTEXT: CandidateContextSnapshot = {
-  candidateId: 'nicholas-ng',
+  candidateId: 'candidate-real-tpm',
   snapshotTimestamp: new Date().toISOString(),
   statusFlags: { searchBrief: 'present', memories: 'present', resume: 'present' },
   careerMemories: [
@@ -154,55 +155,6 @@ const CANDIDATE_CONTEXT: CandidateContextSnapshot = {
   } as unknown as SearchBrief,
 };
 
-const TPM_QUESTIONS = {
-  ats_keyword_vulnerability: {
-    type: 'noul',
-    instructions:
-      'Will standard keyword ATS filters likely reject or downrank this candidate due to missing exact keywords or specialized domain terms mentioned in the job posting?',
-  },
-  hiring_manager_defensibility: {
-    type: 'choice',
-    instructions:
-      'Evaluate the candidate fit for this specific job posting. How defensible is hiring this candidate for THIS specific role?',
-    criteria: {
-      exceptional_direct_hire:
-        'Direct match: The candidate background directly satisfies the functional responsibilities, seniority level, and technical domain of this specific role',
-      defensible_adjacent_hire:
-        'Defensible adjacent hire: The candidate brings proven systems delivery and engineering execution depth, but requires an adjacent domain pivot (e.g. AI platform, specialized storage, security)',
-      moderate_stretch_hire:
-        'Moderate stretch: The candidate has general capabilities but possesses significant seniority or functional gaps for this role',
-      indefensible_mismatch:
-        'Indefensible mismatch: The candidate background fundamentally does not match the functional discipline or profession of this role (e.g. sales, marketing, recruiting, non-technical)',
-    },
-  },
-  transferable_competency_depth: {
-    type: 'score',
-    instructions:
-      'Assess the candidate depth of transferable technical program management, distributed systems infrastructure delivery, cross-functional engineering leadership, and operational scale.',
-    criteria: [
-      'Level 0: No technical program management or engineering delivery experience',
-      'Level 1: Basic project coordination or scrum master experience; lacks deep technical systems or architecture fluency',
-      'Level 2: Mid-level TPM; manages sprints and Jira boards for feature teams with moderate technical dependency management',
-      'Level 3: Senior/Staff TPM; proven track record driving complex cross-functional infrastructure, resilience, or platform programs across 10+ teams',
-      'Level 4: Principal-grade TPM executive; mastery of organizational governance, large-scale systems reliability, cloud/hardware infrastructure, and executive stakeholder alignment',
-    ],
-  },
-  bridgeable_gap_type: {
-    type: 'choice',
-    instructions:
-      'What is the primary nature of the gap between the candidate background and the job requirements?',
-    criteria: {
-      syntax_or_tooling_only:
-        'Program management methodologies and technical rigor directly align; gap is purely specific internal tools or vendor platforms',
-      architectural_or_paradigm_shift:
-        'Requires fundamentally different technical mental models or operating paradigms',
-      domain_knowledge_gap:
-        'Core TPM and systems delivery transfer cleanly; gap is domain-specific vertical knowledge (e.g. ML model pipelines, specialized security compliance)',
-      unbridgeable_deficit:
-        'Fundamental mismatch in discipline, seniority, or functional capability',
-    },
-  },
-};
 
 const TEST_LISTINGS: ListingCandidate[] = [
   // Fixture A: Known-Strong Direct (Staff TPM, Cloud Infrastructure & Platform)
@@ -320,7 +272,7 @@ async function callJev(state: string, apiKey: string): Promise<{ data: JevRespon
   const payload = {
     model: 'jev-latest',
     state,
-    questions: TPM_QUESTIONS,
+    questions: UNIVERSAL_JOB_UNDERWRITING_QUESTIONS,
   };
 
   const start = Date.now();
@@ -346,7 +298,7 @@ async function callJev(state: string, apiKey: string): Promise<{ data: JevRespon
 
 async function main() {
   console.log('🎯 =========================================================================');
-  console.log('🎯 SPIKE FOR NICHOLAS NG: Staff Technical Program Manager (TPM) Underwriter');
+  console.log('🎯 SPIKE FOR CANDIDATE-REAL-TPM: Staff Technical Program Manager (TPM) Underwriter');
   console.log('🎯 =========================================================================\n');
 
   const apiKey = process.env.JEV_API_KEY;
@@ -356,7 +308,7 @@ async function main() {
   }
 
   // 1. Run Production Gemini Baseline
-  console.log('📡 [Step A] Running production Gemini scoring on Nicholas resume across listings...');
+  console.log('📡 [Step A] Running production Gemini scoring on TPM candidate resume across listings...');
   const geminiEvaluated = await evaluateListingCandidatesBatched(CANDIDATE_CONTEXT, TEST_LISTINGS);
 
   const geminiScores: Record<string, number> = {};
@@ -380,7 +332,7 @@ async function main() {
   let totalOutputTokens = 0;
 
   // Evaluate Fixture A
-  const stateA = `${NICHOLAS_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[0].company}\nTitle: ${TEST_LISTINGS[0].title}\nDescription: ${TEST_LISTINGS[0].descriptionText}`;
+  const stateA = `${TPM_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[0].company}\nTitle: ${TEST_LISTINGS[0].title}\nDescription: ${TEST_LISTINGS[0].descriptionText}`;
   const resA = await callJev(stateA, apiKey);
   latencies.push(resA.latencyMs);
   totalInputTokens += resA.data.usage?.input_tokens ?? 0;
@@ -391,7 +343,7 @@ async function main() {
   // Evaluate Fixture B (3 REPEATED DRAWS)
   console.log('\n📡 [2..4/7] Evaluating Fixture B (AI Platform TPM) across 3 repeated draws (n=3)...');
   const bDraws: JevResponse[] = [];
-  const stateB = `${NICHOLAS_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[1].company}\nTitle: ${TEST_LISTINGS[1].title}\nDescription: ${TEST_LISTINGS[1].descriptionText}`;
+  const stateB = `${TPM_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[1].company}\nTitle: ${TEST_LISTINGS[1].title}\nDescription: ${TEST_LISTINGS[1].descriptionText}`;
   for (let i = 1; i <= 3; i++) {
     const resB = await callJev(stateB, apiKey);
     latencies.push(resB.latencyMs);
@@ -403,7 +355,7 @@ async function main() {
   }
 
   // Evaluate Fixture C
-  const stateC = `${NICHOLAS_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[2].company}\nTitle: ${TEST_LISTINGS[2].title}\nDescription: ${TEST_LISTINGS[2].descriptionText}`;
+  const stateC = `${TPM_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[2].company}\nTitle: ${TEST_LISTINGS[2].title}\nDescription: ${TEST_LISTINGS[2].descriptionText}`;
   const resC = await callJev(stateC, apiKey);
   latencies.push(resC.latencyMs);
   totalInputTokens += resC.data.usage?.input_tokens ?? 0;
@@ -412,7 +364,7 @@ async function main() {
   console.log(`\n[5/7] Fixture C (${TEST_LISTINGS[2].company}) -> Defensibility: ${resC.data.answers.hiring_manager_defensibility?.choice} | Latency: ${resC.latencyMs}ms`);
 
   // Evaluate Crusoe (Real Ashby)
-  const stateR1 = `${NICHOLAS_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[3].company}\nTitle: ${TEST_LISTINGS[3].title}\nDescription: ${TEST_LISTINGS[3].descriptionText}`;
+  const stateR1 = `${TPM_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[3].company}\nTitle: ${TEST_LISTINGS[3].title}\nDescription: ${TEST_LISTINGS[3].descriptionText}`;
   const resR1 = await callJev(stateR1, apiKey);
   latencies.push(resR1.latencyMs);
   totalInputTokens += resR1.data.usage?.input_tokens ?? 0;
@@ -421,7 +373,7 @@ async function main() {
   console.log(`[6/7] Crusoe (${TEST_LISTINGS[3].title}) -> Defensibility: ${resR1.data.answers.hiring_manager_defensibility?.choice} | ATS Vuln: ${resR1.data.answers.ats_keyword_vulnerability?.noul} | Latency: ${resR1.latencyMs}ms`);
 
   // Evaluate Pinterest (Real Greenhouse)
-  const stateR2 = `${NICHOLAS_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[4].company}\nTitle: ${TEST_LISTINGS[4].title}\nDescription: ${TEST_LISTINGS[4].descriptionText}`;
+  const stateR2 = `${TPM_RESUME_PROSE}\n\nJob Posting Evaluated:\nCompany: ${TEST_LISTINGS[4].company}\nTitle: ${TEST_LISTINGS[4].title}\nDescription: ${TEST_LISTINGS[4].descriptionText}`;
   const resR2 = await callJev(stateR2, apiKey);
   latencies.push(resR2.latencyMs);
   totalInputTokens += resR2.data.usage?.input_tokens ?? 0;
@@ -441,14 +393,14 @@ async function main() {
   const costPerJob = totalCost / jevResults.length;
 
   console.log('\n📊 =========================================================================');
-  console.log('📊 NICHOLAS NG TPM SPIKE: COMPREHENSIVE BENCHMARK RESULTS');
+  console.log('📊 CANDIDATE-REAL-TPM SPIKE: COMPREHENSIVE BENCHMARK RESULTS');
   console.log('-------------------------------------------------------------------------');
   console.log(`Total Requests: ${jevResults.length}`);
   console.log(`Latency -> Min: ${minL}ms | Avg: ${avgL}ms | p50: ${p50}ms | p95: ${p95}ms | Max: ${maxL}ms`);
   console.log(`Cost    -> Total: $${totalCost.toFixed(6)} | Per Candidate Job: $${costPerJob.toFixed(6)}`);
   console.log('-------------------------------------------------------------------------\n');
 
-  console.log('⚖️ HEAD-TO-HEAD COMPARISON MATRIX FOR NICHOLAS NG:');
+  console.log('⚖️ HEAD-TO-HEAD COMPARISON MATRIX FOR CANDIDATE-REAL-TPM:');
   console.log('---------------------------------------------------------------------------------------------------------------------------');
   console.log('Role Evaluated                                 | Gemini | Gem Qual? | Jev Defensibility           | ATS Risk | Gap Type');
   console.log('---------------------------------------------------------------------------------------------------------------------------');
@@ -479,7 +431,7 @@ async function main() {
 
   const artifactData = {
     timestamp: new Date().toISOString(),
-    candidate: 'Nicholas Ng',
+    candidate: 'candidate-real-tpm',
     targetDiscipline: 'Technical Program Manager (TPM)',
     note: 'Evaluated primarily on enterprise & scale TPM track record (Apple, King, Rally Health, Box, Machine Zone). Founder role ignored.',
     metrics: {

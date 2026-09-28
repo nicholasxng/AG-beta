@@ -30,6 +30,10 @@ const envSchema = z.object({
   PHEME_MONTHLY_CADENCE_HOURS: z.coerce.number().min(1).default(720),
   PHEME_MAX_SIGNALS_PER_SWEEP: z.coerce.number().min(1).max(20).default(5),
   PHEME_MAX_DOSSIER_AGE_DAYS: z.coerce.number().min(1).default(30),
+  // Jev Decision Engine (ADR-009)
+  JEV_API_KEY: z.string().optional(),
+  JEV_MODEL: z.string().default('jev-1.13.0'),
+  JEV_TIMEOUT_MS: z.coerce.number().default(1500),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -92,6 +96,16 @@ export function getPhemeConfig() {
       ? parseInt(process.env.PHEME_MAX_DOSSIER_AGE_DAYS, 10) || 30
       : 30,
     adminUid: process.env.ADMIN_UID || 'default-candidate',
+  };
+}
+
+export function getJevConfig() {
+  return {
+    apiKey: process.env.JEV_API_KEY,
+    model: process.env.JEV_MODEL || 'jev-1.13.0',
+    timeoutMs: process.env.JEV_TIMEOUT_MS
+      ? parseInt(process.env.JEV_TIMEOUT_MS, 10) || 1500
+      : 1500,
   };
 }
 

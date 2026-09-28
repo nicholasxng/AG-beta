@@ -70,7 +70,7 @@ class MockCollectionReference {
   }
 
   async get() {
-    let filteredDocs = Array.from(this.docs.values());
+    let filteredDocs = Array.from(this.docs.values()).filter((d) => !!d.data?.exists);
     for (const f of this.filters) {
       filteredDocs = filteredDocs.filter((d) => {
         if (f.op === '==') {

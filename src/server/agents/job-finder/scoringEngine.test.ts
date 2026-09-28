@@ -2,8 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema } from './prompts';
 import { evaluateListingCandidatesBatched } from './scoringEngine';
 import { CandidateContextSnapshot, ListingCandidate } from './types';
+import { JevEvaluator, JevEvaluationResult } from '../../lib/jev/jevEvaluator';
 
-describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AGY-149)', () => {
+describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 3)', () => {
   const mockContext: CandidateContextSnapshot = {
     candidateId: 'cand-score-test-101',
     snapshotTimestamp: '2026-08-23T20:00:00.000Z',
@@ -80,27 +81,37 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
     },
   ];
 
-  describe('Prompt Construction & Zod Schema Validation', () => {
+  function createMockJevEvaluator(results: JevEvaluationResult[]): JevEvaluator {
+    return {
+      evaluateListing: vi.fn(),
+      evaluateListingsBatched: vi.fn().mockResolvedValue(results),
+    };
+  }
+
+  describe('Prompt Construction & Narrative Zod Schema Validation', () => {
     it('builds structured prompt containing serialized context and listings', () => {
       const prompt = buildBatchedScoringPrompt(mockContext, mockCandidates);
       expect(prompt).toContain('Staff Platform Engineer');
       expect(prompt).toContain('Stripe');
       expect(prompt).toContain('Linear');
-      expect(prompt).toContain('skillsAndTools.wantsToWorkWith');
+      expect(prompt).toContain('companyMarketContext');
+      expect(prompt).toContain('advisorTake');
     });
 
-    it('validates correct JSON structure using BatchedEvaluationResponseZodSchema', () => {
+    it('validates correct narrative JSON structure using BatchedEvaluationResponseZodSchema', () => {
       const validPayload = {
         evaluations: [
           {
             listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 20, rationale: 'Exact title match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 18, rationale: 'Matches TypeScript stack', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 20, rationale: 'Remote', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 19, rationale: 'Exceeds minimum', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 18, rationale: 'Autonomous culture', evidenceFieldRefs: ['careerMemories'] },
+            companyMarketContext: {
+              category: 'Fintech Infrastructure',
+              fundingContext: 'Public ($65B valuation)',
+              hiringSignal: 'Expanding core billing engine',
             },
+            advisorTake: [
+              'Your distributed payments experience directly aligns with this role.',
+              'Strategic leverage opportunity in global expansion.',
+            ],
           },
         ],
       };
@@ -108,394 +119,496 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       const parsed = BatchedEvaluationResponseZodSchema.safeParse(validPayload);
       expect(parsed.success).toBe(true);
     });
-
-    it('rejects invalid scores outside the 0-20 boundary', () => {
-      const invalidPayload = {
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 25, rationale: 'Too high score', evidenceFieldRefs: [] },
-              technicalCompetencies: { score: -2, rationale: 'Negative score', evidenceFieldRefs: [] },
-              locationArrangement: { score: 20, rationale: 'Remote', evidenceFieldRefs: [] },
-              compensationFit: { score: 19, rationale: 'Good', evidenceFieldRefs: [] },
-              culturalFit: { score: 18, rationale: 'Good', evidenceFieldRefs: [] },
-            },
-          },
-        ],
-      };
-
-      const parsed = BatchedEvaluationResponseZodSchema.safeParse(invalidPayload);
-      expect(parsed.success).toBe(false);
-    });
   });
 
-  describe('Batched Scoring Execution (Single Batched Eval Pin)', () => {
-    it('executes exactly ONE model call for all surviving candidates and captures citations', async () => {
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 19, rationale: 'Staff Platform Engineer matches title and level.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 19, rationale: 'TypeScript and Node match core stack.', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith', 'resume.skills'] },
-              locationArrangement: { score: 20, rationale: 'Fully remote match.', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 18, rationale: 'Published salary meets floor.', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 18, rationale: 'Platform autonomy aligns with career goals.', evidenceFieldRefs: ['careerMemories'] },
+  describe('Jev System 1 Scoring Execution & Calibration', () => {
+    it('evaluates direct match candidates using Jev rubrics and qualifies them', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: {
+              type: 'choice',
+              choice: 'exceptional_direct_hire',
+              confidence: 0.98,
+              probabilities: { exceptional_direct_hire: 0.98 },
+            },
+            transferable_competency_depth: {
+              type: 'score',
+              score: 3.5,
+              confidence: 0.95,
+              legend: {},
+              probabilities: {},
+            },
+            ats_keyword_vulnerability: {
+              type: 'noul',
+              noul: 0.15,
+            },
+            bridgeable_gap_type: {
+              type: 'choice',
+              choice: 'direct_fit_minimal_gap',
+              confidence: 0.95,
+              probabilities: {},
+            },
+            cultural_alignment: {
+              type: 'score',
+              score: 3.8,
+              confidence: 0.9,
+              legend: {},
+              probabilities: {},
             },
           },
-          {
-            listingIndex: 1,
-            dimensions: {
-              roleAlignment: { score: 16, rationale: 'Senior backend matches domain.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 17, rationale: 'Sync infra and backend overlap.', evidenceFieldRefs: ['resume.skills'] },
-              locationArrangement: { score: 20, rationale: 'Remote arrangement matches.', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 0, rationale: 'Omitted salary treated neutrally.', evidenceFieldRefs: [] },
-              culturalFit: { score: 16, rationale: 'Good cultural alignment.', evidenceFieldRefs: ['careerMemories'] },
-            },
-          },
-        ],
-      });
+        },
+      ];
 
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
 
       const scoredListings = await evaluateListingCandidatesBatched(
         mockContext,
-        mockCandidates,
-        mockCallLLM
-      );
-
-      // Assert Single Batched Eval Pin: exactly ONE call
-      expect(mockCallLLM).toHaveBeenCalledTimes(1);
-
-      // Assert evaluated listings
-      expect(scoredListings).toHaveLength(2);
-
-      const listing0 = scoredListings[0];
-      expect(listing0.company).toBe('Stripe');
-      expect(listing0.scoringDetails.compositeScore).toBe(94); // 19+19+20+18+18 = 94
-      expect(listing0.scoringDetails.isQualified).toBe(true);
-      expect(listing0.scoringDetails.dimensions.roleAlignment.evidenceFieldRefs).toContain('targetJobs.exampleRoleTitles');
-      expect(listing0.scoringDetails.dimensions.culturalFit.evidenceFieldRefs).toContain('careerMemories');
-
-      // Listing 1 (missing salary) -> Proportional renormalization
-      const listing1 = scoredListings[1];
-      expect(listing1.company).toBe('Linear');
-      expect(listing1.scoringDetails.renormalizationLog).toHaveLength(1);
-      expect(listing1.scoringDetails.renormalizationLog[0].dimension).toBe('compensationFit');
-      expect(listing1.scoringDetails.renormalizationLog[0].reason).toBe('MISSING_SALARY');
-      expect(listing1.scoringDetails.rawSumWeight).toBe(80);
-      // Raw score = 16 + 17 + 20 + 16 = 69 / 80 * 100 = 86.25 -> 86
-      expect(listing1.scoringDetails.compositeScore).toBe(86);
-    });
-
-    it('handles degraded context when candidate has no resume and no memories (Renormalization Pin)', async () => {
-      const degradedContext: CandidateContextSnapshot = {
-        ...mockContext,
-        careerMemories: [],
-        resume: null,
-        statusFlags: {
-          searchBrief: 'present',
-          memories: 'missing',
-          resume: 'missing',
-        },
-        isDegraded: true,
-      };
-
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 18, rationale: 'Staff Platform role matches target.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 18, rationale: 'TypeScript skill match.', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 20, rationale: 'Remote match.', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 18, rationale: 'Salary meets expectation.', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 0, rationale: 'Default neutral score due to omitted memories.', evidenceFieldRefs: [] },
-            },
-          },
-        ],
-      });
-
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
-
-      const scoredListings = await evaluateListingCandidatesBatched(
-        degradedContext,
         [mockCandidates[0]],
-        mockCallLLM
+        mockCallLLM,
+        mockJevEvaluator
       );
 
-      expect(mockCallLLM).toHaveBeenCalledTimes(1);
       expect(scoredListings).toHaveLength(1);
-
       const listing = scoredListings[0];
-      // Memories dimension is dropped and renormalized
-      const memRenorm = listing.scoringDetails.renormalizationLog.find((r) => r.reason === 'MISSING_MEMORIES');
-      expect(memRenorm).toBeDefined();
-      expect(listing.scoringDetails.rawSumWeight).toBe(80); // 4 dimensions available
-      expect(listing.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
-    });
 
-    it('proportionally renormalizes when BOTH salary and memories are omitted (weight 60)', async () => {
-      const degradedContext: CandidateContextSnapshot = {
-        ...mockContext,
-        careerMemories: [],
-        resume: null,
-        statusFlags: {
-          searchBrief: 'present',
-          memories: 'missing',
-          resume: 'missing',
-        },
-        isDegraded: true,
-      };
-
-      // Candidate 1 has no published salary
-      const candidateNoSalary = mockCandidates[1];
-
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 18, rationale: 'Backend match.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 18, rationale: 'Skill match.', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 18, rationale: 'Remote match.', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 0, rationale: 'Omitted salary.', evidenceFieldRefs: [] },
-              culturalFit: { score: 0, rationale: 'Omitted memories.', evidenceFieldRefs: [] },
-            },
-          },
-        ],
+      expect(listing.scoringDetails.scoringStatus).toBe('SCORED_JEV');
+      expect(listing.scoringDetails.jev).toMatchObject({
+        defensibility: 'exceptional_direct_hire',
+        competencyDepth: 3.5,
+        atsKeywordVulnerability: 0.15,
+        gapType: 'direct_fit_minimal_gap',
       });
-
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
-
-      const scoredListings = await evaluateListingCandidatesBatched(
-        degradedContext,
-        [candidateNoSalary],
-        mockCallLLM
-      );
-
-      expect(scoredListings).toHaveLength(1);
-      const listing = scoredListings[0];
-
-      expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
-      expect(listing.scoringDetails.rawSumWeight).toBe(60); // 3 dimensions * 20
-      // rawSumScore = 18 + 18 + 18 = 54. 54 / 60 * 100 = 90
-      expect(listing.scoringDetails.compositeScore).toBe(90);
+      expect(listing.scoringDetails.dimensions.roleAlignment.score).toBe(20);
+      expect(listing.scoringDetails.dimensions.technicalCompetencies.score).toBe(18); // Math.round(3.5/4 * 20) = 18
+      expect(listing.scoringDetails.dimensions.locationArrangement.score).toBe(20);
+      expect(listing.scoringDetails.dimensions.compensationFit.score).toBe(20);
+      expect(listing.scoringDetails.dimensions.culturalFit.score).toBe(19); // Math.round(3.8/4 * 20) = 19
+      expect(listing.scoringDetails.compositeScore).toBe(97); // (20+18+20+20+19) = 97
       expect(listing.scoringDetails.isQualified).toBe(true);
+      expect(listing.presentationStatus).toBe('PENDING_PRESENTATION');
     });
 
-    it('marks listings scoring below 70 composite threshold as isQualified: false', async () => {
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 10, rationale: 'Weak title match.', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 10, rationale: 'Minimal stack overlap.', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 10, rationale: 'Suboptimal location.', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 10, rationale: 'Below target expectations.', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 10, rationale: 'Cultural divergence.', evidenceFieldRefs: ['careerMemories'] },
+    it('qualifies defensible adjacent candidates via native verdict even if compositeScore is below 70', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: {
+              type: 'choice',
+              choice: 'defensible_adjacent_hire',
+              confidence: 0.92,
+              probabilities: { defensible_adjacent_hire: 0.92 },
+            },
+            transferable_competency_depth: {
+              type: 'score',
+              score: 2.2, // Level 2.2 -> Math.round(2.2/4 * 20) = 11
+              confidence: 0.85,
+              legend: {},
+              probabilities: {},
+            },
+            ats_keyword_vulnerability: {
+              type: 'noul',
+              noul: 0.45,
+            },
+            bridgeable_gap_type: {
+              type: 'choice',
+              choice: 'domain_or_context_adaptation',
+              confidence: 0.88,
+              probabilities: {},
+            },
+            cultural_alignment: {
+              type: 'score',
+              score: 2.0, // Level 2.0 -> Math.round(2/4 * 20) = 10
+              confidence: 0.8,
+              legend: {},
+              probabilities: {},
             },
           },
-        ],
-      });
+        },
+      ];
 
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
 
+      // Linear has no salary -> 4 dimensions active (weight = 80)
+      // roleAlignment: 8, tech: 11, loc: 20, cultural: 10 = sum: 49 / 80 * 100 = 61%
       const scoredListings = await evaluateListingCandidatesBatched(
         mockContext,
-        [mockCandidates[0]],
-        mockCallLLM
+        [mockCandidates[1]],
+        mockCallLLM,
+        mockJevEvaluator
       );
 
       expect(scoredListings).toHaveLength(1);
       const listing = scoredListings[0];
-      // Total score = 50 / 100
-      expect(listing.scoringDetails.compositeScore).toBe(50);
+
+      expect(listing.scoringDetails.compositeScore).toBe(61);
+      expect(listing.scoringDetails.compositeScore).toBeLessThan(70);
+      // ADR-009 Invariant: Qualified via native defensible_adjacent_hire verdict!
+      expect(listing.scoringDetails.isQualified).toBe(true);
+      expect(listing.presentationStatus).toBe('PENDING_PRESENTATION');
+    });
+
+    it('rejects candidates with moderate_stretch_hire even when compositeScore >= 70 (anti-OR-gate proof)', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: {
+              type: 'choice',
+              choice: 'moderate_stretch_hire',
+              confidence: 0.95,
+              probabilities: { moderate_stretch_hire: 0.95 },
+            },
+            transferable_competency_depth: {
+              type: 'score',
+              score: 4.0, // Level 4.0 -> Math.round(4/4 * 20) = 20
+              confidence: 0.9,
+              legend: {},
+              probabilities: {},
+            },
+            ats_keyword_vulnerability: {
+              type: 'noul',
+              noul: 0.20,
+            },
+            bridgeable_gap_type: {
+              type: 'choice',
+              choice: 'seniority_or_scope_stretch',
+              confidence: 0.9,
+              probabilities: {},
+            },
+            cultural_alignment: {
+              type: 'score',
+              score: 4.0, // Level 4.0 -> Math.round(4/4 * 20) = 20
+              confidence: 0.9,
+              legend: {},
+              probabilities: {},
+            },
+          },
+        },
+      ];
+
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      // Stripe has:
+      // roleAlignment: 4 (moderate_stretch_hire)
+      // tech: 20 (4.0/4.0)
+      // loc: 20 (Remote matches Remote)
+      // comp: 20 ($240k >= $180k)
+      // culture: 20 (4.0/4.0)
+      // Total compositeScore = 4 + 20 + 20 + 20 + 20 = 84!
+      const scoredListings = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      expect(scoredListings).toHaveLength(1);
+      const listing = scoredListings[0];
+
+      expect(listing.scoringDetails.compositeScore).toBe(84);
+      expect(listing.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
+      // Invariant: Native-first qualification rejects moderate_stretch_hire regardless of compositeScore!
       expect(listing.scoringDetails.isQualified).toBe(false);
+      expect(listing.presentationStatus).toBe('DISMISSED');
+    });
+
+    it('rejects indefensible mismatches and sets presentationStatus to DISMISSED', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: {
+              type: 'choice',
+              choice: 'indefensible_mismatch',
+              confidence: 0.99,
+              probabilities: { indefensible_mismatch: 0.99 },
+            },
+            transferable_competency_depth: {
+              type: 'score',
+              score: 0.0,
+              confidence: 0.99,
+              legend: {},
+              probabilities: {},
+            },
+            ats_keyword_vulnerability: {
+              type: 'noul',
+              noul: 0.98,
+            },
+            bridgeable_gap_type: {
+              type: 'choice',
+              choice: 'unbridgeable_deficit',
+              confidence: 0.99,
+              probabilities: {},
+            },
+            cultural_alignment: {
+              type: 'score',
+              score: 1.0,
+              confidence: 0.9,
+              legend: {},
+              probabilities: {},
+            },
+          },
+        },
+      ];
+
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      const scoredListings = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      expect(scoredListings).toHaveLength(1);
+      const listing = scoredListings[0];
+
+      expect(listing.scoringDetails.compositeScore).toBeLessThan(70);
+      expect(listing.scoringDetails.isQualified).toBe(false);
+      expect(listing.presentationStatus).toBe('DISMISSED');
+    });
+
+    it('isolates Jev failure as UNSCORED without failing the batch', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'UNSCORED',
+          error: 'Rate limit (HTTP 429)',
+        },
+      ];
+
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      const scoredListings = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      expect(scoredListings).toHaveLength(1);
+      const listing = scoredListings[0];
+
+      expect(listing.scoringDetails.scoringStatus).toBe('UNSCORED');
+      expect(listing.scoringDetails.compositeScore).toBe(0);
+      expect(listing.scoringDetails.isQualified).toBe(false);
+      expect(listing.presentationStatus).toBe('DISMISSED');
     });
   });
 
-  describe('Architectural Drift Pins (T051, T052, T053 / AGY-156)', () => {
-    it('Drift Pin 2: Batched Sub-Chunk Eval Pin — evaluates N candidates in ceil(N / 5) LLM calls (T051 / T067)', async () => {
-      const candidates: ListingCandidate[] = Array.from({ length: 12 }, (_, i) => ({
-        ...mockCandidates[0],
-        company: `Company ${i}`,
-        url: `https://jobs.example.com/${i}`,
-        reqId: `req-${i}`,
-      }));
-
-      const mockCallLLM = vi.fn().mockImplementation(async () => {
-        return JSON.stringify({
-          evaluations: Array.from({ length: 5 }, (_, idx) => ({
-            listingIndex: idx,
-            dimensions: {
-              roleAlignment: { score: 18, rationale: 'Role match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 18, rationale: 'Tech match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 18, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 18, rationale: 'Compensation match', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 18, rationale: 'Culture match', evidenceFieldRefs: ['careerMemories'] },
-            },
-          })),
-        });
-      });
-
-      const results = await evaluateListingCandidatesBatched(mockContext, candidates, mockCallLLM);
-
-      // 12 candidates in chunks of 5 requires ceil(12 / 5) = 3 calls
-      expect(mockCallLLM).toHaveBeenCalledTimes(3);
-      expect(results).toHaveLength(12);
-    });
-
-    it('Drift Pin 3: Rationale Evidence Reference Pin — citations exist on active dimensions (T052)', async () => {
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 18, rationale: 'Title match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 17, rationale: 'Stack match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 20, rationale: 'Remote match', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 18, rationale: 'Salary match', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 17, rationale: 'Values match', evidenceFieldRefs: ['careerMemories'] },
-            },
+  describe('Proportional Renormalization (FR-012 / A8)', () => {
+    it('proportionally renormalizes when salary is omitted (weight = 80)', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+            cultural_alignment: { type: 'score', score: 3.0, confidence: 1, legend: {}, probabilities: {} },
           },
-        ],
-      });
+        },
+      ];
 
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
-      const [listing] = await evaluateListingCandidatesBatched(mockContext, [mockCandidates[0]], mockCallLLM);
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
 
-      const dimensions = listing.scoringDetails.dimensions;
-      expect(dimensions.roleAlignment.evidenceFieldRefs.length).toBeGreaterThan(0);
-      expect(dimensions.technicalCompetencies.evidenceFieldRefs.length).toBeGreaterThan(0);
-      expect(dimensions.locationArrangement.evidenceFieldRefs.length).toBeGreaterThan(0);
-      expect(dimensions.compensationFit.evidenceFieldRefs.length).toBeGreaterThan(0);
-      expect(dimensions.culturalFit.evidenceFieldRefs.length).toBeGreaterThan(0);
+      // Linear candidate has no published salary
+      const scoredListings = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[1]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      const listing = scoredListings[0];
+      expect(listing.scoringDetails.renormalizationLog).toHaveLength(1);
+      expect(listing.scoringDetails.renormalizationLog[0].dimension).toBe('compensationFit');
+      expect(listing.scoringDetails.renormalizationLog[0].reason).toBe('MISSING_SALARY');
+      expect(listing.scoringDetails.rawSumWeight).toBe(80);
+      expect(listing.scoringDetails.dimensions.compensationFit.weightUsed).toBe(0);
     });
 
-    it('Drift Pin 4: Renormalization Persistence Pin — formula strictly adheres to (rawSum / weightSum) * 100 (T053)', async () => {
-      const degradedContext: CandidateContextSnapshot = {
+    it('proportionally renormalizes when career memories are omitted (weight = 80)', async () => {
+      const contextNoMemories: CandidateContextSnapshot = {
         ...mockContext,
         careerMemories: [],
         statusFlags: { searchBrief: 'present', memories: 'missing', resume: 'present' },
-        isDegraded: true,
       };
 
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 16, rationale: 'Title match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 16, rationale: 'Stack match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 16, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 0, rationale: 'Omitted salary', evidenceFieldRefs: [] },
-              culturalFit: { score: 0, rationale: 'Omitted memories', evidenceFieldRefs: [] },
-            },
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
           },
-        ],
-      });
+        },
+      ];
 
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
-      // Candidate has no published salary either
-      const [listing] = await evaluateListingCandidatesBatched(
-        degradedContext,
-        [mockCandidates[1]],
-        mockCallLLM
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      const scoredListings = await evaluateListingCandidatesBatched(
+        contextNoMemories,
+        [mockCandidates[0]],
+        mockCallLLM,
+        mockJevEvaluator
       );
 
-      // 3 active dimensions (roleAlignment: 16, technicalCompetencies: 16, locationArrangement: 16)
-      // total weight = 60. rawSum = 48. Composite = (48 / 60) * 100 = 80
-      expect(listing.scoringDetails.rawSumWeight).toBe(60);
-      expect(listing.scoringDetails.compositeScore).toBe(80);
+      const listing = scoredListings[0];
+      const memLog = listing.scoringDetails.renormalizationLog.find((r) => r.reason === 'MISSING_MEMORIES');
+      expect(memLog).toBeDefined();
+      expect(listing.scoringDetails.rawSumWeight).toBe(80);
+      expect(listing.scoringDetails.dimensions.culturalFit.weightUsed).toBe(0);
+    });
+
+    it('proportionally drops both when both salary and memories are omitted (weight = 60)', async () => {
+      const contextNoMemories: CandidateContextSnapshot = {
+        ...mockContext,
+        careerMemories: [],
+        statusFlags: { searchBrief: 'present', memories: 'missing', resume: 'present' },
+      };
+
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+          },
+        },
+      ];
+
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      // Linear has no published salary either
+      const scoredListings = await evaluateListingCandidatesBatched(
+        contextNoMemories,
+        [mockCandidates[1]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      const listing = scoredListings[0];
       expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
-      expect(listing.scoringDetails.renormalizationLog.map((r) => r.reason)).toEqual([
-        'MISSING_SALARY',
-        'MISSING_MEMORIES',
-      ]);
+      expect(listing.scoringDetails.rawSumWeight).toBe(60);
     });
   });
 
-  describe('Phase 10: Market Context & Advisor Take Extraction (T076 / AGY-188)', () => {
-    it('includes market context and advisor take instructions in buildBatchedScoringPrompt', () => {
-      const prompt = buildBatchedScoringPrompt(mockContext, [mockCandidates[0]]);
-      expect(prompt).toContain('companyMarketContext');
-      expect(prompt).toContain('fundingContext');
-      expect(prompt).toContain('hiringSignal');
-      expect(prompt).toContain('advisorTake');
-    });
+  describe('Gemini Narrative Concurrency & Merging', () => {
+    it('merges companyMarketContext and advisorTake from Gemini without affecting Jev scores', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+          },
+        },
+      ];
 
-    it('extracts companyMarketContext and advisorTake into DiscoveredJobListing when returned by LLM', async () => {
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
       const mockLLMResponse = JSON.stringify({
         evaluations: [
           {
             listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 18, rationale: 'Staff alignment', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-              technicalCompetencies: { score: 19, rationale: 'TS/Node platform', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-              locationArrangement: { score: 20, rationale: 'Remote', evidenceFieldRefs: ['location.mustHave'] },
-              compensationFit: { score: 18, rationale: 'Meets salary', evidenceFieldRefs: ['compensation.minimum'] },
-              culturalFit: { score: 18, rationale: 'Autonomous scale', evidenceFieldRefs: ['careerMemories'] },
-            },
             companyMarketContext: {
-              category: 'AI Cloud / GPU Compute',
-              fundingContext: 'Raised $305M Series B ($3.3B valuation)',
-              hiringSignal: 'Scaling cluster design team post-round',
+              category: 'Global Payments Platform',
+              fundingContext: 'Public',
+              hiringSignal: 'Engineering org expansion',
             },
             advisorTake: [
-              'Your prior track record scaling distributed compute directly matches their post-Series B buildout.',
-              'The team\'s growth pace provides strong scope for technical leadership and architectural autonomy.',
-              'Highlight your experience navigating vendor reliability in early interviews.',
+              'Matches your enterprise scale experience at Apple.',
+              'High impact potential on distributed ledger reliability.',
             ],
           },
         ],
       });
 
       const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
-      const [listing] = await evaluateListingCandidatesBatched(
+
+      const scoredListings = await evaluateListingCandidatesBatched(
         mockContext,
         [mockCandidates[0]],
-        mockCallLLM
+        mockCallLLM,
+        mockJevEvaluator
       );
 
-      expect(listing.companyMarketContext).toBeDefined();
-      expect(listing.companyMarketContext?.category).toBe('AI Cloud / GPU Compute');
-      expect(listing.companyMarketContext?.fundingContext).toBe('Raised $305M Series B ($3.3B valuation)');
-      expect(listing.companyMarketContext?.hiringSignal).toBe('Scaling cluster design team post-round');
-
-      expect(listing.advisorTake).toBeDefined();
-      expect(listing.advisorTake).toHaveLength(3);
-      expect(listing.advisorTake?.[0]).toContain('distributed compute');
+      expect(scoredListings[0].companyMarketContext?.category).toBe('Global Payments Platform');
+      expect(scoredListings[0].advisorTake).toHaveLength(2);
+      expect(scoredListings[0].advisorTake?.[0]).toContain('enterprise scale');
+      expect(scoredListings[0].scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
     });
 
-    it('remains 100% backward compatible when LLM omits market context and advisor take', async () => {
-      const mockLLMResponse = JSON.stringify({
-        evaluations: [
-          {
-            listingIndex: 0,
-            dimensions: {
-              roleAlignment: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
-              technicalCompetencies: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
-              locationArrangement: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
-              compensationFit: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
-              culturalFit: { score: 16, rationale: 'Match', evidenceFieldRefs: [] },
-            },
+    it('invokes Gemini narrative ONLY for qualifying candidates and skips when none qualify', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'indefensible_mismatch', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 1.0, confidence: 1, legend: {}, probabilities: {} },
           },
-        ],
-      });
+        },
+      ];
 
-      const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
-      const [listing] = await evaluateListingCandidatesBatched(
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn();
+
+      const scoredListings = await evaluateListingCandidatesBatched(
         mockContext,
         [mockCandidates[0]],
-        mockCallLLM
+        mockCallLLM,
+        mockJevEvaluator
       );
 
-      expect(listing.companyMarketContext).toBeUndefined();
-      expect(listing.advisorTake).toBeUndefined();
-      expect(listing.scoringDetails.compositeScore).toBe(80);
+      expect(scoredListings).toHaveLength(1);
+      expect(scoredListings[0].scoringDetails.isQualified).toBe(false);
+      // Invariant: Gemini narrative is NOT called when zero candidates qualify!
+      expect(mockCallLLM).not.toHaveBeenCalled();
+    });
+
+    it('pre-sorts listings with Tier 1 before Tier 2 regardless of composite score', async () => {
+      // Candidate 0: Adjacent (Tier 2), but composite score is higher (e.g. 75)
+      // Candidate 1: Direct (Tier 1), composite score is lower (e.g. 70)
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'defensible_adjacent_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 3.0, confidence: 1, legend: {}, probabilities: {} },
+          },
+        },
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 2.0, confidence: 1, legend: {}, probabilities: {} },
+          },
+        },
+      ];
+
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      const scoredListings = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0], mockCandidates[1]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      expect(scoredListings).toHaveLength(2);
+      // Direct (Tier 1) MUST come first despite lower composite score!
+      expect(scoredListings[0].scoringDetails.jev?.defensibility).toBe('exceptional_direct_hire');
+      expect(scoredListings[1].scoringDetails.jev?.defensibility).toBe('defensible_adjacent_hire');
     });
   });
 });

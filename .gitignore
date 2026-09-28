@@ -48,3 +48,6 @@ Thumbs.db
 
 # Legacy Applet Config
 firebase-applet-config.json
+
+# Local spike candidate payloads (PII-safe)
+scripts/.local/

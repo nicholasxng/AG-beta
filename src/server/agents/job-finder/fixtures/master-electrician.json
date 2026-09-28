@@ -1,0 +1,88 @@
+{
+  "candidateId": "fictional-master-electrician",
+  "snapshotTimestamp": "2026-09-25T12:00:00.000Z",
+  "statusFlags": {
+    "searchBrief": "present",
+    "memories": "present",
+    "resume": "present"
+  },
+  "careerMemories": [
+    {
+      "id": "mem-1",
+      "memory": "16 years in commercial and industrial electrical infrastructure, switchgear installations, and high-voltage power distribution.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-2",
+      "memory": "Master Electrician license and OSHA 30 certified; supervised jobsite safety and code compliance for crews of 25+ journeymen.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-3",
+      "memory": "Expert in 480V 3-phase switchgear, automatic transfer switches (ATS), motor control centers (MCC), and emergency backup diesel generator systems.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-4",
+      "memory": "Values uncompromising safety standards, clear operational accountability, and rigorous preventative maintenance.",
+      "category": "culture",
+      "sentiment": "positive"
+    }
+  ],
+  "resume": {
+    "role": "Master Electrician & Industrial Jobsite General Foreman",
+    "company": "Pacific Industrial Power & Electric",
+    "period": "2010 - Present",
+    "bullets": [
+      "Directed industrial power distribution and 480V 3-phase switchgear installation on commercial builds valued up to $45M.",
+      "Led on-site field electrical crews of 25+ journeymen electricians and apprentices, enforcing National Electrical Code (NEC / NFPA 70) and OSHA standards.",
+      "Commissioned high-reliability uninterruptible power supply (UPS) systems, motor control centers, and dual-redundant backup generator transfer switches.",
+      "Executed blueprint takeoffs, subcontractor trade coordination, and local utility service cutovers with zero safety lost-time incidents over 6 years."
+    ]
+  },
+  "searchBrief": {
+    "schemaVersion": 2,
+    "targetJobs": {
+      "exampleRoleTitles": [
+        { "text": "Electrical Superintendent" },
+        { "text": "Commercial Electrical Project Manager" },
+        { "text": "Critical Facilities Infrastructure Manager" }
+      ],
+      "levelFloor": { "value": "Superintendent" },
+      "exclusions": [
+        { "text": "Residential Wireman" },
+        { "text": "Apprentice" }
+      ]
+    },
+    "skillsAndTools": {
+      "wantsToWorkWith": [
+        { "text": "High Voltage Switchgear" },
+        { "text": "National Electrical Code (NEC)" },
+        { "text": "Power Distribution" },
+        { "text": "UPS Systems" },
+        { "text": "OSHA 30" }
+      ],
+      "exclusions": []
+    },
+    "location": {
+      "mustHave": [
+        { "text": "San Francisco Bay Area" }
+      ],
+      "wouldLike": [
+        { "text": "Northern California" },
+        { "text": "Sacramento, CA" }
+      ],
+      "exclusions": []
+    },
+    "compensation": {
+      "minimum": { "value": "$150,000" },
+      "expected": [{ "text": "$175,000" }]
+    },
+    "targetSectors": { "ideal": [], "openTo": [], "exclusions": [] },
+    "targetCompanies": { "similarTo": [], "wouldLike": [], "exclusions": [] },
+    "fitCalibration": { "excellent": [], "good": [], "borderline": [], "notAFit": [] }
+  }
+}

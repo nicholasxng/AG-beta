@@ -99,7 +99,7 @@ tests:
             return false;
           }
 
-  - description: 'Job-Finder Artemis Scoring: Calibration & Monotonic Differentiation'
+  - description: 'Job-Finder Artemis Narrative Generation: Qualitative Market Context & Advisor Take'
     provider: 'file://providers/jobFinderScoringProvider.ts'
     vars:
       context:
@@ -138,26 +138,16 @@ tests:
             const evals = parsed.evaluations;
             if (!evals || evals.length !== 3) return false;
             
-            const evalDirect = evals.find((e) => e.listingIndex === 0);
-            const evalAdjacent = evals.find((e) => e.listingIndex === 1);
-            const evalMismatch = evals.find((e) => e.listingIndex === 2);
-            if (!evalDirect || !evalAdjacent || !evalMismatch) return false;
-
-            const direct = evalDirect.dimensions;
-            const adjacent = evalAdjacent.dimensions;
-            const mismatch = evalMismatch.dimensions;
-
-            const sumDirect = direct.roleAlignment.score + direct.technicalCompetencies.score + direct.locationArrangement.score;
-            const sumAdjacent = adjacent.roleAlignment.score + adjacent.technicalCompetencies.score + adjacent.locationArrangement.score;
-            const sumMismatch = mismatch.roleAlignment.score + mismatch.technicalCompetencies.score + mismatch.locationArrangement.score;
-
-            // Monotonic ordering: Direct match > Adjacent match > Mismatch
-            const isMonotonic = sumDirect > sumAdjacent && sumAdjacent > sumMismatch;
-
-            // Non-inflation: Mismatch role alignment must be low (<8)
-            const mismatchLow = mismatch.roleAlignment.score < 8;
-
-            return isMonotonic && mismatchLow;
+            for (let i = 0; i < 3; i++) {
+              const item = evals.find((e) => e.listingIndex === i);
+              if (!item) return false;
+              if (!item.companyMarketContext || typeof item.companyMarketContext !== 'object') return false;
+              if (!Array.isArray(item.advisorTake) || item.advisorTake.length < 2 || item.advisorTake.length > 4) return false;
+              for (const take of item.advisorTake) {
+                if (typeof take !== 'string' || take.trim().length === 0) return false;
+              }
+            }
+            return true;
           } catch {
             return false;
           }

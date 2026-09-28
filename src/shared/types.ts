@@ -346,6 +346,31 @@ export const CompanyMarketContextSchema = z.object({
 });
 export type CompanyMarketContext = z.infer<typeof CompanyMarketContextSchema>;
 
+export const ScoringStatusSchema = z.enum(['SCORED_JEV', 'SCORED_GEMINI', 'UNSCORED']);
+export type ScoringStatus = z.infer<typeof ScoringStatusSchema>;
+
+export const JevScoringBlockSchema = z.object({
+  defensibility: z.enum([
+    'exceptional_direct_hire',
+    'defensible_adjacent_hire',
+    'moderate_stretch_hire',
+    'indefensible_mismatch',
+  ]),
+  competencyDepth: z.number().min(0).max(4),
+  atsKeywordVulnerability: z.number().min(0).max(1),
+  gapType: z.enum([
+    'direct_fit_minimal_gap',
+    'terminology_or_tooling_only',
+    'domain_or_context_adaptation',
+    'seniority_or_scope_stretch',
+    'unbridgeable_deficit',
+  ]).optional(),
+  culturalAlignment: z.number().min(0).max(4).optional(),
+  confidence: z.number().optional(),
+  latencyMs: z.number().optional(),
+});
+export type JevScoringBlock = z.infer<typeof JevScoringBlockSchema>;
+
 export const DiscoveredJobListingSchema = z.object({
   identityHash: z.string(),
   candidateId: z.string(),
@@ -397,6 +422,8 @@ export const DiscoveredJobListingSchema = z.object({
     isQualified: z.boolean(),
     renormalizationLog: z.array(RenormalizationEntrySchema),
     backgroundFit: BackgroundFitSchema.optional(),
+    scoringStatus: ScoringStatusSchema.optional(),
+    jev: JevScoringBlockSchema.optional(),
   }),
   presentationStatus: z.enum([
     'PENDING_PRESENTATION',

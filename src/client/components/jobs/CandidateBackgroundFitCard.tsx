@@ -15,8 +15,14 @@ interface CandidateBackgroundFitCardProps {
 }
 
 export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBackgroundFitCardProps) {
-  const alignmentSummary =
-    job.scoringDetails.compositeScore >= 80
+  const isDirectTier = job.scoringDetails.jev?.defensibility === 'exceptional_direct_hire';
+  const isAdjacentTier = job.scoringDetails.jev?.defensibility === 'defensible_adjacent_hire';
+
+  const alignmentSummary = isDirectTier
+    ? `High compatibility (${job.scoringDetails.compositeScore}%) based on direct profile match, role seniority (${job.level}), and technical competencies.`
+    : isAdjacentTier
+    ? `Defensible adjacent alignment (${job.scoringDetails.compositeScore}%) with strong transferable domain depth. Review specific dimension rationales above for growth areas.`
+    : job.scoringDetails.compositeScore >= 80
       ? `High compatibility (${job.scoringDetails.compositeScore}%) based on candidate background, role seniority (${job.level}), and technical competencies.`
       : `Moderate alignment (${job.scoringDetails.compositeScore}%). Review specific dimension rationales above for growth areas or experience deltas.`;
 

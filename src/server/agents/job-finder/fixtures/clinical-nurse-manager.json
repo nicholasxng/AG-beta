@@ -1,0 +1,88 @@
+{
+  "candidateId": "fictional-nurse-manager",
+  "snapshotTimestamp": "2026-09-25T12:00:00.000Z",
+  "statusFlags": {
+    "searchBrief": "present",
+    "memories": "present",
+    "resume": "present"
+  },
+  "careerMemories": [
+    {
+      "id": "mem-1",
+      "memory": "11 years of high-acuity clinical nursing across Level 1 Trauma Center emergency departments.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-2",
+      "memory": "4 years leading 36-bed emergency department triage floor, directing nurse-patient staffing ratios and disaster surge protocols.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-3",
+      "memory": "Championed Epic EHR documentation overhaul, reducing clinical documentation errors by 22% across 80 hospital nursing staff.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-4",
+      "memory": "Targeting leadership roles in hospital patient flow or clinical healthtech workflows. Prefers collaborative, patient-advocacy cultures.",
+      "category": "culture",
+      "sentiment": "positive"
+    }
+  ],
+  "resume": {
+    "role": "Emergency Department Charge Nurse (RN, BSN, CEN)",
+    "company": "Metro General Hospital & Trauma Center",
+    "period": "2015 - Present",
+    "bullets": [
+      "Directed emergency triage and clinical patient flow across a 36-bed Level 1 Trauma unit handling 120+ admissions daily.",
+      "Managed shift scheduling, clinical competencies, and nurse-to-patient staffing ratios for 45 emergency nurses and techs.",
+      "Served as Clinical Super-User for Epic Systems EHR rollout, training 80+ clinicians and optimizing trauma intake order sets.",
+      "Led hospital-wide Code Blue and mass casualty triage incident command drills, maintaining 100% Joint Commission compliance."
+    ]
+  },
+  "searchBrief": {
+    "schemaVersion": 2,
+    "targetJobs": {
+      "exampleRoleTitles": [
+        { "text": "Patient Flow Manager" },
+        { "text": "Clinical Care Coordinator" },
+        { "text": "Director of Clinical Operations" }
+      ],
+      "levelFloor": { "value": "Manager" },
+      "exclusions": [
+        { "text": "Staff Nurse" },
+        { "text": "Bedside Night Shift" }
+      ]
+    },
+    "skillsAndTools": {
+      "wantsToWorkWith": [
+        { "text": "Emergency Nursing" },
+        { "text": "Epic Systems EHR" },
+        { "text": "Clinical Patient Flow" },
+        { "text": "Staffing Ratios" },
+        { "text": "Joint Commission Compliance" }
+      ],
+      "exclusions": []
+    },
+    "location": {
+      "mustHave": [
+        { "text": "San Francisco Bay Area" },
+        { "text": "Remote" }
+      ],
+      "wouldLike": [
+        { "text": "Sacramento, CA" }
+      ],
+      "exclusions": []
+    },
+    "compensation": {
+      "minimum": { "value": "$160,000" },
+      "expected": [{ "text": "$180,000" }]
+    },
+    "targetSectors": { "ideal": [], "openTo": [], "exclusions": [] },
+    "targetCompanies": { "similarTo": [], "wouldLike": [], "exclusions": [] },
+    "fitCalibration": { "excellent": [], "good": [], "borderline": [], "notAFit": [] }
+  }
+}

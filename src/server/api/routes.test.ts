@@ -58,6 +58,37 @@ vi.mock('../agents/account-partner/AccountPartner', () => ({
     invoke: vi.fn().mockResolvedValue({ values: { resumed: true } }),
   },
 }));
+vi.mock('../lib/jev/jevEvaluator', () => ({
+  defaultJevEvaluator: {
+    evaluateListing: vi.fn().mockResolvedValue({
+      status: 'SCORED_JEV',
+      answers: {
+        hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+        transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+        ats_keyword_vulnerability: { type: 'noul', noul: 0.15 },
+        bridgeable_gap_type: { type: 'choice', choice: 'direct_fit_minimal_gap', confidence: 1, probabilities: {} },
+        cultural_alignment: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+      },
+      latencyMs: 50,
+    }),
+    evaluateListingsBatched: vi.fn().mockImplementation(async (_context, candidates) => {
+      return candidates.map(() => ({
+        status: 'SCORED_JEV',
+        answers: {
+          hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+          transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+          ats_keyword_vulnerability: { type: 'noul', noul: 0.15 },
+          bridgeable_gap_type: { type: 'choice', choice: 'direct_fit_minimal_gap', confidence: 1, probabilities: {} },
+          cultural_alignment: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+        },
+        latencyMs: 50,
+      }));
+    }),
+  },
+  buildJevEvaluationState: vi.fn().mockReturnValue({}),
+  DefaultJevEvaluator: vi.fn(),
+}));
+
 vi.mock('@google/genai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@google/genai')>();
   return {

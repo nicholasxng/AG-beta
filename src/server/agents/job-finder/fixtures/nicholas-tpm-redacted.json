@@ -1,0 +1,91 @@
+{
+  "candidateId": "candidate-real-tpm",
+  "snapshotTimestamp": "2026-09-25T12:00:00.000Z",
+  "statusFlags": {
+    "searchBrief": "present",
+    "memories": "present",
+    "resume": "present"
+  },
+  "careerMemories": [
+    {
+      "id": "mem-1",
+      "memory": "Proven track record as Senior/Staff/Lead Technical Program Manager across Apple, King Games, Rally Health, Box, and Machine Zone.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-2",
+      "memory": "Expert in infrastructure delivery, distributed systems application resilience (97% to 99% availability at Machine Zone), and hardware/storage systems ($2M saved at Box).",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-3",
+      "memory": "Led DevOps and Kubernetes transformation at Rally Health, slashing deployment times from 2 weeks to 1.5 days across 15+ teams.",
+      "category": "technical",
+      "sentiment": "positive"
+    },
+    {
+      "id": "mem-4",
+      "memory": "Candidate is seeking another Staff / Lead / Senior TPM role. Do NOT index on recent exploratory projects.",
+      "category": "culture",
+      "sentiment": "positive"
+    }
+  ],
+  "resume": {
+    "role": "Staff Technical Program Manager",
+    "company": "Apple / King / Rally Health / Box / Machine Zone",
+    "period": "2016 - Present",
+    "bullets": [
+      "Led 10-15+ engineering teams in delivering large-scale distributed systems, master data management, and cloud platform infrastructure.",
+      "Slashing deployment cycle times from 2 weeks to 1.5 days using Kubernetes, Helm, and GitHub Actions.",
+      "Saved $2M at Box re-architecting hardware storage and $750K/mo at Machine Zone driving application resilience from 97% to 99%."
+    ]
+  },
+  "searchBrief": {
+    "schemaVersion": 2,
+    "targetJobs": {
+      "exampleRoleTitles": [
+        { "text": "Staff Technical Program Manager" },
+        { "text": "Lead Technical Program Manager" },
+        { "text": "Senior Technical Program Manager" }
+      ],
+      "levelFloor": { "value": "Staff" },
+      "exclusions": [
+        { "text": "Sales" },
+        { "text": "Recruiter" },
+        { "text": "Account Executive" }
+      ]
+    },
+    "skillsAndTools": {
+      "wantsToWorkWith": [
+        { "text": "Technical Program Management" },
+        { "text": "Cloud Infrastructure" },
+        { "text": "Kubernetes" },
+        { "text": "Distributed Systems" },
+        { "text": "Hardware & Storage" },
+        { "text": "DevOps" }
+      ],
+      "exclusions": [
+        { "text": "Outbound Sales" }
+      ]
+    },
+    "location": {
+      "mustHave": [
+        { "text": "San Francisco Bay Area" },
+        { "text": "Remote" }
+      ],
+      "wouldLike": [
+        { "text": "Austin, TX" }
+      ],
+      "exclusions": []
+    },
+    "compensation": {
+      "minimum": { "value": "$190,000" },
+      "expected": [{ "text": "$230,000" }]
+    },
+    "targetSectors": { "ideal": [], "openTo": [], "exclusions": [] },
+    "targetCompanies": { "similarTo": [], "wouldLike": [], "exclusions": [] },
+    "fitCalibration": { "excellent": [], "good": [], "borderline": [], "notAFit": [] }
+  }
+}

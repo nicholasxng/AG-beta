@@ -1,0 +1,747 @@
+{
+  "timestamp": "2026-09-28T18:01:11.451Z",
+  "model": "jev-1.13.0",
+  "metrics": {
+    "requests": 15,
+    "latency": {
+      "minMs": 91,
+      "maxMs": 207,
+      "avgMs": 119,
+      "p50Ms": 113,
+      "p95Ms": 207
+    },
+    "economics": {
+      "totalInputTokens": 31481,
+      "totalOutputTokens": 3396,
+      "costDollars": 0.0013222020000000002,
+      "costPerCallDollars": 0.00008814680000000001
+    }
+  },
+  "hypotheses": {
+    "candidate-real-tpm": {
+      "monotonicityPass": true,
+      "directDepthLevel": 3.44,
+      "mismatchDepthLevel": 0,
+      "adjacentComposite": 65,
+      "adjacentQualifies": true,
+      "adjacentMechanism": "QUALIFIED_VIA_NATIVE_VERDICT",
+      "adjacentStability3Draws": true,
+      "verdict": "PASS"
+    },
+    "candidate-fictional-nurse": {
+      "monotonicityPass": true,
+      "directDepthLevel": 3.08,
+      "mismatchDepthLevel": 0,
+      "adjacentComposite": 61,
+      "adjacentQualifies": true,
+      "adjacentMechanism": "QUALIFIED_VIA_NATIVE_VERDICT",
+      "adjacentStability3Draws": true,
+      "verdict": "PASS"
+    },
+    "candidate-fictional-electrician": {
+      "monotonicityPass": true,
+      "directDepthLevel": 3.07,
+      "mismatchDepthLevel": 0,
+      "adjacentComposite": 70,
+      "adjacentQualifies": true,
+      "adjacentMechanism": "QUALIFIED_VIA_NATIVE_VERDICT",
+      "adjacentStability3Draws": true,
+      "verdict": "PASS"
+    }
+  },
+  "candidates": [
+    {
+      "label": "candidate-real-tpm",
+      "targetDiscipline": "Staff Technical Program Manager",
+      "listings": [
+        {
+          "category": "direct",
+          "jobTitle": "Staff Technical Program Manager - Cloud Platform & Infrastructure",
+          "company": "CloudCore Systems",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "exceptional_direct_hire",
+              "confidence": 0.99,
+              "probabilities": {
+                "moderate_stretch_hire": 0,
+                "defensible_adjacent_hire": 0.01,
+                "exceptional_direct_hire": 0.99,
+                "indefensible_mismatch": 0
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 3.44,
+              "confidence": 0.63,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.56,
+                "4": 0.44
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.18
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "direct_fit_minimal_gap",
+              "confidence": 0.96,
+              "probabilities": {
+                "seniority_or_scope_stretch": 0,
+                "direct_fit_minimal_gap": 0.97,
+                "terminology_or_tooling_only": 0,
+                "unbridgeable_deficit": 0,
+                "domain_or_context_adaptation": 0.03
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 3.46,
+              "confidence": 0.55,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.01,
+                "1": 0.02,
+                "2": 0.04,
+                "3": 0.37,
+                "4": 0.56
+              }
+            }
+          },
+          "composite": 94,
+          "isQualified": true,
+          "latencyMs": 207
+        },
+        {
+          "category": "adjacent",
+          "jobTitle": "Senior Data Infrastructure Program Manager",
+          "company": "Nexus Stream Data",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "defensible_adjacent_hire",
+              "confidence": 0.91,
+              "probabilities": {
+                "indefensible_mismatch": 0,
+                "defensible_adjacent_hire": 0.93,
+                "moderate_stretch_hire": 0.06,
+                "exceptional_direct_hire": 0.01
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 2.82,
+              "confidence": 0.75,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0.04,
+                "2": 0.16,
+                "3": 0.74,
+                "4": 0.06
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.52
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "terminology_or_tooling_only",
+              "confidence": 0.66,
+              "probabilities": {
+                "seniority_or_scope_stretch": 0,
+                "domain_or_context_adaptation": 0.26,
+                "terminology_or_tooling_only": 0.73,
+                "unbridgeable_deficit": 0,
+                "direct_fit_minimal_gap": 0.01
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 2.58,
+              "confidence": 0.52,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.01,
+                "1": 0.15,
+                "2": 0.16,
+                "3": 0.6,
+                "4": 0.08
+              }
+            }
+          },
+          "composite": 65,
+          "isQualified": true,
+          "latencyMs": 127
+        },
+        {
+          "category": "mismatch",
+          "jobTitle": "Enterprise SaaS Account Executive - Mid-Market",
+          "company": "HyperGrowth Sales",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "indefensible_mismatch",
+              "confidence": 1,
+              "probabilities": {
+                "indefensible_mismatch": 1,
+                "exceptional_direct_hire": 0,
+                "defensible_adjacent_hire": 0,
+                "moderate_stretch_hire": 0
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 0,
+              "confidence": 1,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.93
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "unbridgeable_deficit",
+              "confidence": 1,
+              "probabilities": {
+                "terminology_or_tooling_only": 0,
+                "seniority_or_scope_stretch": 0,
+                "domain_or_context_adaptation": 0,
+                "unbridgeable_deficit": 1,
+                "direct_fit_minimal_gap": 0
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 0.13,
+              "confidence": 0.89,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.9,
+                "1": 0.07,
+                "2": 0.03,
+                "3": 0,
+                "4": 0
+              }
+            }
+          },
+          "composite": 19,
+          "isQualified": false,
+          "latencyMs": 113
+        }
+      ]
+    },
+    {
+      "label": "candidate-fictional-nurse",
+      "targetDiscipline": "Emergency Department Charge Nurse (RN, BSN, CEN)",
+      "listings": [
+        {
+          "category": "direct",
+          "jobTitle": "Emergency Department Patient Flow & Clinical Care Coordinator",
+          "company": "Sutter Health Network",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "exceptional_direct_hire",
+              "confidence": 0.74,
+              "probabilities": {
+                "indefensible_mismatch": 0,
+                "defensible_adjacent_hire": 0.19,
+                "moderate_stretch_hire": 0.01,
+                "exceptional_direct_hire": 0.8
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 3.08,
+              "confidence": 0.93,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.92,
+                "4": 0.08
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.34
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "direct_fit_minimal_gap",
+              "confidence": 0.74,
+              "probabilities": {
+                "unbridgeable_deficit": 0.01,
+                "domain_or_context_adaptation": 0.04,
+                "direct_fit_minimal_gap": 0.79,
+                "seniority_or_scope_stretch": 0.14,
+                "terminology_or_tooling_only": 0.01
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 3.09,
+              "confidence": 0.24,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.03,
+                "1": 0.12,
+                "2": 0.01,
+                "3": 0.39,
+                "4": 0.45
+              }
+            }
+          },
+          "composite": 90,
+          "isQualified": true,
+          "latencyMs": 105
+        },
+        {
+          "category": "adjacent",
+          "jobTitle": "Emergency Medical Device Clinical Specialist & Territory Lead",
+          "company": "VascularCare Medical Devices",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "defensible_adjacent_hire",
+              "confidence": 0.84,
+              "probabilities": {
+                "moderate_stretch_hire": 0.09,
+                "indefensible_mismatch": 0,
+                "exceptional_direct_hire": 0.03,
+                "defensible_adjacent_hire": 0.88
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 2.37,
+              "confidence": 0.44,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 0.01,
+                "1": 0.21,
+                "2": 0.2,
+                "3": 0.56,
+                "4": 0.02
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.6
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "domain_or_context_adaptation",
+              "confidence": 1,
+              "probabilities": {
+                "direct_fit_minimal_gap": 0,
+                "unbridgeable_deficit": 0,
+                "terminology_or_tooling_only": 0,
+                "domain_or_context_adaptation": 1,
+                "seniority_or_scope_stretch": 0
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 2.2,
+              "confidence": 0.2,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.02,
+                "1": 0.37,
+                "2": 0.07,
+                "3": 0.46,
+                "4": 0.08
+              }
+            }
+          },
+          "composite": 61,
+          "isQualified": true,
+          "latencyMs": 106
+        },
+        {
+          "category": "mismatch",
+          "jobTitle": "Senior Research Toxicologist - Preclinical Safety",
+          "company": "BioPharma Discovery Labs",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "indefensible_mismatch",
+              "confidence": 1,
+              "probabilities": {
+                "indefensible_mismatch": 1,
+                "exceptional_direct_hire": 0,
+                "moderate_stretch_hire": 0,
+                "defensible_adjacent_hire": 0
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 0,
+              "confidence": 1,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "unbridgeable_deficit",
+              "confidence": 1,
+              "probabilities": {
+                "domain_or_context_adaptation": 0,
+                "direct_fit_minimal_gap": 0,
+                "terminology_or_tooling_only": 0,
+                "seniority_or_scope_stretch": 0,
+                "unbridgeable_deficit": 1
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 0.32,
+              "confidence": 0.74,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.76,
+                "1": 0.18,
+                "2": 0.06,
+                "3": 0,
+                "4": 0
+              }
+            }
+          },
+          "composite": 20,
+          "isQualified": false,
+          "latencyMs": 94
+        }
+      ]
+    },
+    {
+      "label": "candidate-fictional-electrician",
+      "targetDiscipline": "Master Electrician & Industrial Jobsite General Foreman",
+      "listings": [
+        {
+          "category": "direct",
+          "jobTitle": "Commercial Electrical Superintendent - High Voltage Infrastructure",
+          "company": "Bayview Commercial Builders",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "exceptional_direct_hire",
+              "confidence": 1,
+              "probabilities": {
+                "indefensible_mismatch": 0,
+                "exceptional_direct_hire": 1,
+                "defensible_adjacent_hire": 0,
+                "moderate_stretch_hire": 0
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 3.07,
+              "confidence": 0.94,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.92,
+                "4": 0.08
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.26
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "direct_fit_minimal_gap",
+              "confidence": 0.99,
+              "probabilities": {
+                "seniority_or_scope_stretch": 0,
+                "unbridgeable_deficit": 0,
+                "terminology_or_tooling_only": 0,
+                "direct_fit_minimal_gap": 0.99,
+                "domain_or_context_adaptation": 0.01
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 3.83,
+              "confidence": 0.86,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0,
+                "3": 0.14,
+                "4": 0.86
+              }
+            }
+          },
+          "composite": 94,
+          "isQualified": true,
+          "latencyMs": 121
+        },
+        {
+          "category": "adjacent",
+          "jobTitle": "Data Center Critical Facilities Infrastructure Operations Lead (Power & Cooling)",
+          "company": "Equinix Data Centers",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "defensible_adjacent_hire",
+              "confidence": 0.62,
+              "probabilities": {
+                "defensible_adjacent_hire": 0.72,
+                "exceptional_direct_hire": 0.27,
+                "indefensible_mismatch": 0,
+                "moderate_stretch_hire": 0.01
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 2.95,
+              "confidence": 0.92,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0,
+                "2": 0.07,
+                "3": 0.91,
+                "4": 0.02
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.46
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "domain_or_context_adaptation",
+              "confidence": 0.94,
+              "probabilities": {
+                "terminology_or_tooling_only": 0.02,
+                "unbridgeable_deficit": 0,
+                "direct_fit_minimal_gap": 0.03,
+                "seniority_or_scope_stretch": 0,
+                "domain_or_context_adaptation": 0.95
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 3.46,
+              "confidence": 0.55,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0,
+                "1": 0.02,
+                "2": 0,
+                "3": 0.46,
+                "4": 0.52
+              }
+            }
+          },
+          "composite": 70,
+          "isQualified": true,
+          "latencyMs": 147
+        },
+        {
+          "category": "mismatch",
+          "jobTitle": "Quantitative Trading Systems Analyst",
+          "company": "FinTech Capital Analytics",
+          "answers": {
+            "hiring_manager_defensibility": {
+              "type": "choice",
+              "choice": "indefensible_mismatch",
+              "confidence": 1,
+              "probabilities": {
+                "moderate_stretch_hire": 0,
+                "defensible_adjacent_hire": 0,
+                "exceptional_direct_hire": 0,
+                "indefensible_mismatch": 1
+              }
+            },
+            "transferable_competency_depth": {
+              "type": "score",
+              "score": 0,
+              "confidence": 1,
+              "legend": {
+                "0": "Level 0: None / Unrelated. The candidate shows no demonstrated track record or capability in the primary functional competencies required by this role.",
+                "1": "Level 1: Foundational / Task-Level. The candidate has basic exposure, junior experience, or task-oriented execution under close direction in the required competencies, but lacks independent end-to-end ownership.",
+                "2": "Level 2: Fully Independent Practitioner. The candidate demonstrates solid, independent competence executing core day-to-day responsibilities of this role with standard complexity and minimal supervision.",
+                "3": "Level 3: Senior / Advanced Lead. The candidate demonstrates advanced mastery, complex problem-solving, high-impact outcomes, and cross-functional leadership or mentorship in the competencies required by this role.",
+                "4": "Level 4: Expert / Strategic Leader. The candidate demonstrates top-tier mastery, organizational impact, strategic direction, or deep specialized authority in the domain of this role."
+              },
+              "probabilities": {
+                "0": 1,
+                "1": 0,
+                "2": 0,
+                "3": 0,
+                "4": 0
+              }
+            },
+            "ats_keyword_vulnerability": {
+              "type": "noul",
+              "noul": 0.97
+            },
+            "bridgeable_gap_type": {
+              "type": "choice",
+              "choice": "unbridgeable_deficit",
+              "confidence": 1,
+              "probabilities": {
+                "domain_or_context_adaptation": 0,
+                "direct_fit_minimal_gap": 0,
+                "seniority_or_scope_stretch": 0,
+                "terminology_or_tooling_only": 0,
+                "unbridgeable_deficit": 1
+              }
+            },
+            "cultural_alignment": {
+              "type": "score",
+              "score": 0.41,
+              "confidence": 0.66,
+              "legend": {
+                "0": "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
+                "1": "Level 1: Minor friction or potential cultural mismatch.",
+                "2": "Level 2: Neutral / Standard alignment with typical professional expectations.",
+                "3": "Level 3: Strong positive alignment with candidate preferred operating style.",
+                "4": "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
+              },
+              "probabilities": {
+                "0": 0.69,
+                "1": 0.21,
+                "2": 0.09,
+                "3": 0.01,
+                "4": 0
+              }
+            }
+          },
+          "composite": 20,
+          "isQualified": false,
+          "latencyMs": 117
+        }
+      ]
+    }
+  ]
+}

@@ -173,7 +173,11 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
       // Filter chips
       if (filterType === 'remote') return job.location.isRemote;
-      if (filterType === 'high_match') return job.scoringDetails.compositeScore >= 90;
+      if (filterType === 'high_match') {
+        return job.scoringDetails.jev
+          ? job.scoringDetails.jev.defensibility === 'exceptional_direct_hire'
+          : job.scoringDetails.compositeScore >= 90;
+      }
       if (filterType === 'staff') return ['staff', 'principal', 'lead'].includes(job.level);
 
       return true;

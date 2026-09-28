@@ -425,6 +425,50 @@ describe('JobsView', () => {
     expect(screen.queryByText('Figma')).not.toBeInTheDocument();
   });
 
+  it('filters by high_match using tier-authoritative Jev defensibility when present', () => {
+    // Job A: composite 95, but defensibility is defensible_adjacent_hire -> should NOT match high_match
+    // Job B: composite 85, but defensibility is exceptional_direct_hire -> SHOULD match high_match
+    const jobA = createMockTrackedJob({
+      identityHash: 'job-a-adjacent-high-score',
+      company: 'AdjacentHigh',
+      title: 'Adjacent High Role',
+      scoringDetails: {
+        ...MOCK_TRACKED_JOBS[0].scoringDetails,
+        compositeScore: 95,
+        jev: {
+          defensibility: 'defensible_adjacent_hire',
+          competencyDepth: 3.0,
+          atsKeywordVulnerability: 0.3,
+          gapType: 'domain_or_context_adaptation',
+        },
+      },
+    });
+
+    const jobB = createMockTrackedJob({
+      identityHash: 'job-b-direct-low-score',
+      company: 'DirectModScore',
+      title: 'Direct Mod Role',
+      scoringDetails: {
+        ...MOCK_TRACKED_JOBS[0].scoringDetails,
+        compositeScore: 85,
+        jev: {
+          defensibility: 'exceptional_direct_hire',
+          competencyDepth: 3.5,
+          atsKeywordVulnerability: 0.1,
+          gapType: 'direct_fit_minimal_gap',
+        },
+      },
+    });
+
+    render(<JobsView initialJobs={[jobA, jobB]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /90%\+ Match/i }));
+    // Job B matches because defensibility === 'exceptional_direct_hire'
+    expect(screen.getByText('DirectModScore')).toBeInTheDocument();
+    // Job A does NOT match because defensibility is not exceptional_direct_hire
+    expect(screen.queryByText('AdjacentHigh')).not.toBeInTheDocument();
+  });
+
   it('shows "Dock Panel" and "Dock to panel" title when Focus Mode is maximized', () => {
     render(<JobsView isMaximized={true} onToggleMaximize={vi.fn()} initialJobs={MOCK_TRACKED_JOBS} />);
 

@@ -29,6 +29,7 @@ import {
 import { DiscoveredJobListing } from '../../../shared/types';
 import { ProviderCircuitBreaker } from '../../lib/search';
 import logger from '../../lib/logger';
+import { JevEvaluator } from '../../lib/jev/jevEvaluator';
 
 export const AGENT_ID = 'job-finder';
 export const AGENT_VERSION = '1.0.0';
@@ -362,11 +363,6 @@ export function rankCandidatesForScoring(
       }
     }
 
-    // 6. Heavy penalty for non-technical disciplines
-    if (/account director|account executive|sales|recruiter|people partner|office manager|legal|counsel|marketing|finance manager|payroll/i.test(c.title)) {
-      score -= 200;
-    }
-
     return { candidate: c, score };
   });
 
@@ -379,7 +375,10 @@ export function rankCandidatesForScoring(
  */
 export async function runJobDiscovery(
   candidateId: string,
-  options?: JobDiscoveryOptions & { linkChecker?: typeof checkLinkDisposition }
+  options?: JobDiscoveryOptions & {
+    linkChecker?: typeof checkLinkDisposition;
+    jevEvaluator?: JevEvaluator;
+  }
 ): Promise<JobDiscoveryResult> {
   const config = getJobDiscoveryConfig();
   const date = getTodayDateStringUTC();
@@ -473,6 +472,7 @@ export async function runJobDiscovery(
 
     let totalQueriesExecuted = 0;
     let consecutiveZeroYieldCount = 0;
+    let totalUnscoredCount = 0;
     let overallPiiAssertionPassed = true;
     const loopTrace: LoopTraceStep[] = [];
 
@@ -564,12 +564,14 @@ export async function runJobDiscovery(
         const candidatesToScore = rankCandidatesForScoring(
           dealbreakerFilteredCandidates,
           context,
-          15
+          20
         );
 
         const evaluatedListings = await evaluateListingCandidatesBatched(
           context,
-          candidatesToScore
+          candidatesToScore,
+          undefined,
+          options?.jevEvaluator
         );
 
         for (const listing of evaluatedListings) {
@@ -580,6 +582,22 @@ export async function runJobDiscovery(
         }
 
         const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails.isQualified);
+        const unscoredThisIteration = evaluatedListings.filter(
+          (l) => l.scoringDetails.scoringStatus === 'UNSCORED'
+        ).length;
+        totalUnscoredCount += unscoredThisIteration;
+
+        // Intra-Run Deduplication (Resolving B1):
+        // Immediately add non-qualifiers and UNSCORED candidates to seen sets so they are not re-evaluated
+        for (const listing of evaluatedListings) {
+          if (!listing.scoringDetails.isQualified) {
+            seenIdentityHashesInRun.add(listing.identityHash);
+            const normUrl = (listing.applicationUrl || '').trim().toLowerCase().replace(/\/+$/, '');
+            if (normUrl) seenNormalizedUrlsInRun.add(normUrl);
+            const compNorm = (listing.company || '').trim().toLowerCase();
+            seenCompanyTitleKeysInRun.add(`${compNorm}:${listing.normalizedTitle}`);
+          }
+        }
 
         // 9. Link Pre-Validation & Reachability Check
         for (const listing of qualifyingCandidates) {
@@ -618,6 +636,12 @@ export async function runJobDiscovery(
               url: listing.applicationUrl,
               disposition: linkCheck.disposition,
             });
+            // Mark reachability failure as seen so it is not re-checked in subsequent iterations
+            seenIdentityHashesInRun.add(listing.identityHash);
+            if (normUrl.length > 0) {
+              seenNormalizedUrlsInRun.add(normUrl);
+            }
+            seenCompanyTitleKeysInRun.add(companyTitleKey);
             continue;
           }
 
@@ -681,6 +705,19 @@ export async function runJobDiscovery(
     }
 
     // 10. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
+    // Global tier re-sort before persistence to guarantee Direct > Adjacent ordering
+    function getTierWeight(l: DiscoveredJobListing): number {
+      const def = l.scoringDetails.jev?.defensibility;
+      if (def === 'exceptional_direct_hire') return 4;
+      if (def === 'defensible_adjacent_hire') return 3;
+      return 1;
+    }
+    accumulatedValidatedListings.sort((a, b) => {
+      const tierDiff = getTierWeight(b) - getTierWeight(a);
+      if (tierDiff !== 0) return tierDiff;
+      return b.scoringDetails.compositeScore - a.scoringDetails.compositeScore;
+    });
+
     if (accumulatedValidatedListings.length > 0) {
       const batch = adminDb.batch();
       for (const listing of accumulatedValidatedListings) {
@@ -698,6 +735,14 @@ export async function runJobDiscovery(
     );
 
     // 11. Record Execution Attempt Telemetry
+    if (totalUnscoredCount > 0 && accumulatedValidatedListings.length === 0) {
+      if (!context.degradedReasons) context.degradedReasons = [];
+      if (!context.degradedReasons.includes('JEV_UNAVAILABLE')) {
+        context.degradedReasons.push('JEV_UNAVAILABLE');
+      }
+      context.isDegraded = true;
+    }
+
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
       completedAt: endTime,
@@ -710,6 +755,7 @@ export async function runJobDiscovery(
       diagnostics: {
         isDegraded: context.isDegraded,
         degradedReasons: context.degradedReasons,
+        unscoredCount: totalUnscoredCount,
         dealbreakerCountApplied: allRunEvaluatedDealbreakers.size,
         totalIterations: loopTrace.length,
         loopTrace,
@@ -737,6 +783,8 @@ export async function runJobDiscovery(
       piiAssertionPassed: overallPiiAssertionPassed,
       diagnostics: {
         isDegraded: context.isDegraded,
+        degradedReasons: context.degradedReasons,
+        unscoredCount: totalUnscoredCount,
         totalIterations: loopTrace.length,
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),

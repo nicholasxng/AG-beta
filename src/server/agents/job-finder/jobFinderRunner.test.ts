@@ -10,17 +10,14 @@ import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider
 vi.mock('../../lib/llm', () => ({
   callLLM: vi.fn().mockResolvedValue(
     JSON.stringify({
-      evaluations: Array.from({ length: 10 }, (_, i) => ({
+      evaluations: Array.from({ length: 25 }, (_, i) => ({
         listingIndex: i,
-        compositeScore: 85,
-        qualifies: true,
-        dimensions: {
-          roleAlignment: { score: 18, rationale: 'Matches role alignment', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
-          technicalCompetencies: { score: 18, rationale: 'Matches tech competencies', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
-          locationArrangement: { score: 18, rationale: 'Matches location', evidenceFieldRefs: ['location.mustHave'] },
-          compensationFit: { score: 16, rationale: 'Matches compensation', evidenceFieldRefs: [] },
-          culturalFit: { score: 15, rationale: 'Matches culture', evidenceFieldRefs: ['careerMemories'] },
+        companyMarketContext: {
+          category: 'Tech',
+          fundingContext: 'Series B',
+          hiringSignal: 'Expanding team',
         },
+        advisorTake: ['Direct alignment with core tech requirements.', 'Strong compensation and benefits structure.'],
       })),
     })
   ),
@@ -29,6 +26,37 @@ vi.mock('../../lib/llm', () => ({
     rawResponse: null,
     finishReason: 'STOP',
   }),
+}));
+
+vi.mock('../../lib/jev/jevEvaluator', () => ({
+  defaultJevEvaluator: {
+    evaluateListing: vi.fn().mockResolvedValue({
+      status: 'SCORED_JEV',
+      answers: {
+        hiring_manager_defensibility: { choice: 'exceptional_direct_hire' },
+        transferable_competency_depth: { score: 3.5 },
+        ats_keyword_vulnerability: { noul: 0.15 },
+        bridgeable_gap_type: { choice: 'direct_fit_minimal_gap' },
+        cultural_alignment: { score: 3.5 },
+      },
+      latencyMs: 50,
+    }),
+    evaluateListingsBatched: vi.fn().mockImplementation(async (_context, candidates) => {
+      return candidates.map(() => ({
+        status: 'SCORED_JEV',
+        answers: {
+          hiring_manager_defensibility: { choice: 'exceptional_direct_hire' },
+          transferable_competency_depth: { score: 3.5 },
+          ats_keyword_vulnerability: { noul: 0.15 },
+          bridgeable_gap_type: { choice: 'direct_fit_minimal_gap' },
+          cultural_alignment: { score: 3.5 },
+        },
+        latencyMs: 50,
+      }));
+    }),
+  },
+  buildJevEvaluationState: vi.fn().mockReturnValue({}),
+  DefaultJevEvaluator: vi.fn(),
 }));
 
 vi.mock('./adapters/googleSearchProvider', () => ({
@@ -625,6 +653,128 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(executeExaDiscovery).toHaveBeenCalledTimes(1);
       // Google search should be called on iteration 2
       expect(executeSearchGroundingDiscovery).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Phase 11: Jev Native-First Telemetry & Zero Tombstone Invariant (ADR-009)', () => {
+    it('never writes DISMISSED tombstones to Firestore when listings do not qualify', async () => {
+      const nonQualCandidateId = 'cand-nonqual-test-404';
+      const profileRef = adminDb.doc(`user_profiles/${nonQualCandidateId}`);
+      await profileRef.set({
+        uid: nonQualCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }] },
+        },
+      });
+
+      // Mock Jev returning indefensible_mismatch
+      const { defaultJevEvaluator } = await import('../../lib/jev/jevEvaluator');
+      vi.mocked(defaultJevEvaluator.evaluateListingsBatched).mockResolvedValueOnce([
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'indefensible_mismatch', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 0, confidence: 1, legend: {}, probabilities: {} },
+            ats_keyword_vulnerability: { type: 'noul', noul: 0.9 },
+            bridgeable_gap_type: { type: 'choice', choice: 'unbridgeable_deficit', confidence: 1, probabilities: {} },
+            cultural_alignment: { type: 'score', score: 1, confidence: 1, legend: {}, probabilities: {} },
+          },
+          latencyMs: 40,
+        },
+      ]);
+
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'MismatchCorp',
+          title: 'Account Executive',
+          normalizedTitle: 'account executive',
+          level: 'senior' as const,
+          url: 'https://jobs.lever.co/mismatchcorp/1',
+          canonicalUrl: 'https://jobs.lever.co/mismatchcorp/1',
+          location: { isRemote: true },
+          descriptionText: 'Sales quota carrying role',
+          publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED' as const, sourcePlatform: 'google_search' },
+        },
+      ]);
+
+      const result = await runJobDiscovery(nonQualCandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.jobsQualifyingCount).toBe(0);
+      expect(result.jobsPersistedCount).toBe(0);
+
+      // Verify ZERO listings in Firestore
+      const snapshot = await adminDb
+        .collection(`user_profiles/${nonQualCandidateId}/job_listings`)
+        .get();
+      expect(snapshot.docs.length).toBe(0);
+    });
+
+    it('records unscoredCount and flags JEV_UNAVAILABLE when Jev evaluates to UNSCORED', async () => {
+      const unscoredCandidateId = 'cand-unscored-test-505';
+      const profileRef = adminDb.doc(`user_profiles/${unscoredCandidateId}`);
+      await profileRef.set({
+        uid: unscoredCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }] },
+        },
+      });
+
+      // Mock Jev returning UNSCORED (e.g. rate limit / timeout)
+      const { defaultJevEvaluator } = await import('../../lib/jev/jevEvaluator');
+      vi.mocked(defaultJevEvaluator.evaluateListingsBatched).mockResolvedValueOnce([
+        {
+          status: 'UNSCORED',
+          error: 'Rate limit (HTTP 429)',
+        },
+      ]);
+
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'UnscoredCorp',
+          title: 'Staff Engineer',
+          normalizedTitle: 'staff engineer',
+          level: 'senior' as const,
+          url: 'https://jobs.lever.co/unscoredcorp/1',
+          canonicalUrl: 'https://jobs.lever.co/unscoredcorp/1',
+          location: { isRemote: true },
+          descriptionText: 'Staff platform engineering role',
+          publishedAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED' as const, sourcePlatform: 'google_search' },
+        },
+      ]);
+
+      const result = await runJobDiscovery(unscoredCandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      expect((result.diagnostics as any)?.unscoredCount).toBe(1);
+      expect((result.diagnostics as any)?.degradedReasons).toContain('JEV_UNAVAILABLE');
+      expect((result.diagnostics as any)?.isDegraded).toBe(true);
+
+      // Verify ZERO listings persisted (transient errors not tombstoned)
+      const snapshot = await adminDb
+        .collection(`user_profiles/${unscoredCandidateId}/job_listings`)
+        .get();
+      expect(snapshot.docs.length).toBe(0);
     });
   });
 });

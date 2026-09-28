@@ -1,8 +1,8 @@
 # ADR 009: Jev System 1 Decision Engine for Job Fit & Transferable Competency Underwriting
 
-**Status:** Accepted  
-**Date:** 2026-09-24  
-**Context:** Artemis Background Job Discovery Agent (`AGY-204`), Calibrated Scoring Engine, Transferable Skills Underwriting  
+**Status:** Accepted (Amended: Lean Native-First Architecture)  
+**Date:** 2026-09-24 (Amended: 2026-09-28)  
+**Context:** Artemis Background Job Discovery Agent (`AGY-132` / `AGY-184`), Calibrated Scoring Engine, Transferable Skills Underwriting  
 
 ---
 
@@ -26,36 +26,44 @@ Two structural issues affected candidate evaluation in the Artemis Job Discovery
 We adopt **TypeSafe AI Jev (System 1)** as the dedicated semantic decision engine for job fit underwriting, while retaining **Gemini** for narrative generation.
 
 ### 2.1 Split Responsibilities & Boundaries
-- **Jev (System 1 Non-Autoregressive Engine)**: Owns quantitative fit, hiring manager defensibility, ATS keyword vulnerability, and transferable competency depth.
-- **Gemini (Autoregressive LLM)**: Retained strictly for qualitative prose generation (`companyMarketContext` and `advisorTake`). These fields are live in `KanbanCard.tsx:123-151`, `JobDetailDrawer.tsx:184-205`, and `AdvisorTakeCard.tsx`.
-- **E2E Non-Regression Assertion**: Playwright browser tests must explicitly assert that `advisorTake` and `companyMarketContext` remain rendered on Kanban cards and drawers.
+- **Jev (System 1 Non-Autoregressive Engine)**: Owns quantitative fit, hiring manager defensibility, ATS keyword vulnerability, transferable competency depth, bridgeable gap classification, and cultural alignment.
+- **Gemini (Autoregressive LLM)**: Retained strictly for qualitative prose generation (`companyMarketContext` and `advisorTake`). In the lean architecture, Gemini narrative is invoked strictly for qualifying candidates (`isQualified === true`), reducing LLM token consumption by 60–80%.
+- **E2E Non-Regression Assertion**: Playwright browser tests explicitly assert that `advisorTake` and `companyMarketContext` remain rendered on Kanban cards and drawers.
 
-### 2.2 Qualification OR-Gate
-Candidate qualification is formally decoupled from pure score thresholds via an OR-gate:
-$$\text{isQualified} \iff (\text{compositeScore} \ge 70) \lor (\text{hiring\_manager\_defensibility} = \text{'defensible\_adjacent\_hire'})$$
+### 2.2 Native Verdict Qualification (Pure Verdict Rule)
+Qualification is governed purely by Jev's native hiring defensibility verdict rather than numeric score floors:
+$$\text{isQualified} \iff \text{defensibility} \in \{\text{'exceptional\_direct\_hire'}, \text{'defensible\_adjacent\_hire'}\}$$
 
-### 2.3 The Four Core Jev Rubrics
-Requests dispatched to `POST https://api.typesafe.ai/v1/systemone` evaluate four formal questions:
+- The legacy score threshold `QUALIFICATION_SCORE_FLOOR = 70` is excised.
+- `compositeScore` is retained purely as a display metric for UI progress bars and a secondary within-tier tie-breaker.
+- Candidates with `moderate_stretch_hire` or `indefensible_mismatch` are rejected regardless of their numeric composite score (killing the score-based OR-gate leak).
+
+### 2.3 Universal Role-Agnostic Jev Rubrics
+Underwriting uses 100% role-agnostic questions evaluated dynamically per listing across any professional discipline (Clinical Nurse Manager, Master Electrician, Staff TPM, CFO, etc.):
 
 1. **`transferable_competency_depth` (`type: "score"`)**:
-   - Evaluates depth of architectural mastery on an ordered scale (Levels 0 to 4).
-   - Returns continuous score, confidence, and level probability distribution.
+   - Assesses depth of core transferable functional competencies, leadership, and operational scale on an ordered scale (Levels 0 to 4).
+   - Calibrated 1:1 into 0–20 dimension score: $\text{round}((\text{score} / 4.0) \times 20)$.
 2. **`hiring_manager_defensibility` (`type: "choice"`)**:
-   - Grounded criteria map:
-     - `exceptional_direct_hire`: Exact primary stack and domain match with verified production track record.
-     - `defensible_adjacent_hire`: Deep conceptual mastery of distributed state/streaming with adjacent language/tooling.
-     - `moderate_stretch_hire`: Tangentially related background requiring significant ramp-up in core paradigms.
-     - `indefensible_mismatch`: Non-technical or fundamentally mismatched domain/level.
+   - Evaluates hiring defensibility for the specific role:
+     - `exceptional_direct_hire` $\rightarrow 20\text{ points}$ (Tier 1 Qualifier)
+     - `defensible_adjacent_hire` $\rightarrow 8\text{ points}$ (Tier 2 Qualifier)
+     - `moderate_stretch_hire` $\rightarrow 4\text{ points}$ (Unqualified)
+     - `indefensible_mismatch` $\rightarrow 0\text{ points}$ (Unqualified)
+   - These points are a frozen display projection for `scoringDetails.dimensions.roleAlignment`. Qualification is governed strictly by the native verdict itself, not the points.
 3. **`ats_keyword_vulnerability` (`type: "noul"`)**:
-   - Returns calibrated float probability $[0.0, 1.0]$ representing the likelihood that keyword-based ATS filters will reject the candidate due to missing surface keywords.
-   - Thresholded in application logic via `ATS_KEYWORD_VULNERABILITY_THRESHOLD = 0.65`.
+   - Calibrated float probability $[0.0, 1.0]$ representing risk of keyword ATS filtration. Synthesized into evidentiary ATS rationale.
 4. **`bridgeable_gap_type` (`type: "choice"`)**:
-   - Criteria map: `syntax_or_tooling_only`, `architectural_or_paradigm_shift`, `domain_knowledge_gap`, `unbridgeable_deficit`.
+   - Criteria map: `direct_fit_minimal_gap`, `domain_or_context_adaptation`, `seniority_or_scope_stretch`, `unbridgeable_deficit`. Synthesized into role alignment rationale.
+5. **`cultural_alignment` (`type: "score"`)**:
+   - Evaluates environment and trajectory alignment against career memories (Levels 0 to 4).
+   - Preserves proportional renormalization when candidate career memories are omitted.
 
-### 2.4 Board Ranking Coherence Policy
-To prevent rescued adjacent hires from being submerged at the bottom of the Kanban board beneath low-scoring direct matches:
-- **Primary Order:** `isQualified` descending (all qualified listings sort above unqualified).
-- **Within Qualified Partition:** Defensible adjacent hires receive high-prominence `Defensible Pivot` card badging and sort coherently into the active triage feed alongside high-fit direct roles.
+### 2.4 Board Ranking & Deduplication Policy
+- **Global Tier Sorting**: Qualified listings are sorted strictly by tier before within-tier composite scores: Tier 1 (`exceptional_direct_hire`, weight 4) > Tier 2 (`defensible_adjacent_hire`, weight 3).
+- **Elimination of Firestore Reject Tombstones**: Rejected listings (`isQualified === false`) are never persisted to Firestore. Only genuine qualifying applications are written to `user_profiles/{candidateId}/job_listings/{hash}`.
+- **Intra-Run Deduplication**: Non-qualifiers and link-failed candidates are recorded into in-memory `seenIdentityHashesInRun`, `seenNormalizedUrlsInRun`, and `seenCompanyTitleKeysInRun` to prevent duplicate evaluations within the same run, while avoiding database bloat.
+- **UI Tier Authoritativeness**: The `high_match` filter chip in `JobsView.tsx` uses Jev defensibility tier (`job.scoringDetails.jev ? job.scoringDetails.jev.defensibility === 'exceptional_direct_hire' : job.scoringDetails.compositeScore >= 90`).
 
 ---
 
@@ -93,8 +101,7 @@ Empirical metrics captured across 7 live requests in [`evals/artifacts/step1-jev
 ## 4. Operational Guardrails & Fault Tolerance
 
 1. **Pinned Model Identifier**:
-   - Production calls pin `model: "jev-1.13"`.
-   - Local development and test spikes permit `model: "jev-latest"`.
+   - Production and evaluation pin `model: "jev-1.13.0"`.
 2. **Concurrency Pool & Per-Listing Isolation**:
    - Evaluations execute as **one request per listing** dispatched via a worker pool of **4 concurrent workers**.
    - Timeout budget: **1,500 ms per listing**.
@@ -104,10 +111,26 @@ Empirical metrics captured across 7 live requests in [`evals/artifacts/step1-jev
    In `src/shared/types.ts`:
    ```typescript
    export const ScoringStatusSchema = z.enum(['SCORED_JEV', 'SCORED_GEMINI', 'UNSCORED']);
-   export const ScoringProvenanceSchema = z.enum(['jev', 'gemini_fallback', 'legacy']);
+   export const JevScoringBlockSchema = z.object({
+     defensibility: z.enum([
+       'exceptional_direct_hire',
+       'defensible_adjacent_hire',
+       'moderate_stretch_hire',
+       'indefensible_mismatch',
+     ]),
+     competencyDepth: z.number().min(0).max(4),
+     atsKeywordVulnerability: z.number().min(0).max(1),
+     gapType: z.enum([
+       'direct_fit_minimal_gap',
+       'domain_or_context_adaptation',
+       'seniority_or_scope_stretch',
+       'unbridgeable_deficit',
+     ]),
+   });
    ```
    - On timeout or HTTP 429: listing degrades strictly to `scoringStatus = 'UNSCORED'`, `compositeScore = 0`, and `isQualified = false`.
-   - Never overwrite with silent, uncalibrated Gemini fallbacks.
+   - `UNSCORED` candidates are tracked via `totalUnscoredCount` telemetry; when all candidates fail, `JEV_UNAVAILABLE` degraded reason is stamped.
+   - Transient failures are never persisted, allowing subsequent discovery sweeps to retry them.
 4. **Deletion of Brittle Regex Penalties**:
    - Excise legacy `-200`/`+200` non-technical title regex heuristics in `src/server/agents/job-finder/jobFinderRunner.ts:366` (`rankCandidatesForScoring`). Volume filtering relies on semantic rubrics and positive skill/level overlap.
 5. **Preservation of Upstream Search Budget**:

@@ -181,9 +181,9 @@ async function main() {
     }
 
     // Explicit mapping by URL to guarantee deterministic matching
-    const resA = evaluated.find((e) => e.url === fixtures[0].url) || evaluated[0];
-    const resB = evaluated.find((e) => e.url === fixtures[1].url) || evaluated[1];
-    const resC = evaluated.find((e) => e.url === fixtures[2].url) || evaluated[2];
+    const resA = evaluated.find((e) => (e as any).listingUrl === fixtures[0].url || (e as any).url === fixtures[0].url) || evaluated[0];
+    const resB = evaluated.find((e) => (e as any).listingUrl === fixtures[1].url || (e as any).url === fixtures[1].url) || evaluated[1];
+    const resC = evaluated.find((e) => (e as any).listingUrl === fixtures[2].url || (e as any).url === fixtures[2].url) || evaluated[2];
 
     const runData: RunResult = {
       iteration: r,
