@@ -737,11 +737,23 @@ export async function runJobDiscovery(
     // 11. Record Execution Attempt Telemetry
     if (totalUnscoredCount > 0 && accumulatedValidatedListings.length === 0) {
       if (!context.degradedReasons) context.degradedReasons = [];
-      if (!context.degradedReasons.includes('JEV_UNAVAILABLE')) {
+      if (!context.degradedReasons.includes('JEV_UNAVAILABLE') && !context.degradedReasons.includes('MISSING_RESUME')) {
         context.degradedReasons.push('JEV_UNAVAILABLE');
       }
       context.isDegraded = true;
     }
+
+    const totalUnreturned = loopTrace.reduce((acc, t) => acc + (t.unreturnedCandidatesCount || 0), 0);
+    const zeroYieldReason =
+      accumulatedValidatedListings.length === 0
+        ? allDiscoveredRawCandidates.length > 0 && totalUnreturned === 0
+          ? 'ALL_PREVIOUSLY_RETURNED'
+          : context.degradedReasons?.includes('MISSING_RESUME')
+            ? 'MISSING_RESUME_EVIDENCE'
+            : totalUnscoredCount > 0
+              ? 'JEV_UNAVAILABLE'
+              : 'NO_QUALIFYING_CANDIDATES'
+        : undefined;
 
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
@@ -761,14 +773,7 @@ export async function runJobDiscovery(
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedValidatedListings.length === 0,
-        zeroYieldReason:
-          accumulatedValidatedListings.length === 0
-            ? context.degradedReasons?.includes('MISSING_RESUME')
-              ? 'MISSING_RESUME_EVIDENCE'
-              : totalUnscoredCount > 0
-                ? 'JEV_UNAVAILABLE'
-                : 'NO_QUALIFYING_CANDIDATES'
-            : undefined,
+        zeroYieldReason,
       },
     };
 
@@ -796,6 +801,7 @@ export async function runJobDiscovery(
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedValidatedListings.length === 0,
+        zeroYieldReason,
       },
     };
   } catch (err: any) {

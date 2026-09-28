@@ -220,6 +220,12 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return { activeCount: active, interviewingCount: interviewing, offerCount: offer };
   }, [jobs]);
 
+  const isWarning = Boolean(
+    !pipelineError &&
+    discoveryNotification &&
+    (discoveryNotification.includes('unavailable') || discoveryNotification.includes('Add a resume'))
+  );
+
   return (
     <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">
       {/* Top Header Bar */}
@@ -274,12 +280,16 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
             className={`p-3 rounded-lg border text-[13px] flex items-center justify-between animate-fadeIn ${
               pipelineError
                 ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300'
-                : 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
+                : isWarning
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                  : 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300'
             }`}
           >
             <div className="flex items-center gap-2">
               {pipelineError ? (
                 <AlertCircle size={15} className="text-red-600 dark:text-red-400 shrink-0" />
+              ) : isWarning ? (
+                <AlertCircle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
               ) : (
                 <Sparkles size={15} className="text-brand-primary shrink-0" />
               )}

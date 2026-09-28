@@ -275,6 +275,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(secondRun.status).toBe('SUCCESS');
       expect(secondRun.jobsPersistedCount).toBe(0);
       expect(secondRun.persistedListings).toHaveLength(0);
+      expect(secondRun.diagnostics?.zeroYieldReason).toBe('ALL_PREVIOUSLY_RETURNED');
     });
   });
 
@@ -289,6 +290,9 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
           targetJobs: { exampleRoleTitles: [{ text: 'Exotic Unobtainium Engineer', provenance: 'user' }] },
           targetCompanies: { exclusions: [{ text: 'Stripe', provenance: 'user' }, { text: 'Linear', provenance: 'user' }, { text: 'Figma', provenance: 'user' }, { text: 'Vercel', provenance: 'user' }, { text: 'Retool', provenance: 'user' }] },
         },
+        resume: {
+          skills: ['TypeScript', 'Unobtainium'],
+        },
       });
 
       const result = await runJobDiscovery(prodCandidateId);
@@ -297,10 +301,12 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(result.jobsPersistedCount).toBe(0);
       expect(result.persistedListings).toHaveLength(0);
       expect(result.diagnostics?.zeroYield).toBe(true);
+      expect(result.diagnostics?.zeroYieldReason).toBe('NO_QUALIFYING_CANDIDATES');
 
       const execRecord = await getExecutionRecord(prodCandidateId, today);
       expect(execRecord?.jobsPersistedCount).toBe(0);
       expect(execRecord?.attempts[0].diagnostics?.zeroYield).toBe(true);
+      expect(execRecord?.attempts[0].diagnostics?.zeroYieldReason).toBe('NO_QUALIFYING_CANDIDATES');
     });
 
     it('T060: executes bounded multi-step agentic loop and records detailed loopTrace telemetry (FR-021)', async () => {
@@ -732,6 +738,9 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
           skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
           location: { mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }] },
         },
+        resume: {
+          skills: ['TypeScript'],
+        },
       });
 
       // Mock Jev returning UNSCORED (e.g. rate limit / timeout)
@@ -769,12 +778,46 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect((result.diagnostics as any)?.unscoredCount).toBe(1);
       expect((result.diagnostics as any)?.degradedReasons).toContain('JEV_UNAVAILABLE');
       expect((result.diagnostics as any)?.isDegraded).toBe(true);
+      expect((result.diagnostics as any)?.zeroYieldReason).toBe('JEV_UNAVAILABLE');
 
       // Verify ZERO listings persisted (transient errors not tombstoned)
       const snapshot = await adminDb
         .collection(`user_profiles/${unscoredCandidateId}/job_listings`)
         .get();
       expect(snapshot.docs.length).toBe(0);
+    });
+
+    it('records zeroYieldReason as MISSING_RESUME_EVIDENCE and suppresses JEV_UNAVAILABLE when resume is missing', async () => {
+      const missingResumeCandidateId = 'cand-missing-resume-test';
+      await adminDb.doc(`user_profiles/${missingResumeCandidateId}`).set({
+        uid: missingResumeCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+        },
+      });
+
+      const { defaultJevEvaluator } = await import('../../lib/jev/jevEvaluator');
+      vi.mocked(defaultJevEvaluator.evaluateListingsBatched).mockResolvedValueOnce([
+        {
+          status: 'UNSCORED',
+          error: 'MISSING_RESUME_EVIDENCE',
+        },
+      ]);
+
+      const result = await runJobDiscovery(missingResumeCandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      expect((result.diagnostics as any)?.zeroYield).toBe(true);
+      expect((result.diagnostics as any)?.zeroYieldReason).toBe('MISSING_RESUME_EVIDENCE');
+      expect((result.diagnostics as any)?.degradedReasons).toContain('MISSING_RESUME');
+      expect((result.diagnostics as any)?.degradedReasons).not.toContain('JEV_UNAVAILABLE');
     });
   });
 });

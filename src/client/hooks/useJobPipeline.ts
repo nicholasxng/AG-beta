@@ -213,10 +213,24 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
       const result = await triggerJobDiscoveryApi({ forceRun: true });
       const record = result.executionRecord || {};
       const count = record.jobsPersistedCount ?? record.jobsDiscoveredCount ?? 0;
+      const { zeroYieldReason: r, degradedReasons: d } = (record.diagnostics as any) ?? {};
+      const discoveredCount = record.jobsDiscoveredCount ?? 0;
+
+      const message =
+        r === 'MISSING_RESUME_EVIDENCE' || d?.includes('MISSING_RESUME')
+          ? 'Add a resume to start matching'
+          : r === 'JEV_UNAVAILABLE' || d?.includes('JEV_UNAVAILABLE')
+            ? 'Scoring service unavailable — try again shortly'
+            : r === 'ALL_PREVIOUSLY_RETURNED'
+              ? `No new matches — all ${discoveredCount} were already on your board`
+              : count === 0
+                ? `Evaluated ${discoveredCount}, none cleared the bar`
+                : `Artemis completed discovery: ${count} high-fit matches in Inbox.`;
+
       await fetchJobs();
       return {
         success: true,
-        message: `Artemis completed discovery: ${count} high-fit matches in Inbox.`,
+        message,
       };
     } catch (err: any) {
       const msg = err.message || 'Discovery run failed';

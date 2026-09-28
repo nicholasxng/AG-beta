@@ -221,6 +221,104 @@ describe('useJobPipeline hook', () => {
     expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledTimes(2);
   });
 
+  it('surfaces actionable message when discovery fails due to missing resume', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: {
+        jobsDiscoveredCount: 5,
+        jobsPersistedCount: 0,
+        diagnostics: {
+          zeroYieldReason: 'MISSING_RESUME_EVIDENCE',
+          degradedReasons: ['MISSING_RESUME'],
+        },
+      } as any,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.success).toBe(true);
+    expect(discoveryResult.message).toBe('Add a resume to start matching');
+  });
+
+  it('surfaces scoring unavailable message when Jev fails or is uncontactable', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: {
+        jobsDiscoveredCount: 4,
+        jobsPersistedCount: 0,
+        diagnostics: {
+          zeroYieldReason: 'JEV_UNAVAILABLE',
+          degradedReasons: ['JEV_UNAVAILABLE'],
+        },
+      } as any,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.success).toBe(true);
+    expect(discoveryResult.message).toBe('Scoring service unavailable — try again shortly');
+  });
+
+  it('surfaces duplicate message when all discovered candidates were already returned', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: {
+        jobsDiscoveredCount: 8,
+        jobsPersistedCount: 0,
+        diagnostics: {
+          zeroYieldReason: 'ALL_PREVIOUSLY_RETURNED',
+        },
+      } as any,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.success).toBe(true);
+    expect(discoveryResult.message).toBe('No new matches — all 8 were already on your board');
+  });
+
+  it('surfaces evaluated count when candidates were scored but none cleared the bar', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: {
+        jobsDiscoveredCount: 6,
+        jobsPersistedCount: 0,
+        diagnostics: {
+          zeroYieldReason: 'NO_QUALIFYING_CANDIDATES',
+        },
+      } as any,
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    let discoveryResult: any;
+    await act(async () => {
+      discoveryResult = await result.current.triggerDiscovery();
+    });
+
+    expect(discoveryResult.success).toBe(true);
+    expect(discoveryResult.message).toBe('Evaluated 6, none cleared the bar');
+  });
+
   it('handles a fetch response without a jobs key', async () => {
     vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValueOnce({ total: 0 } as any);
 
@@ -374,7 +472,7 @@ describe('useJobPipeline hook', () => {
       discoveryResult = await result.current.triggerDiscovery();
     });
 
-    expect(discoveryResult.message).toContain('0 high-fit matches');
+    expect(discoveryResult.message).toBe('Evaluated 0, none cleared the bar');
   });
 
   it('falls back to jobsDiscoveredCount when jobsPersistedCount is null', async () => {
