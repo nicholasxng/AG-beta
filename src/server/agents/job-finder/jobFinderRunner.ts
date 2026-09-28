@@ -761,7 +761,14 @@ export async function runJobDiscovery(
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedValidatedListings.length === 0,
-        zeroYieldReason: accumulatedValidatedListings.length === 0 ? 'NO_QUALIFYING_CANDIDATES' : undefined,
+        zeroYieldReason:
+          accumulatedValidatedListings.length === 0
+            ? context.degradedReasons?.includes('MISSING_RESUME')
+              ? 'MISSING_RESUME_EVIDENCE'
+              : totalUnscoredCount > 0
+                ? 'JEV_UNAVAILABLE'
+                : 'NO_QUALIFYING_CANDIDATES'
+            : undefined,
       },
     };
 

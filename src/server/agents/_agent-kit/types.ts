@@ -58,7 +58,7 @@ export interface ExecutionRecord {
   contextSourceFlags: {
     searchBrief: 'present' | 'missing' | 'failed';
     memories: 'present' | 'missing' | 'failed';
-    resume: 'present' | 'missing' | 'failed';
+    resume: 'present' | 'synthesized' | 'missing' | 'failed';
   };
   piiAssertionPassed: boolean;
   attempts: ExecutionAttempt[];

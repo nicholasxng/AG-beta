@@ -49,7 +49,7 @@ export interface CandidateContextSnapshot {
   statusFlags: {
     searchBrief: 'present' | 'missing' | 'failed';
     memories: 'present' | 'missing' | 'failed';
-    resume: 'present' | 'missing' | 'failed';
+    resume: 'present' | 'synthesized' | 'missing' | 'failed';
   };
   isDegraded?: boolean;
   degradedReasons?: string[];

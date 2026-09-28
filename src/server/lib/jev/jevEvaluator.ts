@@ -134,6 +134,15 @@ export class DefaultJevEvaluator implements JevEvaluator {
     candidate: ListingCandidate
   ): Promise<JevEvaluationResult> {
     const startTime = Date.now();
+    // Input-Side Degradation Guard: Refuse to underwrite candidate fit against an empty resume state
+    if (!context.resume || (context.resume.bullets || []).length === 0) {
+      return {
+        status: 'UNSCORED',
+        error: 'MISSING_RESUME_EVIDENCE: Cannot evaluate candidate fit without verified or synthesized resume experience.',
+        latencyMs: 0,
+      };
+    }
+
     try {
       const state = buildJevEvaluationState(context, candidate);
       const res = await this.client.systemOne({

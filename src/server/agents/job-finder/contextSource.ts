@@ -48,7 +48,8 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
           const synthesized = extractResumeFromExperience(data.experience, data, searchBrief);
           if (synthesized && synthesized.bullets.length > 0) {
             resume = synthesized;
-            statusFlags.resume = 'present';
+            statusFlags.resume = 'synthesized';
+            degradedReasons.push('SYNTHESIZED_RESUME');
           } else {
             statusFlags.resume = 'missing';
             degradedReasons.push('MISSING_RESUME');
@@ -202,8 +203,55 @@ export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
 }
 
 /**
+ * Safely splits free-text experience / aiNote into discrete bullet points or role entries.
+ * Precedence:
+ * 1. Explicit line breaks (stripping leading bullet characters).
+ * 2. Explicit bullet symbols (•, *).
+ * 3. Formal company header patterns with colons: Company (Date – Date): ...
+ * 4. Fallback: returns full intact note rather than fabricating broken splits.
+ */
+export function splitAiNoteExperience(aiNote: string): string[] {
+  const trimmed = aiNote.trim();
+  if (!trimmed) return [];
+
+  // 1. Explicit line breaks
+  if (trimmed.includes('\n')) {
+    const lines = trimmed
+      .split('\n')
+      .map((l) => l.replace(/^[\s•*-]+/, '').trim())
+      .filter((l) => l.length > 0);
+    if (lines.length > 1) return lines;
+  }
+
+  // 2. Explicit bullet characters (•)
+  if (trimmed.includes('•')) {
+    const bullets = trimmed
+      .split('•')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (bullets.length > 1) return bullets;
+  }
+
+  // 3. Multi-company narrative heading pattern: Company (Dates): ... Company (Dates): ...
+  // Requires trailing colon after parenthetical date to avoid false-splitting on ordinary prose dates.
+  const companyHeadingPattern =
+    /(?<=[.!?])\s+(?=[A-Z][A-Za-z0-9&.\s]{1,40}\s*\([A-Za-z0-9–—,.\s/-]+\)\s*:)/g;
+  const parts = trimmed
+    .split(companyHeadingPattern)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    return parts;
+  }
+
+  // 4. Fallback: return full narrative intact without corruption
+  return [trimmed];
+}
+
+/**
  * Extracts or synthesizes structured ResumeData from profile experience timeline / aiNote.
  * Handles single-item aiNote summaries with multi-company histories, multi-item timelines, and raw strings.
+ * Leaves company and period as 'Unspecified' unless explicitly present in source data.
  */
 export function extractResumeFromExperience(
   experience: any,
@@ -218,38 +266,33 @@ export function extractResumeFromExperience(
     (typeof data.profile?.nextRole === 'string' && data.profile.nextRole.trim()) ||
     searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text ||
     'Professional';
-  let company = 'Verified Work History';
-  let period = 'Past - Present';
+  let company = 'Unspecified';
+  let period = 'Unspecified';
 
   if (Array.isArray(experience)) {
     for (const item of experience) {
       if (!item) continue;
       if (item.aiNote && typeof item.aiNote === 'string') {
-        // Split multi-company career histories if present (e.g. 'Google (Dec 2025...): ... Apple (Sep 2022...): ...')
-        const parts = item.aiNote
-          .split(/(?<=[.!?])\s+(?=[A-Z][A-Za-z0-9&.\s]{1,40}\s*\([A-Za-z]{3}\s*[\d–— -]+)/g)
-          .map((s: string) => s.trim())
-          .filter(Boolean);
-        if (parts.length > 1) {
-          bullets.push(...parts);
-        } else {
-          bullets.push(item.aiNote.trim());
-        }
+        bullets.push(...splitAiNoteExperience(item.aiNote));
       } else if (item.role && item.company) {
-        bullets.push(`${item.role} at ${item.company} (${item.period || 'Past'})`);
+        const itemPeriod =
+          item.period && item.period !== 'Unspecified' && item.period !== 'Past - Present'
+            ? ` (${item.period})`
+            : '';
+        bullets.push(`${item.role} at ${item.company}${itemPeriod}`);
       }
     }
-    if (experience[0]?.role && experience[0].role !== 'Extracted Experience') {
+    if (experience[0]?.role && experience[0].role !== 'Extracted Experience' && experience[0].role !== 'Unspecified') {
       role = experience[0].role;
     }
-    if (experience[0]?.company && experience[0].company !== 'Analyzed from Resume') {
+    if (experience[0]?.company && experience[0].company !== 'Analyzed from Resume' && experience[0].company !== 'Unspecified') {
       company = experience[0].company;
     }
-    if (experience[0]?.period) {
+    if (experience[0]?.period && experience[0].period !== 'Past - Present' && experience[0].period !== 'Unspecified') {
       period = experience[0].period;
     }
   } else if (typeof experience === 'string' && experience.trim()) {
-    bullets.push(experience.trim());
+    bullets.push(...splitAiNoteExperience(experience));
   }
 
   if (bullets.length === 0) return null;
@@ -261,4 +304,3 @@ export function extractResumeFromExperience(
     bullets,
   };
 }
-

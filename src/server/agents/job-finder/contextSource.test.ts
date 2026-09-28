@@ -188,12 +188,15 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       });
 
       const snapshot = await jobFinderContextSource.hydrate(candidateId);
-      expect(snapshot.statusFlags.resume).toBe('present');
+      expect(snapshot.statusFlags.resume).toBe('synthesized');
       expect(snapshot.resume?.role).toBe('Staff Technical Program Manager');
+      expect(snapshot.resume?.company).toBe('Unspecified');
+      expect(snapshot.resume?.period).toBe('Unspecified');
       expect(snapshot.resume?.bullets.length).toBeGreaterThanOrEqual(2);
       expect(snapshot.resume?.bullets[0]).toContain('Google');
       expect(snapshot.resume?.bullets[1]).toContain('Apple');
       expect(snapshot.degradedReasons).not.toContain('MISSING_RESUME');
+      expect(snapshot.degradedReasons).toContain('SYNTHESIZED_RESUME');
     });
 
     it('marks resume missing when neither data.resume nor data.experience is present', async () => {
@@ -213,8 +216,65 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       });
       expect(res).not.toBeNull();
       expect(res?.role).toBe('Lead TPM');
+      expect(res?.company).toBe('Unspecified');
+      expect(res?.period).toBe('Unspecified');
       expect(res?.bullets).toEqual(['Senior TPM with 10 years experience leading cloud platforms.']);
+    });
+
+    it('extractResumeFromExperience splits newline-separated bullets and strips markers', () => {
+      const exp = [
+        {
+          id: '1',
+          role: 'Staff Engineer',
+          company: 'Acme Corp',
+          period: '2021 - 2024',
+          aiNote: '• Scaled distributed Redis cache to 50k QPS\n• Mentored 4 senior engineers\n- Led incident response',
+        },
+      ];
+      const res = extractResumeFromExperience(exp);
+      expect(res?.bullets).toEqual([
+        'Scaled distributed Redis cache to 50k QPS',
+        'Mentored 4 senior engineers',
+        'Led incident response',
+      ]);
+      expect(res?.company).toBe('Acme Corp');
+      expect(res?.period).toBe('2021 - 2024');
+    });
+
+    it('does not false-split ordinary sentences containing parenthetical dates without colons', () => {
+      const exp = [
+        {
+          id: '1',
+          role: 'Product Lead',
+          company: 'Fintech Co',
+          period: '2023 - Present',
+          aiNote:
+            'Delivered core payment reconciliation system ahead of schedule (Nov 2023). Managed integration with banking partners.',
+        },
+      ];
+      const res = extractResumeFromExperience(exp);
+      // Because there is no colon after (Nov 2023), it must NOT split into two fabricated roles
+      expect(res?.bullets).toHaveLength(1);
+      expect(res?.bullets[0]).toContain('Delivered core payment reconciliation');
+      expect(res?.bullets[0]).toContain('Managed integration with banking partners');
+    });
+
+    it('extractResumeFromExperience gracefully preserves unstructured free text', () => {
+      const exp = [
+        {
+          id: '1',
+          role: 'Consultant',
+          company: 'Self-employed',
+          period: '2019 - Present',
+          aiNote: 'Worked across multiple early stage startups advising on developer tooling and AI workflows.',
+        },
+      ];
+      const res = extractResumeFromExperience(exp);
+      expect(res?.bullets).toEqual([
+        'Worked across multiple early stage startups advising on developer tooling and AI workflows.',
+      ]);
     });
   });
 });
+
 

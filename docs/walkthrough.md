@@ -23,7 +23,7 @@ We replaced the legacy LLM prompt-based scoring pipeline (Gemini 3.8 Flash) with
 4. **Frozen 20/8/4/0 Display Projection**: Preserved the 5-dimension 0–20 schema (`roleAlignment`, `technicalCompetencies`, `locationArrangement`, `compensationFit`, `culturalFit`) purely as a presentation projection for the client UI, completely eliminating frontend JSX churn.
 5. **Single Universal Rubric**: 5 atomic underwriting questions evaluated under pinned model `jev-1.13.0`. Completely removed redundant path-referenced rubrics.
 6. **Hermetic Transient Fault Isolation**: Network or API failures in Jev safely return `UNSCORED` without throwing, set `JEV_UNAVAILABLE` degradation telemetry, and prevent unqualified jobs from leaking into production.
-7. **Profile Experience Resume Hydration**: Hardened `JobFinderContextSource.hydrate()` to automatically parse and synthesize `ResumeData` from `data.experience` / `aiNote` when top-level `data.resume` is omitted in Firestore, ensuring candidate accomplishments are consistently fed into Jev System 1.
+7. **Profile Experience Resume Hydration & Integrity**: Hardened `JobFinderContextSource.hydrate()` to automatically parse and synthesize `ResumeData` from `data.experience` / `aiNote` when top-level `data.resume` is omitted in Firestore, marking it explicitly with `statusFlags.resume = 'synthesized'` and `degradedReasons: ['SYNTHESIZED_RESUME']` rather than masking it as fully verified. Additionally, introduced an input-side degradation guard in `DefaultJevEvaluator.evaluateListing` refusing to score candidate listings if zero resume evidence is present (returning `UNSCORED` with `MISSING_RESUME_EVIDENCE`).
 
 ---
 
@@ -40,7 +40,7 @@ The table below details every defect, divergence, and question raised during rev
 | **Dangling Imports in Spike** | `scripts/spike-jev-universal.ts` imported removed `PATH_REFERENCED_*` rubric, failing typecheck. | Cleaned imports, removed dangling variables, verified artifact generation. | [`scripts/spike-jev-universal.ts:1-25`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/scripts/spike-jev-universal.ts#L1-L25)<br>`tsc --noEmit` passes with 0 errors |
 | **Enum Names in Documentation** | Walkthrough draft used informal enum names (`unviable_pivot`, non-canonical gap types). | Corrected enums in doc to match ground-truth schema in `src/shared/types.ts` and `rubrics.ts`. | Canonical values in §4A and Mermaid |
 | **Promptfoo & Live E2E Gemini 429 Quota** | `npm run eval:prompts` and headless Gemini API tests hit Google free-tier rate limits. | Diagnosed as external Google Gemini API free-tier quota exhaustion (`429 RESOURCE_EXHAUSTED: 20 reqs/day`). Documented explicit quota waiver; full gates to be closed in staging with paid keys. | All UI E2E tests passing (5/5); unit prompt tests passing (6/6). |
-| **Missing Resume in Profile Context** | `contextSource.ts` checked only `data.resume`, ignoring `data.experience`, resulting in empty resume text fed to Jev and low scores (42%–48%). | Added `extractResumeFromExperience` fallback in `contextSource.ts` and backfilled user profile. Live match scores jumped to 93%. | [`contextSource.ts:43-55`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.ts#L43-L55)<br>Proved in [`contextSource.test.ts:155-220`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.test.ts#L155-L220) |
+| **Missing Resume in Profile Context & Calibration Contextualization** | `contextSource.ts` checked only `data.resume`, ignoring `data.experience`, resulting in empty resume text fed to Jev and low baseline scores (42%–48%). Those low scores reflected Jev accurately evaluating against zero candidate evidence, not rubric calibration noise. | Added `extractResumeFromExperience` fallback in `contextSource.ts` with explicit `'synthesized'` resume status, non-assertive defaults (`company = 'Unspecified'`, `period = 'Unspecified'`), robust `splitAiNoteExperience` parsing, and an input-side guard in Jev returning `UNSCORED` on empty resume state. Live match scores recover automatically on subsequent hydration without manual DB intervention. | [`contextSource.ts:43-55`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.ts#L43-L55)<br>Proved in [`contextSource.test.ts:155-245`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.test.ts#L155-L245) |
 
 ---
 
@@ -104,12 +104,16 @@ flowchart TD
   - Pinned model version: `jev-1.13.0`.
   - Completely purged deprecated `PATH_REFERENCED_*` second rubric.
 - **[`src/server/lib/jev/jevEvaluator.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/lib/jev/jevEvaluator.ts)**:
+  - **Input-Side Degradation Guard**: Refuses to evaluate listings if candidate context lacks resume experience (`!context.resume || (context.resume.bullets || []).length === 0`), returning `{ status: 'UNSCORED', error: 'MISSING_RESUME_EVIDENCE: ...', latencyMs: 0 }` to prevent confidently scoring against an empty candidate record.
   - `buildJevEvaluationState(context, listing)`: Serializes candidate snapshot and job description into Jev state with strict state-trimming (resume/description capped at 2,500 chars, top 5 memories).
   - Native concurrency-4 chunking and hermetic error isolation: on timeout or API error, returns `{ status: 'UNSCORED', latencyMs: ... }` rather than failing the execution.
 
 ### C. Context Hydration & Scoring Engine
 - **[`src/server/agents/job-finder/contextSource.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.ts)**:
   - Added `extractResumeFromExperience`: synthesizes `ResumeData` from `data.experience` / `aiNote` whenever `data.resume` is not directly populated in Firestore.
+  - **Explicit Resume State**: Flags `statusFlags.resume = 'synthesized'` and records `degradedReasons.push('SYNTHESIZED_RESUME')`, distinguishing inferred free text from verified resume uploads.
+  - **Unassertive Experience Defaults**: Defaults `company = 'Unspecified'` and `period = 'Unspecified'` rather than claiming unverified text as verified.
+  - **Robust `splitAiNoteExperience`**: Parses multi-role narratives via explicit newlines, bullet characters, or colon-delimited company headers without false-splitting on ordinary prose dates.
   - Ensures candidate accomplishments are fully provided to Jev Question 2 (`transferable_competency_depth`).
 - **[`src/server/agents/job-finder/scoringEngine.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/scoringEngine.ts)**:
   - Pure Verdict Gate (`lines 517-522`):
@@ -192,8 +196,8 @@ Because non-qualifying job listings are not persisted to Firestore as `DISMISSED
 ### 1. Test Suite Results
 Run command: `npm test -- --maxWorkers=4`
 - **Total Test Files:** 112 passed (112 total)
-- **Total Tests:** 1,030 passed, 1 skipped (1,031 total)
-- **Duration:** 21.39s
+- **Total Tests:** 1,034 passed, 1 skipped (1,035 total)
+- **Duration:** 20.52s
 - **Regressions:** 0
 
 ### 2. Type Check (Lint)
@@ -208,7 +212,8 @@ Run command: `npm run lint` (`tsc --noEmit`)
 | [`jobFinderRunner.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/jobFinderRunner.test.ts)<br>`persists zero DISMISSED tombstones to Firestore when candidates are unqualified` | Runs a discovery iteration where all candidates are disqualified. Asserts that `adminDb.batch().commit()` is never called with reject tombstones and Firestore contains 0 unwritten documents. | **PASS** |
 | [`scoringEngine.golden.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/scoringEngine.golden.test.ts)<br>`Technical Program Manager, Clinical Nurse Manager, Master Electrician` | Exercises three distinct personas across Direct, Adjacent, and Mismatch job fixtures using the universal rubric. Verifies monotonicity ($Direct > Adjacent > Mismatch$) and native `jev.defensibility` assertions. | **PASS** (3/3) |
 | [`JobsView.test.tsx`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/client/components/views/JobsView.test.tsx)<br>`tier-authoritative high_match filtering` | Renders the Jobs view with candidate listings having different Jev tiers. Proves that clicking `high_match` filters strictly by Jev tier rather than legacy numeric scores alone. | **PASS** (32/32) |
-| [`contextSource.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.test.ts)<br>`Resume Hydration & Experience Fallback` | Verifies that `contextSource.hydrate()` pulls resume accomplishments from `data.experience` when `data.resume` is not directly populated in Firestore. | **PASS** (4/4) |
+| [`contextSource.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/contextSource.test.ts)<br>`Resume Hydration, Synthesized Status & Robust aiNote Splitting` | Verifies that `contextSource.hydrate()` pulls resume accomplishments from `data.experience`, records `statusFlags.resume = 'synthesized'`, defaults `company = 'Unspecified'`, and robustly splits multi-company narratives without corrupting prose dates. | **PASS** (13/13) |
+| [`jevEvaluator.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/lib/jev/jevEvaluator.test.ts)<br>`input-side degradation guard on empty candidate resume evidence` | Enforces that `evaluateListing` refuses to underwrite listings when candidate context has no resume bullets, immediately returning `UNSCORED` with `MISSING_RESUME_EVIDENCE`. | **PASS** (7/7) |
 | [`jobFinderRunner.test.ts`](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/src/server/agents/job-finder/jobFinderRunner.test.ts)<br>`transient Jev failure records unscoredCount and JEV_UNAVAILABLE telemetry` | Simulates an API network drop from Jev. Proves that execution attempt records `unscoredCount: 1`, `zeroYield: true`, and `degradedReasons: ['JEV_UNAVAILABLE']` without crashing. | **PASS** |
 
 ### 4. End-to-End (E2E) Browser UI Tests
