@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { JobsView } from './JobsView';
 import * as apiClient from '../../lib/apiClient';
@@ -173,6 +173,55 @@ describe('JobsView', () => {
     });
 
     expect(apiClient.triggerJobDiscoveryApi).toHaveBeenCalledWith({ forceRun: true });
+  });
+
+  it('renders the amber warning tier for an actionable zero-yield reason, not the blue info tier', async () => {
+    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+      success: true,
+      executionRecord: {
+        jobsDiscoveredCount: 4,
+        jobsPersistedCount: 0,
+        diagnostics: { zeroYieldReason: 'JEV_UNAVAILABLE' },
+      } as any,
+    });
+
+    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Run Artemis Scan/i }));
+
+    const banner = await screen.findByText(/Scoring service unavailable/i);
+    const liveRegion = banner.closest('[role="status"]');
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion?.className).toContain('bg-amber-50');
+  });
+
+  it('keeps the zero-yield notice visible after the 6s auto-dismiss window', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+        success: true,
+        executionRecord: {
+          jobsDiscoveredCount: 4,
+          jobsPersistedCount: 0,
+          diagnostics: { zeroYieldReason: 'MISSING_RESUME_EVIDENCE' },
+        } as any,
+      });
+
+      render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
+      fireEvent.click(screen.getByRole('button', { name: /Run Artemis Scan/i }));
+
+      const banner = await screen.findByText(/Add a resume to start matching/i);
+
+      await act(async () => {
+        vi.advanceTimersByTime(6000);
+      });
+
+      // Actionable instructions must not self-destruct; the Dismiss button is the affordance.
+      expect(screen.getByText(/Add a resume to start matching/i)).toBeInTheDocument();
+      expect(banner).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('rolls back stage move and alerts user when backend patch fails', async () => {

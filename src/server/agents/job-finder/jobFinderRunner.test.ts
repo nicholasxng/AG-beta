@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { runJobDiscovery } from './jobFinderRunner';
+import { runJobDiscovery, generateStubListingCandidates } from './jobFinderRunner';
 import { adminDb } from '../../api/lib/firestore-admin';
 import { getExecutionRecord, getTodayDateStringUTC } from '../_agent-kit/executionRecordWriter';
 import { acquireLeaseLock } from '../_agent-kit/leaseLock';
@@ -276,6 +276,64 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(secondRun.jobsPersistedCount).toBe(0);
       expect(secondRun.persistedListings).toHaveLength(0);
       expect(secondRun.diagnostics?.zeroYieldReason).toBe('ALL_PREVIOUSLY_RETURNED');
+    });
+
+    it('does not report ALL_PREVIOUSLY_RETURNED when every listing was dropped by the freshness gate', async () => {
+      const staleCandidateId = 'cand-stale-not-dedup-406';
+      await adminDb.doc(`user_profiles/${staleCandidateId}`).set({
+        uid: staleCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+          skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+        resume: {
+          skills: ['TypeScript', 'React', 'Node.js'],
+          experience: [{ role: 'Senior Engineer', company: 'TechCorp', period: '2022-2026' }],
+        },
+      });
+
+      // Exa is the only ingestion channel that runs when EXA_API_KEY is present; without it
+      // the mock-env stub generator supplies its own fresh candidates and the freshness gate
+      // is never exercised. maxIterations: 1 keeps the run to the Exa-only path — later
+      // iterations fall through to Google Search Grounding, which mints fresh candidates.
+      const priorExaKey = process.env.EXA_API_KEY;
+      process.env.EXA_API_KEY = 'test-exa-key';
+
+      // Every listing is older than the 30-day ceiling, so none reach cross-run dedup.
+      // Reporting "already on your board" would be a lie: these were never eligible to
+      // be duplicates, they expired.
+      vi.mocked(executeExaDiscovery).mockResolvedValue(
+        generateStubListingCandidates(staleCandidateId, {
+          candidateId: staleCandidateId,
+          searchBrief: {},
+        } as any).map((c) => ({
+          ...c,
+          publishedAt: new Date(Date.now() - 60 * 86400 * 1000).toISOString(),
+        })) as any
+      );
+
+      try {
+        const staleRun = await runJobDiscovery(staleCandidateId, {
+          forceRun: true,
+          maxIterations: 1,
+        });
+
+        expect(staleRun.jobsDiscoveredCount).toBeGreaterThan(0);
+        expect(staleRun.jobsPersistedCount).toBe(0);
+        expect(staleRun.diagnostics?.zeroYieldReason).not.toBe('ALL_PREVIOUSLY_RETURNED');
+        expect(staleRun.diagnostics?.zeroYieldReason).toBe('NO_QUALIFYING_CANDIDATES');
+      } finally {
+        // Restore the module default so the Exa mock does not leak into later tests.
+        vi.mocked(executeExaDiscovery).mockResolvedValue([]);
+        if (priorExaKey === undefined) {
+          delete process.env.EXA_API_KEY;
+        } else {
+          process.env.EXA_API_KEY = priorExaKey;
+        }
+      }
     });
   });
 

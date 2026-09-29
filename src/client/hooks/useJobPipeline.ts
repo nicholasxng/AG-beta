@@ -23,7 +23,7 @@ export interface UseJobPipelineReturn {
     feedback: ArchiveFeedback,
   ) => Promise<{ success: boolean; identityHash: string; memoryUpdated: boolean; exclusionsAppended?: string[] }>;
 
-  triggerDiscovery: () => Promise<{ success: boolean; message: string }>;
+  triggerDiscovery: () => Promise<{ success: boolean; message: string; tone: 'info' | 'warning' }>;
   refetch: () => Promise<void>;
   clearError: () => void;
 }
@@ -213,16 +213,24 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
       const result = await triggerJobDiscoveryApi({ forceRun: true });
       const record = result.executionRecord || {};
       const count = record.jobsPersistedCount ?? record.jobsDiscoveredCount ?? 0;
-      const { zeroYieldReason: r, degradedReasons: d } = (record.diagnostics as any) ?? {};
+      const { zeroYieldReason, loopTrace } = (record.diagnostics as any) ?? {};
       const discoveredCount = record.jobsDiscoveredCount ?? 0;
+      // `jobsDiscoveredCount` is a raw pre-freshness, pre-dedup scrape total, so it cannot
+      // support "already on your board". The count the dedup step actually dropped is the
+      // gap between fresh candidates and the ones that reached scoring.
+      const dedupedCount = (loopTrace ?? []).reduce(
+        (n: number, t: any) =>
+          n + Math.max(0, (t.freshCandidatesCount ?? 0) - (t.unreturnedCandidatesCount ?? 0)),
+        0,
+      );
 
       const message =
-        r === 'MISSING_RESUME_EVIDENCE' || d?.includes('MISSING_RESUME')
+        zeroYieldReason === 'MISSING_RESUME_EVIDENCE'
           ? 'Add a resume to start matching'
-          : r === 'JEV_UNAVAILABLE' || d?.includes('JEV_UNAVAILABLE')
+          : zeroYieldReason === 'JEV_UNAVAILABLE'
             ? 'Scoring service unavailable — try again shortly'
-            : r === 'ALL_PREVIOUSLY_RETURNED'
-              ? `No new matches — all ${discoveredCount} were already on your board`
+            : zeroYieldReason === 'ALL_PREVIOUSLY_RETURNED'
+              ? `No new matches — all ${dedupedCount} were already on your board`
               : count === 0
                 ? `Evaluated ${discoveredCount}, none cleared the bar`
                 : `Artemis completed discovery: ${count} high-fit matches in Inbox.`;
@@ -231,6 +239,11 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
       return {
         success: true,
         message,
+        tone: (
+          zeroYieldReason === 'JEV_UNAVAILABLE' || zeroYieldReason === 'MISSING_RESUME_EVIDENCE'
+            ? 'warning'
+            : 'info'
+        ) as 'info' | 'warning',
       };
     } catch (err: any) {
       const msg = err.message || 'Discovery run failed';

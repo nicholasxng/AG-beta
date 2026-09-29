@@ -743,10 +743,15 @@ export async function runJobDiscovery(
       context.isDegraded = true;
     }
 
+    // Only listings that survived the 30-day freshness gate reach cross-run dedup, so
+    // `freshCandidatesCount` is the population the dedup step actually considered. Using
+    // `allDiscoveredRawCandidates` (populated pre-freshness) would classify an all-stale
+    // sweep as "already returned" for listings that were never eligible.
+    const totalFresh = loopTrace.reduce((acc, t) => acc + (t.freshCandidatesCount || 0), 0);
     const totalUnreturned = loopTrace.reduce((acc, t) => acc + (t.unreturnedCandidatesCount || 0), 0);
     const zeroYieldReason =
       accumulatedValidatedListings.length === 0
-        ? allDiscoveredRawCandidates.length > 0 && totalUnreturned === 0
+        ? totalFresh > 0 && totalUnreturned === 0
           ? 'ALL_PREVIOUSLY_RETURNED'
           : context.degradedReasons?.includes('MISSING_RESUME')
             ? 'MISSING_RESUME_EVIDENCE'

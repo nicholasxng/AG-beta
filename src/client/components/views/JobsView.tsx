@@ -11,6 +11,7 @@ import {
   Clock,
   TrendingUp,
   AlertCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { KanbanColumn } from '../jobs/KanbanColumn';
 import { JobDetailDrawer } from '../jobs/JobDetailDrawer';
@@ -44,6 +45,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const [filterType, setFilterType] = useState<'all' | 'remote' | 'high_match' | 'staff'>('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
+  const [discoveryTone, setDiscoveryTone] = useState<'info' | 'warning'>('info');
 
   // Selected job instance
   const selectedJob = useMemo(() => jobs.find((j) => j.identityHash === selectedJobId) || null, [jobs, selectedJobId]);
@@ -144,15 +146,16 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     if (isDiscovering || isLoading) return;
     setIsDiscovering(true);
     setDiscoveryNotification(null);
+    setDiscoveryTone('info');
 
     try {
       const res = await triggerDiscovery();
       setDiscoveryNotification(res.message);
+      setDiscoveryTone(res.tone);
     } catch (err: any) {
       setDiscoveryNotification(`Discovery scan failed: ${err.message || 'Network error'}`);
     } finally {
       setIsDiscovering(false);
-      setTimeout(() => setDiscoveryNotification(null), 6000);
     }
   };
 
@@ -220,11 +223,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return { activeCount: active, interviewingCount: interviewing, offerCount: offer };
   }, [jobs]);
 
-  const isWarning = Boolean(
-    !pipelineError &&
-    discoveryNotification &&
-    (discoveryNotification.includes('unavailable') || discoveryNotification.includes('Add a resume'))
-  );
+  const isWarning = discoveryTone === 'warning';
 
   return (
     <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">
@@ -277,6 +276,9 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         {/* Pipeline Error or Discovery Toast */}
         {(pipelineError || discoveryNotification) && (
           <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
             className={`p-3 rounded-lg border text-[13px] flex items-center justify-between animate-fadeIn ${
               pipelineError
                 ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300'
@@ -289,7 +291,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               {pipelineError ? (
                 <AlertCircle size={15} className="text-red-600 dark:text-red-400 shrink-0" />
               ) : isWarning ? (
-                <AlertCircle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
               ) : (
                 <Sparkles size={15} className="text-brand-primary shrink-0" />
               )}

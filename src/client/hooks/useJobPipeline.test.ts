@@ -221,103 +221,64 @@ describe('useJobPipeline hook', () => {
     expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledTimes(2);
   });
 
-  it('surfaces actionable message when discovery fails due to missing resume', async () => {
-    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
-      success: true,
-      executionRecord: {
-        jobsDiscoveredCount: 5,
-        jobsPersistedCount: 0,
-        diagnostics: {
-          zeroYieldReason: 'MISSING_RESUME_EVIDENCE',
-          degradedReasons: ['MISSING_RESUME'],
-        },
-      } as any,
-    });
+  // Table-driven: each zero-yield reason maps to exactly one user-facing message and tone.
+  // The `loopTrace` fixture is load-bearing — it is the only source for the deduped count,
+  // which must come from fresh-minus-unreturned rather than the raw pre-dedup scrape total.
+  it.each([
+    {
+      reason: 'MISSING_RESUME_EVIDENCE',
+      expectedMessage: 'Add a resume to start matching',
+      expectedTone: 'warning',
+      discovered: 5,
+      loopTrace: [{ freshCandidatesCount: 5, unreturnedCandidatesCount: 0 }],
+    },
+    {
+      reason: 'JEV_UNAVAILABLE',
+      expectedMessage: 'Scoring service unavailable — try again shortly',
+      expectedTone: 'warning',
+      discovered: 4,
+      loopTrace: [{ freshCandidatesCount: 4, unreturnedCandidatesCount: 0 }],
+    },
+    {
+      reason: 'ALL_PREVIOUSLY_RETURNED',
+      expectedMessage: 'No new matches — all 3 were already on your board',
+      expectedTone: 'info',
+      // 23 scraped, but only 3 were fresh enough to reach dedup.
+      discovered: 23,
+      loopTrace: [{ freshCandidatesCount: 3, unreturnedCandidatesCount: 0 }],
+    },
+    {
+      reason: 'NO_QUALIFYING_CANDIDATES',
+      expectedMessage: 'Evaluated 6, none cleared the bar',
+      expectedTone: 'info',
+      discovered: 6,
+      loopTrace: [{ freshCandidatesCount: 6, unreturnedCandidatesCount: 6 }],
+    },
+  ])(
+    'maps $reason to its user-facing message and tone',
+    async ({ reason, expectedMessage, expectedTone, discovered, loopTrace }) => {
+      vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
+        success: true,
+        executionRecord: {
+          jobsDiscoveredCount: discovered,
+          jobsPersistedCount: 0,
+          diagnostics: { zeroYieldReason: reason, loopTrace },
+        } as any,
+      });
 
-    const { result } = renderHook(() => useJobPipeline());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+      const { result } = renderHook(() => useJobPipeline());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    let discoveryResult: any;
-    await act(async () => {
-      discoveryResult = await result.current.triggerDiscovery();
-    });
+      let discoveryResult: any;
+      await act(async () => {
+        discoveryResult = await result.current.triggerDiscovery();
+      });
 
-    expect(discoveryResult.success).toBe(true);
-    expect(discoveryResult.message).toBe('Add a resume to start matching');
-  });
-
-  it('surfaces scoring unavailable message when Jev fails or is uncontactable', async () => {
-    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
-      success: true,
-      executionRecord: {
-        jobsDiscoveredCount: 4,
-        jobsPersistedCount: 0,
-        diagnostics: {
-          zeroYieldReason: 'JEV_UNAVAILABLE',
-          degradedReasons: ['JEV_UNAVAILABLE'],
-        },
-      } as any,
-    });
-
-    const { result } = renderHook(() => useJobPipeline());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    let discoveryResult: any;
-    await act(async () => {
-      discoveryResult = await result.current.triggerDiscovery();
-    });
-
-    expect(discoveryResult.success).toBe(true);
-    expect(discoveryResult.message).toBe('Scoring service unavailable — try again shortly');
-  });
-
-  it('surfaces duplicate message when all discovered candidates were already returned', async () => {
-    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
-      success: true,
-      executionRecord: {
-        jobsDiscoveredCount: 8,
-        jobsPersistedCount: 0,
-        diagnostics: {
-          zeroYieldReason: 'ALL_PREVIOUSLY_RETURNED',
-        },
-      } as any,
-    });
-
-    const { result } = renderHook(() => useJobPipeline());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    let discoveryResult: any;
-    await act(async () => {
-      discoveryResult = await result.current.triggerDiscovery();
-    });
-
-    expect(discoveryResult.success).toBe(true);
-    expect(discoveryResult.message).toBe('No new matches — all 8 were already on your board');
-  });
-
-  it('surfaces evaluated count when candidates were scored but none cleared the bar', async () => {
-    vi.mocked(apiClient.triggerJobDiscoveryApi).mockResolvedValueOnce({
-      success: true,
-      executionRecord: {
-        jobsDiscoveredCount: 6,
-        jobsPersistedCount: 0,
-        diagnostics: {
-          zeroYieldReason: 'NO_QUALIFYING_CANDIDATES',
-        },
-      } as any,
-    });
-
-    const { result } = renderHook(() => useJobPipeline());
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    let discoveryResult: any;
-    await act(async () => {
-      discoveryResult = await result.current.triggerDiscovery();
-    });
-
-    expect(discoveryResult.success).toBe(true);
-    expect(discoveryResult.message).toBe('Evaluated 6, none cleared the bar');
-  });
+      expect(discoveryResult.success).toBe(true);
+      expect(discoveryResult.message).toBe(expectedMessage);
+      expect(discoveryResult.tone).toBe(expectedTone);
+    },
+  );
 
   it('handles a fetch response without a jobs key', async () => {
     vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValueOnce({ total: 0 } as any);
