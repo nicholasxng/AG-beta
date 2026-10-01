@@ -267,6 +267,21 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(snapshot.degradedReasons).toContain('MISSING_RESUME');
     });
 
+    it('marks resume missing when data.resume is empty and contains no bullets, skills, or experience', async () => {
+      await adminDb.doc(`user_profiles/${candidateId}`).set({
+        uid: candidateId,
+        resume: {
+          role: 'Engineer',
+          company: 'Acme',
+        },
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(candidateId);
+      expect(snapshot.statusFlags.resume).toBe('missing');
+      expect(snapshot.degradedReasons).toContain('MISSING_RESUME');
+      expect(snapshot.isDegraded).toBe(true);
+    });
+
     it('extractResumeFromExperience handles raw string experience', () => {
       const res = extractResumeFromExperience('Senior TPM with 10 years experience leading cloud platforms.', {
         nextRole: 'Lead TPM',

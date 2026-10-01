@@ -75,17 +75,17 @@ Step 0.5 (Gemini Baseline) and Step 1 (Live Jev Spike) established an empirical 
 
 | Listing Fixture | Match Category | Gemini Score (Step 0.5) | Gemini Qual? | Jev Defensibility (Step 1) | Jev ATS Vuln | Jev Gap Type | OR-Gate Qual? | Outcome |
 |---|---|---|---|---|---|---|---|---|
-| **Fixture A** (Staff Platform, Go/Kafka) | Known-Strong Direct | **94.00%** | YES | `exceptional_direct_hire` | 0.13 | `syntax_or_tooling_only` | **YES** | Confirmed Direct Match |
-| **Fixture B** (Senior Data Eng, Java/Flink) | Known-Adjacent Transferable | **62.00%** | **NO (Rejected)** | `defensible_adjacent_hire` | 0.71 | `syntax_or_tooling_only` | **YES (Rescued)** | **Adjacent Rescue Confirmed** |
+| **Fixture A** (Staff Platform, Go/Kafka) | Known-Strong Direct | **94.00%** | YES | `exceptional_direct_hire` | 0.13 | `terminology_or_tooling_only` | **YES** | Confirmed Direct Match |
+| **Fixture B** (Senior Data Eng, Java/Flink) | Known-Adjacent Transferable | **62.00%** | **NO (Rejected)** | `defensible_adjacent_hire` | 0.71 | `terminology_or_tooling_only` | **YES (Rescued)** | **Adjacent Rescue Confirmed** |
 | **Fixture C** (Sales Operations Manager) | Known-Weak Mismatch | **23.00%** | **NO** | `indefensible_mismatch` | 0.84 | `unbridgeable_deficit` | **NO** | Properly Deflated |
-| **Ashby 3001** (Principal Distributed Systems) | Real Production ATS | N/A | N/A | `exceptional_direct_hire` | 0.29 | `syntax_or_tooling_only` | **YES** | Confirmed Real ATS Match |
-| **Greenhouse 1002** (Staff Infrastructure) | Real Production ATS | N/A | N/A | `defensible_adjacent_hire` | 0.49 | `syntax_or_tooling_only` | **YES** | Confirmed Real ATS Adjacent |
+| **Ashby 3001** (Principal Distributed Systems) | Real Production ATS | N/A | N/A | `exceptional_direct_hire` | 0.29 | `terminology_or_tooling_only` | **YES** | Confirmed Real ATS Match |
+| **Greenhouse 1002** (Staff Infrastructure) | Real Production ATS | N/A | N/A | `defensible_adjacent_hire` | 0.49 | `terminology_or_tooling_only` | **YES** | Confirmed Real ATS Adjacent |
 
 ### 3.2 Fixture B Multi-Draw Stability ($n=3$ Draws)
 Because Fixture B exhibited the widest variance in Step 0 (57%–66%), Step 1 evaluated Fixture B across 3 consecutive live API calls:
-- **Draw 1**: `defensible_adjacent_hire` (ATS Vuln: 0.71, Gap: `syntax_or_tooling_only`, Latency: 132ms)
-- **Draw 2**: `defensible_adjacent_hire` (ATS Vuln: 0.70, Gap: `syntax_or_tooling_only`, Latency: 105ms)
-- **Draw 3**: `defensible_adjacent_hire` (ATS Vuln: 0.72, Gap: `syntax_or_tooling_only`, Latency: 140ms)
+- **Draw 1**: `defensible_adjacent_hire` (ATS Vuln: 0.71, Gap: `terminology_or_tooling_only`, Latency: 132ms)
+- **Draw 2**: `defensible_adjacent_hire` (ATS Vuln: 0.70, Gap: `terminology_or_tooling_only`, Latency: 105ms)
+- **Draw 3**: `defensible_adjacent_hire` (ATS Vuln: 0.72, Gap: `terminology_or_tooling_only`, Latency: 140ms)
 - **Result:** **3/3 draws consistently returned `defensible_adjacent_hire`** with zero verdict drift, proving stability.
 
 ### 3.3 Latency & Operational Economics

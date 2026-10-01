@@ -21,8 +21,7 @@
     "smoke:exa": "tsx scripts/smoke-exa-artemis.ts",
     "eval:prompts": "promptfoo eval -c evals/promptfooconfig.yaml -j 1 --no-cache",
     "eval:candidate": "promptfoo eval -c evals/candidate_eval.yaml -j 1 --no-cache",
-    "eval:view": "promptfoo view -p 15500",
-    "spike:jev:universal": "tsx scripts/spike-jev-universal.ts"
+    "eval:view": "promptfoo view -p 15500"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -349,6 +349,14 @@ export type CompanyMarketContext = z.infer<typeof CompanyMarketContextSchema>;
 export const ScoringStatusSchema = z.enum(['SCORED_JEV', 'SCORED_GEMINI', 'UNSCORED']);
 export type ScoringStatus = z.infer<typeof ScoringStatusSchema>;
 
+export const ZeroYieldReasonSchema = z.enum([
+  'ALL_PREVIOUSLY_RETURNED',
+  'MISSING_RESUME_EVIDENCE',
+  'JEV_UNAVAILABLE',
+  'NO_QUALIFYING_CANDIDATES',
+]);
+export type ZeroYieldReason = z.infer<typeof ZeroYieldReasonSchema>;
+
 export const JevScoringBlockSchema = z.object({
   defensibility: z.enum([
     'exceptional_direct_hire',

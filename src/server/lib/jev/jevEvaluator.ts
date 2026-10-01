@@ -147,11 +147,19 @@ export class DefaultJevEvaluator implements JevEvaluator {
       const state = buildJevEvaluationState(context, candidate);
       const res = await this.client.systemOne({
         state,
-        questions: UNIVERSAL_JOB_UNDERWRITING_QUESTIONS as any,
+        questions: UNIVERSAL_JOB_UNDERWRITING_QUESTIONS,
       });
 
-      const answers = res.answers as JevEvaluationAnswers;
-      if (answers?.ats_keyword_vulnerability?.noul !== undefined) {
+      const answers: JevEvaluationAnswers = res.answers;
+      if (!answers?.hiring_manager_defensibility?.choice) {
+        return {
+          status: 'UNSCORED',
+          error: 'INVALID_JEV_RESPONSE: Missing hiring_manager_defensibility in answers',
+          latencyMs: Date.now() - startTime,
+        };
+      }
+
+      if (answers.ats_keyword_vulnerability?.noul !== undefined) {
         answers.ats_keyword_vulnerability.noul = Math.max(
           0,
           Math.min(1, answers.ats_keyword_vulnerability.noul)

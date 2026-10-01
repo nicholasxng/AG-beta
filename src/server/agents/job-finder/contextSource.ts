@@ -53,13 +53,18 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
               bullets = synth.bullets;
             }
           }
-          resume = {
-            role: rawResume.role || 'Professional',
-            company: rawResume.company || 'Unspecified',
-            period: rawResume.period || 'Unspecified',
-            bullets,
-          };
-          statusFlags.resume = 'present';
+          if (bullets.length > 0) {
+            resume = {
+              role: rawResume.role || 'Professional',
+              company: rawResume.company || 'Unspecified',
+              period: rawResume.period || 'Unspecified',
+              bullets,
+            };
+            statusFlags.resume = 'present';
+          } else {
+            statusFlags.resume = 'missing';
+            degradedReasons.push('MISSING_RESUME');
+          }
         } else if (data.experience) {
           const synthesized = extractResumeFromExperience(data.experience, data, searchBrief);
           if (synthesized && synthesized.bullets.length > 0) {

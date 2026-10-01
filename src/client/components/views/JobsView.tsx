@@ -77,6 +77,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       try {
         await moveJobStage(jobId, newStage);
       } catch (err: any) {
+        setDiscoveryTone('warning');
         setDiscoveryNotification(`Failed to move job to ${newStage}. Changes have been rolled back.`);
         setTimeout(() => setDiscoveryNotification(null), 5000);
       }
@@ -105,6 +106,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         };
         await updateJob(updated.identityHash, patch);
       } catch (err: any) {
+        setDiscoveryTone('warning');
         setDiscoveryNotification(`Failed to save job updates: ${err.message || 'Error'}`);
         setTimeout(() => setDiscoveryNotification(null), 4000);
       }
@@ -117,6 +119,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     async (job: TrackedJobApplication, feedback: ArchiveFeedback) => {
       try {
         const result = await archiveJob(job.identityHash, feedback);
+        setDiscoveryTone('info');
         if (feedback.permanentDelete) {
           setDiscoveryNotification(`Permanently deleted ${job.title} at ${job.company}.`);
         } else if (result?.memoryUpdated && result.exclusionsAppended && result.exclusionsAppended.length > 0) {
@@ -129,6 +132,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
           setDiscoveryNotification(`Archived ${job.company}.`);
         }
       } catch (err: any) {
+        setDiscoveryTone('warning');
         setDiscoveryNotification(`Failed to archive ${job.company}. Rolled back changes.`);
       } finally {
         setTimeout(() => setDiscoveryNotification(null), 5000);
@@ -153,6 +157,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       setDiscoveryNotification(res.message);
       setDiscoveryTone(res.tone);
     } catch (err: any) {
+      setDiscoveryTone('warning');
       setDiscoveryNotification(`Discovery scan failed: ${err.message || 'Network error'}`);
     } finally {
       setIsDiscovering(false);
@@ -298,6 +303,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               <span>{pipelineError || discoveryNotification}</span>
             </div>
             <button
+              type="button"
               onClick={() => {
                 if (pipelineError) clearError();
                 setDiscoveryNotification(null);

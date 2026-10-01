@@ -135,6 +135,20 @@ describe('JevEvaluator (ADR-009 / Component 2)', () => {
       expect(result.error).toContain('MISSING_RESUME_EVIDENCE');
       expect(mockClient.systemOne).not.toHaveBeenCalled();
     });
+
+    it('returns UNSCORED when Jev answers omit hiring_manager_defensibility', async () => {
+      const mockClient = {
+        systemOne: vi.fn().mockResolvedValue({
+          model: 'jev-1.13.0',
+          answers: {},
+        }),
+      } as any;
+      const evaluator = new DefaultJevEvaluator(mockClient);
+      const result = await evaluator.evaluateListing(mockContext, mockCandidate);
+
+      expect(result.status).toBe('UNSCORED');
+      expect(result.error).toContain('INVALID_JEV_RESPONSE');
+    });
   });
 
   describe('evaluateListingsBatched', () => {
