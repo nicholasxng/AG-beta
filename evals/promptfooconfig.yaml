@@ -130,6 +130,34 @@ tests:
           location: { isRemote: true }
           descriptionText: 'Oversee CRM operations, pipeline velocity, quota management, and sales commission accounting.'
           publishedSalary: { raw: '$120,000 / year' }
+      jevUnderwriting:
+        - answers:
+            hiring_manager_defensibility:
+              choice: 'exceptional_direct_hire'
+            transferable_competency_depth:
+              score: 3.8
+            bridgeable_gap_type:
+              choice: 'direct_fit_minimal_gap'
+            ats_keyword_vulnerability:
+              noul: 0.15
+        - answers:
+            hiring_manager_defensibility:
+              choice: 'defensible_adjacent_hire'
+            transferable_competency_depth:
+              score: 2.8
+            bridgeable_gap_type:
+              choice: 'domain_or_context_adaptation'
+            ats_keyword_vulnerability:
+              noul: 0.35
+        - answers:
+            hiring_manager_defensibility:
+              choice: 'indefensible_mismatch'
+            transferable_competency_depth:
+              score: 0.5
+            bridgeable_gap_type:
+              choice: 'unbridgeable_deficit'
+            ats_keyword_vulnerability:
+              noul: 0.90
     assert:
       - type: javascript
         value: |
@@ -147,6 +175,21 @@ tests:
                 if (typeof take !== 'string' || take.trim().length === 0) return false;
               }
             }
+
+            // Verify adjacent role advisorTake reflects gap/adaptation grounding
+            const adjacentEval = evals.find((e) => e.listingIndex === 1);
+            if (!adjacentEval) return false;
+            const joinedTake = adjacentEval.advisorTake.join(' ').toLowerCase();
+            const referencesGapOrTransfer =
+              joinedTake.includes('domain') ||
+              joinedTake.includes('adapt') ||
+              joinedTake.includes('transfer') ||
+              joinedTake.includes('adjacent') ||
+              joinedTake.includes('shift') ||
+              joinedTake.includes('bridge') ||
+              joinedTake.includes('pivot');
+            if (!referencesGapOrTransfer) return false;
+
             return true;
           } catch {
             return false;

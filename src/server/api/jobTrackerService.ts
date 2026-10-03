@@ -1,4 +1,5 @@
 import { adminDb } from './lib/firestore-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   TrackedJobApplication,
   TrackedJobApplicationPatch,
@@ -202,55 +203,61 @@ export async function reverifyTrackedJobs(
 
   const results: ReverifyTrackedJobsResult['results'] = [];
   let staleCount = 0;
+  const CHUNK_SIZE = 4;
 
-  for (const job of candidateJobs) {
-    const jobUrl = job.applicationUrl || job.canonicalUrl;
-    if (!jobUrl) continue;
+  for (let i = 0; i < candidateJobs.length; i += CHUNK_SIZE) {
+    const chunk = candidateJobs.slice(i, i + CHUNK_SIZE);
+    await Promise.allSettled(
+      chunk.map(async (job) => {
+        const jobUrl = job.applicationUrl || job.canonicalUrl;
+        if (!jobUrl) return;
 
-    const check = await isLinkTrulyActive(jobUrl, job.title, job.company);
-    const docRef = adminDb
-      .collection('user_profiles')
-      .doc(userId)
-      .collection('job_listings')
-      .doc(job.identityHash);
+        const check = await isLinkTrulyActive(jobUrl, job.title, job.company);
+        const docRef = adminDb
+          .collection('user_profiles')
+          .doc(userId)
+          .collection('job_listings')
+          .doc(job.identityHash);
 
-    const now = new Date().toISOString();
+        const now = new Date().toISOString();
 
-    if (!check.active && !check.isIndeterminate) {
-      staleCount++;
-      await docRef.set(
-        {
-          isStale: true,
-          staleReason: check.reason || 'Requisition no longer active',
-          staleCheckedAt: now,
-          lastUpdated: now,
-        },
-        { merge: true }
-      );
-      results.push({
-        identityHash: job.identityHash,
-        title: job.title,
-        company: job.company,
-        isStale: true,
-        reason: check.reason,
-      });
-    } else {
-      await docRef.set(
-        {
-          isStale: false,
-          staleReason: null,
-          staleCheckedAt: now,
-          lastUpdated: now,
-        },
-        { merge: true }
-      );
-      results.push({
-        identityHash: job.identityHash,
-        title: job.title,
-        company: job.company,
-        isStale: false,
-      });
-    }
+        if (!check.active && !check.isIndeterminate) {
+          staleCount++;
+          await docRef.set(
+            {
+              isStale: true,
+              staleReason: check.reason || 'Requisition no longer active',
+              staleCheckedAt: now,
+              lastUpdated: now,
+            },
+            { merge: true }
+          );
+          results.push({
+            identityHash: job.identityHash,
+            title: job.title,
+            company: job.company,
+            isStale: true,
+            reason: check.reason,
+          });
+        } else {
+          await docRef.set(
+            {
+              isStale: false,
+              staleReason: FieldValue.delete(),
+              staleCheckedAt: now,
+              lastUpdated: now,
+            },
+            { merge: true }
+          );
+          results.push({
+            identityHash: job.identityHash,
+            title: job.title,
+            company: job.company,
+            isStale: false,
+          });
+        }
+      })
+    );
   }
 
   logger.info(

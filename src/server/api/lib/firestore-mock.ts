@@ -16,10 +16,28 @@ class MockDocumentReference {
     };
   }
   async set(data: any) {
-    this.data = { ...this.data, ...data, exists: true };
+    const updated = { ...this.data, ...data, exists: true };
+    for (const [k, v] of Object.entries(data)) {
+      if (
+        v === FieldValue.delete() ||
+        (v && ((v as any).constructor?.name === 'DeleteTransform' || (v as any)._methodName === 'FieldValue.delete'))
+      ) {
+        delete updated[k];
+      }
+    }
+    this.data = updated;
   }
   async update(data: any) {
-    this.data = { ...this.data, ...data, exists: true };
+    const updated = { ...this.data, ...data, exists: true };
+    for (const [k, v] of Object.entries(data)) {
+      if (
+        v === FieldValue.delete() ||
+        (v && ((v as any).constructor?.name === 'DeleteTransform' || (v as any)._methodName === 'FieldValue.delete'))
+      ) {
+        delete updated[k];
+      }
+    }
+    this.data = updated;
   }
   async delete() {
     this.data = {};

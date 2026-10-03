@@ -95,7 +95,7 @@ describe('Link Checker', () => {
     consoleSpy.mockRestore();
   });
 
-  it('should handle fetch errors gracefully in isLinkTrulyActive', async () => {
+  it('should handle fetch errors gracefully in isLinkTrulyActive and preserve as indeterminate', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     // Mock checkLinkStatus to succeed, but the subsequent fetch in isLinkTrulyActive fails
     global.fetch = vi
@@ -104,7 +104,8 @@ describe('Link Checker', () => {
       .mockRejectedValueOnce(new Error('Network error')); // Second call in isLinkTrulyActive
 
     const result = await isLinkTrulyActive('https://example.com/error');
-    expect(result.active).toBe(false);
+    expect(result.active).toBe(true);
+    expect(result.isIndeterminate).toBe(true);
     expect(result.reason).toContain('Network error');
     consoleSpy.mockRestore();
   });
@@ -494,6 +495,96 @@ describe('Link Checker', () => {
           'Staff Technical Program Manager'
         );
         expect(res.active).toBe(true);
+      });
+
+      it('confirms active when page contains embedded "job":null but expected title is present (two-signal agreement)', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><script>window.__widget = { "job": null };</script><body><h1>Senior Distributed Systems Engineer</h1></body></html>'),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://example.com/jobs/live-role',
+          'Senior Distributed Systems Engineer'
+        );
+        expect(res.active).toBe(true);
+        expect(res.isIndeterminate).toBeUndefined();
+      });
+
+      it('flags stale when page contains "job":null AND expected title is missing', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><script>window.__widget = { "job": null };</script><body><h1>Explore Other Careers</h1></body></html>'),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://example.com/jobs/closed-role',
+          'Senior Distributed Systems Engineer'
+        );
+        expect(res.active).toBe(false);
+        expect(res.reason).toContain('Requisition state is null');
+      });
+
+      it('preserves indeterminate when content fetch encounters an HTTP 500 error', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 500,
+            ok: false,
+            headers: new Headers(),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://example.com/jobs/flaky-server',
+          'Senior Engineer'
+        );
+        expect(res.active).toBe(true);
+        expect(res.isIndeterminate).toBe(true);
+        expect(res.reason).toContain('HTTP 500');
+      });
+
+      it('flags stale when neither title nor expectedCompany are found on destination page', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><title>Generic Job Portal</title><body><h1>Completely Unrelated Page</h1></body></html>'),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://example.com/jobs/redirected',
+          'Principal Architect',
+          'CloudCorp'
+        );
+        expect(res.active).toBe(false);
+        expect(res.reason).toContain('Neither requisition title');
+        expect(res.reason).toContain('CloudCorp');
       });
     });
   });

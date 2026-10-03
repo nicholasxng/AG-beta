@@ -543,8 +543,24 @@ export async function isLinkTrulyActive(
       },
     });
 
-    if (!result || !result.response.ok) {
-      return { active: false, reason: 'Failed to verify content after redirects' };
+    if (!result) {
+      return {
+        active: true,
+        isIndeterminate: true,
+        reason: 'Temporary verification hurdle: redirect or connection dropped during content check. Preserved as active.',
+      };
+    }
+
+    if (!result.response.ok) {
+      const status = result.response.status;
+      if (status === 404 || status === 410) {
+        return { active: false, reason: `Page not found (${status})` };
+      }
+      return {
+        active: true,
+        isIndeterminate: true,
+        reason: `Temporary verification hurdle: HTTP ${status} during content read. Preserved as active.`,
+      };
     }
 
     const text = await result.response.text();
@@ -569,6 +585,26 @@ export async function isLinkTrulyActive(
       }
     }
 
+    // Evaluate expected title presence (used for soft-404 and two-signal SPA verification)
+    let isTitlePresent = false;
+    const hasExpectedTitle = Boolean(expectedTitle && expectedTitle.trim().length > 0);
+
+    if (hasExpectedTitle) {
+      const titleLower = expectedTitle!.toLowerCase().trim();
+      if (lowerText.includes(titleLower)) {
+        isTitlePresent = true;
+      } else {
+        const tokens = titleLower
+          .split(/[\s\-_/,]+/)
+          .map((t) => t.trim())
+          .filter((t) => t.length > 2);
+        const foundTokens = tokens.filter((t) => lowerText.includes(t));
+        if (tokens.length > 0 && foundTokens.length > 0) {
+          isTitlePresent = true;
+        }
+      }
+    }
+
     // SPA Null Posting state checks (Ashby, Workday, custom React/Vue portals)
     const spaNullTokens = [
       '"posting":null',
@@ -580,33 +616,45 @@ export async function isLinkTrulyActive(
       'window.__appdata = { posting: null }',
     ];
 
-    for (const token of spaNullTokens) {
-      if (lowerText.includes(token)) {
+    const hasSpaNullToken = spaNullTokens.some((token) => lowerText.includes(token));
+
+    if (hasSpaNullToken) {
+      // Two-signal agreement rule:
+      // If expectedTitle was provided and is present on the page, the null token is an unrelated
+      // inline script or widget state — keep active!
+      // If expectedTitle is absent or was not provided, null-token signifies requisition is closed.
+      if (hasExpectedTitle && isTitlePresent) {
+        // Active: Title matched in rendered body despite embedded null-state snippet
+      } else {
         return { active: false, reason: 'Requisition state is null (posting closed or filled)' };
       }
     }
 
-    // Expected title presence check (detects soft-404 redirects to generic careers boards)
-    if (expectedTitle && expectedTitle.trim().length > 0) {
-      const titleLower = expectedTitle.toLowerCase().trim();
-      if (!lowerText.includes(titleLower)) {
-        const tokens = titleLower
-          .split(/[\s\-_/,]+/)
-          .map((t) => t.trim())
-          .filter((t) => t.length > 2);
-        const foundTokens = tokens.filter((t) => lowerText.includes(t));
-        if (tokens.length > 0 && foundTokens.length === 0) {
+    // Soft-404 check: if expected title was provided and completely absent
+    if (hasExpectedTitle && !isTitlePresent) {
+      if (expectedCompany && expectedCompany.trim().length > 0) {
+        const compLower = expectedCompany.toLowerCase().trim();
+        const hasCompany = lowerText.includes(compLower);
+        if (!hasCompany) {
           return {
             active: false,
-            reason: `Requisition title "${expectedTitle}" not found on destination page`,
+            reason: `Neither requisition title "${expectedTitle}" nor company "${expectedCompany}" found on destination page`,
           };
         }
       }
+      return {
+        active: false,
+        reason: `Requisition title "${expectedTitle}" not found on destination page`,
+      };
     }
 
     return { active: true };
   } catch (e: any) {
-    return { active: false, reason: `Failed to verify content: ${e.message}` };
+    return {
+      active: true,
+      isIndeterminate: true,
+      reason: `Temporary verification hurdle reading content (${e.message}). Preserved as active.`,
+    };
   }
 }
 

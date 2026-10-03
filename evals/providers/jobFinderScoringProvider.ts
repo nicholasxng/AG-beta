@@ -28,13 +28,14 @@ export default class JobFinderScoringProvider {
       const vars = context?.vars || {};
       const candidateContext = vars.context as CandidateContextSnapshot;
       const candidates = vars.candidates as ListingCandidate[];
+      const jevUnderwriting = vars.jevUnderwriting as any[] | undefined;
 
-      const prompt = buildBatchedScoringPrompt(candidateContext, candidates);
+      const prompt = buildBatchedScoringPrompt(candidateContext, candidates, jevUnderwriting);
 
       const apiKey = process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY;
       const rawResult = await callLLM(prompt, {
         geminiApiKey: apiKey,
-        primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
+        primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.6-flash',
         fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.7-flash',
         temperature: 0,
         responseMimeType: 'application/json',

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FieldValue } from 'firebase-admin/firestore';
 import {
   getTrackedJobs,
   updateJobListing,
@@ -347,7 +348,7 @@ describe('jobTrackerService', () => {
       expect(mockDoc.set).toHaveBeenCalledWith(
         expect.objectContaining({
           isStale: false,
-          staleReason: null,
+          staleReason: FieldValue.delete(),
         }),
         { merge: true }
       );
@@ -392,6 +393,38 @@ describe('jobTrackerService', () => {
       expect(res.verifiedCount).toBe(1);
       expect(res.results[0].identityHash).toBe('job-active');
       expect(isLinkTrulyActive).toHaveBeenCalledTimes(1);
+    });
+
+    it('processes multiple candidate cards across bounded concurrent chunks', async () => {
+      const mockDocs = Array.from({ length: 6 }, (_, i) => ({
+        id: `job-${i}`,
+        data: () => ({
+          identityHash: `job-${i}`,
+          title: `Role ${i}`,
+          company: `Company ${i}`,
+          applicationUrl: `https://company${i}.com/job`,
+          stage: 'inbox',
+        }),
+      }));
+
+      mockCollection.get.mockResolvedValueOnce({
+        empty: false,
+        docs: mockDocs,
+      });
+
+      // Half active, half stale
+      vi.mocked(isLinkTrulyActive).mockImplementation(async (url) => {
+        if (url.includes('job-0') || url.includes('job-1') || url.includes('job-2')) {
+          return { active: true };
+        }
+        return { active: false, reason: 'Closed' };
+      });
+
+      const res = await reverifyTrackedJobs(mockUserId);
+
+      expect(res.verifiedCount).toBe(6);
+      expect(isLinkTrulyActive).toHaveBeenCalledTimes(6);
+      expect(mockDoc.set).toHaveBeenCalledTimes(6);
     });
   });
 });
