@@ -197,6 +197,52 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(promptText).toContain('</ACTIVE_JOB_CONTEXT>');
   });
 
+  it('injects Artemis Underwriting Assessment and coaching instructions into <ACTIVE_JOB_CONTEXT> when jev is present', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    const jobContext: JobContextPayload = {
+      identityHash: 'osmo-101',
+      title: 'Senior AI Engineer',
+      company: 'Osmo',
+      location: 'New York, NY (Hybrid)',
+      salaryBand: '$200,000 - $240,000',
+      compositeScore: 75,
+      keyRequirements: ['PyTorch', 'Data pipelines'],
+      jev: {
+        defensibility: 'defensible_adjacent_hire',
+        gapType: 'domain_or_context_adaptation',
+        atsKeywordVulnerability: 0.15,
+        competencyDepth: 3.2,
+      },
+    };
+
+    const state = {
+      mode: 'chat',
+      profile: {
+        name: 'Alice Developer',
+        status: 'COMPLETE' as const,
+      },
+      messages: [new HumanMessage('How should I position myself for the Osmo role?')],
+      job_context: jobContext,
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'test-thread-jc-jev-1' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'test-thread-jc-jev-1' } });
+
+    expect(mockLlmInvoke).toHaveBeenCalled();
+    const callArgs = mockLlmInvoke.mock.calls[0][0];
+    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
+    expect(systemPromptMsg).toBeDefined();
+
+    const promptText = systemPromptMsg.content as string;
+    expect(promptText).toContain('Artemis Underwriting Assessment:');
+    expect(promptText).toContain('Hiring Manager Defensibility: defensible_adjacent_hire');
+    expect(promptText).toContain('Identified Gap Profile: domain_or_context_adaptation');
+    expect(promptText).toContain('Demonstrated Competency Depth: 3.2/4.0');
+    expect(promptText).toContain('ATS Keyword Vulnerability: 0.15/1.0');
+    expect(promptText).toContain('When the candidate asks about fit or gaps, use the Artemis Underwriting Assessment');
+  });
+
   it('omits <ACTIVE_JOB_CONTEXT> block when job_context is null or not provided', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 

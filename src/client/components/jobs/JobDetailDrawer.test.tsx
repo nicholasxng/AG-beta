@@ -219,20 +219,46 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     );
 
     expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
+    expect(screen.getByText(/Recruiter First Screen: Role Defensibility & Demonstrated Competency/i)).toBeInTheDocument();
     expect(screen.getByText('94')).toBeInTheDocument();
 
-    // Verify all 5 dimensions
-    expect(screen.getByText('Role Alignment')).toBeInTheDocument();
+    // Verify substantive dimensions
+    expect(screen.getByText('Role & Scope Defensibility')).toBeInTheDocument();
     expect(screen.getByText('19 / 20')).toBeInTheDocument();
     expect(screen.getByText(/Strong staff-level systems background/i)).toBeInTheDocument();
 
-    expect(screen.getByText('Technical Competencies')).toBeInTheDocument();
-    expect(screen.getAllByText('20 / 20').length).toBe(2);
+    expect(screen.getByText('Demonstrated Competencies')).toBeInTheDocument();
+    expect(screen.getByText('20 / 20')).toBeInTheDocument();
     expect(screen.getByText(/Extensive distributed consensus, Raft, and Go experience/i)).toBeInTheDocument();
 
+    // Verify logistical verifications
     expect(screen.getByText('Location & Arrangement')).toBeInTheDocument();
-    expect(screen.getByText('Compensation Fit')).toBeInTheDocument();
+    expect(screen.getByText('Compensation Verification')).toBeInTheDocument();
     expect(screen.getByText('Culture & Environment')).toBeInTheDocument();
+  });
+
+  it('renders stale requisition alert banner with archive action when job isStale is true', () => {
+    const staleJob = {
+      ...mockJob,
+      isStale: true,
+      staleReason: 'Position has been filled on company site',
+    };
+    const mockArchive = vi.fn();
+    render(
+      <JobDetailDrawer
+        job={staleJob}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+        onArchiveJob={mockArchive}
+      />,
+    );
+
+    expect(screen.getByTestId('drawer-stale-alert')).toBeInTheDocument();
+    expect(screen.getByText('Requisition No Longer Active')).toBeInTheDocument();
+    expect(screen.getByText('Position has been filled on company site')).toBeInTheDocument();
+    expect(screen.getByText('Archive as Closed')).toBeInTheDocument();
   });
 
   it('renders Candidate Background vs Role Fit comparison section per FR-005', () => {

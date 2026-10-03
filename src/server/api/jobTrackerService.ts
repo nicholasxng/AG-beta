@@ -8,6 +8,7 @@ import {
 } from '../../shared/types';
 import logger from '../lib/logger';
 import { distillFeedback } from './feedbackDistiller';
+import { isLinkTrulyActive } from '../lib/link_checker';
 
 export async function getTrackedJobs(userId: string): Promise<TrackedJobApplication[]> {
   if (!userId || userId.trim() === '') {
@@ -171,4 +172,96 @@ export async function archiveJobListing(
     exclusionsAppended,
   };
 }
+
+export interface ReverifyTrackedJobsResult {
+  verifiedCount: number;
+  staleCount: number;
+  results: Array<{
+    identityHash: string;
+    title: string;
+    company: string;
+    isStale: boolean;
+    reason?: string;
+  }>;
+}
+
+export async function reverifyTrackedJobs(
+  userId: string,
+  targetIdentityHash?: string
+): Promise<ReverifyTrackedJobsResult> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to reverify tracked jobs');
+  }
+
+  const jobs = await getTrackedJobs(userId);
+  // Restrict to active pipeline cards (exclude archived)
+  let candidateJobs = jobs.filter((j) => j.stage !== 'archived');
+  if (targetIdentityHash) {
+    candidateJobs = candidateJobs.filter((j) => j.identityHash === targetIdentityHash);
+  }
+
+  const results: ReverifyTrackedJobsResult['results'] = [];
+  let staleCount = 0;
+
+  for (const job of candidateJobs) {
+    const jobUrl = job.applicationUrl || job.canonicalUrl;
+    if (!jobUrl) continue;
+
+    const check = await isLinkTrulyActive(jobUrl, job.title, job.company);
+    const docRef = adminDb
+      .collection('user_profiles')
+      .doc(userId)
+      .collection('job_listings')
+      .doc(job.identityHash);
+
+    const now = new Date().toISOString();
+
+    if (!check.active && !check.isIndeterminate) {
+      staleCount++;
+      await docRef.set(
+        {
+          isStale: true,
+          staleReason: check.reason || 'Requisition no longer active',
+          staleCheckedAt: now,
+          lastUpdated: now,
+        },
+        { merge: true }
+      );
+      results.push({
+        identityHash: job.identityHash,
+        title: job.title,
+        company: job.company,
+        isStale: true,
+        reason: check.reason,
+      });
+    } else {
+      await docRef.set(
+        {
+          isStale: false,
+          staleReason: null,
+          staleCheckedAt: now,
+          lastUpdated: now,
+        },
+        { merge: true }
+      );
+      results.push({
+        identityHash: job.identityHash,
+        title: job.title,
+        company: job.company,
+        isStale: false,
+      });
+    }
+  }
+
+  logger.info(
+    `[jobTrackerService] Reverified ${results.length} tracked jobs for user ${userId} (${staleCount} stale)`
+  );
+
+  return {
+    verifiedCount: results.length,
+    staleCount,
+    results,
+  };
+}
+
 

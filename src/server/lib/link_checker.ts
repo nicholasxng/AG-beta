@@ -499,21 +499,41 @@ export async function checkLinkStatus(
 
 /**
  * Heuristic check to see if page content suggests a 404 even if status is 200.
+ * Preserves rate limits (429) and challenge pages (403/503) as indeterminate active.
+ * Checks for SPA null posting states and destination title presence.
  */
 export async function isLinkTrulyActive(
   url: string,
-): Promise<{ active: boolean; reason?: string }> {
-  const statusCheck = await checkLinkStatus(url);
-  if (!statusCheck.active)
+  expectedTitle?: string,
+  expectedCompany?: string
+): Promise<{ active: boolean; reason?: string; isIndeterminate?: boolean }> {
+  const detailed = await checkLinkDisposition(url);
+
+  // Preserve rate-limited or challenge-guarded endpoints as active/indeterminate to prevent false closures
+  if (
+    detailed.disposition === 'RATE_LIMITED' ||
+    detailed.disposition === 'CHALLENGE_PAGE' ||
+    detailed.disposition === 'TRANSIENT'
+  ) {
+    return {
+      active: true,
+      isIndeterminate: true,
+      reason: 'Temporary verification hurdle (rate limit or bot challenge). Preserved as active.',
+    };
+  }
+
+  if (!detailed.active) {
     return {
       active: false,
       reason:
-        statusCheck.status === 404
+        detailed.error ||
+        (detailed.status === 404
           ? 'Page not found (404)'
-          : `Connection error: ${statusCheck.error || statusCheck.status}`,
+          : `Connection error: ${detailed.error || detailed.status}`),
     };
+  }
 
-  const targetUrl = statusCheck.finalUrl || url;
+  const targetUrl = detailed.finalUrl || url;
 
   try {
     const result = await fetchWithRedirectGuard(targetUrl, {
@@ -537,6 +557,10 @@ export async function isLinkTrulyActive(
       '404 error',
       'no longer active',
       'position has been filled',
+      'no longer accepting applications',
+      'this posting has expired',
+      'this job has expired',
+      'this opening has been closed',
     ];
 
     for (const keyword of deadKeywords) {
@@ -545,9 +569,45 @@ export async function isLinkTrulyActive(
       }
     }
 
+    // SPA Null Posting state checks (Ashby, Workday, custom React/Vue portals)
+    const spaNullTokens = [
+      '"posting":null',
+      '"posting": null',
+      'posting: null',
+      '"job":null',
+      '"job": null',
+      'job: null',
+      'window.__appdata = { posting: null }',
+    ];
+
+    for (const token of spaNullTokens) {
+      if (lowerText.includes(token)) {
+        return { active: false, reason: 'Requisition state is null (posting closed or filled)' };
+      }
+    }
+
+    // Expected title presence check (detects soft-404 redirects to generic careers boards)
+    if (expectedTitle && expectedTitle.trim().length > 0) {
+      const titleLower = expectedTitle.toLowerCase().trim();
+      if (!lowerText.includes(titleLower)) {
+        const tokens = titleLower
+          .split(/[\s\-_/,]+/)
+          .map((t) => t.trim())
+          .filter((t) => t.length > 2);
+        const foundTokens = tokens.filter((t) => lowerText.includes(t));
+        if (tokens.length > 0 && foundTokens.length === 0) {
+          return {
+            active: false,
+            reason: `Requisition title "${expectedTitle}" not found on destination page`,
+          };
+        }
+      }
+    }
+
     return { active: true };
   } catch (e: any) {
     return { active: false, reason: `Failed to verify content: ${e.message}` };
   }
 }
+
 

@@ -241,4 +241,49 @@ describe('Job Pipeline REST Routes', () => {
       );
     });
   });
+
+  describe('POST /api/jobs/reverify', () => {
+    it('returns 401 Unauthorized when Authorization header is missing', async () => {
+      const res = await request(app).post('/api/jobs/reverify').send({});
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+    });
+
+    it('returns 200 with reverify results', async () => {
+      vi.mocked(jobTrackerService.reverifyTrackedJobs).mockResolvedValueOnce({
+        verifiedCount: 2,
+        staleCount: 1,
+        results: [
+          {
+            identityHash: 'job-1',
+            title: 'Staff Platform Engineer',
+            company: 'Acme',
+            isStale: true,
+            reason: 'Page not found (404)',
+          },
+          {
+            identityHash: 'job-2',
+            title: 'Lead Architect',
+            company: 'Beta',
+            isStale: false,
+          },
+        ],
+      });
+
+      const res = await request(app)
+        .post('/api/jobs/reverify')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ identityHash: 'job-1' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.verifiedCount).toBe(2);
+      expect(res.body.staleCount).toBe(1);
+      expect(res.body.results[0].isStale).toBe(true);
+      expect(jobTrackerService.reverifyTrackedJobs).toHaveBeenCalledWith(
+        'mock-user-123',
+        'job-1'
+      );
+    });
+  });
 });
+

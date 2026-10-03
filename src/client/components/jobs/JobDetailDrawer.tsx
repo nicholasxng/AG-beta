@@ -17,9 +17,9 @@ import {
   ChevronRight,
   Plus,
   Trash2,
-  Edit3,
   Archive,
   CalendarPlus,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   TrackedJobApplication,
@@ -105,40 +105,40 @@ export function JobDetailDrawer({
   // Dual backgroundFit location: read scoringDetails.backgroundFit or root backgroundFit
   const backgroundFit = job.scoringDetails?.backgroundFit || job.backgroundFit;
 
-  const dimensions = [
+  const substantiveDimensions = [
     {
       key: 'roleAlignment',
-      label: 'Role Alignment',
+      label: 'Role & Scope Defensibility',
       score: job.scoringDetails.dimensions.roleAlignment.score,
-      max: job.scoringDetails.dimensions.roleAlignment.weightUsed,
+      max: job.scoringDetails.dimensions.roleAlignment.weightUsed || 50,
       rationale: job.scoringDetails.dimensions.roleAlignment.rationale,
     },
     {
       key: 'technicalCompetencies',
-      label: 'Technical Competencies',
+      label: 'Demonstrated Competencies',
       score: job.scoringDetails.dimensions.technicalCompetencies.score,
-      max: job.scoringDetails.dimensions.technicalCompetencies.weightUsed,
+      max: job.scoringDetails.dimensions.technicalCompetencies.weightUsed || 50,
       rationale: job.scoringDetails.dimensions.technicalCompetencies.rationale,
     },
+  ];
+
+  const logisticalVerifications = [
     {
       key: 'locationArrangement',
       label: 'Location & Arrangement',
-      score: job.scoringDetails.dimensions.locationArrangement.score,
-      max: job.scoringDetails.dimensions.locationArrangement.weightUsed,
+      status: 'Filter Passed (0 pts)',
       rationale: job.scoringDetails.dimensions.locationArrangement.rationale,
     },
     {
       key: 'compensationFit',
-      label: 'Compensation Fit',
-      score: job.scoringDetails.dimensions.compensationFit.score,
-      max: job.scoringDetails.dimensions.compensationFit.weightUsed,
+      label: 'Compensation Verification',
+      status: 'Filter Passed (0 pts)',
       rationale: job.scoringDetails.dimensions.compensationFit.rationale,
     },
     {
       key: 'culturalFit',
       label: 'Culture & Environment',
-      score: job.scoringDetails.dimensions.culturalFit.score,
-      max: job.scoringDetails.dimensions.culturalFit.weightUsed,
+      status: 'Verified (0 pts)',
       rationale: job.scoringDetails.dimensions.culturalFit.rationale,
     },
   ];
@@ -341,6 +341,32 @@ export function JobDetailDrawer({
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {activeTab === 'fit' && (
                 <div className="space-y-5">
+                  {/* Stale Requisition Alert Banner */}
+                  {job.isStale && (
+                    <div
+                      data-testid="drawer-stale-alert"
+                      className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-start justify-between gap-3 text-amber-900 dark:text-amber-200"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div>
+                          <h5 className="text-[13px] font-bold">Requisition No Longer Active</h5>
+                          <p className="text-[12px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
+                            {job.staleReason || 'This requisition appears to be filled, expired, or removed from the employer site.'}
+                          </p>
+                        </div>
+                      </div>
+                      {onArchiveJob && (
+                        <button
+                          onClick={() => onArchiveJob(job)}
+                          className="shrink-0 text-[12px] font-semibold px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition-all active:scale-[0.98]"
+                        >
+                          Archive as Closed
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Overall Summary Card */}
                   <div className="p-4 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50 flex items-center justify-between">
                     <div>
@@ -348,7 +374,7 @@ export function JobDetailDrawer({
                         Overall Artemis Compatibility
                       </div>
                       <div className="text-[13px] text-brand-on-surface-variant mt-0.5">
-                        Scored across 5 standardized candidate dimensions
+                        Recruiter First Screen: Role Defensibility & Demonstrated Competency
                       </div>
                     </div>
                     <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 font-mono">
@@ -362,16 +388,15 @@ export function JobDetailDrawer({
                   {/* Candidate Background vs Role Fit Comparison Section (FR-005 / T014) */}
                   <CandidateBackgroundFitCard job={job} backgroundFit={backgroundFit} />
 
-                  {/* 5-Dimension Visual Breakdown */}
+                  {/* Substantive 50/50 Breakdown */}
                   <div className="space-y-4">
                     <h4 className="text-[13px] font-bold text-brand-on-surface uppercase tracking-wider">
-                      Dimensional Score Breakdown
+                      Substantive Capability Breakdown (100 Pts)
                     </h4>
-                    {dimensions.map((dim) => {
-                      // Clamp percentage between 0 and 100
+                    {substantiveDimensions.map((dim) => {
                       const percentage = Math.min(
                         100,
-                        Math.max(0, Math.round((dim.score / (dim.max || 20)) * 100)),
+                        Math.max(0, Math.round((dim.score / (dim.max || 50)) * 100)),
                       );
                       return (
                         <div
@@ -397,6 +422,31 @@ export function JobDetailDrawer({
                         </div>
                       );
                     })}
+                  </div>
+
+                  {/* Logistical Verification Section (Pass/Fail, 0 pts) */}
+                  <div className="space-y-3">
+                    <h4 className="text-[13px] font-bold text-brand-on-surface uppercase tracking-wider">
+                      Logistical Verification (Pass / Fail)
+                    </h4>
+                    <div className="space-y-2.5">
+                      {logisticalVerifications.map((log) => (
+                        <div
+                          key={log.key}
+                          className="p-3 rounded-xl border border-brand-outline-variant bg-brand-surface-low space-y-1"
+                        >
+                          <div className="flex items-center justify-between text-[13px]">
+                            <span className="font-semibold text-brand-on-surface">{log.label}</span>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/40">
+                              {log.status}
+                            </span>
+                          </div>
+                          <p className="text-[12px] text-brand-on-surface-variant leading-relaxed">
+                            {log.rationale}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

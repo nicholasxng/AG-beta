@@ -99,4 +99,26 @@ describe('KanbanCard Component (T077 / AGY-189)', () => {
     expect(screen.queryByTestId('funding-context-badge')).not.toBeInTheDocument();
     expect(screen.queryByTestId('advisor-take-preview')).not.toBeInTheDocument();
   });
+
+  it('renders Requisition Closed badge when job.isStale is true', () => {
+    const staleJob: TrackedJobApplication = {
+      ...baseJob,
+      isStale: true,
+      staleReason: 'Position filled on employer careers page',
+    };
+
+    render(
+      <KanbanCard
+        job={staleJob}
+        onClick={vi.fn()}
+        onMoveStage={vi.fn()}
+      />
+    );
+
+    const badge = screen.getByTestId('stale-requisition-badge');
+    expect(badge).toBeInTheDocument();
+    expect(badge).toHaveTextContent('Requisition Closed');
+    expect(badge).toHaveAttribute('title', 'Position filled on employer careers page');
+  });
 });
+

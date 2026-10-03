@@ -439,6 +439,9 @@ export const DiscoveredJobListingSchema = z.object({
     'DISMISSED',
     'APPLIED',
   ]),
+  isStale: z.boolean().optional(),
+  staleReason: z.string().optional(),
+  staleCheckedAt: z.string().optional(),
 });
 
 export type DiscoveredJobListing = z.infer<typeof DiscoveredJobListingSchema>;
@@ -519,6 +522,12 @@ export const JobContextPayloadSchema = z.object({
   keyRationales: z.array(z.string().max(500)).max(20).optional(),
   backgroundFit: BackgroundFitSchema.optional(),
   descriptionSnippet: z.string().max(2000).optional(),
+  jev: z.object({
+    defensibility: z.string().optional(),
+    gapType: z.string().optional(),
+    atsKeywordVulnerability: z.number().optional(),
+    competencyDepth: z.number().optional(),
+  }).optional(),
 });
 export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
 
@@ -549,5 +558,8 @@ export const TrackedJobApplicationPatchSchema = z.object({
   contactRole: z.string().optional(),
   isUnread: z.boolean().optional(),
   backgroundFit: BackgroundFitSchema.optional(),
+  isStale: z.boolean().optional(),
+  staleReason: z.string().optional(),
+  staleCheckedAt: z.string().optional(),
 });
 export type TrackedJobApplicationPatch = z.infer<typeof TrackedJobApplicationPatchSchema>;

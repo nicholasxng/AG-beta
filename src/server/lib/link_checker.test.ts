@@ -399,5 +399,103 @@ describe('Link Checker', () => {
         expect(resAggRedirect.error).toContain('aggregator');
       });
     });
+
+    describe('Enhanced isLinkTrulyActive Verification', () => {
+      it('preserves HTTP 429 rate-limited endpoints as active and indeterminate', async () => {
+        global.fetch = vi.fn().mockResolvedValue({
+          status: 429,
+          ok: false,
+          headers: new Headers(),
+        });
+
+        const res = await isLinkTrulyActive('https://example.com/rate-limited-job');
+        expect(res.active).toBe(true);
+        expect(res.isIndeterminate).toBe(true);
+        expect(res.reason).toContain('rate limit');
+      });
+
+      it('preserves Cloudflare challenge pages (403 with challenge token) as active and indeterminate', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 403,
+            ok: false,
+            headers: new Headers({ 'cf-mitigated': 'challenge' }),
+          })
+          .mockResolvedValueOnce({
+            status: 403,
+            ok: false,
+            headers: new Headers({ 'cf-mitigated': 'challenge' }),
+            text: () => Promise.resolve('<html><body>Attention Required! | Cloudflare</body></html>'),
+          });
+
+        const res = await isLinkTrulyActive('https://example.com/cloudflare-job');
+        expect(res.active).toBe(true);
+        expect(res.isIndeterminate).toBe(true);
+        expect(res.reason).toContain('bot challenge');
+      });
+
+      it('detects SPA null posting state in Ashby or React ATS ("posting":null)', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><script>window.__appData = {"posting":null};</script></html>'),
+          });
+
+        const res = await isLinkTrulyActive('https://jobs.ashbyhq.com/company/expired-uuid');
+        expect(res.active).toBe(false);
+        expect(res.reason).toContain('Requisition state is null');
+      });
+
+      it('flags soft-404 when destination page does not contain expected title tokens', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><title>Careers at ExampleCorp</title><body><h1>Explore our 50 Open Roles</h1><p>We are hiring accountants and designers!</p></body></html>'),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://example.com/careers/stale-link',
+          'Staff Technical Program Manager'
+        );
+        expect(res.active).toBe(false);
+        expect(res.reason).toContain('Requisition title "Staff Technical Program Manager" not found');
+      });
+
+      it('confirms active when destination page contains expected title tokens', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><title>Staff Technical Program Manager - Infra</title><body><h1>Staff Technical Program Manager</h1></body></html>'),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://example.com/careers/active-link',
+          'Staff Technical Program Manager'
+        );
+        expect(res.active).toBe(true);
+      });
+    });
   });
 });
+

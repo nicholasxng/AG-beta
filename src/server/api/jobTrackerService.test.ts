@@ -3,10 +3,16 @@ import {
   getTrackedJobs,
   updateJobListing,
   archiveJobListing,
+  reverifyTrackedJobs,
 } from './jobTrackerService';
 import { ArchiveFeedback } from '../../shared/types';
 import { distillFeedback } from './feedbackDistiller';
+import { isLinkTrulyActive } from '../lib/link_checker';
 import { adminDb } from './lib/firestore-admin';
+
+vi.mock('../lib/link_checker', () => ({
+  isLinkTrulyActive: vi.fn(),
+}));
 
 vi.mock('./feedbackDistiller', () => ({
   distillFeedback: vi.fn().mockResolvedValue({
@@ -271,4 +277,122 @@ describe('jobTrackerService', () => {
       expect(mockDoc.delete).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('reverifyTrackedJobs', () => {
+    it('throws an error if userId is empty', async () => {
+      await expect(reverifyTrackedJobs('')).rejects.toThrow('userId is required');
+    });
+
+    it('identifies dead links, sets isStale to true, and saves staleReason', async () => {
+      const mockListing = {
+        identityHash: 'dead-job-1',
+        title: 'Staff Platform Engineer',
+        company: 'DeadCorp',
+        applicationUrl: 'https://deadcorp.com/jobs/1',
+        stage: 'inbox',
+      };
+
+      mockCollection.get.mockResolvedValueOnce({
+        empty: false,
+        docs: [{ id: 'dead-job-1', data: () => mockListing }],
+      });
+
+      vi.mocked(isLinkTrulyActive).mockResolvedValueOnce({
+        active: false,
+        reason: 'Page not found (404)',
+      });
+
+      const res = await reverifyTrackedJobs(mockUserId);
+
+      expect(res.verifiedCount).toBe(1);
+      expect(res.staleCount).toBe(1);
+      expect(res.results[0].isStale).toBe(true);
+      expect(res.results[0].reason).toBe('Page not found (404)');
+
+      expect(mockDoc.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isStale: true,
+          staleReason: 'Page not found (404)',
+        }),
+        { merge: true }
+      );
+    });
+
+    it('preserves indeterminate/rate-limited links as active without marking stale', async () => {
+      const mockListing = {
+        identityHash: 'challenge-job-2',
+        title: 'Staff AI Engineer',
+        company: 'CloudflareProtected',
+        applicationUrl: 'https://protected.com/jobs/2',
+        stage: 'inbox',
+      };
+
+      mockCollection.get.mockResolvedValueOnce({
+        empty: false,
+        docs: [{ id: 'challenge-job-2', data: () => mockListing }],
+      });
+
+      vi.mocked(isLinkTrulyActive).mockResolvedValueOnce({
+        active: true,
+        isIndeterminate: true,
+        reason: 'Temporary verification hurdle',
+      });
+
+      const res = await reverifyTrackedJobs(mockUserId);
+
+      expect(res.verifiedCount).toBe(1);
+      expect(res.staleCount).toBe(0);
+      expect(res.results[0].isStale).toBe(false);
+
+      expect(mockDoc.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isStale: false,
+          staleReason: null,
+        }),
+        { merge: true }
+      );
+    });
+
+    it('skips archived listings and filters by targetIdentityHash if specified', async () => {
+      const activeListing = {
+        identityHash: 'job-active',
+        title: 'Active Job',
+        company: 'LiveCorp',
+        applicationUrl: 'https://livecorp.com/jobs/1',
+        stage: 'inbox',
+      };
+      const otherListing = {
+        identityHash: 'job-other',
+        title: 'Other Job',
+        company: 'OtherCorp',
+        applicationUrl: 'https://other.com/jobs/2',
+        stage: 'inbox',
+      };
+      const archivedListing = {
+        identityHash: 'job-archived',
+        title: 'Archived Job',
+        company: 'OldCorp',
+        applicationUrl: 'https://old.com/jobs/3',
+        stage: 'archived',
+      };
+
+      mockCollection.get.mockResolvedValueOnce({
+        empty: false,
+        docs: [
+          { id: 'job-active', data: () => activeListing },
+          { id: 'job-other', data: () => otherListing },
+          { id: 'job-archived', data: () => archivedListing },
+        ],
+      });
+
+      vi.mocked(isLinkTrulyActive).mockResolvedValueOnce({ active: true });
+
+      const res = await reverifyTrackedJobs(mockUserId, 'job-active');
+
+      expect(res.verifiedCount).toBe(1);
+      expect(res.results[0].identityHash).toBe('job-active');
+      expect(isLinkTrulyActive).toHaveBeenCalledTimes(1);
+    });
+  });
 });
+

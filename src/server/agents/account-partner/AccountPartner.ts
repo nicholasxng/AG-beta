@@ -1202,6 +1202,14 @@ ${JSON.stringify(secObj)}`;
         ? `\n- Scoring Rationales:\n${jc.keyRationales.map((r) => `  * ${r}`).join('\n')}`
         : '';
 
+      const jevAssessmentStr = jc.jev
+        ? `\n- Artemis Underwriting Assessment:
+  * Hiring Manager Defensibility: ${jc.jev.defensibility || 'N/A'}
+  * Identified Gap Profile: ${jc.jev.gapType || 'N/A'}
+  * Demonstrated Competency Depth: ${jc.jev.competencyDepth !== undefined ? `${jc.jev.competencyDepth}/4.0` : 'N/A'}
+  * ATS Keyword Vulnerability: ${jc.jev.atsKeywordVulnerability !== undefined ? `${jc.jev.atsKeywordVulnerability}/1.0` : 'N/A'}`
+        : '';
+
       jobContextStr = `\n\n<ACTIVE_JOB_CONTEXT>
 The candidate is actively consulting with you about a specific job posting:
 - Role Title: ${jc.title}
@@ -1212,13 +1220,14 @@ ${jc.compositeScore !== undefined ? `- Artemis Fit Score: ${jc.compositeScore}/1
 ${reqsStr}
 ${rationalesStr}
 ${strengthsStr}
-${gapsStr}
+${gapsStr}${jevAssessmentStr}
 ${jc.descriptionSnippet ? `- Role Description Snippet:\n  "${jc.descriptionSnippet}"` : ''}
 
 INSTRUCTIONS FOR CONSULTING ON ACTIVE JOB:
 1. Directly acknowledge and reference this specific role, company, and candidate match profile.
 2. Ground your advice in the role requirements, strengths, and potential growth areas.
 3. Be proactive: offer strategic interview advice, resume tailoring suggestions, or positioning talking points.
+4. When the candidate asks about fit or gaps, use the Artemis Underwriting Assessment (defensibility, gap type, and ATS keyword vulnerability) to explain precisely why Artemis evaluated the role this way and coach the candidate on how to bridge or frame that gap in interviews and materials.
 </ACTIVE_JOB_CONTEXT>\n`;
     }
 

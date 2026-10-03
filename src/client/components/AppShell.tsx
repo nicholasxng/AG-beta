@@ -242,6 +242,12 @@ export default function AppShell() {
       keyRationales: job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
       backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
       descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
+      jev: job.scoringDetails?.jev ? {
+        defensibility: job.scoringDetails.jev.defensibility,
+        gapType: job.scoringDetails.jev.gapType,
+        atsKeywordVulnerability: job.scoringDetails.jev.atsKeywordVulnerability,
+        competencyDepth: job.scoringDetails.jev.competencyDepth,
+      } : undefined,
     };
 
     const userMessage: Message = {

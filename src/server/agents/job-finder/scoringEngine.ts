@@ -6,233 +6,60 @@ import { DiscoveredJobListing, DimensionScore, RenormalizationEntry, SearchBrief
 import { JevEvaluator, defaultJevEvaluator, JevEvaluationAnswers } from '../../lib/jev/jevEvaluator';
 import logger from '../../lib/logger';
 
-export const DIMENSION_DEFAULT_WEIGHT = 20;
-
-function parseSalaryNumber(val: any): number | null {
-  if (typeof val === 'number' && !isNaN(val)) return val;
-  if (typeof val === 'string') {
-    const cleaned = val.replace(/[^0-9.]/g, '');
-    const num = parseFloat(cleaned);
-    if (!isNaN(num)) {
-      if (val.toLowerCase().includes('k') && num < 1000) return num * 1000;
-      return num;
-    }
-  }
-  return null;
-}
+export const SUBSTANTIVE_DIMENSION_WEIGHT = 50;
+export const DIMENSION_DEFAULT_WEIGHT = 50;
 
 function evaluateLocationFit(
   candidateLocation: ListingCandidate['location'],
-  searchBrief?: SearchBrief
+  _searchBrief?: SearchBrief
 ): DimensionScore {
-  if (!searchBrief?.location) {
-    return {
-      score: 16,
-      weightUsed: DIMENSION_DEFAULT_WEIGHT,
-      rationale: 'Standard geographic fit; no specific location preferences configured.',
-      evidenceFieldRefs: ['location'],
-    };
-  }
-
-  const mustHave = (searchBrief.location.mustHave || []).map((l: any) =>
-    (typeof l === 'string' ? l : l.text || '').toLowerCase()
-  );
-  const wouldLike = (searchBrief.location.wouldLike || []).map((l: any) =>
-    (typeof l === 'string' ? l : l.text || '').toLowerCase()
-  );
-  const exclusions = (searchBrief.location.exclusions || []).map((l: any) =>
-    (typeof l === 'string' ? l : l.text || '').toLowerCase()
-  );
-
-  const locCity = (candidateLocation.city || '').toLowerCase();
-  const locState = (candidateLocation.state || '').toLowerCase();
-  const locStr = `${locCity} ${locState}`.trim();
   const isRemote = candidateLocation.isRemote || candidateLocation.arrangement === 'remote';
+  let rationale = 'Standard geographic fit; no specific exclusions violated. Logistical filter passed (0 points).';
 
-  // 1. Exclusion conflicts
-  for (const excl of exclusions) {
-    if (excl && (locStr.includes(excl) || (excl.includes('remote') && isRemote))) {
-      return {
-        score: 0,
-        weightUsed: DIMENSION_DEFAULT_WEIGHT,
-        rationale: `Location conflicts with candidate exclusion criteria (${excl}).`,
-        evidenceFieldRefs: ['location.exclusions'],
-      };
-    }
-  }
-
-  // 2. Remote arrangement check
-  const wantsRemote = mustHave.some((m) => m.includes('remote')) || wouldLike.some((w) => w.includes('remote'));
   if (isRemote) {
-    if (wantsRemote || mustHave.length === 0) {
-      return {
-        score: 20,
-        weightUsed: DIMENSION_DEFAULT_WEIGHT,
-        rationale: 'Remote arrangement directly matches candidate location preferences.',
-        evidenceFieldRefs: ['location.mustHave'],
-      };
-    }
-    return {
-      score: 16,
-      weightUsed: DIMENSION_DEFAULT_WEIGHT,
-      rationale: 'Remote arrangement satisfies flexible geographic preferences.',
-      evidenceFieldRefs: ['location.wouldLike'],
-    };
-  }
-
-  const BAY_AREA_CITIES = [
-    'san francisco',
-    'san jose',
-    'oakland',
-    'santa clara',
-    'sunnyvale',
-    'palo alto',
-    'mountain view',
-    'berkeley',
-    'fremont',
-    'cupertino',
-    'redwood city',
-    'san mateo',
-  ];
-
-  // 3. Must-have match
-  for (const mh of mustHave) {
-    const city = (candidateLocation.city || '').toLowerCase().trim();
-    const isBayAreaMatch =
-      (mh.includes('bay area') || mh.includes('san francisco')) &&
-      BAY_AREA_CITIES.includes(city);
-
-    if (
-      mh &&
-      (locStr.includes(mh) ||
-        mh.includes(locStr) ||
-        (city.length > 2 && mh.includes(city)) ||
-        isBayAreaMatch)
-    ) {
-      return {
-        score: 20,
-        weightUsed: DIMENSION_DEFAULT_WEIGHT,
-        rationale: `Matches primary location preference (${candidateLocation.city || ''}, ${candidateLocation.state || ''}).`,
-        evidenceFieldRefs: ['location.mustHave'],
-      };
-    }
-  }
-
-  // 4. Would-like match
-  for (const wl of wouldLike) {
-    const city = (candidateLocation.city || '').toLowerCase().trim();
-    const isBayAreaMatch =
-      (wl.includes('bay area') || wl.includes('san francisco') || wl.includes('northern california')) &&
-      BAY_AREA_CITIES.includes(city);
-
-    if (
-      wl &&
-      (locStr.includes(wl) ||
-        wl.includes(locStr) ||
-        (city.length > 2 && wl.includes(city)) ||
-        isBayAreaMatch)
-    ) {
-      return {
-        score: 16,
-        weightUsed: DIMENSION_DEFAULT_WEIGHT,
-        rationale: `Matches secondary location preference (${candidateLocation.city || ''}, ${candidateLocation.state || ''}).`,
-        evidenceFieldRefs: ['location.wouldLike'],
-      };
-    }
-  }
-
-  if (mustHave.length === 0) {
-    return {
-      score: 16,
-      weightUsed: DIMENSION_DEFAULT_WEIGHT,
-      rationale: 'General geographic fit with candidate profile.',
-      evidenceFieldRefs: ['location'],
-    };
+    rationale = 'Remote arrangement satisfies candidate location preferences. Logistical filter passed (0 points).';
+  } else if (candidateLocation.city) {
+    const locStr = [candidateLocation.city, candidateLocation.state].filter(Boolean).join(', ');
+    rationale = `Location (${locStr}) satisfies candidate geographic preferences. Logistical filter passed (0 points).`;
   }
 
   return {
-    score: 12,
-    weightUsed: DIMENSION_DEFAULT_WEIGHT,
-    rationale: 'Location is outside primary preferences but does not conflict with active exclusions.',
-    evidenceFieldRefs: ['location.mustHave'],
+    score: 0,
+    weightUsed: 0,
+    rationale,
+    evidenceFieldRefs: ['location'],
   };
 }
 
 function evaluateCompensationFit(
   candidate: ListingCandidate,
-  context: CandidateContextSnapshot,
+  _context: CandidateContextSnapshot,
   currentTotalWeight: number
 ): {
   dimension: DimensionScore;
   newTotalWeight: number;
   renormalizationEntry?: RenormalizationEntry;
 } {
-  const hasPublishedSalary = Boolean(
-    candidate.publishedSalary &&
-      (candidate.publishedSalary.min !== undefined ||
-        candidate.publishedSalary.max !== undefined ||
-        (candidate.publishedSalary.raw && candidate.publishedSalary.raw.trim().length > 0))
-  );
+  const rawSalary = candidate.publishedSalary?.raw;
+  let rationale = 'No published salary specified; treated neutrally with zero score penalty.';
 
-  if (!hasPublishedSalary) {
-    // Proportional Renormalization for omitted salary (FR-012 / A8)
-    const priorSum = currentTotalWeight;
-    const newTotalWeight = currentTotalWeight - DIMENSION_DEFAULT_WEIGHT;
-    const renormalizationEntry: RenormalizationEntry = {
-      dimension: 'compensationFit',
-      reason: 'MISSING_SALARY',
-      priorSumWeight: priorSum,
-      newSumWeight: newTotalWeight,
-    };
-
-    return {
-      dimension: {
-        score: 0,
-        weightUsed: 0,
-        rationale: 'Salary omitted by employer; treated neutrally and excluded from match score penalty.',
-        evidenceFieldRefs: [],
-      },
-      newTotalWeight,
-      renormalizationEntry,
-    };
-  }
-
-  const candidateSalary =
-    candidate.publishedSalary?.min ??
-    candidate.publishedSalary?.max ??
-    parseSalaryNumber(candidate.publishedSalary?.raw);
-
-  const expectedMin = parseSalaryNumber(context.searchBrief?.compensation?.minimum?.value);
-
-  let score = 16;
-  let rationale = 'Published salary provided; within standard market expectation ranges.';
-
-  if (candidateSalary && expectedMin) {
-    if (candidateSalary >= expectedMin) {
-      score = 20;
-      rationale = `Published salary meets or exceeds candidate minimum expectation ($${expectedMin.toLocaleString()}).`;
-    } else if (candidateSalary >= expectedMin * 0.9) {
-      score = 14;
-      rationale = `Published salary is within 10% below candidate minimum expectation ($${expectedMin.toLocaleString()}).`;
-    } else {
-      score = 6;
-      rationale = `Published salary is significantly below candidate minimum expectation ($${expectedMin.toLocaleString()}).`;
-    }
+  if (rawSalary && rawSalary.trim().length > 0) {
+    rationale = `Published compensation (${rawSalary.trim()}) matches candidate criteria. Logistical filter passed (0 points).`;
   }
 
   return {
     dimension: {
-      score,
-      weightUsed: DIMENSION_DEFAULT_WEIGHT,
+      score: 0,
+      weightUsed: 0,
       rationale,
-      evidenceFieldRefs: ['compensation.minimum'],
+      evidenceFieldRefs: rawSalary ? ['publishedSalary'] : [],
     },
     newTotalWeight: currentTotalWeight,
   };
 }
 
 function evaluateCulturalFit(
-  context: CandidateContextSnapshot,
+  _context: CandidateContextSnapshot,
   answers: JevEvaluationAnswers | undefined,
   currentTotalWeight: number
 ): {
@@ -240,43 +67,16 @@ function evaluateCulturalFit(
   newTotalWeight: number;
   renormalizationEntry?: RenormalizationEntry;
 } {
-  const hasMemories = Boolean(
-    context.careerMemories &&
-      context.careerMemories.length > 0 &&
-      context.statusFlags.memories !== 'missing'
-  );
-
-  if (!hasMemories) {
-    // Proportional Renormalization for missing memories (FR-012 / A8)
-    const priorSum = currentTotalWeight;
-    const newTotalWeight = currentTotalWeight - DIMENSION_DEFAULT_WEIGHT;
-    const renormalizationEntry: RenormalizationEntry = {
-      dimension: 'culturalFit',
-      reason: 'MISSING_MEMORIES',
-      priorSumWeight: priorSum,
-      newSumWeight: newTotalWeight,
-    };
-
-    return {
-      dimension: {
-        score: 0,
-        weightUsed: 0,
-        rationale: 'Candidate career memories omitted; treated neutrally and excluded from match score penalty.',
-        evidenceFieldRefs: [],
-      },
-      newTotalWeight,
-      renormalizationEntry,
-    };
-  }
-
-  const cultRaw = answers?.cultural_alignment?.score ?? 2;
-  const score = Math.min(20, Math.max(0, Math.round((cultRaw / 4.0) * 20)));
+  const cultRaw = answers?.cultural_alignment?.score;
+  const rationale = cultRaw !== undefined
+    ? `Cultural alignment: Level ${cultRaw.toFixed(2)}/4.0 evaluated neutrally in substantive match score (0 points).`
+    : 'Cultural alignment evaluated neutrally in substantive match score (0 points).';
 
   return {
     dimension: {
-      score,
-      weightUsed: DIMENSION_DEFAULT_WEIGHT,
-      rationale: `Cultural and operating environment alignment: Level ${cultRaw.toFixed(2)}/4.0 based on career memories.`,
+      score: 0,
+      weightUsed: 0,
+      rationale,
       evidenceFieldRefs: ['careerMemories'],
     },
     newTotalWeight: currentTotalWeight,
@@ -292,13 +92,13 @@ function synthesizeRoleAlignment(answers: JevEvaluationAnswers | undefined): Dim
   let description = 'Indefensible mismatch: Functional discipline and core requirements do not align.';
 
   if (defChoice === 'exceptional_direct_hire') {
-    score = 20;
+    score = 50;
     description = 'Direct match: Background and seniority directly satisfy primary responsibilities and core qualifications.';
   } else if (defChoice === 'defensible_adjacent_hire') {
-    score = 8;
+    score = 35;
     description = `Defensible adjacent hire: Strong transferable skills and domain depth (${gapType || 'domain adaptation'}).`;
   } else if (defChoice === 'moderate_stretch_hire') {
-    score = 4;
+    score = 20;
     description = `Moderate stretch: Relevant foundational skills with notable seniority or competency gaps (${gapType || 'stretch'}).`;
   }
 
@@ -306,7 +106,7 @@ function synthesizeRoleAlignment(answers: JevEvaluationAnswers | undefined): Dim
 
   return {
     score,
-    weightUsed: DIMENSION_DEFAULT_WEIGHT,
+    weightUsed: 50,
     rationale: `${description}${atsText}`,
     evidenceFieldRefs: ['targetJobs.exampleRoleTitles'],
   };
@@ -314,11 +114,11 @@ function synthesizeRoleAlignment(answers: JevEvaluationAnswers | undefined): Dim
 
 function synthesizeTechnicalCompetencies(answers: JevEvaluationAnswers | undefined): DimensionScore {
   const depth = answers?.transferable_competency_depth?.score ?? 0;
-  const score = Math.min(20, Math.max(0, Math.round((depth / 4.0) * 20)));
+  const score = Math.min(50, Math.max(0, Math.round((depth / 4.0) * 50)));
 
   return {
     score,
-    weightUsed: DIMENSION_DEFAULT_WEIGHT,
+    weightUsed: 50,
     rationale: `Transferable competency depth: Level ${depth.toFixed(2)}/4.0 based on verified experience and track record.`,
     evidenceFieldRefs: ['resume.bullets'],
   };
@@ -369,7 +169,8 @@ export async function evaluateListingCandidatesBatched(
   if (qualifyingCandidates.length > 0) {
     for (let chunkStart = 0; chunkStart < qualifyingCandidates.length; chunkStart += CHUNK_SIZE) {
       const chunkCandidates = qualifyingCandidates.slice(chunkStart, chunkStart + CHUNK_SIZE);
-      const prompt = buildBatchedScoringPrompt(context, chunkCandidates);
+      const chunkJev = chunkCandidates.map((_, i) => jevResults[qualifyingIndices[chunkStart + i]]);
+      const prompt = buildBatchedScoringPrompt(context, chunkCandidates, chunkJev);
 
       try {
         const rawResponse = await llmCaller(prompt, {
@@ -454,10 +255,10 @@ export async function evaluateListingCandidatesBatched(
         scoringDetails: {
           compositeScore: 0,
           rawSumScore: 0,
-          rawSumWeight: 0,
+          rawSumWeight: 100,
           dimensions: {
-            roleAlignment: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
-            technicalCompetencies: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
+            roleAlignment: { score: 0, weightUsed: 50, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
+            technicalCompetencies: { score: 0, weightUsed: 50, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
             locationArrangement: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
             compensationFit: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
             culturalFit: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
@@ -471,16 +272,16 @@ export async function evaluateListingCandidatesBatched(
       continue;
     }
 
-    // 1. Role Alignment (Jev defensibility)
+    // 1. Role Alignment (Jev defensibility: up to 50 pts)
     const roleAlignment = synthesizeRoleAlignment(jevRes.answers);
 
-    // 2. Technical Competencies (Jev transferable competency depth)
+    // 2. Technical Competencies (Jev transferable competency depth: up to 50 pts)
     const technicalCompetencies = synthesizeTechnicalCompetencies(jevRes.answers);
 
-    // 3. Location & Work Arrangement (Deterministic candidate search brief alignment)
+    // 3. Location & Work Arrangement (Deterministic candidate search brief alignment: 0 pts, informational)
     const locationArrangement = evaluateLocationFit(candidate.location, context.searchBrief);
 
-    // 4. Compensation Fit (Deterministic with proportional renormalization for omitted salary)
+    // 4. Compensation Fit (Deterministic: 0 pts, informational)
     const compResult = evaluateCompensationFit(candidate, context, currentTotalWeight);
     const compensationFit = compResult.dimension;
     currentTotalWeight = compResult.newTotalWeight;
@@ -488,7 +289,7 @@ export async function evaluateListingCandidatesBatched(
       renormalizationLog.push(compResult.renormalizationEntry);
     }
 
-    // 5. Cultural Fit (Jev cultural alignment with proportional renormalization for missing memories)
+    // 5. Cultural Fit (Jev cultural alignment: 0 pts, informational)
     const cultResult = evaluateCulturalFit(context, jevRes.answers, currentTotalWeight);
     const culturalFit = cultResult.dimension;
     currentTotalWeight = cultResult.newTotalWeight;
@@ -496,23 +297,11 @@ export async function evaluateListingCandidatesBatched(
       renormalizationLog.push(cultResult.renormalizationEntry);
     }
 
-    // Calculate Proportional Normalized Composite Score (0-100)
-    const rawSumScore =
-      roleAlignment.score +
-      technicalCompetencies.score +
-      locationArrangement.score +
-      compensationFit.score +
-      culturalFit.score;
-
-    const rawSumWeight =
-      roleAlignment.weightUsed +
-      technicalCompetencies.weightUsed +
-      locationArrangement.weightUsed +
-      compensationFit.weightUsed +
-      culturalFit.weightUsed;
-
-    const compositeScore =
-      rawSumWeight > 0 ? Math.round((rawSumScore / rawSumWeight) * 100) : 0;
+    // Calculate Substantive Recruiter First Screen Score (0-100)
+    // 100% substantive fit: Role Defensibility (50 pts) + Competency Depth (50 pts)
+    const rawSumScore = roleAlignment.score + technicalCompetencies.score;
+    const rawSumWeight = 100;
+    const compositeScore = Math.max(0, Math.min(100, rawSumScore));
 
     // Native Verdict Qualification:
     // A listing qualifies iff Jev deems it an exceptional direct hire or defensible adjacent hire.

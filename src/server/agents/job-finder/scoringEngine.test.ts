@@ -181,12 +181,12 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
         atsKeywordVulnerability: 0.15,
         gapType: 'direct_fit_minimal_gap',
       });
-      expect(listing.scoringDetails.dimensions.roleAlignment.score).toBe(20);
-      expect(listing.scoringDetails.dimensions.technicalCompetencies.score).toBe(18); // Math.round(3.5/4 * 20) = 18
-      expect(listing.scoringDetails.dimensions.locationArrangement.score).toBe(20);
-      expect(listing.scoringDetails.dimensions.compensationFit.score).toBe(20);
-      expect(listing.scoringDetails.dimensions.culturalFit.score).toBe(19); // Math.round(3.8/4 * 20) = 19
-      expect(listing.scoringDetails.compositeScore).toBe(97); // (20+18+20+20+19) = 97
+      expect(listing.scoringDetails.dimensions.roleAlignment.score).toBe(50);
+      expect(listing.scoringDetails.dimensions.technicalCompetencies.score).toBe(44); // Math.round(3.5/4 * 50) = 44
+      expect(listing.scoringDetails.dimensions.locationArrangement.score).toBe(0);
+      expect(listing.scoringDetails.dimensions.compensationFit.score).toBe(0);
+      expect(listing.scoringDetails.dimensions.culturalFit.score).toBe(0);
+      expect(listing.scoringDetails.compositeScore).toBe(94); // (50 + 44) = 94
       expect(listing.scoringDetails.isQualified).toBe(true);
       expect(listing.presentationStatus).toBe('PENDING_PRESENTATION');
     });
@@ -245,7 +245,7 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
       expect(scoredListings).toHaveLength(1);
       const listing = scoredListings[0];
 
-      expect(listing.scoringDetails.compositeScore).toBe(61);
+      expect(listing.scoringDetails.compositeScore).toBe(63);
       expect(listing.scoringDetails.compositeScore).toBeLessThan(70);
       // ADR-009 Invariant: Qualified via native defensible_adjacent_hire verdict!
       expect(listing.scoringDetails.isQualified).toBe(true);
@@ -265,7 +265,7 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
             },
             transferable_competency_depth: {
               type: 'score',
-              score: 4.0, // Level 4.0 -> Math.round(4/4 * 20) = 20
+              score: 4.0, // Level 4.0 -> Math.round(4/4 * 50) = 50
               confidence: 0.9,
               legend: {},
               probabilities: {},
@@ -282,7 +282,7 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
             },
             cultural_alignment: {
               type: 'score',
-              score: 4.0, // Level 4.0 -> Math.round(4/4 * 20) = 20
+              score: 4.0,
               confidence: 0.9,
               legend: {},
               probabilities: {},
@@ -295,12 +295,9 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
       const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
 
       // Stripe has:
-      // roleAlignment: 4 (moderate_stretch_hire)
-      // tech: 20 (4.0/4.0)
-      // loc: 20 (Remote matches Remote)
-      // comp: 20 ($240k >= $180k)
-      // culture: 20 (4.0/4.0)
-      // Total compositeScore = 4 + 20 + 20 + 20 + 20 = 84!
+      // roleAlignment: 20 (moderate_stretch_hire)
+      // tech: 50 (4.0/4.0)
+      // Total compositeScore = 20 + 50 = 70!
       const scoredListings = await evaluateListingCandidatesBatched(
         mockContext,
         [mockCandidates[0]],
@@ -311,7 +308,7 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
       expect(scoredListings).toHaveLength(1);
       const listing = scoredListings[0];
 
-      expect(listing.scoringDetails.compositeScore).toBe(84);
+      expect(listing.scoringDetails.compositeScore).toBe(70);
       expect(listing.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
       // Invariant: Native-first qualification rejects moderate_stretch_hire regardless of compositeScore!
       expect(listing.scoringDetails.isQualified).toBe(false);
@@ -403,15 +400,14 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
     });
   });
 
-  describe('Proportional Renormalization (FR-012 / A8)', () => {
-    it('proportionally renormalizes when salary is omitted (weight = 80)', async () => {
+  describe('Substantive Recruiter-First-Screen Isolation & Logistical Invariance', () => {
+    it('omitted salary has zero impact on substantive match score (invariance proof)', async () => {
       const mockJevResults: JevEvaluationResult[] = [
         {
           status: 'SCORED_JEV',
           answers: {
             hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
             transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
-            cultural_alignment: { type: 'score', score: 3.0, confidence: 1, legend: {}, probabilities: {} },
           },
         },
       ];
@@ -419,23 +415,67 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
       const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
       const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
 
-      // Linear candidate has no published salary
-      const scoredListings = await evaluateListingCandidatesBatched(
+      // Linear candidate has no published salary; Stripe candidate has $200k salary
+      const [scoredWithSalary] = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      const [scoredWithoutSalary] = await evaluateListingCandidatesBatched(
         mockContext,
         [mockCandidates[1]],
         mockCallLLM,
         mockJevEvaluator
       );
 
-      const listing = scoredListings[0];
-      expect(listing.scoringDetails.renormalizationLog).toHaveLength(1);
-      expect(listing.scoringDetails.renormalizationLog[0].dimension).toBe('compensationFit');
-      expect(listing.scoringDetails.renormalizationLog[0].reason).toBe('MISSING_SALARY');
-      expect(listing.scoringDetails.rawSumWeight).toBe(80);
-      expect(listing.scoringDetails.dimensions.compensationFit.weightUsed).toBe(0);
+      expect(scoredWithSalary.scoringDetails.compositeScore).toBe(94);
+      expect(scoredWithoutSalary.scoringDetails.compositeScore).toBe(94);
+      expect(scoredWithoutSalary.scoringDetails.rawSumWeight).toBe(100);
+      expect(scoredWithoutSalary.scoringDetails.dimensions.compensationFit.weightUsed).toBe(0);
+      expect(scoredWithoutSalary.scoringDetails.dimensions.compensationFit.score).toBe(0);
     });
 
-    it('proportionally renormalizes when career memories are omitted (weight = 80)', async () => {
+    it('varying location arrangement (Remote vs. Onsite) has zero impact on substantive match score (invariance proof)', async () => {
+      const mockJevResults: JevEvaluationResult[] = [
+        {
+          status: 'SCORED_JEV',
+          answers: {
+            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
+            transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
+          },
+        },
+      ];
+
+      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
+      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
+
+      const remoteCandidate = { ...mockCandidates[0], location: { isRemote: true, arrangement: 'remote' as const } };
+      const onsiteCandidate = { ...mockCandidates[0], location: { isRemote: false, arrangement: 'onsite' as const, city: 'Denver', state: 'CO' } };
+
+      const [scoredRemote] = await evaluateListingCandidatesBatched(
+        mockContext,
+        [remoteCandidate],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      const [scoredOnsite] = await evaluateListingCandidatesBatched(
+        mockContext,
+        [onsiteCandidate],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      // Core Recruiter-First-Screen Invariant: Location is logistical only; awards 0 score points
+      expect(scoredRemote.scoringDetails.compositeScore).toBe(94);
+      expect(scoredOnsite.scoringDetails.compositeScore).toBe(94);
+      expect(scoredRemote.scoringDetails.dimensions.locationArrangement.weightUsed).toBe(0);
+      expect(scoredOnsite.scoringDetails.dimensions.locationArrangement.weightUsed).toBe(0);
+    });
+
+    it('omitted career memories has zero impact on substantive match score (invariance proof)', async () => {
       const contextNoMemories: CandidateContextSnapshot = {
         ...mockContext,
         careerMemories: [],
@@ -455,51 +495,24 @@ describe('Scoring Engine with Jev System 1 Decision Engine (ADR-009 / Component 
       const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
       const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
 
-      const scoredListings = await evaluateListingCandidatesBatched(
+      const [scoredWithMemories] = await evaluateListingCandidatesBatched(
+        mockContext,
+        [mockCandidates[0]],
+        mockCallLLM,
+        mockJevEvaluator
+      );
+
+      const [scoredNoMemories] = await evaluateListingCandidatesBatched(
         contextNoMemories,
         [mockCandidates[0]],
         mockCallLLM,
         mockJevEvaluator
       );
 
-      const listing = scoredListings[0];
-      const memLog = listing.scoringDetails.renormalizationLog.find((r) => r.reason === 'MISSING_MEMORIES');
-      expect(memLog).toBeDefined();
-      expect(listing.scoringDetails.rawSumWeight).toBe(80);
-      expect(listing.scoringDetails.dimensions.culturalFit.weightUsed).toBe(0);
-    });
-
-    it('proportionally drops both when both salary and memories are omitted (weight = 60)', async () => {
-      const contextNoMemories: CandidateContextSnapshot = {
-        ...mockContext,
-        careerMemories: [],
-        statusFlags: { searchBrief: 'present', memories: 'missing', resume: 'present' },
-      };
-
-      const mockJevResults: JevEvaluationResult[] = [
-        {
-          status: 'SCORED_JEV',
-          answers: {
-            hiring_manager_defensibility: { type: 'choice', choice: 'exceptional_direct_hire', confidence: 1, probabilities: {} },
-            transferable_competency_depth: { type: 'score', score: 3.5, confidence: 1, legend: {}, probabilities: {} },
-          },
-        },
-      ];
-
-      const mockJevEvaluator = createMockJevEvaluator(mockJevResults);
-      const mockCallLLM = vi.fn().mockResolvedValue(JSON.stringify({ evaluations: [] }));
-
-      // Linear has no published salary either
-      const scoredListings = await evaluateListingCandidatesBatched(
-        contextNoMemories,
-        [mockCandidates[1]],
-        mockCallLLM,
-        mockJevEvaluator
-      );
-
-      const listing = scoredListings[0];
-      expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
-      expect(listing.scoringDetails.rawSumWeight).toBe(60);
+      expect(scoredWithMemories.scoringDetails.compositeScore).toBe(94);
+      expect(scoredNoMemories.scoringDetails.compositeScore).toBe(94);
+      expect(scoredNoMemories.scoringDetails.rawSumWeight).toBe(100);
+      expect(scoredNoMemories.scoringDetails.dimensions.culturalFit.weightUsed).toBe(0);
     });
   });
 

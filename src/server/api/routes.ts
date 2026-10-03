@@ -11,7 +11,7 @@ import { MemoryService } from './memoryService';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth';
 import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner';
 import { findActiveCandidatesWithBriefs } from '../agents/job-finder/contextSource';
-import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService';
+import { getTrackedJobs, updateJobListing, archiveJobListing, reverifyTrackedJobs } from './jobTrackerService';
 import {
   TrackedJobApplicationPatchSchema,
   ArchiveFeedbackSchema,
@@ -551,6 +551,21 @@ router.post('/jobs/:identityHash/archive', requireAuth, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// Reverify tracked jobs for link activity and staleness
+router.post('/jobs/reverify', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.body || {};
+
+  try {
+    const result = await reverifyTrackedJobs(userId, identityHash);
+    res.json(result);
+  } catch (error: any) {
+    logger.error(`[POST /api/jobs/reverify] Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 
 // ============================================================================
 // Market Intelligence Routes (AGY-204 / US1 / T018)

@@ -7,9 +7,9 @@ import {
   ExternalLink,
   Calendar,
   CheckCircle2,
-  MoreVertical,
   Archive,
   Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 
@@ -84,6 +84,16 @@ export const KanbanCard = React.memo(function KanbanCard({
         <h4 className="text-[14px] font-bold text-brand-on-surface leading-snug line-clamp-2 group-hover:text-brand-primary transition-colors">
           {job.title}
         </h4>
+        {job.isStale && (
+          <div
+            data-testid="stale-requisition-badge"
+            className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40 px-2 py-0.5 rounded-md"
+            title={job.staleReason || 'Requisition closed or no longer accepting applications'}
+          >
+            <AlertTriangle size={11} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>Requisition Closed</span>
+          </div>
+        )}
       </div>
 
       {/* Meta tags: Level, Location, Salary, Aging */}

@@ -38,7 +38,8 @@ export type BatchedEvaluationResponse = BatchedNarrativeResponse;
  */
 export function buildBatchedScoringPrompt(
   context: CandidateContextSnapshot,
-  candidates: ListingCandidate[]
+  candidates: ListingCandidate[],
+  jevUnderwritingList?: any[]
 ): string {
   const brief = context.searchBrief || {};
   const memories = context.careerMemories || [];
@@ -119,6 +120,28 @@ export function buildBatchedScoringPrompt(
           (c.publishedSalary.raw && c.publishedSalary.raw.trim().length > 0))
     );
 
+    const jevItem = jevUnderwritingList?.[idx];
+    const jevUnderwriting = jevItem
+      ? {
+          hiringManagerDefensibility:
+            jevItem.answers?.hiring_manager_defensibility?.choice ||
+            jevItem.hiring_manager_defensibility?.choice ||
+            jevItem.defensibility,
+          demonstratedCompetencyDepth:
+            jevItem.answers?.transferable_competency_depth?.score ??
+            jevItem.transferable_competency_depth?.score ??
+            jevItem.competencyDepth,
+          bridgeableGapType:
+            jevItem.answers?.bridgeable_gap_type?.choice ||
+            jevItem.bridgeable_gap_type?.choice ||
+            jevItem.gapType,
+          atsKeywordVulnerability:
+            jevItem.answers?.ats_keyword_vulnerability?.noul ??
+            jevItem.ats_keyword_vulnerability?.noul ??
+            jevItem.atsKeywordVulnerability,
+        }
+      : undefined;
+
     return {
       listingIndex: idx,
       title: c.title,
@@ -129,12 +152,13 @@ export function buildBatchedScoringPrompt(
       hasPublishedSalary,
       publishedSalary: hasPublishedSalary ? c.publishedSalary : null,
       descriptionSnippet: c.descriptionText ? c.descriptionText.slice(0, 1000) : '',
+      ...(jevUnderwriting ? { jevUnderwriting } : {}),
     };
   });
 
-  return `You are the Atlas Job Market Intelligence & Advisor Narrative Engine.
+  return `You are the Lead Executive Recruiter and Market Intelligence Advisor for each hiring company listed below.
 Analyze each of the following job listings against the candidate's profile context.
-Generate qualitative company market context and personalized strategic advisor takes for each listing.
+Adopt the internal recruiter persona of THAT SPECIFIC COMPANY to generate qualitative company market context and personalized strategic advisor takes.
 
 ### CANDIDATE CONTEXT SNAPSHOT
 \`\`\`json
@@ -152,9 +176,9 @@ ${JSON.stringify(serializedListings, null, 2)}
    - \`fundingContext\`: Funding round, valuation, public/bootstrapped status, or enterprise health indicator extracted from listing text or employer knowledge.
    - \`hiringSignal\`: Key organizational growth indicator (e.g. "Scaling out compute cluster engineering post-round").
 2. **advisorTake** (array of 2 to 4 concise strings):
-   - Personalized strategic take-aways for the candidate.
-   - Compare candidate's career memories / resume directly to this specific company and role.
-   - Highlight leverage points, risks, or interview positioning themes.
+   - Adopt the internal recruiter persona of THAT SPECIFIC COMPANY: evaluate how their hiring committee will view the candidate's background against their job requirements and culture.
+   - Ground your perspective in the provided \`jevUnderwriting\` (hiring manager defensibility, identified gap profile, and ATS keyword vulnerability) so your narrative aligns with the objective qualification verdict.
+   - Provide strategic, actionable interview advice: highlight strengths this company's hiring team will value, call out what specific transition or domain ramp will be probed in the screen, and guide how the candidate can best present their track record.
 
 ### RESPONSE FORMAT
 Respond ONLY with a valid JSON object matching this schema:
