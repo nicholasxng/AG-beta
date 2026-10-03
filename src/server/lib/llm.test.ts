@@ -24,6 +24,9 @@ vi.mock('@google/genai', () => {
           if (model === 'rate-limited-model') {
             throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 60s');
           }
+          if (model === 'exhausted-quota-model') {
+            throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 67120s');
+          }
           if (model === 'malformed-tool-model') {
             toolCallAttempt++;
             if (toolCallAttempt === 1) {
@@ -199,4 +202,14 @@ test('Fast failover switches immediately to fallbackModel with reset backoff on 
   expect(result.text).toBe('Success from gemini-3.7-flash');
 
   vi.useRealTimers();
+});
+
+test('Fast-fails immediately without sleeping when upstream delay exceeds 15s and no fallback exists', async () => {
+  await expect(
+    callLLM('test prompt', {
+      geminiApiKey: 'test-key',
+      primaryModel: 'exhausted-quota-model',
+      useFallback: false,
+    }),
+  ).rejects.toThrow(/Gemini API Quota Exhausted: Upstream requested 67120s delay, exceeding maximum allowed backoff/);
 });

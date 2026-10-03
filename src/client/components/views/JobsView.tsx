@@ -36,6 +36,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     updateJob,
     archiveJob,
     triggerDiscovery,
+    reverifyJobs,
     clearError,
   } = useJobPipeline(initialJobs);
 
@@ -44,6 +45,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'remote' | 'high_match' | 'staff'>('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
+  const [isReverifying, setIsReverifying] = useState(false);
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
   const [discoveryTone, setDiscoveryTone] = useState<'info' | 'warning'>('info');
 
@@ -60,16 +62,44 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     }
   }, [onDiscussWithAtlas]);
   const handleCloseArchivingJob = useCallback(() => setArchivingJob(null), []);
-  // Select job and clear unread indicator per FR-004
+  // Select job and clear unread indicator silently per FR-004
   const handleSelectJob = useCallback(
     (job: TrackedJobApplication) => {
       setSelectedJobId(job.identityHash);
       if (job.isUnread) {
-        updateJob(job.identityHash, { isUnread: false }).catch(() => {});
+        updateJob(job.identityHash, { isUnread: false }, { silent: true }).catch(() => {});
       }
     },
     [updateJob],
   );
+
+  const handleReverifyJobs = useCallback(async () => {
+    if (isReverifying) return;
+    setIsReverifying(true);
+    setDiscoveryTone('info');
+    setDiscoveryNotification('Re-checking job application links for staleness...');
+    try {
+      const res = await reverifyJobs();
+      if (res.staleCount > 0) {
+        setDiscoveryTone('warning');
+        setDiscoveryNotification(
+          `Re-check complete: ${res.staleCount} listing${res.staleCount === 1 ? ' is' : 's are'} closed or unavailable.`,
+        );
+      } else {
+        setDiscoveryTone('info');
+        setDiscoveryNotification(
+          `Re-check complete: All ${res.scanned} active job links are verified and open.`,
+        );
+      }
+      setTimeout(() => setDiscoveryNotification(null), 6000);
+    } catch (err: any) {
+      setDiscoveryTone('warning');
+      setDiscoveryNotification(`Link check failed: ${err.message || 'Unknown error'}`);
+      setTimeout(() => setDiscoveryNotification(null), 5000);
+    } finally {
+      setIsReverifying(false);
+    }
+  }, [reverifyJobs, isReverifying]);
 
   // Handle stage transitions with optimistic rollback
   const handleMoveStage = useCallback(
@@ -233,25 +263,38 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   return (
     <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">
       {/* Top Header Bar */}
-      <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">Job Pipeline</h2>
-          <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0">
+      <header className="px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-2 shrink-0 min-h-[64px]">
+        <div className="flex items-center gap-2 shrink-0">
+          <h2 className="text-base sm:text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight whitespace-nowrap">Job Pipeline</h2>
+          <span className="bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0">
             {activeCount} Active
           </span>
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleTriggerDiscovery}
             disabled={isDiscovering || isLoading}
-            className="h-9 px-3.5 py-2 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="h-9 px-3 py-1.5 rounded-lg bg-brand-primary hover:bg-blue-700 text-white text-xs font-semibold shadow-2xs inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
             title={isLoading ? 'Connecting to pipeline...' : 'Run Artemis Scan'}
           >
-            <RefreshCw size={14} className={isDiscovering || isLoading ? 'animate-spin text-white' : ''} />
-            <span>{isDiscovering ? 'Scanning boards...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}</span>
+            <RefreshCw size={13} className={isDiscovering || isLoading ? 'animate-spin text-white' : ''} />
+            <span className="hidden sm:inline">{isDiscovering ? 'Scanning...' : isLoading ? 'Connecting...' : 'Run Artemis Scan'}</span>
+            <span className="sm:hidden">{isDiscovering ? 'Scanning...' : 'Scan'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReverifyJobs}
+            disabled={isReverifying || isDiscovering || isLoading}
+            className="h-9 px-2.5 sm:px-3 py-1.5 rounded-lg bg-brand-surface-container hover:bg-brand-surface-high text-brand-on-surface text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
+            title="Re-verify job links for closed or expired postings"
+          >
+            <RefreshCw size={13} className={isReverifying ? 'animate-spin text-brand-primary' : ''} />
+            <span className="hidden sm:inline">{isReverifying ? 'Verifying...' : 'Re-check Links'}</span>
+            <span className="sm:hidden">{isReverifying ? '...' : 'Check Links'}</span>
           </button>
 
           {onToggleMaximize && (

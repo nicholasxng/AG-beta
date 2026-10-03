@@ -10,20 +10,34 @@ import {
   updateTrackedJobApi,
   archiveTrackedJobApi,
   triggerJobDiscoveryApi,
+  reverifyTrackedJobsApi,
 } from '../lib/apiClient';
+
+export interface UpdateJobOptions {
+  silent?: boolean;
+}
 
 export interface UseJobPipelineReturn {
   jobs: TrackedJobApplication[];
   isLoading: boolean;
   error: string | null;
   moveJobStage: (jobId: string, newStage: PipelineStage) => Promise<void>;
-  updateJob: (jobId: string, patch: TrackedJobApplicationPatch) => Promise<TrackedJobApplication>;
+  updateJob: (
+    jobId: string,
+    patch: TrackedJobApplicationPatch,
+    options?: UpdateJobOptions,
+  ) => Promise<TrackedJobApplication>;
   archiveJob: (
     jobId: string,
     feedback: ArchiveFeedback,
   ) => Promise<{ success: boolean; identityHash: string; memoryUpdated: boolean; exclusionsAppended?: string[] }>;
 
   triggerDiscovery: () => Promise<{ success: boolean; message: string; tone: 'info' | 'warning' }>;
+  reverifyJobs: (targetIdentityHash?: string) => Promise<{
+    scanned: number;
+    staleCount: number;
+    reactivatedCount: number;
+  }>;
   refetch: () => Promise<void>;
   clearError: () => void;
 }
@@ -118,7 +132,7 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
   );
 
   const updateJob = useCallback(
-    async (jobId: string, patch: TrackedJobApplicationPatch) => {
+    async (jobId: string, patch: TrackedJobApplicationPatch, options?: UpdateJobOptions) => {
       const currentJobs = jobsRef.current;
       const target = currentJobs.find((j) => j.identityHash === jobId);
 
@@ -153,8 +167,10 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
           jobsRef.current = rolledBackJobs;
           setJobs(rolledBackJobs);
         }
-        const errMsg = `Failed to update job: ${err.message || 'Network error'}. Rolled back changes.`;
-        setError(errMsg);
+        if (!options?.silent) {
+          const errMsg = `Failed to update job: ${err.message || 'Network error'}. Rolled back changes.`;
+          setError(errMsg);
+        }
         throw err;
       }
     },
@@ -252,6 +268,26 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
     }
   }, [fetchJobs]);
 
+  const reverifyJobs = useCallback(
+    async (targetIdentityHash?: string) => {
+      try {
+        setError(null);
+        const result = await reverifyTrackedJobsApi({ targetIdentityHash });
+        await fetchJobs();
+        return {
+          scanned: result.scanned,
+          staleCount: result.staleCount,
+          reactivatedCount: result.reactivatedCount,
+        };
+      } catch (err: any) {
+        const msg = err.message || 'Reverification failed';
+        setError(msg);
+        throw err;
+      }
+    },
+    [fetchJobs],
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   return {
@@ -262,6 +298,7 @@ export function useJobPipeline(initialJobs: TrackedJobApplication[] = []): UseJo
     updateJob,
     archiveJob,
     triggerDiscovery,
+    reverifyJobs,
     refetch: fetchJobs,
     clearError,
   };

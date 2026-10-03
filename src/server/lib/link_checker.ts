@@ -590,15 +590,26 @@ export async function isLinkTrulyActive(
     const hasExpectedTitle = Boolean(expectedTitle && expectedTitle.trim().length > 0);
 
     if (hasExpectedTitle) {
-      const titleLower = expectedTitle!.toLowerCase().trim();
-      if (lowerText.includes(titleLower)) {
+      const normalizePunctuation = (str: string) =>
+        str
+          .toLowerCase()
+          .replace(/[“’”"«»']/g, ' ')
+          .replace(/[—–]/g, ' ')
+          .replace(/&amp;/g, '&')
+          .replace(/&nbsp;/g, ' ')
+          .trim();
+
+      const cleanExpected = normalizePunctuation(expectedTitle!);
+      const cleanBody = normalizePunctuation(lowerText);
+
+      if (cleanBody.includes(cleanExpected)) {
         isTitlePresent = true;
       } else {
-        const tokens = titleLower
+        const tokens = cleanExpected
           .split(/[\s\-_/,]+/)
           .map((t) => t.trim())
           .filter((t) => t.length > 2);
-        const foundTokens = tokens.filter((t) => lowerText.includes(t));
+        const foundTokens = tokens.filter((t) => cleanBody.includes(t));
         if (tokens.length > 0 && foundTokens.length > 0) {
           isTitlePresent = true;
         }

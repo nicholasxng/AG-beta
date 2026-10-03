@@ -95,11 +95,27 @@ export default function AppShell() {
   }, [profile?.searchBrief?.targetCompanies]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage?.getItem?.('atlas_sidebar_collapsed') === 'true';
+      const stored = localStorage?.getItem?.('atlas_sidebar_collapsed');
+      if (stored !== null) return stored === 'true';
     } catch {
-      return false;
+      // Safe in restricted environments
     }
+    // Auto-collapse on mobile viewports (< 768px)
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return true;
+    }
+    return false;
   });
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        setIsSidebarCollapsed(true);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarCollapsed((prev) => {

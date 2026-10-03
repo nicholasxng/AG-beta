@@ -477,4 +477,55 @@ describe('useJobPipeline hook', () => {
     expect(threw).toBe(true);
     expect(result.current.error).toBe('discovery boom');
   });
+
+  it('rolls back without setting hook error when updateJob fails with silent: true', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(new Error('Network offline'));
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let threw = false;
+    await act(async () => {
+      try {
+        await result.current.updateJob('job-1', { isUnread: false }, { silent: true });
+      } catch {
+        threw = true;
+      }
+    });
+
+    expect(threw).toBe(true);
+    // Crucial check: error banner must NOT be raised for silent background updates
+    expect(result.current.error).toBeNull();
+  });
+
+  it('reverifies jobs via reverifyTrackedJobsApi and refreshes the pipeline', async () => {
+    vi.mocked(apiClient.reverifyTrackedJobsApi).mockResolvedValueOnce({
+      scanned: 2,
+      staleCount: 1,
+      reactivatedCount: 0,
+      details: [{ identityHash: 'job-1', active: false, reason: 'Page not found' }],
+    });
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let reverifyRes: any;
+    await act(async () => {
+      reverifyRes = await result.current.reverifyJobs();
+    });
+
+    expect(reverifyRes).toEqual({
+      scanned: 2,
+      staleCount: 1,
+      reactivatedCount: 0,
+    });
+    expect(apiClient.reverifyTrackedJobsApi).toHaveBeenCalledWith({ targetIdentityHash: undefined });
+    expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledTimes(2);
+  });
 });

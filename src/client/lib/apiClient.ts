@@ -282,6 +282,27 @@ export const triggerJobDiscoveryApi = async (params?: {
   return data;
 };
 
+export const reverifyTrackedJobsApi = async (params?: {
+  targetIdentityHash?: string;
+}): Promise<{
+  scanned: number;
+  staleCount: number;
+  reactivatedCount: number;
+  details: Array<{ identityHash: string; active: boolean; reason?: string }>;
+}> => {
+  const res = await fetch('/api/jobs/reverify', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify(params?.targetIdentityHash ? { targetIdentityHash: params.targetIdentityHash } : {}),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to reverify tracked jobs');
+  return data;
+};
+
 export const fetchMarketBriefingApi = async (): Promise<BriefingApiResponse> => {
   const res = await fetch('/api/market-intel/briefing', {
     headers: { ...(await getAuthHeaders()) },

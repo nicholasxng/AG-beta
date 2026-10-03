@@ -586,6 +586,28 @@ describe('Link Checker', () => {
         expect(res.reason).toContain('Neither requisition title');
         expect(res.reason).toContain('CloudCorp');
       });
+
+      it('matches title despite typographic curly quotes and em-dashes', async () => {
+        global.fetch = vi.fn()
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><title>“Staff Platform Engineer” — Core Infrastructure</title><body><h1>Join Stripe Infrastructure</h1></body></html>'),
+          });
+
+        const res = await isLinkTrulyActive(
+          'https://stripe.com/jobs/staff-platform',
+          'Staff Platform Engineer',
+          'Stripe'
+        );
+        expect(res.active).toBe(true);
+      });
     });
   });
 });

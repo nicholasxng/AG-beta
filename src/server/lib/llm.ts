@@ -62,18 +62,39 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
       }
 
       // Try to extract retry delay from Gemini API error structure
+      const MAX_RETRY_DELAY_MS = 15000;
       let backoff = Math.pow(2, attempt) * 1000;
       if (isRateLimit) {
+        let delaySec = 0;
         try {
           // The SDK error often wraps the JSON response in the message
           const match = errorMessage.match(/retryDelay[:\s"]+(\d+)s?/i);
           if (match && match[1]) {
-            const delaySec = parseInt(match[1]);
-            backoff = (delaySec + 1) * 1000; // Add 1 second buffer
-            console.log(`[LLM] Detected specific retry delay: ${backoff}ms`);
+            delaySec = parseInt(match[1], 10);
+            console.log(`[LLM] Detected specific retry delay from upstream: ${delaySec}s`);
           }
         } catch (parseErr) {
           // ignore parsing error
+        }
+
+        // Multi-hour quota exhaustion check: fail fast if delay > 15s and no untried fallback
+        if (delaySec > 15) {
+          if (!config.useFallback && config.fallbackModel) {
+            console.log(
+              `[LLM] Quota exhausted on ${config.primaryModel} (${delaySec}s requested). Switching to fallback ${config.fallbackModel} immediately.`,
+            );
+            config.useFallback = true;
+            backoff = 200;
+          } else {
+            console.error(
+              `[LLM] Fatal quota exhaustion: upstream requested ${delaySec}s backoff, exceeding maximum limit (${MAX_RETRY_DELAY_MS / 1000}s). Aborting retry loop.`,
+            );
+            throw new Error(
+              `Gemini API Quota Exhausted: Upstream requested ${delaySec}s delay, exceeding maximum allowed backoff (${MAX_RETRY_DELAY_MS / 1000}s).`,
+            );
+          }
+        } else if (delaySec > 0) {
+          backoff = Math.min((delaySec + 1) * 1000, MAX_RETRY_DELAY_MS);
         }
 
         // On FIRST rate limit, switch to fallback model immediately if available
@@ -101,6 +122,8 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
         config.useFallback = true;
         backoff = 200;
       }
+
+      backoff = Math.min(backoff, MAX_RETRY_DELAY_MS);
 
       console.warn(
         `[LLM] Attempt ${attempt} failed (${isRateLimit ? 'Rate Limit' : 'Transient'}). Retrying in ${backoff}ms...`,
