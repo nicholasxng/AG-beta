@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CandidateContextSnapshot, ListingCandidate } from './types';
+import { JevEvaluationResult } from '../../lib/jev/jevEvaluator';
 
 export const CompanyMarketContextZodSchema = z.object({
   category: z.string().optional(),
@@ -39,7 +40,7 @@ export type BatchedEvaluationResponse = BatchedNarrativeResponse;
 export function buildBatchedScoringPrompt(
   context: CandidateContextSnapshot,
   candidates: ListingCandidate[],
-  jevUnderwritingList?: any[]
+  jevUnderwritingList?: JevEvaluationResult[]
 ): string {
   const brief = context.searchBrief || {};
   const memories = context.careerMemories || [];
@@ -121,24 +122,12 @@ export function buildBatchedScoringPrompt(
     );
 
     const jevItem = jevUnderwritingList?.[idx];
-    const jevUnderwriting = jevItem
+    const jevUnderwriting = jevItem?.answers
       ? {
-          hiringManagerDefensibility:
-            jevItem.answers?.hiring_manager_defensibility?.choice ||
-            jevItem.hiring_manager_defensibility?.choice ||
-            jevItem.defensibility,
-          demonstratedCompetencyDepth:
-            jevItem.answers?.transferable_competency_depth?.score ??
-            jevItem.transferable_competency_depth?.score ??
-            jevItem.competencyDepth,
-          bridgeableGapType:
-            jevItem.answers?.bridgeable_gap_type?.choice ||
-            jevItem.bridgeable_gap_type?.choice ||
-            jevItem.gapType,
-          atsKeywordVulnerability:
-            jevItem.answers?.ats_keyword_vulnerability?.noul ??
-            jevItem.ats_keyword_vulnerability?.noul ??
-            jevItem.atsKeywordVulnerability,
+          hiringManagerDefensibility: jevItem.answers.hiring_manager_defensibility?.choice,
+          demonstratedCompetencyDepth: jevItem.answers.transferable_competency_depth?.score,
+          bridgeableGapType: jevItem.answers.bridgeable_gap_type?.choice,
+          atsKeywordVulnerability: jevItem.answers.ats_keyword_vulnerability?.noul,
         }
       : undefined;
 

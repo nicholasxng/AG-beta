@@ -6,8 +6,16 @@ import { DiscoveredJobListing, DimensionScore, RenormalizationEntry, SearchBrief
 import { JevEvaluator, defaultJevEvaluator, JevEvaluationAnswers } from '../../lib/jev/jevEvaluator';
 import logger from '../../lib/logger';
 
-export const SUBSTANTIVE_DIMENSION_WEIGHT = 50;
-export const DIMENSION_DEFAULT_WEIGHT = 50;
+export const SUBSTANTIVE_DIMENSION_MAX = 50;
+
+/**
+ * Defensible Adjacent Hire Calibration:
+ * In a recruiter first screen, a candidate with defensible adjacent domain or discipline experience
+ * (e.g., strong engineering fundamentals adapting to an adjacent domain) is a solid interview candidate.
+ * Awarding 35/50 (70%) for defensibility combined with demonstrated competency depth (20–40/50)
+ * correctly places these candidates in the 55–75 composite match band.
+ */
+export const DEFENSIBLE_ADJACENT_SCORE = 35;
 
 function evaluateLocationFit(
   candidateLocation: ListingCandidate['location'],
@@ -17,10 +25,10 @@ function evaluateLocationFit(
   let rationale = 'Standard geographic fit; no specific exclusions violated. Logistical filter passed (0 points).';
 
   if (isRemote) {
-    rationale = 'Remote arrangement satisfies candidate location preferences. Logistical filter passed (0 points).';
+    rationale = 'Remote arrangement recorded for candidate review. Logistical filter passed (0 points).';
   } else if (candidateLocation.city) {
     const locStr = [candidateLocation.city, candidateLocation.state].filter(Boolean).join(', ');
-    rationale = `Location (${locStr}) satisfies candidate geographic preferences. Logistical filter passed (0 points).`;
+    rationale = `Location (${locStr}) recorded for candidate review. Logistical filter passed (0 points).`;
   }
 
   return {
@@ -33,53 +41,37 @@ function evaluateLocationFit(
 
 function evaluateCompensationFit(
   candidate: ListingCandidate,
-  _context: CandidateContextSnapshot,
-  currentTotalWeight: number
-): {
-  dimension: DimensionScore;
-  newTotalWeight: number;
-  renormalizationEntry?: RenormalizationEntry;
-} {
+  _context: CandidateContextSnapshot
+): DimensionScore {
   const rawSalary = candidate.publishedSalary?.raw;
   let rationale = 'No published salary specified; treated neutrally with zero score penalty.';
 
   if (rawSalary && rawSalary.trim().length > 0) {
-    rationale = `Published compensation (${rawSalary.trim()}) matches candidate criteria. Logistical filter passed (0 points).`;
+    rationale = `Published compensation (${rawSalary.trim()}) recorded for candidate review. Logistical filter passed (0 points).`;
   }
 
   return {
-    dimension: {
-      score: 0,
-      weightUsed: 0,
-      rationale,
-      evidenceFieldRefs: rawSalary ? ['publishedSalary'] : [],
-    },
-    newTotalWeight: currentTotalWeight,
+    score: 0,
+    weightUsed: 0,
+    rationale,
+    evidenceFieldRefs: rawSalary ? ['publishedSalary'] : [],
   };
 }
 
 function evaluateCulturalFit(
   _context: CandidateContextSnapshot,
-  answers: JevEvaluationAnswers | undefined,
-  currentTotalWeight: number
-): {
-  dimension: DimensionScore;
-  newTotalWeight: number;
-  renormalizationEntry?: RenormalizationEntry;
-} {
+  answers: JevEvaluationAnswers | undefined
+): DimensionScore {
   const cultRaw = answers?.cultural_alignment?.score;
   const rationale = cultRaw !== undefined
     ? `Cultural alignment: Level ${cultRaw.toFixed(2)}/4.0 evaluated neutrally in substantive match score (0 points).`
     : 'Cultural alignment evaluated neutrally in substantive match score (0 points).';
 
   return {
-    dimension: {
-      score: 0,
-      weightUsed: 0,
-      rationale,
-      evidenceFieldRefs: ['careerMemories'],
-    },
-    newTotalWeight: currentTotalWeight,
+    score: 0,
+    weightUsed: 0,
+    rationale,
+    evidenceFieldRefs: ['careerMemories'],
   };
 }
 
@@ -92,10 +84,10 @@ function synthesizeRoleAlignment(answers: JevEvaluationAnswers | undefined): Dim
   let description = 'Indefensible mismatch: Functional discipline and core requirements do not align.';
 
   if (defChoice === 'exceptional_direct_hire') {
-    score = 50;
+    score = SUBSTANTIVE_DIMENSION_MAX;
     description = 'Direct match: Background and seniority directly satisfy primary responsibilities and core qualifications.';
   } else if (defChoice === 'defensible_adjacent_hire') {
-    score = 35;
+    score = DEFENSIBLE_ADJACENT_SCORE;
     description = `Defensible adjacent hire: Strong transferable skills and domain depth (${gapType || 'domain adaptation'}).`;
   } else if (defChoice === 'moderate_stretch_hire') {
     score = 20;
@@ -106,7 +98,7 @@ function synthesizeRoleAlignment(answers: JevEvaluationAnswers | undefined): Dim
 
   return {
     score,
-    weightUsed: 50,
+    weightUsed: SUBSTANTIVE_DIMENSION_MAX,
     rationale: `${description}${atsText}`,
     evidenceFieldRefs: ['targetJobs.exampleRoleTitles'],
   };
@@ -114,11 +106,11 @@ function synthesizeRoleAlignment(answers: JevEvaluationAnswers | undefined): Dim
 
 function synthesizeTechnicalCompetencies(answers: JevEvaluationAnswers | undefined): DimensionScore {
   const depth = answers?.transferable_competency_depth?.score ?? 0;
-  const score = Math.min(50, Math.max(0, Math.round((depth / 4.0) * 50)));
+  const score = Math.min(SUBSTANTIVE_DIMENSION_MAX, Math.max(0, Math.round((depth / 4.0) * SUBSTANTIVE_DIMENSION_MAX)));
 
   return {
     score,
-    weightUsed: 50,
+    weightUsed: SUBSTANTIVE_DIMENSION_MAX,
     rationale: `Transferable competency depth: Level ${depth.toFixed(2)}/4.0 based on verified experience and track record.`,
     evidenceFieldRefs: ['resume.bullets'],
   };
@@ -127,13 +119,17 @@ function synthesizeTechnicalCompetencies(answers: JevEvaluationAnswers | undefin
 /**
  * Evaluates candidate job listings against candidate context snapshot.
  *
- * Scoring Architecture (ADR-009):
+ * Recruiter-First Screening Architecture:
  * 1. TypeSafe AI Jev (System 1) evaluates role defensibility, transferable competency depth,
  *    ATS vulnerability, bridgeable gaps, and cultural alignment per job.
- * 2. Deterministic calibration mappings compute 5 equal-weight dimensions (0-20 points).
- * 3. Proportional renormalization is preserved for omitted salary and missing memories.
- * 4. Pure Verdict Gate: isQualified <=> defensibility in {'exceptional_direct_hire', 'defensible_adjacent_hire'}.
- * 5. Gemini runs in parallel strictly for qualitative narrative (companyMarketContext, advisorTake).
+ * 2. Pure Substantive 50/50 Model:
+ *    - Role Defensibility: up to 50 points based on hiring manager defensibility verdict.
+ *    - Competency Depth: up to 50 points based on verified transferable depth (0.0–4.0 -> 0–50).
+ *    - Logistics (Location, Compensation, Cultural Fit) receive 0 points and 0 weight.
+ *      Deterministic dealbreaker boundaries are strictly enforced pre-LLM in dealbreakerFilter.ts.
+ * 3. Pure Verdict Gate: isQualified <=> defensibility in {'exceptional_direct_hire', 'defensible_adjacent_hire'}.
+ * 4. Gemini runs strictly for qualitative narrative (companyMarketContext, advisorTake) in the voice of
+ *    that specific employer's lead internal recruiter, grounded in Jev's underwriting verdict.
  */
 export async function evaluateListingCandidatesBatched(
   context: CandidateContextSnapshot,
@@ -216,7 +212,6 @@ export async function evaluateListingCandidatesBatched(
     const narrative = narrativeMap.get(idx);
 
     const renormalizationLog: RenormalizationEntry[] = [];
-    let currentTotalWeight = 100;
 
     // Handle Jev evaluation failure (isolate as UNSCORED without failing batch)
     if (!jevRes || jevRes.status === 'UNSCORED') {
@@ -257,8 +252,8 @@ export async function evaluateListingCandidatesBatched(
           rawSumScore: 0,
           rawSumWeight: 100,
           dimensions: {
-            roleAlignment: { score: 0, weightUsed: 50, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
-            technicalCompetencies: { score: 0, weightUsed: 50, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
+            roleAlignment: { score: 0, weightUsed: SUBSTANTIVE_DIMENSION_MAX, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
+            technicalCompetencies: { score: 0, weightUsed: SUBSTANTIVE_DIMENSION_MAX, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
             locationArrangement: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
             compensationFit: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
             culturalFit: { score: 0, weightUsed: 0, rationale: 'Jev evaluation timed out or failed.', evidenceFieldRefs: [] },
@@ -282,20 +277,10 @@ export async function evaluateListingCandidatesBatched(
     const locationArrangement = evaluateLocationFit(candidate.location, context.searchBrief);
 
     // 4. Compensation Fit (Deterministic: 0 pts, informational)
-    const compResult = evaluateCompensationFit(candidate, context, currentTotalWeight);
-    const compensationFit = compResult.dimension;
-    currentTotalWeight = compResult.newTotalWeight;
-    if (compResult.renormalizationEntry) {
-      renormalizationLog.push(compResult.renormalizationEntry);
-    }
+    const compensationFit = evaluateCompensationFit(candidate, context);
 
     // 5. Cultural Fit (Jev cultural alignment: 0 pts, informational)
-    const cultResult = evaluateCulturalFit(context, jevRes.answers, currentTotalWeight);
-    const culturalFit = cultResult.dimension;
-    currentTotalWeight = cultResult.newTotalWeight;
-    if (cultResult.renormalizationEntry) {
-      renormalizationLog.push(cultResult.renormalizationEntry);
-    }
+    const culturalFit = evaluateCulturalFit(context, jevRes.answers);
 
     // Calculate Substantive Recruiter First Screen Score (0-100)
     // 100% substantive fit: Role Defensibility (50 pts) + Competency Depth (50 pts)
