@@ -21,7 +21,7 @@ Atlas is a full-stack, Human-in-the-Loop (HITL) candidate intelligence platform.
        ▼                                     │ (Closed-Loop Exclusions)
  📋 [ARTEMIS JOB TRACKER] ───────────────────┘
     • 5-Stage Optimistic Kanban (Inbox → Saved → Applied → Interviewing → Offer)
-    • Transparent 5D Fit Breakdown & Background Overlap
+    • Recruiter-First Substantive Scoring (Role Defensibility + Demonstrated Competencies)
     • One-Click "Discuss with Atlas" Copilot Handoff
     • Closed-Loop Dealbreaker Distillation (SearchBrief + Mem0)
        │
@@ -40,7 +40,9 @@ Atlas is a full-stack, Human-in-the-Loop (HITL) candidate intelligence platform.
 - **Autonomous Background Job Finder Agent (Artemis)**: Non-interactive background discovery supervised by Atlas. Combines Exa Neural ATS Search across major hiring platforms (Greenhouse, Lever, Ashby), direct ATS board adapters, and Google Search Grounding failover with strict financial cost governance (<$0.01/run).
 - **Autonomous Market Intelligence Agent (Pheme — AGY-204 / AGY-215)**: Dedicated intelligence view monitoring company hiring velocity, leadership reorganizations, and verified employer updates powered by Exa Neural Search and Google Search Grounding. Features 4-state asynchronous research missions compiling structured 4-part interview positioning playbooks, plus in-chat URL/article distillation with paywall detection and prompt injection isolation.
 - **Executive Market Intelligence & Strategic Advisor Take**: Enriches candidate job cards with real-time company funding context (Series A–D, Unicorn, Public) and 3-bullet personalized strategic advisor takes synthesized directly from candidate career memories.
-- **Evidentiary 5D Match Scoring & Deduplication**: Evaluates candidates across 5 dimensions (Role, Technical, Location, Compensation, Culture) with strict brief citations and SHA-256 canonical identity hashing (0% duplicate listings).
+- **Recruiter-First Dual-System Scoring (ADR-009)**: Two-phase cognitive underwriting pipeline:
+  1. *System 1 (TypeSafe AI Jev-1.13.0)*: High-speed (<150ms) probabilistic role defensibility gate. Enforces a Pure Verdict Gate (`exceptional_direct_hire` $\le 50$ pts, `defensible_adjacent_hire` $\le 35$ pts, non-qualifying = 0 pts with zero transient tombstones).
+  2. *System 2 (Google Gemini)*: Evaluates demonstrated technical competency depth ($\le 50$ pts) and synthesizes 3-bullet internal recruiter positioning takeaways (`advisorTake`). Logistical dimensions (compensation, location, culture) are recorded as 0-weight neutral reviewer context.
 - **Interactive Job Application Tracker (AGY-158)**: Live Kanban pipeline with optimistic drag-and-drop transitions, aging/unread indicators, application checklists, interview round scheduler, and private notes.
 - **Atlas Chat Copilot Handoff**: Instant split-screen consultation from any job card, drawer, or market intelligence signal with prompt-pure context automatically injected into Atlas's active prompt.
 - **Closed-Loop Dealbreaker Feedback**: Archiving rejected jobs distills dismissal reasons into `SearchBrief` exclusions and Mem0 memory, preventing duplicate bad recommendations in future Artemis discovery runs.
@@ -61,7 +63,7 @@ src/
 | Layer | Technology |
 |---|---|
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Zustand, Lucide icons |
-| **Backend** | Express (`server.ts`), Google GenAI SDK, LangChain |
+| **Backend** | Express (`server.ts`), Google GenAI SDK, LangChain, TypeSafe AI SDK (`@typesafe-ai/sdk`) |
 | **Orchestration** | LangGraph (`StateGraph` + `FirestoreSaver`) + Background Agent Kit (`_agent-kit`) |
 | **Search & Discovery** | Exa Neural Search (`exa-js`) + Google Search Grounding + Direct ATS Adapters |
 | **Persistence** | Cloud Firestore (`user_profiles/{uid}/job_listings`, `market_signals`), Firebase Admin SDK |
@@ -76,7 +78,7 @@ The matrix below details which external tools, AI models, search providers, and 
 | Feature / Subsystem | Primary Capabilities | Core Tools & Frameworks | Packages & Services | Architectural Implementation |
 | :--- | :--- | :--- | :--- | :--- |
 | **Atlas (Account Partner)** | Socratic onboarding, 1:1 Search Brief synthesis, profile matrix extraction, copilot handoff, agent dispatch | LangGraph, Google Gemini, Mem0, Firestore, SSE | `@langchain/langgraph`, `@google/genai` (`gemini-3.8-flash`), `FirestoreSaver`, `Mem0 SaaS` | Drives multi-turn conversational interview with Human-in-the-Loop (`interruptBefore`) pauses. Streams delta updates via SSE. Checkpoints thread state to Firestore and extracts long-term semantic career preferences into Mem0. Dispatches Artemis and Pheme missions via LangChain tools. |
-| **Artemis (Job Discovery Agent)** | Autonomous ATS sweeps, 5D match scoring, dealbreaker filtering, executive advisor take | Exa Neural Search, Google Search Grounding, Direct ATS, Gemini, Agent Kit | `exa-js`, `@google/genai` (Search Grounding & Gemini 3.8), `_agent-kit` (`leaseLock`, `executionRecordWriter`), Firestore, Mem0 | Queries Greenhouse, Lever, and Ashby job postings via Exa neural search (capped at 10 results, <$0.01/run) with automatic failover to Google Search Grounding. Strips candidate PII before querying. Evaluates listings across 5 fit dimensions and generates 3-bullet executive advisor takes using Gemini. Employs Firestore lease locks to prevent concurrent runs. |
+| **Artemis (Job Discovery Agent)** | Autonomous ATS sweeps, Recruiter-First Dual-System underwriting (System 1 Jev + System 2 Gemini), dealbreaker filtering, executive advisor take | TypeSafe AI Jev, Exa Neural Search, Google Search Grounding, Direct ATS, Gemini, Agent Kit | `@typesafe-ai/sdk` (Jev Decision Engine), `exa-js`, `@google/genai` (Search Grounding & Gemini 3.8), `_agent-kit` (`leaseLock`, `executionRecordWriter`), Firestore, Mem0 | Queries Greenhouse, Lever, and Ashby job postings via Exa neural search (capped at 10 results, <$0.01/run) with automatic failover to Google Search Grounding. Strips candidate PII before querying. Evaluates listings via a two-phase underwriting pipeline: System 1 (TypeSafe Jev, <150ms probabilistic role defensibility gate) and System 2 (Gemini qualitative recruiter persona generating 3-bullet executive advisor takes), blended 50/50 into a defensible composite match score. Employs Firestore lease locks to prevent concurrent runs. |
 | **Artemis Job Tracker** | 5-stage Kanban board, interview round scheduler, match breakdown drawers, closed-loop dealbreaker distillation | React 19, Framer Motion, Tailwind CSS v4, FeedbackDistiller, Firestore, Mem0 | `motion`, `lucide-react`, `@/server/api/feedbackDistiller`, `Cloud Firestore`, `Mem0 SaaS` | Optimistic drag-and-drop pipeline (Inbox → Saved → Applied → Interviewing → Offer) with Azure Minimalist styling. Archiving rejected jobs distills negative feedback into `SearchBrief` exclusions in Firestore and dealbreaker memories in Mem0, permanently pruning bad future matches. |
 | **Pheme (Market Intelligence)** | Ambient market signal sweeps, 4-state asynchronous research missions, interview playbooks, in-chat URL distillation | Exa Neural Search, Google Search Grounding, Gemini 1M+, Link Checker, Agent Kit | `exa-js`, `@google/genai`, `_agent-kit` (`leaseLock`), `fetchWithRedirectGuard`, `link_checker.ts`, Firestore | Sweeps target company hiring velocity, leadership changes, and funding rounds via Exa neural search and Google Grounding. Executes background research missions compiling 4-part interview playbooks (The Standard, Modern Edge, Dated Traps, Candidate Positioning). Single-pass Gemini 1M+ context distills web articles safely inside `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiters. |
 | **Profile Canvas & Narrative Engine** | Interactive candidate profile, live matrix scoring, Markdown export, visual diffing | React 19, Zustand, React Markdown, React Diff Viewer, Zod | `zustand`, `react-markdown`, `react-diff-viewer-continued`, `zod`, Firestore | Provides live bidirectional synchronization between conversational chat, structured profile state, and Markdown export. Displays visual diffs during Socratic updates, backed by strict Zod schema validation. |
@@ -101,6 +103,9 @@ GEMINI_API_KEY="your-gemini-api-key"
 GEMINI_PRIMARY_MODEL="gemini-3.8-flash"
 GEMINI_FALLBACK_MODEL="gemini-3.7-flash"
 MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
+
+# TypeSafe AI Jev Decision Engine (System 1 role defensibility underwriting for Artemis job scoring)
+JEV_API_KEY="your-typesafe-api-key" # Also accepts TYPESAFE_API_KEY
 
 # Exa Neural Search (Primary neural discovery engine for Artemis ATS job sweeps & Pheme Market Intelligence missions)
 EXA_API_KEY="your-exa-api-key"
@@ -130,7 +135,7 @@ npm run dev
 
 | Task | Command | Description |
 |---|---|---|
-| **Unit & Integration** | `npm test` | Runs 82 Vitest test suites (707 passed tests, 1 skipped) across client, server, and shared |
+| **Unit & Integration** | `npm test` | Runs 113 Vitest test suites (1,091 passed tests, 1 skipped) across client, server, and shared |
 | **Coverage Gate** | `npm run test:coverage` | Runs full suite with V8 coverage enforcement ($\ge 80\%$ lines, $\ge 80\%$ statements) |
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
@@ -148,7 +153,8 @@ npm run dev
 - [Prompt Evaluation Guide (`evals/README.md`)](./evals/README.md) — Architecture, custom provider design, and authoring guidelines for Promptfoo LLM prompt evaluation suites.
 - [System Architecture (`docs/designs/system-architecture.md`)](./docs/designs/system-architecture.md) — Complete end-to-end topology, data flows, multi-channel discovery engine, and Pheme market intelligence.
 - [UI & UX Patterns Contract (`docs/designs/ui-patterns.md`)](./docs/designs/ui-patterns.md) — Azure Minimalist layout patterns, chat ergonomics, and Kanban hydration feedback gates.
-- [Architectural Decision Records (`docs/adr/`)](./docs/adr/) — ADRs 001–008 covering Search Brief Extraction, Multi-Agent Boundaries, State Scoring, Exa Neural Discovery, and Market Intel View Relocation.
+- [Architectural Decision Records (`docs/adr/`)](./docs/adr/) — ADRs 001–009 covering Search Brief Extraction, Multi-Agent Boundaries, State Scoring, Exa Neural Discovery, Market Intel View Relocation, and Jev Decision Engine Underwriting.
+- [ADR-009: TypeSafe AI Jev Decision Engine Underwriting (`docs/adr/009-jev-scoring-engine.md`)](./docs/adr/009-jev-scoring-engine.md) — Two-phase Recruiter-First scoring pipeline combining System 1 probabilistic defensibility with System 2 qualitative advisor reasoning.
 - [Pheme Market Intelligence Specification (`specs/AGY-204-pheme-market-intel/spec.md`)](./specs/AGY-204-pheme-market-intel/spec.md) — AGY-204 Feature Specification, User Stories & Acceptance Criteria.
 - [Pheme Market Intelligence Implementation Plan (`specs/AGY-204-pheme-market-intel/plan.md`)](./specs/AGY-204-pheme-market-intel/plan.md) — Complete component phasing and work breakdown.
 - [Pheme Quickstart & Testing Guide (`specs/AGY-204-pheme-market-intel/quickstart.md`)](./specs/AGY-204-pheme-market-intel/quickstart.md) — Manual sweep triggering, mission curls, and test suites.

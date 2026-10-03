@@ -9,7 +9,7 @@ Atlas is a full-stack web application that automates the job application process
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Lucide icons |
-| Backend | Express (`server.ts`), Google GenAI SDK, LangChain |
+| Backend | Express (`server.ts`), Google GenAI SDK, LangChain, TypeSafe AI SDK (`@typesafe-ai/sdk`) |
 | Orchestration | LangGraph — `StateGraph` + `FirestoreSaver` — HITL via `interruptBefore` |
 | Memory | Firestore (thread/short-term state) + Mem0 SaaS (long-term semantic memory) |
 | User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
@@ -89,7 +89,7 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 <!-- /PROTECTED -->
 
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/AGY-204-pheme-market-intel/plan.md
+For architectural details and design decisions regarding Artemis job discovery
+and the TypeSafe AI Jev two-phase underwriting pipeline, see ADR-009:
+docs/adr/009-jev-scoring-engine.md
 <!-- SPECKIT END -->

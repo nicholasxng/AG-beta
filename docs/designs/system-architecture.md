@@ -25,9 +25,9 @@ Modeled after the [LangChain Component Architecture](https://docs.langchain.com/
  │              (AI Models to create responses and use tools)                  │
  │                                                                             │
  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
- │  │  Primary Model Pool   │ │ Fallback Model Pool   │ │ Structured Output │  │
- │  │ (Gemini 3.7 Flash /   │ │ (Gemini 3.6 Flash /   │ │ (Zod Schemas +    │  │
- │  │  Gemini 3.1 Pro)      │ │  Gemini 3.5 Flash)    │ │  Type.OBJECT)     │  │
+ │  │  Primary Model Pool   │ │ TypeSafe Jev Engine   │ │ Structured Output │  │
+ │  │ (Gemini 3.8 Flash /   │ │ (System 1 Underwrite) │ │ (Zod Schemas +    │  │
+ │  │  Gemini 3.1 Pro)      │ │                       │ │  Type.OBJECT)     │  │
  │  └───────────────────────┘ └───────────────────────┘ └───────────────────┘  │
  │                                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────┘
@@ -38,8 +38,8 @@ Modeled after the [LangChain Component Architecture](https://docs.langchain.com/
  │                 (Find relevant info based on user queries)                  │
  │                                                                             │
  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
- │  │  Context Hydration    │ │ Exa Neural Discovery  │ │ Search Brief Eval │  │
- │  │ (Mem0 -> UserContext) │ │ (ATS Subdomain Search)│ │ (5D Match Scoring) │  │
+ │  │  Context Hydration    │ │ Exa Neural Discovery  │ │ Two-Phase Scoring │  │
+ │  │ (Mem0 -> UserContext) │ │ (ATS Subdomain Search)│ │ (Jev + Gemini)    │  │
  │  └───────────────────────┘ └───────────────────────┘ └───────────────────┘  │
  │                                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────┘
@@ -261,7 +261,7 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
           └─────────────────────┼──────────────────────────────────────┘
                                 ▼
                    ┌─────────────────────────┐
-                   │ Link Liveness Filter    │ (HEAD/GET check, drops 404s/redirect loops)
+                   │ Universal Link Verify   │ (HEAD/GET check, drops 404s/redirect loops)
                    └────────────┬────────────┘
                                 ▼
                    ┌─────────────────────────┐
@@ -269,9 +269,17 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
                    └────────────┬────────────┘
                                 ▼
                    ┌─────────────────────────┐
-                   │ 5D Batched Scoring      │ (Gemini 3.7 Flash: Role, Skills, Culture,
-                   │ + Market Intelligence   │  Compensation, Location + Market Category,
-                   │ + Advisor Take          │  Funding Context & 3-Bullet Strategic Take)
+                   │ System 1: Jev Engine    │ (<150ms probabilistic role defensibility gate:
+                   │ (TypeSafe AI)           │  Candidate background fit vs role requirements)
+                   └────────────┬────────────┘
+                                ▼
+                   ┌─────────────────────────┐
+                   │ System 2: Gemini Recruiter│ (Recruiter persona: qualitative fit, 3-bullet
+                   │ + Market Intelligence   │  advisorTake, market context & compensation)
+                   └────────────┬────────────┘
+                                ▼
+                   ┌─────────────────────────┐
+                   │ 50/50 Composite Blending│ (Composite score, fallback on Jev error)
                    └────────────┬────────────┘
                                 ▼
                    ┌─────────────────────────┐
@@ -291,6 +299,12 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
 3. **Market Intelligence & Executive Take**:
    - Batched scoring prompt extracts `companyMarketContext` (`category`, `fundingContext`, `hiringSignal`), surfacing whether the employer is early-stage, growth-stage, a private unicorn, or a public firm.
    - Generates an executive-level `advisorTake` (3 concise bullet points) synthesized from candidate career memories, target preferences, and resume history.
+4. **Recruiter-First Dual-System Underwriting (ADR-009)**:
+   - **System 1 (TypeSafe AI Jev Engine)**: Ultra-fast ($<150\text{ ms}$) probabilistic assessment of whether the candidate's background defensibly satisfies the core role requirements. Computes a quantitative baseline score and evaluates candidate background fit.
+   - **System 2 (Google Gemini)**: Qualitative recruiter evaluation analyzing role subtleties, work culture, growth trajectories, and synthesizing a 3-bullet executive `advisorTake`.
+   - **50/50 Composite Blending**: Blends System 1 and System 2 into a unified composite match score ($50\%\text{ Jev} + 50\%\text{ Gemini}$). If Jev is unreachable or encounters an error, the engine gracefully falls back to Gemini's 5D match score with zero user-facing degradation.
+5. **Universal Link Verification & Freshness (`link_checker.ts`)**:
+   - Pre-screen and re-verification endpoint (`POST /api/jobs/reverify`) leverages `src/server/lib/link_checker.ts` with redirect loop guards, status code validation, and ATS-specific closure detection (`⚠️ Requisition Closed`).
 
 ---
 

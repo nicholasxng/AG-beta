@@ -13,7 +13,7 @@ It serves as a **version-controlled insurance policy & disaster recovery bluepri
 | **Cloud Run Service (v2)** | `cloudrun.tf` | `ag-beta-service`, 512Mi RAM, 1 CPU, scale-to-zero (`min: 0`, `max: 3`), 900s timeout, env vars & secret mounts. |
 | **Custom Domain Mapping** | `cloudrun.tf` | `atlas.nicholasng.me` -> `ag-beta-service` with Google-managed SSL certificate. |
 | **Cloud Scheduler Job** | `scheduler.tf` | `Atlas-Artemis_job_fetch`, daily at 3:00 AM (`0 3 * * *` PDT), triggers `/api/jobs/discover` with `x-scheduler-secret`. |
-| **Secret Manager** | `secrets.tf` | Containers for `GEMINI_API_KEY`, `MEM0_ATLAS_API_KEY`, `GEMINI_GROUNDING_API_KEY`, `SCHEDULER_SECRET`, `EXA_API_KEY`. |
+| **Secret Manager** | `secrets.tf` | Containers for `GEMINI_API_KEY`, `MEM0_ATLAS_API_KEY`, `GEMINI_GROUNDING_API_KEY`, `SCHEDULER_SECRET`, `EXA_API_KEY`, `JEV_API_KEY`. |
 | **IAM Access Policy** | `secrets.tf` | Grants `roles/secretmanager.secretAccessor` to the Cloud Run compute service account. |
 | **Artifact Registry** | `registry.tf` | `ag-beta-repo` Docker repository with automated 2-image retention policy (`keep-latest-two`) to guarantee $0.00 free tier storage. |
 
@@ -55,4 +55,5 @@ echo -n "<KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-
 echo -n "<KEY>" | gcloud secrets versions add GEMINI_GROUNDING_API_KEY --data-file=-
 echo -n "<TOKEN>" | gcloud secrets versions add SCHEDULER_SECRET --data-file=-
 echo -n "<KEY>" | gcloud secrets versions add EXA_API_KEY --data-file=-
+echo -n "<KEY>" | gcloud secrets versions add JEV_API_KEY --data-file=-
 ```

@@ -9,6 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **TypeSafe AI Jev Scoring & Decision Engine (ADR-009)**:
+  - Integrated `@typesafe-ai/sdk` client (`src/server/lib/jev/typesafeClient.ts`) for sub-150ms probabilistic role defensibility underwriting.
+  - Implemented two-phase underwriting pipeline (`src/server/agents/job-finder/scoringEngine.ts`): System 1 Jev evaluates quantitative candidate-role defensibility; System 2 Gemini evaluates qualitative fit and generates 3-bullet executive `advisorTake`.
+  - Added 50/50 composite scoring combining Jev probability and Gemini 5D scores, with graceful failover to Gemini on missing credentials or API timeouts.
+  - Added golden dataset regression test suite (`scoringEngine.golden.test.ts`) backed by curated production-grade test scenarios in `src/server/agents/job-finder/fixtures/golden-scenarios.json`.
+- **Universal Link Verification & Freshness**:
+  - Implemented server-side URL verification service (`src/server/lib/link_checker.ts`) supporting HEAD/GET validation, redirect loop detection, and ATS-specific requisition closure rules.
+  - Added authenticated re-verification API endpoint (`POST /api/jobs/reverify`) enabling real-time liveness checks for active candidate pipelines.
+  - Added UI visual badge (`⚠️ Requisition Closed`) in `JobsView` and `JobDetailDrawer` when postings expire or close upstream.
+- **Jobs Discovery Zero-Yield Feedback Banner**:
+  - Added dismissible contextual warning banner in `JobsView` when an ATS sweep returns zero matching listings, providing candidates actionable guidance to recalibrate target criteria.
+- **Mobile Responsive Drawer & Rail Auto-Collapse**:
+  - Automatically collapses the Artemis navigation rail on mobile viewports (<768px) to maximize vertical scanning space for job cards.
+  - Hardened `JobDetailDrawer` responsive positioning, z-index hierarchy (`z-50`), and touch targets for mobile devices.
+
+### Changed
+- **Modular Server API Routing**:
+  - Decoupled monolithic job routes into modular, domain-driven route handlers: `routes.jobs.ts`, `routes.market-intel.ts`, and `onboarding.ts`.
+- **Environment Configuration**:
+  - Added `JEV_API_KEY` (and `TYPESAFE_API_KEY` fallback) to `.env.example`, Terraform templates, and runtime environment validation.
+
+### Fixed
+- **LLM Call Reliability**:
+  - Hardened LLM retry ceiling with a 15-second total timeout in `callLLMWithResponse` to prevent cascading gateway timeouts during transient upstream model latency.
+
 ## [1.1.0] - 2026-09-18
 
 ### Added

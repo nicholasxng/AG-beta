@@ -18,6 +18,7 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
 | E2E user journeys | Playwright | Core engineer (Antigravity/User) | Prove complete flows work end-to-end in a real browser |
 | API boundary contracts | Supertest | Core engineer | Prove Express route input/output contracts don't regress |
 | Orchestration integration | Vitest (integration) | Core engineer | Prove stateful multi-turn agent workflows behave correctly across turns |
+| Golden dataset regressions | Vitest (fixtures) | Core engineer | Prove scoring engine defensibility, composite calibration, and dealbreaker invariant stability across real-world candidate/job scenarios |
 | Component DOM | React Testing Library | Jules Coverage agent | Prove UI components render and respond to events correctly |
 | Unit (utilities, parsers) | Vitest | Jules Coverage agent | Prove isolated logic is correct |
 | LLM prompt evals | Promptfoo | Core engineer / AI Engineer | Prove prompt contracts, JSON schema compliance, transferable reasoning, and prompt injection defense |

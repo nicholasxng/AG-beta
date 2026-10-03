@@ -8,11 +8,15 @@ This directory contains the core intelligence of the application. Instead of mas
 
 ## Core Architecture
 
-Our agents are divided into three distinct patterns:
+Our agents are divided into four distinct patterns:
 
 1. **Supervisor Graphs (`account-partner/`)**: Evaluator-optimizer loops that route user input, extract profile data, and govern long-term conversation state.
 2. **Sequential Workflows (`workflow.ts`)**: Linear pipelines (e.g., `recruiter` -> `writer` -> `applier`) for executing a job application. Uses explicit Human-in-the-Loop (HITL) gates.
-3. **Autonomous Background Workers (`job-finder/`)**: Cron-triggered, locked agents that scour the web for jobs while the user is offline.
+3. **Autonomous Discovery & Underwriting (`job-finder/` - Artemis)**: Cron-triggered and on-demand discovery agent scouring ATS boards (Exa / Direct ATS). Features a **Recruiter-First Dual-System Underwriting Engine (ADR-009)**:
+   - **System 1 (TypeSafe AI Jev Engine)**: High-speed ($<150\text{ ms}$) probabilistic role defensibility gate evaluating candidate background fit against core role criteria.
+   - **System 2 (Google Gemini)**: Qualitative recruiter evaluation extracting market category, funding context, and synthesizing a 3-bullet executive `advisorTake`.
+   - **50/50 Composite Blending**: Blends System 1 and System 2 into a defensible composite match score with automatic failover to Gemini on missing credentials or timeouts.
+4. **Autonomous Market Intelligence (`market-pulse/` - Pheme)**: Autonomous back-office intelligence specialist monitoring target company signals, funding rounds, and macro hiring momentum, plus on-demand deep-dive research missions and in-chat article distillation.
 
 ## Infrastructure (`_agent-kit/`)
 

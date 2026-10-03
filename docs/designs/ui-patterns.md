@@ -85,3 +85,31 @@ The Artemis Job Pipeline presents multi-channel discovered jobs in an interactiv
   * 3 strategic, actionable bullet points comparing candidate background, technical sabbatical learnings, and career memories against the posting.
   * Preserves full backward compatibility: if market intelligence is absent, the card cleanly collapses with zero layout artifacts.
 
+### 5.4 Universal Link Verification & Requisition Closed Badge
+* **Liveness Stamping:** Jobs verified via server-side link checking (`link_checker.ts` / `POST /api/jobs/reverify`) maintain a verified timestamp and HTTP status.
+* **Closed Requisition Badge:** When a job URL returns HTTP 404/410, an infinite redirect loop, or ATS closure text, the card and drawer render a prominent status badge:
+  * **Badge Styling:** `bg-rose-50 text-rose-700 border-rose-200 text-xs px-2 py-0.5 rounded-md font-medium flex items-center gap-1` (`⚠️ Requisition Closed`).
+  * **Action Modification:** External "Apply" links display an explicit warning tooltip, preventing candidate frustration from landing on dead careers pages.
+  * **Re-verification Trigger:** Candidates can manually re-check individual or batched listings to resolve transient corporate network or firewall blocks.
+
+### 5.5 Zero-Yield Discovery Feedback Banner
+* **Contextual Feedback:** If an autonomous or manual ATS sweep finishes with zero listings satisfying the minimum match threshold, the UI avoids a generic empty state.
+* **Banner Specification:**
+  * Rendered at the top of `JobsView` directly above the Kanban columns.
+  * Amber-tinted warning container (`bg-amber-50 border-amber-200 text-amber-800 rounded-lg p-3 text-sm`).
+  * Explains that no new listings met the strict fit criteria (e.g. threshold $\ge 70$, location or dealbreaker exclusions).
+  * Provides actionable inline links to edit the candidate's Search Brief or lower the score threshold.
+  * Dismissible with session-scoped memory so it doesn't obstruct subsequent navigation.
+
+### 5.6 Mobile Responsive Rail & Drawer Containment (<768px)
+* **Auto-Collapsing Rail:** On mobile viewports (<768px), the Artemis navigation rail automatically collapses into a compact bottom or header bar to maximize vertical Kanban scanning area.
+* **Drawer Z-Index & Touch Ergonomics:**
+  * `JobDetailDrawer` renders with `z-50` backdrop containment, full-width `w-full` on screens `<640px`, and slide-over transition from the right on `sm:` breakpoints.
+  * Touch targets for tab switches (Overview, Artemis Fit, Market Intel, Notes) adhere to $\ge 44\text{px}$ minimum hit areas.
+
+### 5.7 Candidate Background Fit Card (System 1 & System 2 Breakdown)
+* **Two-Phase Visual Scoring:** In `JobDetailDrawer`, the scoring breakdown clearly separates:
+  * **System 1 (Role Defensibility)**: TypeSafe Jev probabilistic fit score evaluating whether the candidate's core credentials, stack depth, and trajectory defensibly satisfy the role specification.
+  * **System 2 (Qualitative Match)**: Gemini recruiter evaluation of culture fit, mission alignment, and strategic potential.
+  * **Composite Score Pill**: Highlighting the 50/50 composite match score with high contrast Azure Minimalist badge styling.
+
