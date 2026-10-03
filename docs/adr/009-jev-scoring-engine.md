@@ -89,7 +89,7 @@ Because Fixture B exhibited the widest variance in Step 0 (57%–66%), Step 1 ev
 - **Result:** **3/3 draws consistently returned `defensible_adjacent_hire`** with zero verdict drift, proving stability.
 
 ### 3.3 Latency & Operational Economics
-Empirical metrics captured across 7 live requests in [`evals/artifacts/step1-jev-spike.json`](../../evals/artifacts/step1-jev-spike.json):
+Empirical metrics captured during Step 1 live evaluation spike across 7 live requests:
 - **p50 Latency:** **140 ms** (Exceeds SLA target of $< 300\text{ ms}$).
 - **Average Latency:** **227 ms** (Min: 87ms, Max: 620ms).
 - **Cost Efficiency:** Priced at **\$0.042 per million input tokens** (output tokens free).

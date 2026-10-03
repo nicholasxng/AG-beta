@@ -27,10 +27,10 @@ const ELECTRICIAN_CONTEXT: CandidateContextSnapshot = JSON.parse(
   )
 );
 
-// Load empirical spike artifact for golden verification
+// Load empirical golden scenarios for scoring verification
 const SPIKE_ARTIFACT = JSON.parse(
   fs.readFileSync(
-    path.resolve(process.cwd(), 'evals/artifacts/step2-universal-spike.json'),
+    path.resolve(__dirname, 'fixtures/golden-scenarios.json'),
     'utf-8'
   )
 );
