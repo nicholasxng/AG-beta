@@ -106,3 +106,10 @@
 
 **Learning:** `MarketIntelView.tsx` contained a large inline prompt station for generating "Pre-Interview Tactical Cheat Sheets" (Section 3).
 **Action:** Extracting large inline forms (like the Section 3 prompt station) into dedicated components enforces single responsibility and significantly reduces the size of the parent layout component. Ensure extracted components that accept React refs use `React.RefObject<ElementType | null>` to accommodate the initial null state.
+## 2026-09-21 - Route Router Extraction
+**Learning:** Extracting domain-specific route definitions out of a monolithic Express router file is a safe, high-value structural refactor. Retaining `router.use(newRouter)` at the root level (`/`) preserves route compatibility with the frontend avoiding consumer side changes, while still improving code structure.
+**Action:** When extracting components or routes to satisfy structural decoupling, verify that the module exports (especially default exports of routers) and routing paths match the original semantics so you do not break the API contract.
+## 2026-09-26 - Extract CustomInvestigationBlock from MarketIntelView
+
+**Learning:** `MarketIntelView.tsx` was a massive component (>550 lines) that contained a complex, visually distinct sub-section for "Section 2: Commission Custom Investigation". Extracting this section into a dedicated component (`CustomInvestigationBlock.tsx`) enforcing single responsibility was safe and improved the structure, but we needed to be careful with callback type definitions.
+**Action:** Always verify custom extracted component prop types match exactly how they are used and called in the parent component.

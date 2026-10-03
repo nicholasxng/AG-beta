@@ -399,10 +399,13 @@ export async function dispatchNextQueuedMission(candidateId: string): Promise<st
     }
 
     // Sort by requestedAt ascending to process oldest first
+    // ⚡ Bolt: Replace O(N log N) expensive Date parsing inside sort with O(1) lexicographical ISO string comparison
     const queuedDocs = snap.docs.slice().sort((a: any, b: any) => {
-      const timeA = new Date(a.data()?.requestedAt || 0).getTime();
-      const timeB = new Date(b.data()?.requestedAt || 0).getTime();
-      return timeA - timeB;
+      const timeA = a.data()?.requestedAt || "";
+      const timeB = b.data()?.requestedAt || "";
+      if (timeA < timeB) return -1;
+      if (timeA > timeB) return 1;
+      return 0;
     });
 
     const nextMission = queuedDocs[0];
