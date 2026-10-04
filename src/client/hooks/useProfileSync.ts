@@ -5,7 +5,7 @@
  * Extracting this side-effect logic into a custom hook decouples the UI layout component
  * from complex network and backend initialization state.
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { INITIAL_PROFILE } from '../mockData';
 import { syncLangGraphProfileApi, fetchChatHistoryApi } from '../lib/apiClient';
 import { getChatHistory } from '../lib/firestore';
@@ -19,6 +19,7 @@ interface UseProfileSyncParams {
   setProfile: (p: Profile) => void;
   workflowThreadId: string | null;
   setWorkflowThreadId?: (id: string) => void;
+  isResetting?: boolean;
 }
 
 export function useProfileSync({
@@ -28,11 +29,18 @@ export function useProfileSync({
   setProfile,
   workflowThreadId,
   setWorkflowThreadId,
+  isResetting = false,
 }: UseProfileSyncParams) {
   const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
+  const syncedUidRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (isResetting) return;
     if (fetchedProfile && profile === INITIAL_PROFILE) {
+      const currentUidKey = user?.uid || 'anonymous';
+      if (syncedUidRef.current === currentUidKey) return;
+      syncedUidRef.current = currentUidKey;
+
       setProfile(fetchedProfile);
       if (!workflowThreadId && setWorkflowThreadId) {
         const newThreadId = user?.uid || crypto.randomUUID();
@@ -72,7 +80,7 @@ export function useProfileSync({
           });
       }
     }
-  }, [fetchedProfile, profile, workflowThreadId, setWorkflowThreadId, user?.uid, setProfile]);
+  }, [fetchedProfile, profile, workflowThreadId, setWorkflowThreadId, user?.uid, setProfile, isResetting]);
 
   return { isHistoryLoading };
 }
