@@ -16,6 +16,8 @@ describe('useProfileReset', () => {
   let setProfile: Mock<(profile: Profile) => void>;
   let handleLogout: Mock<() => Promise<void>>;
   let clearWorkflowState: Mock<() => void>;
+  let clearFetchedProfile: Mock<() => void>;
+  let setIsResetting: Mock<(val: boolean) => void>;
   let alertSpy: ReturnType<typeof vi.spyOn>;
   let confirmSpy: ReturnType<typeof vi.spyOn>;
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
@@ -24,6 +26,8 @@ describe('useProfileReset', () => {
     setProfile = vi.fn<(profile: Profile) => void>();
     handleLogout = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
     clearWorkflowState = vi.fn<() => void>();
+    clearFetchedProfile = vi.fn<() => void>();
+    setIsResetting = vi.fn<(val: boolean) => void>();
     alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -48,7 +52,13 @@ describe('useProfileReset', () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false });
 
     const { result } = renderHook(() =>
-      useProfileReset({ user: mockRealUser, setProfile, workflowState: { clearWorkflowState } }),
+      useProfileReset({
+        user: mockRealUser,
+        setProfile,
+        workflowState: { clearWorkflowState },
+        clearFetchedProfile,
+        setIsResetting,
+      }),
     );
 
     await act(async () => {
@@ -59,6 +69,9 @@ describe('useProfileReset', () => {
       method: 'POST',
       body: JSON.stringify({ threadId: 'u1' }),
     }));
+    expect(setIsResetting).toHaveBeenCalledWith(true);
+    expect(setIsResetting).toHaveBeenCalledWith(false);
+    expect(clearFetchedProfile).not.toHaveBeenCalled();
     expect(alertSpy).toHaveBeenCalledWith('Failed to reset profile. Please try again.');
     expect(setProfile).not.toHaveBeenCalled();
     expect(window.location.reload).not.toHaveBeenCalled();
@@ -68,7 +81,13 @@ describe('useProfileReset', () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('network down'));
 
     const { result } = renderHook(() =>
-      useProfileReset({ user: mockRealUser, setProfile, workflowState: { clearWorkflowState } }),
+      useProfileReset({
+        user: mockRealUser,
+        setProfile,
+        workflowState: { clearWorkflowState },
+        clearFetchedProfile,
+        setIsResetting,
+      }),
     );
 
     await act(async () => {
@@ -76,11 +95,14 @@ describe('useProfileReset', () => {
     });
 
     expect(consoleErrorSpy).toHaveBeenCalled();
+    expect(setIsResetting).toHaveBeenCalledWith(true);
+    expect(setIsResetting).toHaveBeenCalledWith(false);
+    expect(clearFetchedProfile).not.toHaveBeenCalled();
     expect(alertSpy).toHaveBeenCalledWith('Failed to reset profile. Please try again.');
     expect(window.location.reload).not.toHaveBeenCalled();
   });
 
-  it('clears workflow state and in-memory stores when a real user reset succeeds', async () => {
+  it('clears workflow state, fetched profile, and in-memory stores when a real user reset succeeds', async () => {
     let resolveFetch: (val: any) => void;
     const fetchPromise = new Promise((resolve) => {
       resolveFetch = resolve;
@@ -88,7 +110,13 @@ describe('useProfileReset', () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockReturnValue(fetchPromise);
 
     const { result } = renderHook(() =>
-      useProfileReset({ user: mockRealUser, setProfile, workflowState: { clearWorkflowState } }),
+      useProfileReset({
+        user: mockRealUser,
+        setProfile,
+        workflowState: { clearWorkflowState },
+        clearFetchedProfile,
+        setIsResetting,
+      }),
     );
 
     let action: Promise<void>;
@@ -96,11 +124,14 @@ describe('useProfileReset', () => {
       action = result.current.handleResetProfile();
     });
 
+    expect(setIsResetting).toHaveBeenCalledWith(true);
+
     resolveFetch!({ ok: true });
     await act(async () => {
       await action!;
     });
 
+    expect(clearFetchedProfile).toHaveBeenCalled();
     expect(window.location.reload).toHaveBeenCalled();
     expect(setProfile).toHaveBeenCalledWith(INITIAL_PROFILE);
     expect(clearWorkflowState).toHaveBeenCalled();
@@ -114,6 +145,8 @@ describe('useProfileReset', () => {
         handleLogout,
         setProfile,
         workflowState: { clearWorkflowState },
+        clearFetchedProfile,
+        setIsResetting,
       }),
     );
 
@@ -123,6 +156,8 @@ describe('useProfileReset', () => {
 
     expect(global.fetch).not.toHaveBeenCalled();
     expect(confirmSpy).not.toHaveBeenCalled();
+    expect(setIsResetting).toHaveBeenCalledWith(true);
+    expect(clearFetchedProfile).toHaveBeenCalled();
     expect(handleLogout).toHaveBeenCalled();
     expect(setProfile).toHaveBeenCalledWith(INITIAL_PROFILE);
     expect(clearWorkflowState).toHaveBeenCalled();
