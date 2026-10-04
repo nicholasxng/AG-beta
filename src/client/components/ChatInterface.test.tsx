@@ -255,8 +255,13 @@ describe('ChatInterface', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(apiClient.startChatStreamApi).not.toHaveBeenCalled();
+    expect(screen.getByTestId('chat-error-turn')).toBeInTheDocument();
+    expect(screen.getByText(/temporary rate limit/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Try again/i })).toBeInTheDocument();
+
+    // Technical details accordion contains the raw error
+    fireEvent.click(screen.getByText(/Technical details/i));
     expect(screen.getByText('Rate limit exceeded')).toBeInTheDocument();
-    expect(screen.getByText(/Retry connection/i)).toBeInTheDocument();
   });
 });
 
