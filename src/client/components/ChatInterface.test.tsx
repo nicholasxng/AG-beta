@@ -237,5 +237,27 @@ describe('ChatInterface', () => {
       expect(chatStore.getState().isStreaming).toBe(false);
     });
   });
+
+  it('does not re-trigger stream automatically when streamError is present (prevents retry loop)', async () => {
+    (apiClient.startChatStreamApi as any).mockClear();
+
+    chatStore.setState({
+      messages: [{ id: '1', text: 'Retry me', sender: 'user', timestamp: '10:00' }],
+      hasAutoGreeted: true,
+      isStreaming: false,
+      streamError: 'Rate limit exceeded',
+    });
+
+    render(
+      <ChatInterface workflowThreadId="thread-error" onProfileUpdate={() => {}} />,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(apiClient.startChatStreamApi).not.toHaveBeenCalled();
+    expect(screen.getByText('Rate limit exceeded')).toBeInTheDocument();
+    expect(screen.getByText(/Retry connection/i)).toBeInTheDocument();
+  });
 });
+
 
