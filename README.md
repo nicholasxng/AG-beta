@@ -135,7 +135,7 @@ npm run dev
 
 | Task | Command | Description |
 |---|---|---|
-| **Unit & Integration** | `npm test` | Runs 113 Vitest test suites (1,091 passed tests, 1 skipped) across client, server, and shared |
+| **Unit & Integration** | `npm test` | Runs 114 Vitest test suites (1,095 passed tests, 1 skipped) across client, server, and shared |
 | **Coverage Gate** | `npm run test:coverage` | Runs full suite with V8 coverage enforcement ($\ge 80\%$ lines, $\ge 80\%$ statements) |
 | **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
 | **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
