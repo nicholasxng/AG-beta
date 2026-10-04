@@ -157,6 +157,7 @@ describe('useProfileReset', () => {
     expect(global.fetch).not.toHaveBeenCalled();
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(setIsResetting).toHaveBeenCalledWith(true);
+    expect(setIsResetting).toHaveBeenCalledWith(false);
     expect(clearFetchedProfile).toHaveBeenCalled();
     expect(handleLogout).toHaveBeenCalled();
     expect(setProfile).toHaveBeenCalledWith(INITIAL_PROFILE);

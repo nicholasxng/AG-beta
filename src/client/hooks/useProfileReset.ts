@@ -78,6 +78,7 @@ export const useProfileReset = ({
       if (workflowState?.clearWorkflowState) {
         workflowState.clearWorkflowState();
       }
+      setIsResetting?.(false);
     }
   }, [user, handleLogout, setProfile, workflowState, clearFetchedProfile, setIsResetting]);
 
