@@ -64,7 +64,9 @@ export const ChatInterface = React.memo(function ChatInterface({
       chatStore.getState().isStreaming ||
       isHistoryLoading ||
       handoffInFlightRef.current ||
-      livePendingHandoff
+      livePendingHandoff ||
+      streamError ||
+      chatStore.getState().streamError
     )
       return;
 
@@ -74,7 +76,9 @@ export const ChatInterface = React.memo(function ChatInterface({
       messages.length > 0 &&
       messages[messages.length - 1].sender === 'user' &&
       !state.pendingHandoff &&
-      !handoffInFlightRef.current;
+      !handoffInFlightRef.current &&
+      !streamError &&
+      !state.streamError;
 
     if (shouldGreet) {
       chatStore.setState({ hasAutoGreeted: true });
@@ -82,7 +86,7 @@ export const ChatInterface = React.memo(function ChatInterface({
     } else if (isUnfinishedTurn) {
       startStream();
     }
-  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream, pendingHandoff]);
+  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream, pendingHandoff, streamError]);
 
 
 
