@@ -340,6 +340,17 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.text).toContain('done');
       expect(response.text).toContain('COMPLETE');
     });
+
+    it('should emit error when thread is not initialized in checkpointer', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockResolvedValue({ values: {} });
+
+      const response = await request(app).get('/api/onboarding/stream/uninitialized-thread');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('THREAD_NOT_INITIALIZED');
+    });
   });
 
   describe('POST /api/onboarding/message/:threadId', () => {
