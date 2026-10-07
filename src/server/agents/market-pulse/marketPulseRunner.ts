@@ -41,17 +41,18 @@ export interface MarketPulseSweepResult {
 }
 
 function normalizeText(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ').trim();
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
  * Deduplicates newly surfaced signals against previously seen signals (active, dismissed, saved_to_prep)
  * within the 60-day cross-sweep deduplication window. (T016 / FR-005)
  */
-export function deduplicateSignals(
-  newCandidates: MarketSignal[],
-  existingSignals: MarketSignal[]
-): MarketSignal[] {
+export function deduplicateSignals(newCandidates: MarketSignal[], existingSignals: MarketSignal[]): MarketSignal[] {
   const existingUrls = new Set<string>();
   const existingNormalizedStatements = new Set<string>();
 
@@ -108,8 +109,10 @@ export function detectContradictoryClaims(signals: MarketSignal[]): MarketSignal
     entityGroups.set(entity, group);
   }
 
-  const expansionRegex = /\b(?:expand(?:ing|ed|s|ion)?|expansion|grow(?:th|ing)?|hir(?:ing|e|es)?|headcount\s+increase|openings?|scale|scaling)\b/i;
-  const contractionRegex = /\b(?:layoff(?:s)?|cut(?:s|ting)?|freeze|restructur(?:ing|ed)?|reduction|downsize|downsizing)\b/i;
+  const expansionRegex =
+    /\b(?:expand(?:ing|ed|s|ion)?|expansion|grow(?:th|ing)?|hir(?:ing|e|es)?|headcount\s+increase|openings?|scale|scaling)\b/i;
+  const contractionRegex =
+    /\b(?:layoff(?:s)?|cut(?:s|ting)?|freeze|restructur(?:ing|ed)?|reduction|downsize|downsizing)\b/i;
 
   const adjustedSignals: MarketSignal[] = [];
 
@@ -145,7 +148,9 @@ export function detectContradictoryClaims(signals: MarketSignal[]): MarketSignal
  * Detects whether a source URL belongs to a community tier platform (FR-003).
  */
 export function isCommunityUrl(url: string): boolean {
-  return /(?:reddit\.com|teamblind\.com|news\.ycombinator\.com|x\.com|twitter\.com|linkedin\.com|substack\.com|medium\.com)/i.test(url);
+  return /(?:reddit\.com|teamblind\.com|news\.ycombinator\.com|x\.com|twitter\.com|linkedin\.com|substack\.com|medium\.com)/i.test(
+    url,
+  );
 }
 
 /**
@@ -155,7 +160,7 @@ export async function evaluateRelevanceGate(
   context: CandidateMarketContext,
   targetEntity: string,
   entityType: 'company' | 'topic',
-  rawItem: { title: string; url: string; text: string; publishedDate?: string }
+  rawItem: { title: string; url: string; text: string; publishedDate?: string },
 ): Promise<RelevanceGateResult> {
   const prompt = buildRelevanceGatePrompt({
     targetEntity,
@@ -237,7 +242,7 @@ export async function evaluateRelevanceGate(
 export async function runMarketPulseSweep(
   candidateId: string,
   options: MarketPulseSweepOptions = {},
-  customContextSource?: PhemeContextSource
+  customContextSource?: PhemeContextSource,
 ): Promise<MarketPulseSweepResult> {
   const cadence = options.cadence || 'weekly';
   const startTime = Date.now();
@@ -301,10 +306,13 @@ export async function runMarketPulseSweep(
     }
 
     if (targetEntities.length === 0) {
-      logger.info(`Halting MarketPulse ${cadence} sweep: No ${cadence === 'weekly' ? 'target companies' : 'curated topics'} configured`, {
-        candidateId,
-        cadence,
-      });
+      logger.info(
+        `Halting MarketPulse ${cadence} sweep: No ${cadence === 'weekly' ? 'target companies' : 'curated topics'} configured`,
+        {
+          candidateId,
+          cadence,
+        },
+      );
       return {
         status: 'HALTED_SPARSE',
         cadence,
@@ -417,8 +425,21 @@ export async function runMarketPulseSweep(
     // Detect and handle contradictory signals (confidence capping)
     const processedSignals = detectContradictoryClaims(uniqueSignals);
 
+    // ⚡ Bolt: Single-pass tally to replace multiple O(N) array.filter().length traversals
+    // 💡 What: Replaced three O(N) filter.length operations with a single O(N) loop
+    // 🎯 Why: Multiple traversals are inefficient when a single tally can count all statuses at once
+    // 📊 Impact: O(N) instead of O(3N) when counting existing signals
+    // 🔬 Measurement: Observe CPU profile during heavy load when existing signals list is large
+    let currentlyActiveCount = 0;
+    let totalDismissed = 0;
+    let totalSavedToPrep = 0;
+    for (const s of existingSignals) {
+      if (s.status === 'active') currentlyActiveCount++;
+      else if (s.status === 'dismissed') totalDismissed++;
+      else if (s.status === 'saved_to_prep') totalSavedToPrep++;
+    }
+
     // 7. Enforce Active Capping (≤5 signals total) (CR-MED-4)
-    const currentlyActiveCount = existingSignals.filter((s) => s.status === 'active').length;
     const availableSlots = Math.max(0, MAX_ACTIVE_SIGNALS - currentlyActiveCount);
     const toPersist = availableSlots > 0 ? processedSignals.slice(0, availableSlots) : [];
 
@@ -439,8 +460,6 @@ export async function runMarketPulseSweep(
 
     // 8. Update Telemetry (SC-007 / CR-HIGH-3 / T024B)
     const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/curation`);
-    const totalDismissed = existingSignals.filter((s) => s.status === 'dismissed').length;
-    const totalSavedToPrep = existingSignals.filter((s) => s.status === 'saved_to_prep').length;
     const totalRetained = validatedToPersist.length;
     const totalSurfaced = totalRetained + totalSavedToPrep + totalDismissed;
     const precisionRatio = totalSurfaced > 0 ? (totalRetained + totalSavedToPrep) / totalSurfaced : 1.0;
