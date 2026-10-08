@@ -20,7 +20,7 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
   });
 
   afterEach(() => {
-      vi.unstubAllEnvs();
+    vi.unstubAllEnvs();
   });
 
   it('hydrates careerMemories directly from Firestore when present in user profile', async () => {
@@ -36,7 +36,7 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
           confidence: 0.95,
         },
       ],
-  });
+    });
 
     const snapshot = await jobFinderContextSource.hydrate(candidateId);
     expect(snapshot.statusFlags.memories).toBe('present');
@@ -57,7 +57,7 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
           exampleRoleTitles: [{ text: 'Technical Program Manager', provenance: 'user' }],
         },
       },
-  });
+    });
 
     vi.mocked(MemoryService.getCareerMemories).mockResolvedValueOnce([
       {
@@ -82,7 +82,7 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
     await adminDb.doc(`user_profiles/${candidateId}`).set({
       uid: candidateId,
       onboardingCompleted: true,
-  });
+    });
 
     vi.mocked(MemoryService.getCareerMemories).mockResolvedValueOnce([]);
 
@@ -99,7 +99,7 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
     await adminDb.doc(`user_profiles/${candidateId}`).set({
       uid: candidateId,
       onboardingCompleted: true,
-  });
+    });
 
     vi.mocked(MemoryService.getCareerMemories).mockRejectedValueOnce(new Error('Mem0 API Timeout'));
 
@@ -114,161 +114,151 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
     const candidate2 = 'cand-sweep-2';
     const candidateWithoutBrief = 'cand-no-brief';
 
-  beforeEach(async () => {
-    await adminDb.doc(`user_profiles/${candidate1}`).delete();
-    await adminDb.doc(`user_profiles/${candidate2}`).delete();
-    await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).delete();
-  });
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${candidate1}`).delete();
+      await adminDb.doc(`user_profiles/${candidate2}`).delete();
+      await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).delete();
+    });
 
-  it('returns candidate IDs only for profiles possessing an active searchBrief', async () => {
-    await adminDb.doc(`user_profiles/${candidate1}`).set({
-      uid: candidate1,
-      searchBrief: {
+    it('returns candidate IDs only for profiles possessing an active searchBrief', async () => {
+      await adminDb.doc(`user_profiles/${candidate1}`).set({
+        uid: candidate1,
+        searchBrief: {
           targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] },
         },
-    });
+      });
 
-    await adminDb.doc(`user_profiles/${candidate2}`).set({
-      uid: candidate2,
-      searchBrief: {
+      await adminDb.doc(`user_profiles/${candidate2}`).set({
+        uid: candidate2,
+        searchBrief: {
           targetJobs: { exampleRoleTitles: [{ text: 'Principal Engineer' }] },
         },
-    });
+      });
 
-    await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
-      uid: candidateWithoutBrief,
-      onboardingCompleted: false,
-    });
-
-      const activeUids = await findActiveCandidatesWithBriefs();
-    expect(activeUids).toContain(candidate1);
-    expect(activeUids).toContain(candidate2);
-    expect(activeUids).not.toContain(candidateWithoutBrief);
-  });
-
-  it('returns empty array when no profiles have searchBrief', async () => {
-    await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
-      uid: candidateWithoutBrief,
-    });
+      await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
+        uid: candidateWithoutBrief,
+        onboardingCompleted: false,
+      });
 
       const activeUids = await findActiveCandidatesWithBriefs();
-    expect(activeUids).toEqual([]);
+      expect(activeUids).toContain(candidate1);
+      expect(activeUids).toContain(candidate2);
+      expect(activeUids).not.toContain(candidateWithoutBrief);
+    });
+
+    it('returns empty array when no profiles have searchBrief', async () => {
+      await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
+        uid: candidateWithoutBrief,
+      });
+
+      const activeUids = await findActiveCandidatesWithBriefs();
+      expect(activeUids).toEqual([]);
+    });
   });
+
+
+  describe('Hydration Coverage Additions', () => {
+    const cid = 'cand-ctx-cov-102';
+
+    beforeEach(async () => {
+      vi.clearAllMocks();
+      vi.stubEnv('MEM0_ATLAS_API_KEY', '');
+      await adminDb.doc(`user_profiles/${cid}`).delete();
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('Tests: Fallback hydration handles missing searchBrief completely', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        uid: cid,
+        onboardingCompleted: true,
+        resume: { role: 'Lead Developer' },
+        memories: [{ text: 'Loves testing' }]
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.statusFlags.searchBrief).toBe('missing');
+      expect(snapshot.degradedReasons).toContain('MISSING_SEARCH_BRIEF');
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Lead Developer');
+      expect(snapshot.statusFlags.memories).toBe('present');
+      expect(snapshot.careerMemories).toHaveLength(1);
+      expect(snapshot.careerMemories[0].memory).toBe('Loves testing');
+    });
+
+    it('Tests: Handles database error during user profile fetch', async () => {
+      const errorMock = vi.spyOn(adminDb, 'doc').mockImplementationOnce(() => {
+        throw new Error('Firestore timeout error');
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.statusFlags.searchBrief).toBe('failed');
+      expect(snapshot.degradedReasons).toContain('HYDRATION_FAILED');
+
+      errorMock.mockRestore();
+    });
+
+    it('Tests: Handles unhandled rejected promises from adminDb with findActiveCandidatesWithBriefs', async () => {
+      const errorMock = vi.spyOn(adminDb, 'collection').mockImplementationOnce(() => {
+        throw new Error('Firestore timeout active');
+      });
+      const activeUids = await findActiveCandidatesWithBriefs();
+      expect(activeUids).toEqual([]);
+      errorMock.mockRestore();
+    });
+
+    it('Tests: Fallback hydration handles array-based memories fallback', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        uid: cid,
+        onboardingCompleted: true,
+        resume: { role: 'Software Engineer' },
+        searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Software Engineer' }] } },
+        memories: ['Loves testing', { memory: 'Good communicator' }]
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.statusFlags.memories).toBe('present');
+      expect(snapshot.careerMemories).toHaveLength(2);
+      expect(snapshot.careerMemories[0].memory).toBe('Loves testing');
+      expect(snapshot.careerMemories[1].memory).toBe('Good communicator');
+    });
+
+    it('Tests: Fallback hydration handles levelFloor for title extraction', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        uid: cid,
+        onboardingCompleted: true,
+        resume: {},
+        searchBrief: { targetJobs: { exampleRoleTitles: [], levelFloor: { value: 'Staff TPM' } } },
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Staff Technical Program Manager');
+    });
+
+    it('Tests: Fallback hydration handles narrative text for title extraction', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        uid: cid,
+        onboardingCompleted: true,
+        resume: {},
+        searchBrief: { targetJobs: { exampleRoleTitles: [], narrative: { text: 'I am a Principal Engineering Manager' } } },
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Principal Engineering Manager');
+    });
+
+    it('Tests: Fallback hydration handles experience string for title extraction', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        uid: cid,
+        onboardingCompleted: true,
+        resume: {},
+        experience: 'Worked as a Lead Program Manager previously',
+        searchBrief: { targetJobs: { exampleRoleTitles: [] } },
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Lead Program Manager');
+    });
   });
 });
-
-describe('Hydration Coverage Additions', () => {
-  const cid = 'cand-ctx-cov-102';
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    vi.stubEnv('MEM0_ATLAS_API_KEY', '');
-    await adminDb.doc(`user_profiles/${cid}`).delete();
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('Tests: Fallback hydration handles missing searchBrief completely', async () => {
-    await adminDb.doc(`user_profiles/${cid}`).set({
-      uid: cid,
-      onboardingCompleted: true,
-      resume: { role: 'Lead Developer' },
-      memories: [{ text: 'Loves testing' }]
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.statusFlags.searchBrief).toBe('missing');
-    expect(snapshot.degradedReasons).toContain('MISSING_SEARCH_BRIEF');
-    expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Lead Developer');
-    expect(snapshot.statusFlags.memories).toBe('present');
-    expect(snapshot.careerMemories).toHaveLength(1);
-    expect(snapshot.careerMemories[0].memory).toBe('Loves testing');
-  });
-
-  it('Tests: Handles database error during user profile fetch', async () => {
-    const errorMock = vi.spyOn(adminDb, 'doc').mockImplementationOnce(() => {
-        throw new Error('Firestore timeout error');
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.statusFlags.searchBrief).toBe('failed');
-    expect(snapshot.degradedReasons).toContain('HYDRATION_FAILED');
-
-    errorMock.mockRestore();
-  });
-
-  it('Tests: Fallback hydration handles missing searchBrief targetJobs completely with string fallback', async () => {
-    await adminDb.doc(`user_profiles/${cid}`).set({
-      uid: cid,
-      onboardingCompleted: true,
-      resume: { title: 'Engineering Manager' },
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Engineering Manager');
-  });
-
-  it('Tests: Handles unhandled rejected promises from adminDb with findActiveCandidatesWithBriefs', async () => {
-    const errorMock = vi.spyOn(adminDb, 'collection').mockImplementationOnce(() => {
-      throw new Error('Firestore timeout active');
-    });
-    const activeUids = await findActiveCandidatesWithBriefs();
-    expect(activeUids).toEqual([]);
-    errorMock.mockRestore();
-  });
-
-  it('Tests: Fallback hydration handles array-based memories fallback', async () => {
-    await adminDb.doc(`user_profiles/${cid}`).set({
-      uid: cid,
-      onboardingCompleted: true,
-      resume: { role: 'Software Engineer' },
-      searchBrief: { targetJobs: { exampleRoleTitles: [{ text: 'Software Engineer' }] } },
-      memories: ['Loves testing', { memory: 'Good communicator' }]
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.statusFlags.memories).toBe('present');
-    expect(snapshot.careerMemories).toHaveLength(2);
-    expect(snapshot.careerMemories[0].memory).toBe('Loves testing');
-    expect(snapshot.careerMemories[1].memory).toBe('Good communicator');
-  });
-
-  it('Tests: Fallback hydration handles levelFloor for title extraction', async () => {
-    await adminDb.doc(`user_profiles/${cid}`).set({
-      uid: cid,
-      onboardingCompleted: true,
-      resume: {},
-      searchBrief: { targetJobs: { exampleRoleTitles: [], levelFloor: { value: 'Staff TPM' } } },
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Staff Technical Program Manager');
-  });
-
-  it('Tests: Fallback hydration handles narrative text for title extraction', async () => {
-    await adminDb.doc(`user_profiles/${cid}`).set({
-      uid: cid,
-      onboardingCompleted: true,
-      resume: {},
-      searchBrief: { targetJobs: { exampleRoleTitles: [], narrative: { text: 'I am a Principal Engineering Manager' } } },
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Principal Engineering Manager');
-  });
-
-  it('Tests: Fallback hydration handles experience string for title extraction', async () => {
-    await adminDb.doc(`user_profiles/${cid}`).set({
-      uid: cid,
-      onboardingCompleted: true,
-      resume: {},
-      experience: 'Worked as a Lead Program Manager previously',
-      searchBrief: { targetJobs: { exampleRoleTitles: [] } },
-    });
-
-    const snapshot = await jobFinderContextSource.hydrate(cid);
-    expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Lead Program Manager');
-  });
-  });
