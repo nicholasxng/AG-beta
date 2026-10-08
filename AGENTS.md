@@ -91,5 +91,5 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/AGY-204-pheme-market-intel/plan.md
+at specs/015-jev-resume-matching/plan.md
 <!-- SPECKIT END -->
