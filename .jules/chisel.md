@@ -113,3 +113,7 @@
 
 **Learning:** `MarketIntelView.tsx` was a massive component (>550 lines) that contained a complex, visually distinct sub-section for "Section 2: Commission Custom Investigation". Extracting this section into a dedicated component (`CustomInvestigationBlock.tsx`) enforcing single responsibility was safe and improved the structure, but we needed to be careful with callback type definitions.
 **Action:** Always verify custom extracted component prop types match exactly how they are used and called in the parent component.
+## 2026-10-08 - Extract Interview Pipeline Block from JobDetailDrawer
+
+**Learning:** `JobDetailDrawer.tsx` was a massive component (>650 lines) that contained a complex, visually distinct sub-section for "Interview Rounds". Extracting this section into a dedicated component (`InterviewPipelineBlock.tsx`) to enforce single responsibility was safe and improved structure, but required passing numerous state setters as props to maintain behavior parity.
+**Action:** Always verify custom extracted component prop types match exactly how they are used and called in the parent component, particularly when they involve a lot of callback functions and state updates.
