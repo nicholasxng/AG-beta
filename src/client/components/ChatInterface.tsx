@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 
 import ReactMarkdown from 'react-markdown';
-import { Check, X } from 'lucide-react';
+import { Plus, Mic, Phone, RotateCcw, Check, X } from 'lucide-react';
 import { LoadingAnimation } from './LoadingAnimation';
 import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '@/shared/lib/mergeSearchBrief';
 import { Message, Profile, UserProfile } from '../types';
 import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
 import { useChatManager } from '../hooks/useChatManager';
 import { ChatMessageItem } from './chat/ChatMessageItem';
-import { ChatErrorTurn } from './chat/ChatErrorTurn';
 import { useAutoScroll } from '../hooks/useAutoScroll';
 
 interface ChatInterfaceProps {
@@ -65,9 +64,7 @@ export const ChatInterface = React.memo(function ChatInterface({
       chatStore.getState().isStreaming ||
       isHistoryLoading ||
       handoffInFlightRef.current ||
-      livePendingHandoff ||
-      streamError ||
-      chatStore.getState().streamError
+      livePendingHandoff
     )
       return;
 
@@ -77,9 +74,7 @@ export const ChatInterface = React.memo(function ChatInterface({
       messages.length > 0 &&
       messages[messages.length - 1].sender === 'user' &&
       !state.pendingHandoff &&
-      !handoffInFlightRef.current &&
-      !streamError &&
-      !state.streamError;
+      !handoffInFlightRef.current;
 
     if (shouldGreet) {
       chatStore.setState({ hasAutoGreeted: true });
@@ -87,7 +82,7 @@ export const ChatInterface = React.memo(function ChatInterface({
     } else if (isUnfinishedTurn) {
       startStream();
     }
-  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream, pendingHandoff, streamError]);
+  }, [workflowThreadId, messages, isStreaming, isHistoryLoading, startStream, pendingHandoff]);
 
 
 
@@ -158,12 +153,18 @@ export const ChatInterface = React.memo(function ChatInterface({
           ))}
           
           {streamError && (
-            <ChatErrorTurn
-              error={streamError}
-              isRetrying={isStreaming}
-              onRetry={() => startStream()}
-              onRestart={() => window.location.reload()}
-            />
+             <div className="flex flex-col items-start gap-2 py-4">
+                <div className="text-sm text-red-500 dark:text-brand-error bg-red-50 dark:bg-brand-error-container px-4 py-3 rounded-xl">
+                  {streamError}
+                </div>
+                {/* AGY-38: Chat Stream Recovery UI */}
+                <button
+                  onClick={() => startStream()}
+                  className="flex items-center gap-1.5 text-sm font-medium text-brand-primary hover:text-blue-700 dark:hover:text-brand-primary hover:bg-brand-primary-container px-3 py-1.5 rounded transition-colors"
+                >
+                  <RotateCcw size={14} /> Retry connection
+                </button>
+             </div>
           )}
           <div ref={chatEndRef} />
           
@@ -205,12 +206,18 @@ export const ChatInterface = React.memo(function ChatInterface({
       <div className="p-6 bg-gradient-to-t from-white dark:from-brand-surface via-white dark:via-brand-surface to-transparent sticky bottom-0">
         <div className="max-w-4xl mx-auto">
           {/* Input Box */}
-          <div className={`flex items-center bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-5 py-3 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all ${
+          <div className={`flex items-center gap-3 bg-white dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-full px-2 py-2 shadow-sm focus-within:border-gray-300 dark:focus-within:border-brand-outline focus-within:shadow-md transition-all ${
             !isStreaming ? 'glow-ring glow-ring--chatbox' : ''
           }`}>
+            <button
+              aria-label="Add attachment"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-brand-surface-container flex items-center justify-center text-gray-400 dark:text-brand-outline transition-colors shrink-0"
+            >
+              <Plus size={20} />
+            </button>
             <input 
               type="text" 
-              placeholder={isStreaming ? "Atlas is thinking..." : "Ask Atlas anything... (Press Enter to send)"} 
+              placeholder={isStreaming ? "Atlas is thinking..." : "Ask Atlas anything..."}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={(e) => {
@@ -219,6 +226,20 @@ export const ChatInterface = React.memo(function ChatInterface({
               disabled={isStreaming}
               className="flex-1 bg-transparent border-none focus:outline-none text-[15px] placeholder-gray-500 dark:placeholder:text-brand-on-surface-variant min-w-0 disabled:opacity-60"
             />
+            <button
+              aria-label="Use voice input"
+              className="w-10 h-10 rounded-full hover:bg-gray-100 dark:hover:bg-brand-surface-container flex items-center justify-center text-gray-500 dark:text-brand-on-surface-variant transition-colors shrink-0"
+            >
+              <Mic size={18} />
+            </button>
+            <button
+              aria-label="Send message"
+              onClick={() => handleSend()}
+              disabled={isStreaming}
+              className="w-10 h-10 rounded-full bg-black hover:bg-gray-800 dark:bg-brand-primary dark:hover:bg-brand-primary/90 flex items-center justify-center text-white transition-colors shrink-0 shadow-sm disabled:opacity-50"
+            >
+              <Phone size={16} fill="white" />
+            </button>
           </div>
         </div>
       </div>
