@@ -31,5 +31,5 @@
 
 ## Notes
 
-- Updated with Shift-Left Application Simulator architecture: evaluates every discovered job during search discovery, persisting calibrated hiring committee verdicts (`Direct Match`, `Adjacent`, `Stretch`, `Mismatch`), board placement rationale, ATS keyword alerts, and actionable tailoring checklists (`0/N marked done`) directly in Firestore.
+- Complete full-funnel specification: integrates Stage 1 Top-of-Funnel Job Farming (Direct ATS + Search Grounding), Stage 2 Pre-Filtering & Dealbreaker Gate (30-day freshness, link checking, dedup), Stage 3 Shift-Left Application Simulator (Jev System 1 Underwriting + System 2 Tailoring), and Stage 4 Artemis Presentation (Cards, Zero-Lag Drawer, LangGraph HITL).
 - Specification is complete and ready for `/speckit-plan`.
