@@ -35,7 +35,7 @@ flowchart TD
 
     subgraph Stage3["Stage 3: Shift-Left Application Simulator"]
         direction TB
-        Gate3 --> Jev["TypeSafe AI Jev Underwriting (<150ms)
+        Gate3 --> Jev["TypeSafe AI Jev Fast Screening (<150ms)
 - Calibrated Hiring Verdict (Direct, Adjacent, Stretch, Mismatch)
 - Functional Depth Level (0-4) & Substantive 0-100 Score
 - ATS Keyword Screen Vulnerability (Noul) & Gap Classification"]
@@ -77,14 +77,14 @@ As a candidate utilizing Atlas as my autonomous career agent, I want the system 
 
 ### User Story 2 - Shift-Left Application Simulation During Discovery (Priority: P1)
 
-As a job seeker using Atlas, when autonomous discovery runs, I want the agent to simulate the recruiter screening and ATS evaluation pipeline on every surviving farmed job posting at search time using TypeSafe Jev and my verified profile memories, so that when I open Artemis every listing is pre-underwritten with an honest calibrated verdict and board placement rationale without waiting for slow loading spinners.
+As a job seeker using Atlas, when autonomous discovery runs, I want the agent to simulate the recruiter screening and ATS evaluation pipeline on every surviving farmed job posting at search time using TypeSafe Jev and my verified profile memories, so that when I open Artemis every listing is pre-screened with an honest calibrated verdict and board placement rationale without waiting for slow loading spinners.
 
 **Why this priority**: Core value of the shift-left architecture. Eliminates the 8–15s per-card loading friction seen in other tools and ensures every role on the board arrives pre-triaged with transparent recruiting context.
 
 **Independent Test**: Can be tested by running `jobFinderRunner` against candidate listings; verifies that 100% of persisted jobs in Firestore contain a pre-computed `simulation` payload with a calibrated verdict (`Direct Match`, `Adjacent`, `Stretch`, `Mismatch`) and board placement rationale.
 
 **Acceptance Scenarios**:
-1. **Given** farmed listings that pass dealbreaker filters, **When** the pipeline reaches the evaluation stage, **Then** the agent underwrites each listing via TypeSafe Jev (<150ms per role), determines the calibrated verdict tier, and persists the full simulation payload directly to Firestore.
+1. **Given** farmed listings that pass dealbreaker filters, **When** the pipeline reaches the evaluation stage, **Then** the agent screens each listing via TypeSafe Jev (<150ms per role), determines the calibrated verdict tier, and persists the full simulation payload directly to Firestore.
 2. **Given** a listing where the candidate's career preferences and profile match the employer but their current CV lacks explicit track record or keywords for that role, **When** simulated, **Then** the agent tags it as **`Stretch`**, generates the empathetic board placement rationale (*"Put on your board because your profile fits, but your current CV does not make a strong case for this role"*), and saves it to the board.
 3. **Given** a listing in an unrelated discipline with an unbridgeable deficit, **When** simulated, **Then** the agent classifies it as **`High Risk / Mismatch`** (<60/100) and marks it for triage or low-match filtering.
 
@@ -154,7 +154,7 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 - **FR-001**: System MUST farm job opportunities through multi-channel ingestion, querying direct employer ATS portals (Greenhouse, Lever, Ashby) for target organizations and search-grounded discovery (Google Search Grounding, Exa) bounded by candidate Search Brief parameters.
 - **FR-002**: System MUST enforce a 30-day freshness window and reachability link verification on farmed candidates, discarding expired posts, dead endpoints (404/410), and generic career landing pages.
 - **FR-003**: System MUST perform cross-lifecycle deduplication against historical candidate records across all lifecycle states (`PENDING`, `PRESENTED`, `DISMISSED`, `APPLIED`) using canonical identity hashing.
-- **FR-004**: System MUST execute zero-LLM deterministic dealbreaker filtering (location, work arrangement, visa, minimum comp floor, blacklists) on farmed listings prior to passing them into the Jev System 1 underwriting stage.
+- **FR-004**: System MUST execute zero-LLM deterministic dealbreaker filtering (location, work arrangement, visa, minimum comp floor, blacklists) on farmed listings prior to passing them into the Jev System 1 screening stage.
 - **FR-005**: System MUST execute the Application Simulator on every farmed job listing surviving dealbreaker filtering during the search discovery pipeline (`jobFinderRunner`) prior to persisting the listing to Firestore (Shift-Left architecture).
 - **FR-006**: System MUST evaluate discovered listings using TypeSafe AI Jev System 1 Decision Rubrics within an average latency of <300ms p50 per listing.
 - **FR-007**: System MUST classify each job into one of four calibrated hiring committee verdict tiers: `direct_match`, `adjacent_match`, `stretch`, or `mismatch`.
@@ -239,7 +239,7 @@ export interface DiscoveredJobListing {
 
 - **SC-001**: Autonomous multi-channel job farming successfully harvests candidate opportunities across direct employer ATS portals and search-grounded providers within bounded query caps (max 20 queries).
 - **SC-002**: 100% of persisted job listings pass reachability verification and 30-day freshness gates (zero dead links or stale redirects).
-- **SC-003**: TypeSafe AI Jev System 1 underwriting completes within an average latency of <300ms p50 (<1500ms timeout) per listing during search discovery.
+- **SC-003**: TypeSafe AI Jev System 1 fast screening completes within an average latency of <300ms p50 (<1500ms timeout) per listing during search discovery.
 - **SC-004**: 100% of discovered job listings stored on the Artemis board contain a pre-computed `ApplicationSimulation` payload at the conclusion of the discovery run.
 - **SC-005**: Calibrated hiring committee verdicts accurately match golden test fixtures across diverse professions (Crusoe Staff TPM fixture $\rightarrow$ `stretch`, Nurse Manager fixture $\rightarrow$ `direct_match`, Industrial Trades fixture $\rightarrow$ `adjacent_match`).
 - **SC-006**: The Artemis Application Simulator Drawer opens and renders pre-computed simulation data in <100ms with zero loading spinner when clicked from a Kanban card.
