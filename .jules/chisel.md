@@ -113,3 +113,7 @@
 
 **Learning:** `MarketIntelView.tsx` was a massive component (>550 lines) that contained a complex, visually distinct sub-section for "Section 2: Commission Custom Investigation". Extracting this section into a dedicated component (`CustomInvestigationBlock.tsx`) enforcing single responsibility was safe and improved the structure, but we needed to be careful with callback type definitions.
 **Action:** Always verify custom extracted component prop types match exactly how they are used and called in the parent component.
+## 2026-10-10 - Extract PreInterview Tactical Cheat Sheets out of MarketIntelView
+
+**Learning:** `MarketIntelView.tsx` contained a large inline prompt station and list for "Section 3: Pre-Interview Tactical Cheat Sheets".
+**Action:** Extracting large inline blocks into dedicated components (`PreInterviewSection.tsx`) enforces single responsibility, reducing the size of the parent layout component and improving readability. When extracting components that take React state setter props, explicitly set the prop types to `React.Dispatch<React.SetStateAction<T>>` to ensure full compatibility.
