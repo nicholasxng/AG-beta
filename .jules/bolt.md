@@ -56,3 +56,6 @@
 ## 2026-09-25 - Replace expensive Date parsing in sort with lexicographical string comparison
 **Learning:** Using `new Date(string).getTime()` inside an `Array.prototype.sort()` comparator causes heavy O(N log N) performance overhead from redundant date instantiations and parsing. This issue appeared again in background job queues (`missionWorker.ts`), not just frontend list views.
 **Action:** Since ISO 8601 string dates sort lexicographically perfectly, use basic string comparison operators (e.g. `a < b`) in the sort comparator to completely avoid `Date` object allocation and parsing. For missing values, use empty strings (`""`) to ensure they sort first when ascending.
+## 2026-10-11 - O(3N) array filtering in telemetry
+**Learning:** Extracting separate telemetry metrics from an array by chaining multiple `.filter(...).length` statements traverses the array completely multiple times (O(3N)), slowing down background processors like Market Pulse Runner.
+**Action:** Replace sequential `.filter` passes with a single `for...of` loop or `.reduce` block that tallies all metrics simultaneously in a single O(N) traversal.
