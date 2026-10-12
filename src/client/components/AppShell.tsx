@@ -147,9 +147,7 @@ export default function AppShell() {
     [setWorkflowThreadId],
   );
 
-  const [isResetting, setIsResetting] = useState(false);
-
-  const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile, clearFetchedProfile } = useOnboarding(
+  const { showOnboarding, setShowOnboarding, isChecking, fetchedProfile } = useOnboarding(
     user,
     workflowThreadId || null,
     handleRestoreSession,
@@ -162,8 +160,7 @@ export default function AppShell() {
     profile,
     setProfile,
     workflowThreadId: workflowThreadId || null,
-    setWorkflowThreadId,
-    isResetting,
+    setWorkflowThreadId
   });
 
   // Extract the large reset function into a custom hook
@@ -172,8 +169,6 @@ export default function AppShell() {
     handleLogout,
     setProfile,
     workflowState: workflowState as any,
-    clearFetchedProfile,
-    setIsResetting,
   });
 
   const [activeView, setActiveView] = useState<ViewState>('jobs');

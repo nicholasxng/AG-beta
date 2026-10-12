@@ -84,17 +84,11 @@ export function useOnboarding(
     checkResume();
   }, [user, workflowThreadId, onRestoreSession]);
 
-  const clearFetchedProfile = () => {
-    setFetchedProfile(null);
-  };
-
   return {
     showOnboarding,
     setShowOnboarding,
     isChecking,
     fetchedProfile,
-    clearFetchedProfile,
   };
 }
-
 
