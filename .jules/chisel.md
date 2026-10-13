@@ -109,3 +109,7 @@
 ## 2026-09-21 - Route Router Extraction
 **Learning:** Extracting domain-specific route definitions out of a monolithic Express router file is a safe, high-value structural refactor. Retaining `router.use(newRouter)` at the root level (`/`) preserves route compatibility with the frontend avoiding consumer side changes, while still improving code structure.
 **Action:** When extracting components or routes to satisfy structural decoupling, verify that the module exports (especially default exports of routers) and routing paths match the original semantics so you do not break the API contract.
+## 2026-10-13 - Extract ScoreBreakdownCard from JobDetailDrawer
+
+**Learning:** Extracted the 5-dimension visual score breakdown logic from `JobDetailDrawer.tsx` into a new component `ScoreBreakdownCard.tsx`. This enforces single responsibility and simplifies the main drawer component.
+**Action:** When extracting components, avoid accidentally committing temporary files or package changes (like adding dependencies) unless explicitly intended. Always verify changes with tests and linting.
