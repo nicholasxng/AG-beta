@@ -11,6 +11,8 @@ interface UseProfileResetProps {
   workflowState?: {
     clearWorkflowState?: () => void;
   };
+  clearFetchedProfile?: () => void;
+  setIsResetting?: (val: boolean) => void;
 }
 
 export const useProfileReset = ({
@@ -18,11 +20,15 @@ export const useProfileReset = ({
   handleLogout,
   setProfile,
   workflowState,
+  clearFetchedProfile,
+  setIsResetting,
 }: UseProfileResetProps) => {
   const handleResetProfile = useCallback(async () => {
     if (user && user.uid !== MOCK_USER_ID) {
       const confirmed = window.confirm("Are you sure you want to reset your profile? All data will be lost.");
       if (!confirmed) return;
+
+      setIsResetting?.(true);
 
       try {
         const token = await user.getIdToken();
@@ -36,6 +42,7 @@ export const useProfileReset = ({
         });
 
         if (!res.ok) {
+          setIsResetting?.(false);
           throw new Error('Failed to reset profile on backend');
         }
 
@@ -43,6 +50,7 @@ export const useProfileReset = ({
         localStorage.removeItem(`recruiter_seen_jobs_${user.uid}`);
 
         // Reset in-memory states
+        clearFetchedProfile?.();
         chatStore.reset();
         setProfile(INITIAL_PROFILE);
         if (workflowState?.clearWorkflowState) {
@@ -53,6 +61,7 @@ export const useProfileReset = ({
         window.location.reload();
         return;
       } catch (err) {
+        setIsResetting?.(false);
         console.error('Failed to reset profile:', err);
         alert('Failed to reset profile. Please try again.');
         return;
@@ -61,14 +70,17 @@ export const useProfileReset = ({
 
     // Fallback for mock user
     if (handleLogout) {
+      setIsResetting?.(true);
+      clearFetchedProfile?.();
       await handleLogout();
       setProfile(INITIAL_PROFILE);
       chatStore.reset();
       if (workflowState?.clearWorkflowState) {
         workflowState.clearWorkflowState();
       }
+      setIsResetting?.(false);
     }
-  }, [user, handleLogout, setProfile, workflowState]);
+  }, [user, handleLogout, setProfile, workflowState, clearFetchedProfile, setIsResetting]);
 
   return { handleResetProfile };
 };
