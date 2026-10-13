@@ -417,8 +417,18 @@ export async function runMarketPulseSweep(
     // Detect and handle contradictory signals (confidence capping)
     const processedSignals = detectContradictoryClaims(uniqueSignals);
 
+    // ⚡ Bolt: Calculate existing signal counts in a single pass to prevent O(3N) redundant traversals
+    let currentlyActiveCount = 0;
+    let totalDismissed = 0;
+    let totalSavedToPrep = 0;
+    for (let i = 0; i < existingSignals.length; i++) {
+      const status = existingSignals[i].status;
+      if (status === 'active') currentlyActiveCount++;
+      else if (status === 'dismissed') totalDismissed++;
+      else if (status === 'saved_to_prep') totalSavedToPrep++;
+    }
+
     // 7. Enforce Active Capping (≤5 signals total) (CR-MED-4)
-    const currentlyActiveCount = existingSignals.filter((s) => s.status === 'active').length;
     const availableSlots = Math.max(0, MAX_ACTIVE_SIGNALS - currentlyActiveCount);
     const toPersist = availableSlots > 0 ? processedSignals.slice(0, availableSlots) : [];
 
@@ -439,8 +449,6 @@ export async function runMarketPulseSweep(
 
     // 8. Update Telemetry (SC-007 / CR-HIGH-3 / T024B)
     const telemetryRef = adminDb.doc(`user_profiles/${candidateId}/market_telemetry/curation`);
-    const totalDismissed = existingSignals.filter((s) => s.status === 'dismissed').length;
-    const totalSavedToPrep = existingSignals.filter((s) => s.status === 'saved_to_prep').length;
     const totalRetained = validatedToPersist.length;
     const totalSurfaced = totalRetained + totalSavedToPrep + totalDismissed;
     const precisionRatio = totalSurfaced > 0 ? (totalRetained + totalSavedToPrep) / totalSurfaced : 1.0;

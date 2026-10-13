@@ -60,3 +60,6 @@
 
 **Learning:** `MarketBriefingCard` was rendering a button that used `handleSweepClick` as an `onClick` prop. The `handleSweepClick` function was a simple inline async arrow function, so it was recreated on every render, defeating `React.memo` optimization on child components that might accept it, and generally causing unnecessary re-renders.
 **Action:** When a function is passed as a prop, ensure you wrap event handler functions in `React.useCallback` (or `useCallback`) to keep their references stable across renders unless dependencies change.
+## 2026-10-13 - Redundant Array Traversals in Agent Scheduling
+**Learning:** Found an architectural pattern in `marketPulseRunner.ts` where large arrays (like `existingSignals`) were being iterated multiple times sequentially using `.filter().length` simply to count records by their status.
+**Action:** Always combine sequential full-array traversals into a single O(N) loop when computing multiple distinct aggregated values simultaneously, preventing O(k * N) scaling regressions.
