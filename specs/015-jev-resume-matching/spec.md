@@ -35,14 +35,16 @@ flowchart TD
 
     subgraph Stage3["Stage 3: Shift-Left Application Simulator"]
         direction TB
-        Gate3 --> Jev["TypeSafe AI Jev Fast Screening (<150ms)
+        Gate3 --> Jev["TypeSafe AI Jev Fast Screening (<150ms p50 / <300ms p95)
 - Calibrated Hiring Verdict (Direct, Adjacent, Stretch, Mismatch)
 - Functional Depth Level (0-4) & Substantive 0-100 Score
 - ATS Keyword Screen Vulnerability (Noul) & Gap Classification"]
-        Jev --> Tailor["System 2 Generative Tailoring (Gemini 2.5 Flash)
-- Empathetic Board Placement Rationale ('Why this is on your board')
-- Specific ATS screen keyword alerts ('Searches for the exact word')
+        Jev -- "Direct / Adjacent / Stretch" --> Tailor["System 2 Generative Tailoring (Gemini 2.5 Flash)
+- maxConcurrency = 5, <3000ms p95 batch
+- Board Placement Rationale ('Why this is on your board')
+- Specific ATS screen keyword alerts ('Searches for exact word')
 - Interactive Tailoring Punchlist with pre-drafted rewrites (0/N Done)"]
+        Jev -- "Mismatch (Skip System 2)" --> DB
     end
 
     subgraph Stage4["Stage 4: Artemis Presentation & HITL Action"]
@@ -84,7 +86,7 @@ As a job seeker using Atlas, when autonomous discovery runs, I want the agent to
 **Independent Test**: Can be tested by running `jobFinderRunner` against candidate listings; verifies that 100% of persisted jobs in Firestore contain a pre-computed `simulation` payload with a calibrated verdict (`Direct Match`, `Adjacent`, `Stretch`, `Mismatch`) and board placement rationale.
 
 **Acceptance Scenarios**:
-1. **Given** farmed listings that pass dealbreaker filters, **When** the pipeline reaches the evaluation stage, **Then** the agent screens each listing via TypeSafe Jev (<150ms per role), determines the calibrated verdict tier, and persists the full simulation payload directly to Firestore.
+1. **Given** farmed listings that pass dealbreaker filters, **When** the pipeline reaches the evaluation stage, **Then** the agent screens each listing via TypeSafe Jev (<150ms p50 / <300ms p95, <1500ms hard timeout per role), determines the calibrated verdict tier, and persists the full simulation payload directly to Firestore.
 2. **Given** a listing where the candidate's career preferences and profile match the employer but their current CV lacks explicit track record or keywords for that role, **When** simulated, **Then** the agent tags it as **`Stretch`**, generates the empathetic board placement rationale (*"Put on your board because your profile fits, but your current CV does not make a strong case for this role"*), and saves it to the board.
 3. **Given** a listing in an unrelated discipline with an unbridgeable deficit, **When** simulated, **Then** the agent classifies it as **`High Risk / Mismatch`** (<60/100) and marks it for triage or low-match filtering.
 
@@ -130,8 +132,8 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 
 **Acceptance Scenarios**:
 1. **Given** the Artemis Kanban board, **When** loaded, **Then** cards render clean company avatars, titles, location/comp triads, and the calibrated verdict pill (`Stretch` in amber/peach, `Adjacent` in indigo, `Direct Match` in emerald) with zero visual clutter.
-2. **Given** a candidate clicking any job card, **When** clicked, **Then** the slide-out **Application Simulator Drawer** opens immediately, displaying the 4-step simulation status, the verdict banner with empathy tooltip, the ATS keyword warning card, and the interactive punchlist.
-3. **Given** a candidate who updated their resume, **When** clicking "Re-simulate with updated CV", **Then** the drawer triggers an on-demand simulation run with live step animations (1 $\rightarrow$ 2 $\rightarrow$ 3 $\rightarrow$ 4).
+2. **Given** a candidate clicking any job card, **When** clicked, **Then** the slide-out **Application Simulator Drawer** opens immediately, displaying the 4-step simulation progress (1. Hygiene & Dealbreakers $\rightarrow$ 2. Role & Depth Scoring $\rightarrow$ 3. ATS Keyword Screen $\rightarrow$ 4. Tailoring Punchlist), the verdict banner with empathy tooltip, the ATS keyword warning card, and the interactive punchlist.
+3. **Given** a candidate who updated their resume, **When** clicking "Re-simulate with updated CV", **Then** the drawer triggers an on-demand simulation run with live step animations (1. Hygiene & Dealbreakers $\rightarrow$ 2. Role & Depth Scoring $\rightarrow$ 3. ATS Keyword Screen $\rightarrow$ 4. Tailoring Punchlist), overwrites `simulation`, updates `cvVersionHash`, and resets `simulationProgress.completedPunchlistIds` to `[]` so stale checkmarks do not carry over to newly generated cards.
 4. **Given** a candidate reviewing a role in the simulator drawer, **When** clicking "✨ Discuss with Atlas in Chat", **Then** Atlas opens the LangGraph chat conversation with the job listing and simulation context pre-loaded.
 
 ---
@@ -152,21 +154,21 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 ### Functional Requirements
 
 - **FR-001**: System MUST farm job opportunities through multi-channel ingestion, querying direct employer ATS portals (Greenhouse, Lever, Ashby) for target organizations and search-grounded discovery (Google Search Grounding, Exa) bounded by candidate Search Brief parameters.
-- **FR-002**: System MUST enforce a 30-day freshness window and reachability link verification on farmed candidates, discarding expired posts, dead endpoints (404/410), and generic career landing pages.
+- **FR-002**: System MUST enforce a 30-day freshness window and reachability link verification on farmed candidates enforcing a <3000ms per-link timeout, rejecting expired posts, hard HTTP errors (404/410), and soft-404 redirects where a job requisition URL redirects (301/302) to a generic root careers landing page.
 - **FR-003**: System MUST perform cross-lifecycle deduplication against historical candidate records across all lifecycle states (`PENDING`, `PRESENTED`, `DISMISSED`, `APPLIED`) using canonical identity hashing.
 - **FR-004**: System MUST execute zero-LLM deterministic dealbreaker filtering (location, work arrangement, visa, minimum comp floor, blacklists) on farmed listings prior to passing them into the Jev System 1 screening stage.
 - **FR-005**: System MUST execute the Application Simulator on every farmed job listing surviving dealbreaker filtering during the search discovery pipeline (`jobFinderRunner`) prior to persisting the listing to Firestore (Shift-Left architecture).
-- **FR-006**: System MUST evaluate discovered listings using TypeSafe AI Jev System 1 Decision Rubrics within an average latency of <300ms p50 per listing.
+- **FR-006**: System MUST evaluate discovered listings using TypeSafe AI Jev System 1 Decision Rubrics within a standardized latency of <150ms p50 / <300ms p95 (<1500ms hard timeout) per listing. System 2 generative tailoring (Gemini 2.5 Flash) MUST execute with bounded parallel execution (maxConcurrency = 5 via Promise.allSettled) and finish within <3000ms p95 per batch.
 - **FR-007**: System MUST classify each job into one of four calibrated hiring committee verdict tiers: `direct_match`, `adjacent_match`, `stretch`, or `mismatch`.
 - **FR-008**: System MUST calculate an underlying substantive composite match score on a normalized 0 to 100 point scale, synthesized strictly from Role Alignment Defensibility (max 50 pts) and Functional Competency Depth (max 50 pts).
 - **FR-009**: System MUST evaluate ATS keyword screen vulnerability using Jev's `ats_keyword_vulnerability` noul primitive, identifying specific terms and tools required by the job that the CV omits.
 - **FR-010**: System MUST generate an empathetic board placement rationale for every persisted listing explaining why the role was added to the board (e.g. profile preferences fit vs. current CV alignment).
-- **FR-011**: System MUST generate an actionable tailoring punchlist for each listing containing at least 2 checkable action cards (ATS keyword screen warnings and pre-drafted summary/headline copy).
+- **FR-011**: System MUST generate an actionable tailoring punchlist containing at least 2 checkable action cards (ATS keyword screen warnings and pre-drafted summary/headline copy) for qualifying listings (`direct_match`, `adjacent_match`, `stretch`). `mismatch` listings MUST skip System 2 punchlist generation and persist `tailoringPunchlist: []`.
 - **FR-012**: Pre-drafted resume rewrites and summaries MUST only cite verified achievements, companies, metrics, and technologies from the candidate's actual profile and long-term career memories; hallucinating credentials or experiences is strictly prohibited.
-- **FR-013**: System MUST persist the candidate's punchlist completion state (`0/N marked done`) in Firestore under `user_profiles/{uid}/job_listings/{hash}.simulationProgress` so progress persists across sessions.
-- **FR-014**: System MUST persist both qualifying listings (`direct_match`, `adjacent_match`, `stretch`) and non-matches (`mismatch`) to Firestore, allowing candidate visibility with transparent simulation explanations.
+- **FR-013**: System MUST persist the candidate's punchlist completion state in Firestore under `user_profiles/{uid}/job_listings/{hash}.simulationProgress.completedPunchlistIds` so progress persists across sessions. The UI completion state (`0/N marked done`) MUST be derived exclusively by joining `tailoringPunchlist[].id` against `simulationProgress.completedPunchlistIds` to keep the simulation payload immutable.
+- **FR-014**: System MUST persist both qualifying listings (`direct_match`, `adjacent_match`, `stretch`) and non-matches (`mismatch`) to Firestore, allowing candidate visibility with transparent simulation explanations. Listings with a `mismatch` verdict are persisted with their System 1 Jev verdict, score, and rationale (`tailoringPunchlist: []`) so candidates have full transparency without incurring System 2 tailoring overhead.
 - **FR-015**: System MUST redesign Artemis Kanban cards to display clean company avatars, titles, unified metadata triads (Level · Location · Comp), and calibrated verdict pills (`Direct Match`, `Adjacent`, `Stretch`) following Azure Minimalist standards.
-- **FR-016**: System MUST implement the slide-out **Application Simulator Drawer** in Artemis, rendering pre-computed simulations with zero loading lag (<100ms render) and providing an on-demand "Re-simulate" capability.
+- **FR-016**: System MUST implement the slide-out **Application Simulator Drawer** in Artemis, rendering pre-computed simulations with zero loading lag (<100ms render) and providing an on-demand "Re-simulate with updated CV" capability. The simulator UI MUST explicitly display the 4 stepper stages: (1) Hygiene & Dealbreakers, (2) Role & Depth Scoring, (3) ATS Keyword Screen, and (4) Tailoring Punchlist. On re-simulation, the drawer MUST overwrite `simulation`, update `cvVersionHash`, and reset `simulationProgress.completedPunchlistIds` to `[]`.
 - **FR-017**: System MUST provide a seamless 1-click transition from the Application Simulator Drawer into the Atlas LangGraph human-in-the-loop chat workflow ("✨ Discuss with Atlas in Chat").
 - **FR-018**: System MUST adhere to all design tokens and accessibility guidelines in `DESIGN.md` (Epilogue typography, high-contrast white surfaces, semantic status colors).
 
@@ -175,10 +177,21 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 ### Key Entities & Data Schema
 
 ```typescript
+export type LifecycleState = 'PENDING' | 'PRESENTED' | 'DISMISSED' | 'APPLIED';
+
+export type SimulationEvaluationMode =
+  | 'full_jev'
+  | 'partial_thin_jd'
+  | 'provisional_no_resume'
+  | 'heuristic_fallback';
+
 export interface ApplicationSimulation {
   jobId: string;
   verdict: 'direct_match' | 'adjacent_match' | 'stretch' | 'mismatch';
+  evaluationMode: SimulationEvaluationMode;
+  needsResimulation: boolean;
   substantiveScore: number; // 0–100 composite
+  functionalDepthLevel: 0 | 1 | 2 | 3 | 4;
   verdictRationale: string;
   boardPlacementReason: string;
   dimensionalBreakdown: {
@@ -190,6 +203,7 @@ export interface ApplicationSimulation {
   atsScreenDiagnosis: {
     isVulnerable: boolean;
     missingKeywords: string[];
+    analogousBridges?: string[];
     guidance: string;
   };
   tailoringPunchlist: Array<{
@@ -198,15 +212,15 @@ export interface ApplicationSimulation {
     title: string;
     description: string;
     suggestedContent?: string;
-    completed: boolean;
   }>;
+  cvVersionHash?: string; // Tracks which resume version was simulated
   simulatedAt: string;
   simulationVersion: string;
 }
 
 export interface DiscoveredJobListing {
-  // Existing source metadata fields
   id: string;
+  lifecycleState: LifecycleState;
   company: string;
   title: string;
   normalizedTitle: string;
@@ -221,7 +235,7 @@ export interface DiscoveredJobListing {
   publishedSalary?: { raw?: string; min?: number; max?: number; currency?: string };
   retrievedAt: string;
   verifiedAt: string;
-  
+
   // Pre-computed shift-left simulation
   simulation: ApplicationSimulation;
   simulationProgress?: {
@@ -238,8 +252,8 @@ export interface DiscoveredJobListing {
 ### Measurable Outcomes
 
 - **SC-001**: Autonomous multi-channel job farming successfully harvests candidate opportunities across direct employer ATS portals and search-grounded providers within bounded query caps (max 20 queries).
-- **SC-002**: 100% of persisted job listings pass reachability verification and 30-day freshness gates (zero dead links or stale redirects).
-- **SC-003**: TypeSafe AI Jev System 1 fast screening completes within an average latency of <300ms p50 (<1500ms timeout) per listing during search discovery.
+- **SC-002**: 100% of persisted job listings pass reachability verification with a <3000ms per-link timeout and 30-day freshness gates, rejecting hard HTTP errors (404/410) and soft-404 redirects to generic careers root pages.
+- **SC-003**: TypeSafe AI Jev System 1 fast screening completes within <150ms p50 / <300ms p95 (<1500ms hard timeout) per listing, and System 2 generative tailoring completes within <3000ms p95 with maxConcurrency = 5 during search discovery.
 - **SC-004**: 100% of discovered job listings stored on the Artemis board contain a pre-computed `ApplicationSimulation` payload at the conclusion of the discovery run.
 - **SC-005**: Calibrated hiring committee verdicts accurately match golden test fixtures across diverse professions (Crusoe Staff TPM fixture $\rightarrow$ `stretch`, Nurse Manager fixture $\rightarrow$ `direct_match`, Industrial Trades fixture $\rightarrow$ `adjacent_match`).
 - **SC-006**: The Artemis Application Simulator Drawer opens and renders pre-computed simulation data in <100ms with zero loading spinner when clicked from a Kanban card.
