@@ -1,9 +1,9 @@
-# Contract: TypeSafe AI Jev Underwriting Rubrics
+# Contract: TypeSafe AI Jev Screening Rubrics
 
 **Target**: `api.typesafe.ai/systemone`  
-**Client**: `@typesafe-ai/sdk` (`createTypeSafeClient()`)  
-**Pinned Model**: `jev-latest` (or `jev-1.13.0`)  
-**SLA**: < 300ms p50, 1500ms timeout per listing
+**Client Interface**: `src/server/lib/jev/typesafeClient.ts` (`TypeSafeClient`, `JevEvaluator`)  
+**Pinned Model**: `jev-latest`  
+**SLA**: < 150ms p50 / < 300ms p95 (< 1500ms hard timeout per listing)
 
 ---
 
@@ -56,7 +56,7 @@
         "indefensible_mismatch": "Indefensible mismatch: The candidate background fundamentally does not match the functional discipline, profession, or core requirements of this role."
       }
     },
-    "transferable_competency_depth": {
+    "functional_depth_level": {
       "type": "score",
       "instructions": "Rate the candidate functional competency depth and mastery against the core responsibilities and professional requirements specified in this job posting. Score based on verified track record, ownership, and scope demonstrated in their experience bullets, ignoring self-proclaimed skill keyword lists. When torn between two levels, pick the lower.",
       "criteria": [
@@ -81,17 +81,6 @@
         "seniority_or_scope_stretch": "Relevant functional domain, but the role requires significantly larger scope, team size, budget, or strategic authority than candidate has previously owned.",
         "unbridgeable_deficit": "Fundamental mismatch in core discipline, required licenses/accreditations, or basic functional capability."
       }
-    },
-    "cultural_alignment": {
-      "type": "score",
-      "instructions": "Based on the candidate career memories, working style preferences, and values, rate their cultural and environmental alignment with this company and role. (If memories are empty, default to Level 2).",
-      "criteria": [
-        "Level 0: Active misalignment (contradicts candidate stated preferences or working style).",
-        "Level 1: Minor friction or potential cultural mismatch.",
-        "Level 2: Neutral / Standard alignment with typical professional expectations.",
-        "Level 3: Strong positive alignment with candidate preferred operating style.",
-        "Level 4: Exceptional alignment with candidate articulated career trajectory and values."
-      ]
     }
   }
 }
@@ -115,7 +104,7 @@
         "indefensible_mismatch": 0.00
       }
     },
-    "transferable_competency_depth": {
+    "functional_depth_level": {
       "type": "score",
       "score": 3.85,
       "confidence": 0.98,
@@ -149,26 +138,20 @@
         "seniority_or_scope_stretch": 0.00,
         "unbridgeable_deficit": 0.00
       }
-    },
-    "cultural_alignment": {
-      "type": "score",
-      "score": 3.0,
-      "confidence": 0.88,
-      "legend": {
-        "0": "Level 0: Active misalignment",
-        "1": "Level 1: Minor friction",
-        "2": "Level 2: Neutral / Standard",
-        "3": "Level 3: Strong positive alignment",
-        "4": "Level 4: Exceptional alignment"
-      },
-      "probabilities": {
-        "0": 0.00,
-        "1": 0.02,
-        "2": 0.10,
-        "3": 0.82,
-        "4": 0.06
-      }
     }
   }
 }
 ```
+
+---
+
+## 3. Golden Calibration Fixtures (`SC-005`)
+
+The stub evaluator (`createStubJevEvaluator` in `src/server/lib/jev/typesafeClient.ts`) and `src/server/agents/job-finder/simulator.test.ts` MUST validate the following golden calibration scenarios:
+
+| Fixture ID | Role & Domain | Jev `hiring_manager_defensibility` | Jev `functional_depth_level` | Substantive Score | Expected Verdict |
+|---|---|---|---|---|---|
+| `crusoe-staff-tpm` | Crusoe — Staff Technical Program Manager (AI Data Center Infrastructure) | `moderate_stretch_hire` (20 pts) | Level 3 (`38` pts) | `58` | `stretch` |
+| `nurse-manager-icu` | Metro Health — Nurse Manager, Critical Care / ICU | `exceptional_direct_hire` (50 pts) | Level 4 (`50` pts) | `100` | `direct_match` |
+| `industrial-trades-lead` | Pacific Power — Lead Industrial Instrumentation & Controls Technician | `defensible_adjacent_hire` (35 pts) | Level 3 (`38` pts) | `73` | `adjacent_match` |
+| `unrelated-mismatch` | Quant Trading Firm — Principal FPGA Kernel Engineer | `indefensible_mismatch` (0 pts) | Level 0 (`0` pts) | `0` | `mismatch` |

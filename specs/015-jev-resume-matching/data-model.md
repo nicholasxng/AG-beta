@@ -1,154 +1,222 @@
-# Data Model: Jev-Powered Job-to-Resume Matching
+# Data Model: Shift-Left Application Simulator & Job Matching
 
 **Feature**: `015-jev-resume-matching`  
-**Date**: 2026-10-07  
+**Date**: 2026-10-14  
 **Status**: Ready for Implementation
 
-This document defines the entities, TypeScript types, Zod schemas, and persistence models supporting Jev structured decision evaluation and the redesigned Artemis job cards.
+This document defines the entities, TypeScript types, Zod schemas, and persistence models supporting the Shift-Left Application Simulator, TypeSafe AI Jev screening, Gemini 3.8 Flash tailoring, and the redesigned Artemis Kanban cards and Drawer.
 
 ---
 
-## 1. Core Entities & Type Schemas
+## 1. Core Entities & TypeScript Schemas
 
-### 1.1 Jev Diagnostic Primitives (`src/shared/types.ts`)
+### 1.1 Simulation Primitives & Enums (`src/shared/types.ts`)
 
 ```typescript
 import { z } from 'zod';
 
-export const JevDefensibilityChoiceSchema = z.enum([
-  'exceptional_direct_hire',
-  'defensible_adjacent_hire',
-  'moderate_stretch_hire',
-  'indefensible_mismatch',
-]);
-export type JevDefensibilityChoice = z.infer<typeof JevDefensibilityChoiceSchema>;
+export type PresentationStatus =
+  | 'PENDING_PRESENTATION'
+  | 'PRESENTED'
+  | 'DISMISSED'
+  | 'APPLIED';
 
-export const JevGapTypeChoiceSchema = z.enum([
-  'direct_fit_minimal_gap',
-  'terminology_or_tooling_only',
-  'domain_or_context_adaptation',
-  'seniority_or_scope_stretch',
-  'unbridgeable_deficit',
+export const PresentationStatusSchema = z.enum([
+  'PENDING_PRESENTATION',
+  'PRESENTED',
+  'DISMISSED',
+  'APPLIED',
 ]);
-export type JevGapTypeChoice = z.infer<typeof JevGapTypeChoiceSchema>;
 
-export const JevScoringBlockSchema = z.object({
-  defensibility: JevDefensibilityChoiceSchema,
-  competencyDepth: z.number().min(0).max(5),
-  atsKeywordVulnerability: z.number().min(0).max(1),
-  gapType: JevGapTypeChoiceSchema,
-  culturalAlignment: z.number().min(0).max(4).optional(),
-  analogousSkillsViable: z.boolean().optional(),
-  coreMustHavesSatisfied: z.boolean().optional(),
-  latencyMs: z.number().optional(),
-  model: z.string().default('jev-latest'),
+/**
+ * Maps to spec conceptual LifecycleState:
+ * PENDING    -> PENDING_PRESENTATION
+ * PRESENTED  -> PRESENTED
+ * DISMISSED  -> DISMISSED
+ * APPLIED    -> APPLIED
+ */
+export type LifecycleState = PresentationStatus;
+
+export type SimulationEvaluationMode =
+  | 'full_jev'
+  | 'partial_thin_jd'
+  | 'provisional_no_resume'
+  | 'heuristic_fallback';
+
+export const SimulationEvaluationModeSchema = z.enum([
+  'full_jev',
+  'partial_thin_jd',
+  'provisional_no_resume',
+  'heuristic_fallback',
+]);
+
+export type SimulationVerdict =
+  | 'direct_match'
+  | 'adjacent_match'
+  | 'stretch'
+  | 'mismatch';
+
+export const SimulationVerdictSchema = z.enum([
+  'direct_match',
+  'adjacent_match',
+  'stretch',
+  'mismatch',
+]);
+```
+
+### 1.2 Application Simulation Entity (`ApplicationSimulation`)
+
+```typescript
+export const TailoringPunchlistItemSchema = z.object({
+  id: z.string(),
+  stepNumber: z.number().int().min(1),
+  title: z.string(),
+  description: z.string(),
+  suggestedContent: z.string().optional(),
 });
-export type JevScoringBlock = z.infer<typeof JevScoringBlockSchema>;
+export type TailoringPunchlistItem = z.infer<typeof TailoringPunchlistItemSchema>;
+
+export const ApplicationSimulationSchema = z.object({
+  jobId: z.string(),
+  verdict: SimulationVerdictSchema,
+  evaluationMode: SimulationEvaluationModeSchema,
+  needsResimulation: z.boolean(),
+  substantiveScore: z.number().min(0).max(100), // 0-100 composite
+  functionalDepthLevel: z.union([
+    z.literal(0),
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+  ]),
+  verdictRationale: z.string(),
+  boardPlacementReason: z.string(),
+  dimensionalBreakdown: z.object({
+    roleAlignmentPoints: z.number().min(0).max(50),
+    functionalDepthPoints: z.number().min(0).max(50),
+    locationStatus: z.enum(['pass', 'fail', 'neutral']),
+    compensationStatus: z.enum(['pass', 'fail', 'neutral']),
+  }),
+  atsScreenDiagnosis: z.object({
+    isVulnerable: z.boolean(),
+    missingKeywords: z.array(z.string()),
+    analogousBridges: z.array(z.string()).optional(),
+    guidance: z.string(),
+  }),
+  tailoringPunchlist: z.array(TailoringPunchlistItemSchema),
+  cvVersionHash: z.string().optional(),
+  simulatedAt: z.string(),
+  simulationVersion: z.string(),
+});
+export type ApplicationSimulation = z.infer<typeof ApplicationSimulationSchema>;
 ```
 
-### 1.2 Match Score Summary & Dimension Scoring
+### 1.3 Discovered Job Listing (`DiscoveredJobListing`)
+
+Canonical document stored under `user_profiles/{uid}/job_listings/{identityHash}`:
 
 ```typescript
-export const MatchTierSchema = z.enum(['high_match', 'moderate_match', 'low_match']);
-export type MatchTier = z.infer<typeof MatchTierSchema>;
+export const SimulationProgressSchema = z.object({
+  completedPunchlistIds: z.array(z.string()),
+  updatedAt: z.string(),
+});
+export type SimulationProgress = z.infer<typeof SimulationProgressSchema>;
 
-export interface DimensionScore {
-  score: number;             // Scaled points earned (e.g. 0 to 50)
-  weightUsed: number;        // Maximum points possible (e.g. 50)
-  rationale: string;         // Plain language justification with evidence citation
-  evidenceFieldRefs: string[]; // Source keys cited (e.g. ['resume.bullets', 'location'])
-}
+export const DiscoveredJobListingSchema = z.object({
+  identityHash: z.string(),
+  candidateId: z.string(),
+  company: z.string(),
+  title: z.string(),
+  normalizedTitle: z.string(),
+  level: z.string(),
+  applicationUrl: z.string().url(),
+  canonicalUrl: z.string().url().optional(),
+  reqId: z.string().optional(),
+  source: z.object({
+    type: z.enum(['DIRECT_ATS', 'SEARCH_GROUNDED', 'EXA']),
+    atsProvider: z.enum(['greenhouse', 'lever', 'ashby']).optional(),
+    sourcePlatform: z.string().optional(),
+  }),
+  location: z.object({
+    city: z.string().optional(),
+    state: z.string().optional(),
+    country: z.string().optional(),
+    isRemote: z.boolean(),
+    arrangement: z.enum(['remote', 'hybrid', 'onsite']).optional(),
+  }),
+  publishedSalary: z.object({
+    raw: z.string().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    currency: z.string().optional(),
+    period: z.enum(['year', 'month', 'hour']).optional(),
+  }).optional(),
+  publishedAt: z.string().nullable().optional(),
+  sourceModifiedAt: z.string().nullable().optional(),
+  retrievedAt: z.string(),
+  verifiedAt: z.string(),
+  descriptionText: z.string(),
+  presentationStatus: PresentationStatusSchema,
 
-export interface RenormalizationEntry {
-  dimension: string;
-  reason: 'MISSING_SALARY' | 'MISSING_MEMORIES';
-  priorSumWeight: number;
-  newSumWeight: number;
-}
-
-export interface JobScoringDetails {
-  compositeScore: number;    // 0 to 100 overall match score
-  matchTier: MatchTier;      // 'high_match' (>=80), 'moderate_match' (60-79), 'low_match' (<60)
-  isQualified: boolean;      // True if compositeScore >= 60 AND defensibility != 'indefensible_mismatch'
-  rawSumScore: number;
-  rawSumWeight: number;
-  dimensions: {
-    roleAlignment: DimensionScore;         // Mapped from Jev defensibility
-    technicalCompetencies: DimensionScore; // Mapped from Jev competency depth
-    locationArrangement: DimensionScore;   // Hard filter / informational
-    compensationFit: DimensionScore;       // Hard filter / informational
-    culturalFit: DimensionScore;           // Mapped from Jev cultural alignment
-  };
-  jev?: JevScoringBlock;
-  renormalizationLog?: RenormalizationEntry[];
-  dealbreakerVectorApplied?: string[];
-}
+  // Shift-Left Application Simulation (authoritative payload replacing legacy scoringDetails)
+  simulation: ApplicationSimulationSchema,
+  simulationProgress: SimulationProgressSchema.optional(),
+});
+export type DiscoveredJobListing = z.infer<typeof DiscoveredJobListingSchema>;
 ```
 
-### 1.3 Tracked Job Application (Firestore Entity)
-
-Persisted under `user_profiles/{uid}/job_listings/{identityHash}`:
+### 1.4 Tracked Job Application & Chat Handoff (`TrackedJobApplication`, `JobContextPayload`)
 
 ```typescript
-export interface DiscoveredJobListing {
-  identityHash: string;
-  candidateId: string;
-  title: string;
-  normalizedTitle: string;
-  company: string;
-  location: {
-    city?: string;
-    state?: string;
-    country?: string;
-    isRemote: boolean;
-    arrangement?: 'remote' | 'hybrid' | 'onsite';
-  };
-  level: string;
-  applicationUrl: string;
-  canonicalUrl: string;
-  reqId?: string;
-  source: {
-    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'NEURAL_SEARCH';
-    atsProvider?: 'greenhouse' | 'lever' | 'ashby';
-    sourcePlatform: string;
-  };
-  publishedSalary?: {
-    raw: string;
-    min?: number;
-    max?: number;
-    currency?: string;
-    period?: 'year' | 'month' | 'hour';
-  };
-  publishedAt: string | null;
-  sourceModifiedAt?: string | null;
-  retrievedAt: string;
-  verifiedAt: string;
-  descriptionText: string;
-  companyMarketContext?: {
-    category?: string;
-    fundingContext?: string;
-    hiringSignal?: string;
-  };
-  advisorTake?: string[];    // 3 executive takeaways synthesized by Gemini
-  presentationStatus: 'PENDING_PRESENTATION' | 'PRESENTED' | 'DISMISSED';
-  scoringDetails: JobScoringDetails;
-}
+export const PipelineStageSchema = z.enum([
+  'inbox',
+  'saved',
+  'applied',
+  'interviewing',
+  'offer',
+  'archived',
+]);
+export type PipelineStage = z.infer<typeof PipelineStageSchema>;
 
-export type PipelineStage = 'inbox' | 'applied' | 'interviewing' | 'offered' | 'archived';
+export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
+  stage: PipelineStageSchema.default('inbox'),
+  appliedDate: z.string().optional(),
+  targetSalary: z.string().optional(),
+  userNotes: z.string().optional(),
+  interviews: z.array(InterviewRoundSchema).optional(),
+  checklist: z.array(ApplicationChecklistItemSchema).optional(),
+  contactName: z.string().optional(),
+  contactRole: z.string().optional(),
+  lastUpdated: z.string().optional(),
+  isUnread: z.boolean().optional(),
+});
+export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
 
-export interface TrackedJobApplication extends DiscoveredJobListing {
-  stage: PipelineStage;
-  isUnread?: boolean;
-  notes?: string;
-  appliedDate?: string;
-  interviews?: Array<{
-    id: string;
-    name: string;
-    scheduledAt: string;
-    status: 'scheduled' | 'completed' | 'cancelled';
-  }>;
-  lastUpdated: string;
-}
+export const TrackedJobApplicationPatchSchema = z.object({
+  stage: PipelineStageSchema.optional(),
+  presentationStatus: PresentationStatusSchema.optional(),
+  appliedDate: z.string().optional(),
+  targetSalary: z.string().optional(),
+  userNotes: z.string().optional(),
+  interviews: z.array(InterviewRoundSchema).optional(),
+  checklist: z.array(ApplicationChecklistItemSchema).optional(),
+  contactName: z.string().optional(),
+  contactRole: z.string().optional(),
+  isUnread: z.boolean().optional(),
+  simulationProgress: SimulationProgressSchema.optional(),
+});
+export type TrackedJobApplicationPatch = z.infer<typeof TrackedJobApplicationPatchSchema>;
+
+export const JobContextPayloadSchema = z.object({
+  identityHash: z.string().max(256),
+  title: z.string().max(256),
+  company: z.string().max(256),
+  location: z.string().max(256).optional(),
+  salaryBand: z.string().max(128).optional(),
+  descriptionSnippet: z.string().max(2000).optional(),
+  simulation: ApplicationSimulationSchema.optional(),
+});
+export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
 ```
 
 ---
@@ -157,34 +225,56 @@ export interface TrackedJobApplication extends DiscoveredJobListing {
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Ingestion : Autonomous Discovery Sweep
-    Ingestion --> JevUnderwriting : Liveness Filter & Dealbreaker Gate Pass
+    [*] --> Ingestion : Farming Discovery Sweep (Direct ATS, Google Search Grounding, Exa)
+    Ingestion --> HygieneGate : 30-Day Freshness + Soft-404 Link Reachability (<3000ms)
+    HygieneGate --> CanonicalDedup : Cross-Lifecycle Deduplication (identityHash)
+    CanonicalDedup --> DealbreakerGate : Zero-LLM Deterministic Pre-Filter
     
-    state JevUnderwriting {
-        [*] --> System1_Decision : POST api.typesafe.ai/systemone
-        System1_Decision --> Composite_Scoring : Defensibility + Competency Depth
-        Composite_Scoring --> Match_Tiering : high_match | moderate_match | low_match
+    state ShiftLeftSimulator {
+        [*] --> System1_Jev : Jev Screening (<150ms p50 / <300ms p95, <1500ms timeout)
+        System1_Jev --> VerdictCheck : Defensibility (0-50) + Depth (0-50) = Substantive Score (0-100)
+        
+        VerdictCheck --> Qualifying : direct_match (>=75) | adjacent_match (>=60) | stretch (>=45, depth >=2)
+        VerdictCheck --> Mismatch : mismatch (indefensible_mismatch or score <45)
+        
+        Qualifying --> System2_Tailor : Gemini 3.8 Flash (maxConcurrency 5, <3000ms p95)
+        System2_Tailor --> SimulationReady : Tailoring Punchlist + Empathetic Rationale
+        
+        Mismatch --> MismatchReady : Skip System 2 (tailoringPunchlist = [], Deterministic Reason)
     }
-
-    JevUnderwriting --> GeminiNarrative : Async Parallel Enrichment
-    GeminiNarrative --> FirestorePersistence : user_profiles/{uid}/job_listings/{hash}
     
-    state ArtemisUI {
-        FirestorePersistence --> InboxView : PipelineStage = 'inbox'
-        InboxView --> HighMatch : Filter Toggle (Default)
-        InboxView --> NonMatch : Show All Toggle (Score < 60)
-        InboxView --> Applied : Move Stage
-        Applied --> Interviewing : Move Stage
-        Interviewing --> Offered : Move Stage
-        InboxView --> Archived : Archive / Dismiss
+    DealbreakerGate --> ShiftLeftSimulator : Surviving Listings
+    SimulationReady --> FirestorePersistence : Store simulation + simulationProgress
+    MismatchReady --> FirestorePersistence : Store simulation (tailoringPunchlist = [])
+    
+    state ArtemisKanban {
+        FirestorePersistence --> KanbanBoard : Render Verdict Pill (Direct, Adjacent, Stretch, Mismatch)
+        KanbanBoard --> DrawerOpen : Click Card (<100ms render)
+        
+        state ApplicationSimulatorDrawer {
+            [*] --> StepperStage1 : 1. Hygiene & Dealbreakers
+            StepperStage1 --> StepperStage2 : 2. Role & Depth Scoring
+            StepperStage2 --> StepperStage3 : 3. ATS Keyword Screen
+            StepperStage3 --> StepperStage4 : 4. Tailoring Punchlist
+            
+            StepperStage4 --> ToggleItem : Check / Uncheck Card
+            ToggleItem --> PartialUpdate : PATCH completedPunchlistIds
+            
+            StepperStage4 --> Resimulate : Re-simulate with updated CV
+            Resimulate --> StepperStage1 : Live Stepper Animation + Reset Progress
+        }
+        
+        DrawerOpen --> ChatHandoff : '✨ Discuss with Atlas in Chat'
+        ChatHandoff --> LangGraphAgent : Launch HITL Workflow with Job + Simulation Context
     }
 ```
 
 ---
 
-## 3. UI Component Data Contracts (`src/client/types/jobs.ts`)
+## 3. UI Component Contracts & Token Mappings
 
-### 3.1 KanbanCard Props
+### 3.1 KanbanCard Props (`src/client/components/jobs/KanbanCard.tsx`)
+
 ```typescript
 export interface KanbanCardProps {
   job: TrackedJobApplication;
@@ -195,14 +285,36 @@ export interface KanbanCardProps {
 }
 ```
 
-### 3.2 Job Card Visual Tokens & Badges
-- **Composite Score Badge**:
-  - `score >= 80` (High Match): `bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200`
-  - `score >= 60 && score < 80` (Moderate Match): `bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200`
-  - `score < 60` (Low / Non-Match): `bg-slate-100 text-slate-700 dark:bg-brand-surface-high dark:text-slate-300 border-slate-200`
-- **Analogous Skill Match Badge**:
-  - Rendered when `job.scoringDetails.jev?.gapType === 'terminology_or_tooling_only' || job.scoringDetails.jev?.defensibility === 'defensible_adjacent_hire'`.
-  - Token: `bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border-indigo-200`
-- **ATS Keyword Vulnerability Alert**:
-  - Rendered when `(job.scoringDetails.jev?.atsKeywordVulnerability ?? 0) >= 0.60`.
-  - Token: `bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200`
+### 3.2 ApplicationSimulatorDrawer Props (`src/client/components/jobs/ApplicationSimulatorDrawer.tsx`)
+
+```typescript
+export interface ApplicationSimulatorDrawerProps {
+  job: TrackedJobApplication | null;
+  onClose: () => void;
+  onUpdateJob: (updated: TrackedJobApplication) => Promise<void> | void;
+  onTogglePunchlistItem: (
+    identityHash: string,
+    punchlistId: string,
+    completed: boolean,
+  ) => Promise<void>;
+  onResimulateJob: (identityHash: string) => Promise<TrackedJobApplication>;
+  onDiscussWithAtlas: (job: TrackedJobApplication) => void;
+  onArchiveJob: (job: TrackedJobApplication) => void;
+  onUploadResumeClick?: () => void;
+}
+```
+
+### 3.3 Verdict Pill Visual Styling (`DESIGN.md` Tokens)
+
+- **`direct_match`**:
+  - Badge: `bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800`
+  - Text: `Direct Match`
+- **`adjacent_match`**:
+  - Badge: `bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800`
+  - Text: `Adjacent`
+- **`stretch`**:
+  - Badge: `bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800`
+  - Text: `Stretch`
+- **`mismatch`**:
+  - Badge: `bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700`
+  - Text: `Mismatch`

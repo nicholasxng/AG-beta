@@ -88,7 +88,7 @@ As a job seeker using Atlas, when autonomous discovery runs, I want the agent to
 **Acceptance Scenarios**:
 1. **Given** farmed listings that pass dealbreaker filters, **When** the pipeline reaches the evaluation stage, **Then** the agent screens each listing via TypeSafe Jev (<150ms p50 / <300ms p95, <1500ms hard timeout per role), determines the calibrated verdict tier, and persists the full simulation payload directly to Firestore.
 2. **Given** a listing where the candidate's career preferences and profile match the employer but their current CV lacks explicit track record or keywords for that role, **When** simulated, **Then** the agent tags it as **`Stretch`**, generates the empathetic board placement rationale (*"Put on your board because your profile fits, but your current CV does not make a strong case for this role"*), and saves it to the board.
-3. **Given** a listing in an unrelated discipline with an unbridgeable deficit, **When** simulated, **Then** the agent classifies it as **`High Risk / Mismatch`** (<60/100) and marks it for triage or low-match filtering.
+3. **Given** a listing in an unrelated discipline with an unbridgeable deficit, **When** simulated, **Then** the agent classifies it as **`High Risk / Mismatch`** (`indefensible_mismatch` or substantive score `< 45/100`), skips System 2 tailoring (`tailoringPunchlist: []`), and marks it for triage or low-match filtering.
 
 ---
 
@@ -131,7 +131,7 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 **Independent Test**: Can be tested by loading the Artemis Kanban board in Vite/Playwright; verifies that cards render with clean verdict pills, clicking any card slides out the Application Simulator Drawer in <100ms without loading spinners, and the "✨ Discuss with Atlas in Chat" CTA routes cleanly to the LangGraph chat interface.
 
 **Acceptance Scenarios**:
-1. **Given** the Artemis Kanban board, **When** loaded, **Then** cards render clean company avatars, titles, location/comp triads, and the calibrated verdict pill (`Stretch` in amber/peach, `Adjacent` in indigo, `Direct Match` in emerald) with zero visual clutter.
+1. **Given** the Artemis Kanban board, **When** loaded, **Then** cards render clean company avatars, titles, location/comp triads, and the calibrated verdict pill (`Stretch` in amber/peach, `Adjacent` in blue, `Direct Match` in emerald, `Mismatch` in neutral slate) with zero visual clutter.
 2. **Given** a candidate clicking any job card, **When** clicked, **Then** the slide-out **Application Simulator Drawer** opens immediately, displaying the 4-step simulation progress (1. Hygiene & Dealbreakers $\rightarrow$ 2. Role & Depth Scoring $\rightarrow$ 3. ATS Keyword Screen $\rightarrow$ 4. Tailoring Punchlist), the verdict banner with empathy tooltip, the ATS keyword warning card, and the interactive punchlist.
 3. **Given** a candidate who updated their resume, **When** clicking "Re-simulate with updated CV", **Then** the drawer triggers an on-demand simulation run with live step animations (1. Hygiene & Dealbreakers $\rightarrow$ 2. Role & Depth Scoring $\rightarrow$ 3. ATS Keyword Screen $\rightarrow$ 4. Tailoring Punchlist), overwrites `simulation`, updates `cvVersionHash`, and resets `simulationProgress.completedPunchlistIds` to `[]` so stale checkmarks do not carry over to newly generated cards.
 4. **Given** a candidate reviewing a role in the simulator drawer, **When** clicking "✨ Discuss with Atlas in Chat", **Then** Atlas opens the LangGraph chat conversation with the job listing and simulation context pre-loaded.
@@ -159,8 +159,8 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 - **FR-004**: System MUST execute zero-LLM deterministic dealbreaker filtering (location, work arrangement, visa, minimum comp floor, blacklists) on farmed listings prior to passing them into the Jev System 1 screening stage.
 - **FR-005**: System MUST execute the Application Simulator on every farmed job listing surviving dealbreaker filtering during the search discovery pipeline (`jobFinderRunner`) prior to persisting the listing to Firestore (Shift-Left architecture).
 - **FR-006**: System MUST evaluate discovered listings using TypeSafe AI Jev System 1 Decision Rubrics within a standardized latency of <150ms p50 / <300ms p95 (<1500ms hard timeout) per listing. System 2 generative tailoring (gemini-3.8-flash) MUST execute with bounded parallel execution (maxConcurrency = 5 via Promise.allSettled) and finish within <3000ms p95 per batch.
-- **FR-007**: System MUST classify each job into one of four calibrated hiring committee verdict tiers: `direct_match`, `adjacent_match`, `stretch`, or `mismatch`.
-- **FR-008**: System MUST calculate an underlying substantive composite match score on a normalized 0 to 100 point scale, synthesized strictly from Role Alignment Defensibility (max 50 pts) and Functional Competency Depth (max 50 pts).
+- **FR-007**: System MUST classify each job into one of four calibrated hiring committee verdict tiers (`direct_match`, `adjacent_match`, `stretch`, or `mismatch`) derived from Jev's `hiring_manager_defensibility` and substantive composite score (`direct_match`: `exceptional_direct_hire` with score $\ge 75$; `adjacent_match`: `defensible_adjacent_hire` with score $\ge 60$ or `exceptional_direct_hire` with score $60–74$; `stretch`: `moderate_stretch_hire` with functional depth $\ge 2$ / score $\ge 45$, or `defensible_adjacent_hire` with score $45–59$; `mismatch`: `indefensible_mismatch` or score $< 45$).
+- **FR-008**: System MUST calculate an underlying substantive composite match score on a normalized 0 to 100 point scale, synthesized strictly from Role Alignment Defensibility (`exceptional_direct_hire` = 50, `defensible_adjacent_hire` = 35, `moderate_stretch_hire` = 20, `indefensible_mismatch` = 0) and Functional Competency Depth ($\text{round}((\text{level} / 4.0) \times 50)$, max 50 pts).
 - **FR-009**: System MUST evaluate ATS keyword screen vulnerability using Jev's `ats_keyword_vulnerability` noul primitive, identifying specific terms and tools required by the job that the CV omits.
 - **FR-010**: System MUST generate an empathetic board placement rationale for every persisted listing explaining why the role was added to the board (e.g. profile preferences fit vs. current CV alignment).
 - **FR-011**: System MUST generate an actionable tailoring punchlist containing at least 2 checkable action cards (ATS keyword screen warnings and pre-drafted summary/headline copy) for qualifying listings (`direct_match`, `adjacent_match`, `stretch`). `mismatch` listings MUST skip System 2 punchlist generation and persist `tailoringPunchlist: []`.
@@ -177,7 +177,13 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 ### Key Entities & Data Schema
 
 ```typescript
-export type LifecycleState = 'PENDING' | 'PRESENTED' | 'DISMISSED' | 'APPLIED';
+export type PresentationStatus =
+  | 'PENDING_PRESENTATION'
+  | 'PRESENTED'
+  | 'DISMISSED'
+  | 'APPLIED';
+
+export type LifecycleState = PresentationStatus;
 
 export type SimulationEvaluationMode =
   | 'full_jev'
@@ -219,22 +225,40 @@ export interface ApplicationSimulation {
 }
 
 export interface DiscoveredJobListing {
-  id: string;
-  lifecycleState: LifecycleState;
+  identityHash: string;
+  candidateId: string;
+  presentationStatus: PresentationStatus;
   company: string;
   title: string;
   normalizedTitle: string;
+  level: string;
   applicationUrl: string;
   canonicalUrl?: string;
+  reqId?: string;
   source: {
     type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'EXA';
     atsProvider?: 'greenhouse' | 'lever' | 'ashby';
     sourcePlatform?: string;
   };
-  location: { city?: string; state?: string; country?: string; isRemote: boolean };
-  publishedSalary?: { raw?: string; min?: number; max?: number; currency?: string };
+  location: {
+    city?: string;
+    state?: string;
+    country?: string;
+    isRemote: boolean;
+    arrangement?: 'remote' | 'hybrid' | 'onsite';
+  };
+  publishedSalary?: {
+    raw?: string;
+    min?: number;
+    max?: number;
+    currency?: string;
+    period?: 'year' | 'month' | 'hour';
+  };
+  publishedAt?: string | null;
+  sourceModifiedAt?: string | null;
   retrievedAt: string;
   verifiedAt: string;
+  descriptionText: string;
 
   // Pre-computed shift-left simulation
   simulation: ApplicationSimulation;
