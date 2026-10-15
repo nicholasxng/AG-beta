@@ -39,7 +39,7 @@ flowchart TD
 - Calibrated Hiring Verdict (Direct, Adjacent, Stretch, Mismatch)
 - Functional Depth Level (0-4) & Substantive 0-100 Score
 - ATS Keyword Screen Vulnerability (Noul) & Gap Classification"]
-        Jev -- "Direct / Adjacent / Stretch" --> Tailor["System 2 Generative Tailoring (Gemini 2.5 Flash)
+        Jev -- "Direct / Adjacent / Stretch" --> Tailor["System 2 Generative Tailoring (gemini-3.8-flash)
 - maxConcurrency = 5, <3000ms p95 batch
 - Board Placement Rationale ('Why this is on your board')
 - Specific ATS screen keyword alerts ('Searches for exact word')
@@ -158,7 +158,7 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 - **FR-003**: System MUST perform cross-lifecycle deduplication against historical candidate records across all lifecycle states (`PENDING`, `PRESENTED`, `DISMISSED`, `APPLIED`) using canonical identity hashing.
 - **FR-004**: System MUST execute zero-LLM deterministic dealbreaker filtering (location, work arrangement, visa, minimum comp floor, blacklists) on farmed listings prior to passing them into the Jev System 1 screening stage.
 - **FR-005**: System MUST execute the Application Simulator on every farmed job listing surviving dealbreaker filtering during the search discovery pipeline (`jobFinderRunner`) prior to persisting the listing to Firestore (Shift-Left architecture).
-- **FR-006**: System MUST evaluate discovered listings using TypeSafe AI Jev System 1 Decision Rubrics within a standardized latency of <150ms p50 / <300ms p95 (<1500ms hard timeout) per listing. System 2 generative tailoring (Gemini 2.5 Flash) MUST execute with bounded parallel execution (maxConcurrency = 5 via Promise.allSettled) and finish within <3000ms p95 per batch.
+- **FR-006**: System MUST evaluate discovered listings using TypeSafe AI Jev System 1 Decision Rubrics within a standardized latency of <150ms p50 / <300ms p95 (<1500ms hard timeout) per listing. System 2 generative tailoring (gemini-3.8-flash) MUST execute with bounded parallel execution (maxConcurrency = 5 via Promise.allSettled) and finish within <3000ms p95 per batch.
 - **FR-007**: System MUST classify each job into one of four calibrated hiring committee verdict tiers: `direct_match`, `adjacent_match`, `stretch`, or `mismatch`.
 - **FR-008**: System MUST calculate an underlying substantive composite match score on a normalized 0 to 100 point scale, synthesized strictly from Role Alignment Defensibility (max 50 pts) and Functional Competency Depth (max 50 pts).
 - **FR-009**: System MUST evaluate ATS keyword screen vulnerability using Jev's `ats_keyword_vulnerability` noul primitive, identifying specific terms and tools required by the job that the CV omits.
