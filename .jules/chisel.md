@@ -109,3 +109,6 @@
 ## 2026-09-21 - Route Router Extraction
 **Learning:** Extracting domain-specific route definitions out of a monolithic Express router file is a safe, high-value structural refactor. Retaining `router.use(newRouter)` at the root level (`/`) preserves route compatibility with the frontend avoiding consumer side changes, while still improving code structure.
 **Action:** When extracting components or routes to satisfy structural decoupling, verify that the module exports (especially default exports of routers) and routing paths match the original semantics so you do not break the API contract.
+## 2026-10-15 - Extracting Inline Object Structures
+**Learning:** When extracting code that relies on deeply nested properties like `job.scoringDetails.dimensions`, moving the access into a sub-component inherently adds a layer of safety, as it defers execution until the sub-component is rendered, which is conditionally gated by `activeTab === 'fit'`.
+**Action:** Continue to extract inline structural objects and large inline mappings into dedicated view components to localize type checks and evaluation.

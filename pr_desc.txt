@@ -1,0 +1,15 @@
+🔍 **What:**
+Extracted the 5-dimension visual scoring breakdown array mapping and its surrounding UI out of `JobDetailDrawer.tsx` into a new, focused `DimensionalScoreBreakdownCard.tsx` sub-component.
+
+📐 **Why:**
+Adhering to the architectural principle to split oversized components. `JobDetailDrawer` was almost 700 lines long, mixing UI layout with heavy inline array definitions. This extraction localizes the logic and simplifies the main render method.
+
+✅ **Proof:**
+Tests running `JobDetailDrawer.test.tsx` pass. Behavior is preserved since all props and data access paths are maintained precisely.
+
+📏 **Size:**
+Lines before: ~685. Lines after: ~648.
+Files touched: `JobDetailDrawer.tsx`, `DimensionalScoreBreakdownCard.tsx` (new).
+
+🐛 **Found but not fixed:**
+None discovered in this slice.
