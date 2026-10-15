@@ -2,7 +2,10 @@
 
 **Purpose**: Guide task-to-model assignment during `/speckit-plan` and `/speckit-tasks` phases.
 
-**Available Models**: Gemini 3.6 Flash (Low/Medium/High), Gemini 3.5 Flash (Low/Medium/High), Gemini 3.1 Pro (Low/High), Claude Sonnet 4.6 (Thinking), Claude Opus 4.6 (Thinking), GPT-OSS 120B (Medium)
+**Available Models**: Gemini 3.8 Flash (Primary), Gemini 3.7 Flash (Fallback), Gemini 3.6 Flash, Gemini 3.1 Pro, Claude Sonnet 4.6 (Thinking), Claude Opus 4.6 (Thinking), GPT-OSS 120B (Medium)
+
+> [!CAUTION]
+> **PROHIBITED MODEL IDENTIFIERS**: NEVER cite, reference, or use `gemini-2.5`, `Gemini 2.5`, or `2.5-flash`. It is a non-existent hallucinated identifier. Atlas runtime exclusively uses `gemini-3.8-flash` (Primary) and `gemini-3.7-flash` (Fallback).
 
 ## Model Profiles
 

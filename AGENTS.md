@@ -15,6 +15,13 @@ Atlas is a full-stack web application that automates the job application process
 | User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
 | QA | Vitest (unit/integration) + Playwright (E2E) + Promptfoo (LLM prompt evals) |
 
+## LLM Runtime Models & Prohibited Identifiers
+
+Atlas server and background agents exclusively use the following Gemini models via Google GenAI SDK:
+- **Primary Model**: `gemini-3.8-flash`
+- **Fallback Model**: `gemini-3.7-flash`
+- **STRICT PROHIBITION**: NEVER cite, reference, propose, or write `gemini-2.5`, `Gemini 2.5`, or `2.5-flash`. This identifier does not exist and is a persistent hallucination. Any mention of `2.5` in code, specs, plans, or chat is an automatic rule violation.
+
 > **Architecture Reference:** For full topology diagrams and the ecosystem mapping, see the [System Architecture](./docs/designs/system-architecture.md) design doc.
 
 ## Commands
