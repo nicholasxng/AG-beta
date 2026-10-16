@@ -109,3 +109,7 @@
 ## 2026-09-21 - Route Router Extraction
 **Learning:** Extracting domain-specific route definitions out of a monolithic Express router file is a safe, high-value structural refactor. Retaining `router.use(newRouter)` at the root level (`/`) preserves route compatibility with the frontend avoiding consumer side changes, while still improving code structure.
 **Action:** When extracting components or routes to satisfy structural decoupling, verify that the module exports (especially default exports of routers) and routing paths match the original semantics so you do not break the API contract.
+## 2026-10-16 - Extract InterviewPipelineBlock from JobDetailDrawer
+
+**Learning:** `JobDetailDrawer.tsx` was nearly 700 lines long and contained a distinct sub-section for displaying and managing the "Interview Rounds" and pipeline status. This block was visually distinct and logically self-contained.
+**Action:** Extracting large chunks of specific UI components (like the `InterviewPipelineBlock`) from overgrown layout components enforces single responsibility and significantly improves readability and file size without affecting component behavior.
