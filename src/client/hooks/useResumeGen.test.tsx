@@ -112,4 +112,34 @@ describe('useResumeGen', () => {
 
     vi.mocked(progressStore.setState).mockRestore?.();
   });
+
+  // Tests: Handles missing result object
+  it('sets error when result is null (connection closed)', async () => {
+    vi.mocked(apiClient.resumeWorkflowStreamingApi).mockResolvedValueOnce(null as any);
+
+    render(<StatefulHarness />);
+
+    await act(async () => {
+      screen.getByTestId('btn-generate').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('error').textContent).toBe('Connection closed abruptly.');
+    });
+  });
+
+  // Tests: Handles explicit error from API result
+  it('sets error when result contains an error property', async () => {
+    vi.mocked(apiClient.resumeWorkflowStreamingApi).mockResolvedValueOnce({ error: 'Custom API Error' } as any);
+
+    render(<StatefulHarness />);
+
+    await act(async () => {
+      screen.getByTestId('btn-generate').click();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('error').textContent).toBe('Custom API Error');
+    });
+  });
 });
