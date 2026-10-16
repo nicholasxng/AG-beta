@@ -21,3 +21,7 @@
 ## 2026-09-25 - Appending Tests Requires ES Module Awareness
 **Learning:** When using Node scripts to rewrite test files by reading and string-replacing them, if `package.json` specifies `"type": "module"`, scripts that use CommonJS `require('fs')` must be named with a `.cjs` extension to avoid `ReferenceError: require is not defined in ES module scope`.
 **Action:** Always use the `.cjs` extension when drafting rapid script tools for code injection in this project.
+
+## 2026-10-01 - Vitest Env Teardown
+**Learning:** Manual environment variable teardown using `delete process.env.VAR` can break isolation if the variable isn't correctly restored.
+**Action:** Use `vi.stubEnv('VAR_NAME', 'value')` and `vi.unstubAllEnvs()` going forward.
