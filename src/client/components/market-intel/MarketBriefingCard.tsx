@@ -79,14 +79,11 @@ export const MarketBriefingCard: React.FC<MarketBriefingCardProps> = React.memo(
       [saveSignalToPrep],
     );
 
-    const handleSweepClick = React.useCallback(
-      async (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (isSweeping || isLoading) return;
-        await triggerSweep('weekly');
-      },
-      [isSweeping, isLoading, triggerSweep],
-    );
+    const handleSweepClick = async (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (isSweeping || isLoading) return;
+      await triggerSweep('weekly');
+    };
 
     if (variant === 'flat') {
       return (

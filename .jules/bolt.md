@@ -56,11 +56,7 @@
 ## 2026-09-25 - Replace expensive Date parsing in sort with lexicographical string comparison
 **Learning:** Using `new Date(string).getTime()` inside an `Array.prototype.sort()` comparator causes heavy O(N log N) performance overhead from redundant date instantiations and parsing. This issue appeared again in background job queues (`missionWorker.ts`), not just frontend list views.
 **Action:** Since ISO 8601 string dates sort lexicographically perfectly, use basic string comparison operators (e.g. `a < b`) in the sort comparator to completely avoid `Date` object allocation and parsing. For missing values, use empty strings (`""`) to ensure they sort first when ascending.
-## 2026-09-30 - Performance Optimization Strategy: Single-pass loops for derived counts
+
+## 2026-10-04 - Performance Optimization Strategy: Single-pass loops for derived counts
 **Learning:** Running multiple array filters to calculate counts or derived state (e.g., `array.filter(x => ...).length`) creates redundant O(N) traversals.
 **Action:** Replace them with a single-pass loop that tallies all related values simultaneously.
-
-## 2026-10-08 - Memoize handleSweepClick in MarketBriefingCard
-
-**Learning:** `MarketBriefingCard` was rendering a button that used `handleSweepClick` as an `onClick` prop. The `handleSweepClick` function was a simple inline async arrow function, so it was recreated on every render, defeating `React.memo` optimization on child components that might accept it, and generally causing unnecessary re-renders.
-**Action:** When a function is passed as a prop, ensure you wrap event handler functions in `React.useCallback` (or `useCallback`) to keep their references stable across renders unless dependencies change.

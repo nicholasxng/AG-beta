@@ -359,12 +359,6 @@ router.get('/stream/:threadId', async (req, res) => {
 
     const allowedStreamNodes = ['generateQuestion', 'clarify', 'casualChat', 'finalizeProfile'];
 
-    const currentState = await workflow.getState(config);
-    if (!currentState?.values || Object.keys(currentState.values).length === 0) {
-      logger.warn('[SSE] Thread not initialized in checkpointer', { threadId });
-      throw new Error('THREAD_NOT_INITIALIZED: No active onboarding state found for this thread.');
-    }
-
     try {
       const stream = await workflow.streamEvents(null, { ...config, version: 'v2' });
 
