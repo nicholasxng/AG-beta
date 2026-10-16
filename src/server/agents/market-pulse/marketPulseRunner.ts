@@ -41,18 +41,17 @@ export interface MarketPulseSweepResult {
 }
 
 function normalizeText(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return text.toLowerCase().replace(/[^a-z0-9]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 /**
  * Deduplicates newly surfaced signals against previously seen signals (active, dismissed, saved_to_prep)
  * within the 60-day cross-sweep deduplication window. (T016 / FR-005)
  */
-export function deduplicateSignals(newCandidates: MarketSignal[], existingSignals: MarketSignal[]): MarketSignal[] {
+export function deduplicateSignals(
+  newCandidates: MarketSignal[],
+  existingSignals: MarketSignal[]
+): MarketSignal[] {
   const existingUrls = new Set<string>();
   const existingNormalizedStatements = new Set<string>();
 
@@ -109,10 +108,8 @@ export function detectContradictoryClaims(signals: MarketSignal[]): MarketSignal
     entityGroups.set(entity, group);
   }
 
-  const expansionRegex =
-    /\b(?:expand(?:ing|ed|s|ion)?|expansion|grow(?:th|ing)?|hir(?:ing|e|es)?|headcount\s+increase|openings?|scale|scaling)\b/i;
-  const contractionRegex =
-    /\b(?:layoff(?:s)?|cut(?:s|ting)?|freeze|restructur(?:ing|ed)?|reduction|downsize|downsizing)\b/i;
+  const expansionRegex = /\b(?:expand(?:ing|ed|s|ion)?|expansion|grow(?:th|ing)?|hir(?:ing|e|es)?|headcount\s+increase|openings?|scale|scaling)\b/i;
+  const contractionRegex = /\b(?:layoff(?:s)?|cut(?:s|ting)?|freeze|restructur(?:ing|ed)?|reduction|downsize|downsizing)\b/i;
 
   const adjustedSignals: MarketSignal[] = [];
 
@@ -148,9 +145,7 @@ export function detectContradictoryClaims(signals: MarketSignal[]): MarketSignal
  * Detects whether a source URL belongs to a community tier platform (FR-003).
  */
 export function isCommunityUrl(url: string): boolean {
-  return /(?:reddit\.com|teamblind\.com|news\.ycombinator\.com|x\.com|twitter\.com|linkedin\.com|substack\.com|medium\.com)/i.test(
-    url,
-  );
+  return /(?:reddit\.com|teamblind\.com|news\.ycombinator\.com|x\.com|twitter\.com|linkedin\.com|substack\.com|medium\.com)/i.test(url);
 }
 
 /**
@@ -160,7 +155,7 @@ export async function evaluateRelevanceGate(
   context: CandidateMarketContext,
   targetEntity: string,
   entityType: 'company' | 'topic',
-  rawItem: { title: string; url: string; text: string; publishedDate?: string },
+  rawItem: { title: string; url: string; text: string; publishedDate?: string }
 ): Promise<RelevanceGateResult> {
   const prompt = buildRelevanceGatePrompt({
     targetEntity,
@@ -242,7 +237,7 @@ export async function evaluateRelevanceGate(
 export async function runMarketPulseSweep(
   candidateId: string,
   options: MarketPulseSweepOptions = {},
-  customContextSource?: PhemeContextSource,
+  customContextSource?: PhemeContextSource
 ): Promise<MarketPulseSweepResult> {
   const cadence = options.cadence || 'weekly';
   const startTime = Date.now();
@@ -306,13 +301,10 @@ export async function runMarketPulseSweep(
     }
 
     if (targetEntities.length === 0) {
-      logger.info(
-        `Halting MarketPulse ${cadence} sweep: No ${cadence === 'weekly' ? 'target companies' : 'curated topics'} configured`,
-        {
-          candidateId,
-          cadence,
-        },
-      );
+      logger.info(`Halting MarketPulse ${cadence} sweep: No ${cadence === 'weekly' ? 'target companies' : 'curated topics'} configured`, {
+        candidateId,
+        cadence,
+      });
       return {
         status: 'HALTED_SPARSE',
         cadence,
