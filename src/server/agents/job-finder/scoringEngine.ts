@@ -251,6 +251,6 @@ export async function evaluateListingCandidatesBatched(
 
   // Sort qualifying listings by composite score descending
   return evaluatedListings.sort(
-    (a, b) => b.scoringDetails.compositeScore - a.scoringDetails.compositeScore
+    (a, b) => (b.scoringDetails?.compositeScore ?? 0) - (a.scoringDetails?.compositeScore ?? 0)
   );
 }

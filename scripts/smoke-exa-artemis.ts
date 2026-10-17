@@ -168,14 +168,14 @@ async function main() {
   console.log(`====================================================\n`);
 
   // Sort by composite match score desc
-  const sorted = scoredListings.sort((a, b) => b.scoringDetails.compositeScore - a.scoringDetails.compositeScore);
+  const sorted = scoredListings.sort((a, b) => b.scoringDetails!.compositeScore - a.scoringDetails!.compositeScore);
 
   sorted.forEach((job, idx) => {
-    const dims = job.scoringDetails.dimensions;
+    const dims = job.scoringDetails!.dimensions;
     const locStr = `${job.location?.city || ''}${job.location?.state ? ', ' + job.location.state : ''}${job.location?.isRemote ? ' (Remote)' : ''}`;
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
     console.log(`#${idx + 1} | [${job.company}] ${job.title}`);
-    console.log(`⭐ Composite Match Score: ${job.scoringDetails.compositeScore}/100 | Qualified: ${job.scoringDetails.isQualified ? 'YES' : 'NO'}`);
+    console.log(`⭐ Composite Match Score: ${job.scoringDetails!.compositeScore}/100 | Qualified: ${job.scoringDetails!.isQualified ? 'YES' : 'NO'}`);
     console.log(`📍 Location: ${locStr || 'San Francisco/Remote'} | Level: ${job.level || 'unspecified'}`);
     console.log(`🔗 Link: ${job.applicationUrl}`);
 
@@ -199,8 +199,8 @@ async function main() {
     console.log(`   • Location & Arrangement:  ${dims.locationArrangement.score}/20 (Weight: ${dims.locationArrangement.weightUsed}) — ${dims.locationArrangement.rationale}`);
     console.log(`   • Compensation Fit:        ${dims.compensationFit.score}/20 (Weight: ${dims.compensationFit.weightUsed}) — ${dims.compensationFit.rationale}`);
     console.log(`   • Cultural & Trajectory:   ${dims.culturalFit.score}/20 (Weight: ${dims.culturalFit.weightUsed}) — ${dims.culturalFit.rationale}`);
-    if (job.scoringDetails.renormalizationLog?.length > 0) {
-      console.log(`   ⚙️ Renormalization: ${job.scoringDetails.renormalizationLog.map(r => `${r.dimension} (${r.reason})`).join(', ')}`);
+    if (job.scoringDetails!.renormalizationLog?.length > 0) {
+      console.log(`   ⚙️ Renormalization: ${job.scoringDetails!.renormalizationLog.map(r => `${r.dimension} (${r.reason})`).join(', ')}`);
     }
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
   });

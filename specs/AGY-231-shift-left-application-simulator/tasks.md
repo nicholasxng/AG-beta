@@ -41,15 +41,30 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T004 [AGY-242] Define `SimulationVerdictSchema`, `SimulationEvaluationModeSchema`, `TailoringPunchlistItemSchema`, `ApplicationSimulationSchema`, `SimulationProgressSchema`, and update `DiscoveredJobListingSchema`, `TrackedJobApplicationPatchSchema`, and `JobContextPayloadSchema` (keeping `scoringDetails` as `.optional()` `@deprecated` alongside `simulation: ApplicationSimulationSchema` so `npm run lint` passes across Phases 2–7 prior to final cleanup in `T039`) in `src/shared/types.ts`
-- [ ] T005 [AGY-243] [P] Add unit tests validating `ApplicationSimulationSchema`, `SimulationProgressSchema`, `DiscoveredJobListingSchema`, and `JobContextPayloadSchema` in `src/shared/types.test.ts`
-- [ ] T006 [AGY-244] [P] Re-export simulation types (`ApplicationSimulation`, `SimulationVerdict`, `SimulationEvaluationMode`, `TailoringPunchlistItem`, `SimulationProgress`) and define Azure Minimalist verdict badge token metadata in `src/client/types/jobs.ts`
-- [ ] T007 [AGY-245] [P] Implement the 4 universal Jev System 1 screening rubric definitions (`hiring_manager_defensibility`, `functional_depth_level`, `ats_keyword_vulnerability`, `bridgeable_gap_type`) per `contracts/jev-rubrics.contract.md` in `src/server/lib/jev/rubrics.ts`
-- [ ] T008 [AGY-246] Write unit tests for `createTypeSafeClient`, `createStubJevEvaluator`, 1500ms timeout enforcement, and `SC-005` golden calibration fixtures (`crusoe-staff-tpm`, `nurse-manager-icu`, `industrial-trades-lead`, `unrelated-mismatch`) in `src/server/lib/jev/typesafeClient.test.ts`
-- [ ] T009 [AGY-247] Implement `TypeSafeClient`, `JevEvaluator`, `createTypeSafeClient` (calling `https://api.typesafe.ai/systemone` via Node 22 native `fetch` with `AbortSignal.timeout(1500)` — no external npm package required), and `createStubJevEvaluator` pre-seeded with `SC-005` golden fixtures in `src/server/lib/jev/typesafeClient.ts`
-- [ ] T010 [AGY-248] [P] Update mock tracked job fixtures to include canonical `simulation: ApplicationSimulation` and `simulationProgress` payloads in `src/client/mocks/jobMocks.ts`
+- [X] T004 [AGY-242] Define `SimulationVerdictSchema`, `SimulationEvaluationModeSchema`, `TailoringPunchlistItemSchema`, `ApplicationSimulationSchema`, `SimulationProgressSchema`, and update `DiscoveredJobListingSchema`, `TrackedJobApplicationPatchSchema`, and `JobContextPayloadSchema` (keeping `scoringDetails` as `.optional()` `@deprecated` alongside `simulation: ApplicationSimulationSchema` so `npm run lint` passes across Phases 2–7 prior to final cleanup in `T039`) in `src/shared/types.ts`
+- [X] T005 [AGY-243] [P] Add unit tests validating `ApplicationSimulationSchema`, `SimulationProgressSchema`, `DiscoveredJobListingSchema`, and `JobContextPayloadSchema` in `src/shared/types.test.ts`
+- [X] T006 [AGY-244] [P] Re-export simulation types (`ApplicationSimulation`, `SimulationVerdict`, `SimulationEvaluationMode`, `TailoringPunchlistItem`, `SimulationProgress`) and define Azure Minimalist verdict badge token metadata in `src/client/types/jobs.ts`
+- [X] T007 [AGY-245] [P] Implement the 4 universal Jev System 1 screening rubric definitions (`hiring_manager_defensibility`, `functional_depth_level`, `ats_keyword_vulnerability`, `bridgeable_gap_type`) per `contracts/jev-rubrics.contract.md` in `src/server/lib/jev/rubrics.ts`
+- [X] T008 [AGY-246] Write unit tests for `createTypeSafeClient`, `createStubJevEvaluator`, 1500ms timeout enforcement, and `SC-005` golden calibration fixtures (`crusoe-staff-tpm`, `nurse-manager-icu`, `industrial-trades-lead`, `unrelated-mismatch`) in `src/server/lib/jev/typesafeClient.test.ts`
+- [X] T009 [AGY-247] Implement `TypeSafeClient`, `JevEvaluator`, `createTypeSafeClient` (calling `https://api.typesafe.ai/systemone` via Node 22 native `fetch` with `AbortSignal.timeout(1500)` — no external npm package required), and `createStubJevEvaluator` pre-seeded with `SC-005` golden fixtures in `src/server/lib/jev/typesafeClient.ts`
+- [X] T010 [AGY-248] [P] Update mock tracked job fixtures to include canonical `simulation: ApplicationSimulation` and `simulationProgress` payloads in `src/client/mocks/jobMocks.ts`
 
 **Checkpoint**: Foundation ready — shared schemas, Jev rubrics, and deterministic Jev evaluator stub are in place.
+
+### Phase 2 Retrospective
+
+- **Mistakes Made**:
+  1. Initial timeout detection in `src/server/lib/jev/typesafeClient.ts` checked `err instanceof Error` before inspecting `err.name === 'TimeoutError'`.
+  2. Marking `scoringDetails` as `.optional()` on `DiscoveredJobListingSchema` in `src/shared/types.ts` caused `TS18048: 'scoringDetails' is possibly 'undefined'` in 10 legacy callers not scheduled for replacement until Phases 3–8 (`T039`).
+- **Root Cause**:
+  1. In Vitest's JSDOM environment, `DOMException` thrown on `AbortSignal` abort originates from a cross-realm constructor where `err instanceof Error` evaluates to `false`.
+  2. TypeScript's `strict: true` mode immediately flagged unguarded property accesses on `job.scoringDetails` across legacy UI components, runner scripts, and tests.
+- **Fix Applied**:
+  1. Updated `createTypeSafeClient` catch block in `src/server/lib/jev/typesafeClient.ts` to check `signal.aborted` directly alongside duck-typed `(err as { name?: string })?.name` and `message` inspection.
+  2. Added safe optional chaining / fallback guards in the 10 legacy `scoringDetails` call sites so `npx tsc --noEmit` passes with zero errors across Phases 2–7 prior to `T039` removal.
+- **Process Improvement**:
+  - Always check `AbortSignal.aborted` and duck-typed error properties (`name`, `message`) rather than relying solely on `instanceof Error` when handling `fetch` / `DOMException` aborts across Node and JSDOM test environments.
+  - When deprecating a required schema field to `.optional()` for multi-phase migration, immediately run `npx tsc --noEmit` and add temporary optional-chaining guards at legacy call sites to keep the typecheck gate green.
 
 ---
 

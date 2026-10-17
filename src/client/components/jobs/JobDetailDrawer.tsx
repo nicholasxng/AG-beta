@@ -105,41 +105,42 @@ export function JobDetailDrawer({
   // Dual backgroundFit location: read scoringDetails.backgroundFit or root backgroundFit
   const backgroundFit = job.scoringDetails?.backgroundFit || job.backgroundFit;
 
+  const scoringDetails = job.scoringDetails!;
   const dimensions = [
     {
       key: 'roleAlignment',
       label: 'Role Alignment',
-      score: job.scoringDetails.dimensions.roleAlignment.score,
-      max: job.scoringDetails.dimensions.roleAlignment.weightUsed,
-      rationale: job.scoringDetails.dimensions.roleAlignment.rationale,
+      score: scoringDetails.dimensions.roleAlignment.score,
+      max: scoringDetails.dimensions.roleAlignment.weightUsed,
+      rationale: scoringDetails.dimensions.roleAlignment.rationale,
     },
     {
       key: 'technicalCompetencies',
       label: 'Technical Competencies',
-      score: job.scoringDetails.dimensions.technicalCompetencies.score,
-      max: job.scoringDetails.dimensions.technicalCompetencies.weightUsed,
-      rationale: job.scoringDetails.dimensions.technicalCompetencies.rationale,
+      score: scoringDetails.dimensions.technicalCompetencies.score,
+      max: scoringDetails.dimensions.technicalCompetencies.weightUsed,
+      rationale: scoringDetails.dimensions.technicalCompetencies.rationale,
     },
     {
       key: 'locationArrangement',
       label: 'Location & Arrangement',
-      score: job.scoringDetails.dimensions.locationArrangement.score,
-      max: job.scoringDetails.dimensions.locationArrangement.weightUsed,
-      rationale: job.scoringDetails.dimensions.locationArrangement.rationale,
+      score: scoringDetails.dimensions.locationArrangement.score,
+      max: scoringDetails.dimensions.locationArrangement.weightUsed,
+      rationale: scoringDetails.dimensions.locationArrangement.rationale,
     },
     {
       key: 'compensationFit',
       label: 'Compensation Fit',
-      score: job.scoringDetails.dimensions.compensationFit.score,
-      max: job.scoringDetails.dimensions.compensationFit.weightUsed,
-      rationale: job.scoringDetails.dimensions.compensationFit.rationale,
+      score: scoringDetails.dimensions.compensationFit.score,
+      max: scoringDetails.dimensions.compensationFit.weightUsed,
+      rationale: scoringDetails.dimensions.compensationFit.rationale,
     },
     {
       key: 'culturalFit',
       label: 'Culture & Environment',
-      score: job.scoringDetails.dimensions.culturalFit.score,
-      max: job.scoringDetails.dimensions.culturalFit.weightUsed,
-      rationale: job.scoringDetails.dimensions.culturalFit.rationale,
+      score: scoringDetails.dimensions.culturalFit.score,
+      max: scoringDetails.dimensions.culturalFit.weightUsed,
+      rationale: scoringDetails.dimensions.culturalFit.rationale,
     },
   ];
 
@@ -311,7 +312,7 @@ export function JobDetailDrawer({
                 }`}
               >
                 <Sparkles size={15} />
-                Artemis Fit ({job.scoringDetails.compositeScore}%)
+                Artemis Fit ({scoringDetails.compositeScore}%)
               </button>
               <button
                 onClick={() => setActiveTab('tracker')}
@@ -352,7 +353,7 @@ export function JobDetailDrawer({
                       </div>
                     </div>
                     <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 font-mono">
-                      {job.scoringDetails.compositeScore}
+                      {scoringDetails.compositeScore}
                       <span className="text-sm font-normal text-brand-outline">/100</span>
                     </div>
                   </div>

@@ -173,20 +173,20 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
 
       const listing0 = scoredListings[0];
       expect(listing0.company).toBe('Stripe');
-      expect(listing0.scoringDetails.compositeScore).toBe(94); // 19+19+20+18+18 = 94
-      expect(listing0.scoringDetails.isQualified).toBe(true);
-      expect(listing0.scoringDetails.dimensions.roleAlignment.evidenceFieldRefs).toContain('targetJobs.exampleRoleTitles');
-      expect(listing0.scoringDetails.dimensions.culturalFit.evidenceFieldRefs).toContain('careerMemories');
+      expect(listing0.scoringDetails!.compositeScore).toBe(94); // 19+19+20+18+18 = 94
+      expect(listing0.scoringDetails!.isQualified).toBe(true);
+      expect(listing0.scoringDetails!.dimensions.roleAlignment.evidenceFieldRefs).toContain('targetJobs.exampleRoleTitles');
+      expect(listing0.scoringDetails!.dimensions.culturalFit.evidenceFieldRefs).toContain('careerMemories');
 
       // Listing 1 (missing salary) -> Proportional renormalization
       const listing1 = scoredListings[1];
       expect(listing1.company).toBe('Linear');
-      expect(listing1.scoringDetails.renormalizationLog).toHaveLength(1);
-      expect(listing1.scoringDetails.renormalizationLog[0].dimension).toBe('compensationFit');
-      expect(listing1.scoringDetails.renormalizationLog[0].reason).toBe('MISSING_SALARY');
-      expect(listing1.scoringDetails.rawSumWeight).toBe(80);
+      expect(listing1.scoringDetails!.renormalizationLog).toHaveLength(1);
+      expect(listing1.scoringDetails!.renormalizationLog[0].dimension).toBe('compensationFit');
+      expect(listing1.scoringDetails!.renormalizationLog[0].reason).toBe('MISSING_SALARY');
+      expect(listing1.scoringDetails!.rawSumWeight).toBe(80);
       // Raw score = 16 + 17 + 20 + 16 = 69 / 80 * 100 = 86.25 -> 86
-      expect(listing1.scoringDetails.compositeScore).toBe(86);
+      expect(listing1.scoringDetails!.compositeScore).toBe(86);
     });
 
     it('handles degraded context when candidate has no resume and no memories (Renormalization Pin)', async () => {
@@ -230,10 +230,10 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
 
       const listing = scoredListings[0];
       // Memories dimension is dropped and renormalized
-      const memRenorm = listing.scoringDetails.renormalizationLog.find((r) => r.reason === 'MISSING_MEMORIES');
+      const memRenorm = listing.scoringDetails!.renormalizationLog.find((r) => r.reason === 'MISSING_MEMORIES');
       expect(memRenorm).toBeDefined();
-      expect(listing.scoringDetails.rawSumWeight).toBe(80); // 4 dimensions available
-      expect(listing.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
+      expect(listing.scoringDetails!.rawSumWeight).toBe(80); // 4 dimensions available
+      expect(listing.scoringDetails!.compositeScore).toBeGreaterThanOrEqual(70);
     });
 
     it('proportionally renormalizes when BOTH salary and memories are omitted (weight 60)', async () => {
@@ -278,11 +278,11 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       expect(scoredListings).toHaveLength(1);
       const listing = scoredListings[0];
 
-      expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
-      expect(listing.scoringDetails.rawSumWeight).toBe(60); // 3 dimensions * 20
+      expect(listing.scoringDetails!.renormalizationLog).toHaveLength(2);
+      expect(listing.scoringDetails!.rawSumWeight).toBe(60); // 3 dimensions * 20
       // rawSumScore = 18 + 18 + 18 = 54. 54 / 60 * 100 = 90
-      expect(listing.scoringDetails.compositeScore).toBe(90);
-      expect(listing.scoringDetails.isQualified).toBe(true);
+      expect(listing.scoringDetails!.compositeScore).toBe(90);
+      expect(listing.scoringDetails!.isQualified).toBe(true);
     });
 
     it('marks listings scoring below 70 composite threshold as isQualified: false', async () => {
@@ -312,8 +312,8 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       expect(scoredListings).toHaveLength(1);
       const listing = scoredListings[0];
       // Total score = 50 / 100
-      expect(listing.scoringDetails.compositeScore).toBe(50);
-      expect(listing.scoringDetails.isQualified).toBe(false);
+      expect(listing.scoringDetails!.compositeScore).toBe(50);
+      expect(listing.scoringDetails!.isQualified).toBe(false);
     });
   });
 
@@ -367,7 +367,7 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
       const mockCallLLM = vi.fn().mockResolvedValue(mockLLMResponse);
       const [listing] = await evaluateListingCandidatesBatched(mockContext, [mockCandidates[0]], mockCallLLM);
 
-      const dimensions = listing.scoringDetails.dimensions;
+      const dimensions = listing.scoringDetails!.dimensions;
       expect(dimensions.roleAlignment.evidenceFieldRefs.length).toBeGreaterThan(0);
       expect(dimensions.technicalCompetencies.evidenceFieldRefs.length).toBeGreaterThan(0);
       expect(dimensions.locationArrangement.evidenceFieldRefs.length).toBeGreaterThan(0);
@@ -408,10 +408,10 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
 
       // 3 active dimensions (roleAlignment: 16, technicalCompetencies: 16, locationArrangement: 16)
       // total weight = 60. rawSum = 48. Composite = (48 / 60) * 100 = 80
-      expect(listing.scoringDetails.rawSumWeight).toBe(60);
-      expect(listing.scoringDetails.compositeScore).toBe(80);
-      expect(listing.scoringDetails.renormalizationLog).toHaveLength(2);
-      expect(listing.scoringDetails.renormalizationLog.map((r) => r.reason)).toEqual([
+      expect(listing.scoringDetails!.rawSumWeight).toBe(60);
+      expect(listing.scoringDetails!.compositeScore).toBe(80);
+      expect(listing.scoringDetails!.renormalizationLog).toHaveLength(2);
+      expect(listing.scoringDetails!.renormalizationLog.map((r) => r.reason)).toEqual([
         'MISSING_SALARY',
         'MISSING_MEMORIES',
       ]);
@@ -495,7 +495,7 @@ describe('Scoring Engine & Evidentiary Rationale Suite (T027 / US3 / AGY-148, AG
 
       expect(listing.companyMarketContext).toBeUndefined();
       expect(listing.advisorTake).toBeUndefined();
-      expect(listing.scoringDetails.compositeScore).toBe(80);
+      expect(listing.scoringDetails!.compositeScore).toBe(80);
     });
   });
 });

@@ -28,7 +28,7 @@ export const KanbanCard = React.memo(function KanbanCard({
   onDiscussWithAtlas,
   onArchiveJob,
 }: KanbanCardProps) {
-  const score = job.scoringDetails.compositeScore;
+  const score = job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore ?? 0;
   const scoreColor =
     score >= 90
       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'

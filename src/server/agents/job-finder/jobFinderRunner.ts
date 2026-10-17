@@ -573,13 +573,15 @@ export async function runJobDiscovery(
         );
 
         for (const listing of evaluatedListings) {
-          listing.scoringDetails.dealbreakerVectorApplied =
-            candidateDealbreakerMap.get(listing.identityHash) ||
-            candidateDealbreakerMap.get(listing.applicationUrl) ||
-            [];
+          if (listing.scoringDetails) {
+            listing.scoringDetails.dealbreakerVectorApplied =
+              candidateDealbreakerMap.get(listing.identityHash) ||
+              candidateDealbreakerMap.get(listing.applicationUrl) ||
+              [];
+          }
         }
 
-        const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails.isQualified);
+        const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails?.isQualified);
 
         // 9. Link Pre-Validation & Reachability Check
         for (const listing of qualifyingCandidates) {

@@ -12,6 +12,5 @@ export {
   getJevConfig,
 } from '../../config/env';
 
-// Core rubrics and client implementations are exported in Phase 2 (T007, T009):
-// export * from './rubrics';
-// export * from './typesafeClient';
+export * from './rubrics';
+export * from './typesafeClient';

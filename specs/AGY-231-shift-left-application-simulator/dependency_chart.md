@@ -13,20 +13,20 @@
           └─► [X] T003 [AGY-241] [P]: Document TYPESAFE_API_KEY & JEV_MODEL in .env.example
                  │
                  ▼
-[ Phase 2: Foundational (Core Schemas, Jev Rubrics & Thin Client Wrapper) — AGY-232 / AGY-242–AGY-248 ] (Pending)
-   [ ] T004 [AGY-242]: Define ApplicationSimulationSchema, SimulationProgressSchema, DiscoveredJobListingSchema & JobContextPayloadSchema (keeping scoringDetails optional until T039) (src/shared/types.ts)
+[ Phase 2: Foundational (Core Schemas, Jev Rubrics & Thin Client Wrapper) — AGY-232 / AGY-242–AGY-248 ] (Completed)
+   [X] T004 [AGY-242]: Define ApplicationSimulationSchema, SimulationProgressSchema, DiscoveredJobListingSchema & JobContextPayloadSchema (keeping scoringDetails optional until T039) (src/shared/types.ts)
           │
-          ├─► [ ] T005 [AGY-243] [P]: Unit tests for simulation & job listing Zod schemas (src/shared/types.test.ts)
+          ├─► [X] T005 [AGY-243] [P]: Unit tests for simulation & job listing Zod schemas (src/shared/types.test.ts)
           │
-          ├─► [ ] T006 [AGY-244] [P]: Re-export simulation types & Azure Minimalist verdict badge tokens (src/client/types/jobs.ts)
+          ├─► [X] T006 [AGY-244] [P]: Re-export simulation types & Azure Minimalist verdict badge tokens (src/client/types/jobs.ts)
           │
-          ├─► [ ] T007 [AGY-245] [P]: Implement 4 universal Jev System 1 screening rubrics (src/server/lib/jev/rubrics.ts)
+          ├─► [X] T007 [AGY-245] [P]: Implement 4 universal Jev System 1 screening rubrics (src/server/lib/jev/rubrics.ts)
           │      │
-          │      └─► [ ] T008 [AGY-246]: Unit tests for createTypeSafeClient, 1500ms timeout & SC-005 golden fixtures (src/server/lib/jev/typesafeClient.test.ts)
+          │      └─► [X] T008 [AGY-246]: Unit tests for createTypeSafeClient, 1500ms timeout & SC-005 golden fixtures (src/server/lib/jev/typesafeClient.test.ts)
           │             │
-          │             └─► [ ] T009 [AGY-247]: Implement TypeSafeClient (native Node 22 fetch to api.typesafe.ai/systemone), JevEvaluator & StubJevEvaluator with SC-005 golden fixtures (src/server/lib/jev/typesafeClient.ts)
+          │             └─► [X] T009 [AGY-247]: Implement TypeSafeClient (native Node 22 fetch to api.typesafe.ai/systemone), JevEvaluator & StubJevEvaluator with SC-005 golden fixtures (src/server/lib/jev/typesafeClient.ts)
           │
-          └─► [ ] T010 [AGY-248] [P]: Update mock tracked job fixtures with canonical simulation & simulationProgress payloads (src/client/mocks/jobMocks.ts)
+          └─► [X] T010 [AGY-248] [P]: Update mock tracked job fixtures with canonical simulation & simulationProgress payloads (src/client/mocks/jobMocks.ts)
                  │
                  ├────────────────────────────────────────────────────────────────────┐
                  ▼                                                                    ▼

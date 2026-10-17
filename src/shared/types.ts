@@ -300,9 +300,94 @@ export interface AgentConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Discovered Job Listing & Scoring Schemas (Feature 008 / Artemis)
+// Shift-Left Application Simulation & Job Listing Schemas (AGY-231 / AGY-232)
 // ---------------------------------------------------------------------------
 
+export const PresentationStatusSchema = z.enum([
+  'PENDING_PRESENTATION',
+  'PRESENTED',
+  'DISMISSED',
+  'APPLIED',
+]);
+export type PresentationStatus = z.infer<typeof PresentationStatusSchema>;
+
+/**
+ * Maps to spec conceptual LifecycleState:
+ * PENDING    -> PENDING_PRESENTATION
+ * PRESENTED  -> PRESENTED
+ * DISMISSED  -> DISMISSED
+ * APPLIED    -> APPLIED
+ */
+export type LifecycleState = PresentationStatus;
+
+export const SimulationEvaluationModeSchema = z.enum([
+  'full_jev',
+  'partial_thin_jd',
+  'provisional_no_resume',
+  'heuristic_fallback',
+]);
+export type SimulationEvaluationMode = z.infer<typeof SimulationEvaluationModeSchema>;
+
+export const SimulationVerdictSchema = z.enum([
+  'direct_match',
+  'adjacent_match',
+  'stretch',
+  'mismatch',
+]);
+export type SimulationVerdict = z.infer<typeof SimulationVerdictSchema>;
+
+export const TailoringPunchlistItemSchema = z.object({
+  id: z.string(),
+  stepNumber: z.number().int().min(1),
+  title: z.string(),
+  description: z.string(),
+  suggestedContent: z.string().optional(),
+});
+export type TailoringPunchlistItem = z.infer<typeof TailoringPunchlistItemSchema>;
+
+export const ApplicationSimulationSchema = z.object({
+  jobId: z.string(),
+  verdict: SimulationVerdictSchema,
+  evaluationMode: SimulationEvaluationModeSchema,
+  needsResimulation: z.boolean(),
+  substantiveScore: z.number().min(0).max(100),
+  functionalDepthLevel: z.union([
+    z.literal(0),
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+  ]),
+  verdictRationale: z.string(),
+  boardPlacementReason: z.string(),
+  dimensionalBreakdown: z.object({
+    roleAlignmentPoints: z.number().min(0).max(50),
+    functionalDepthPoints: z.number().min(0).max(50),
+    locationStatus: z.enum(['pass', 'fail', 'neutral']),
+    compensationStatus: z.enum(['pass', 'fail', 'neutral']),
+  }),
+  atsScreenDiagnosis: z.object({
+    isVulnerable: z.boolean(),
+    missingKeywords: z.array(z.string()),
+    analogousBridges: z.array(z.string()).optional(),
+    guidance: z.string(),
+  }),
+  tailoringPunchlist: z.array(TailoringPunchlistItemSchema),
+  cvVersionHash: z.string().optional(),
+  simulatedAt: z.string(),
+  simulationVersion: z.string(),
+});
+export type ApplicationSimulation = z.infer<typeof ApplicationSimulationSchema>;
+
+export const SimulationProgressSchema = z.object({
+  completedPunchlistIds: z.array(z.string()),
+  updatedAt: z.string(),
+});
+export type SimulationProgress = z.infer<typeof SimulationProgressSchema>;
+
+/**
+ * @deprecated Legacy 5-dimension scoring schema retained until T039 cleanup.
+ */
 export const DimensionScoreSchema = z.object({
   score: z.number().min(0).max(20),
   weightUsed: z.number().min(0).max(20),
@@ -312,6 +397,9 @@ export const DimensionScoreSchema = z.object({
 
 export type DimensionScore = z.infer<typeof DimensionScoreSchema>;
 
+/**
+ * @deprecated Legacy renormalization entry retained until T039 cleanup.
+ */
 export const RenormalizationEntrySchema = z.object({
   dimension: z.string(),
   reason: z.enum(['MISSING_SALARY', 'MISSING_RESUME', 'MISSING_MEMORIES', 'UNSCOREABLE']),
@@ -346,6 +434,27 @@ export const CompanyMarketContextSchema = z.object({
 });
 export type CompanyMarketContext = z.infer<typeof CompanyMarketContextSchema>;
 
+/**
+ * @deprecated Legacy scoring details schema retained as optional during Phases 2-7 migration until T039.
+ */
+export const LegacyScoringDetailsSchema = z.object({
+  compositeScore: z.number().min(0).max(100),
+  rawSumScore: z.number(),
+  rawSumWeight: z.number(),
+  dimensions: z.object({
+    roleAlignment: DimensionScoreSchema,
+    technicalCompetencies: DimensionScoreSchema,
+    locationArrangement: DimensionScoreSchema,
+    compensationFit: DimensionScoreSchema,
+    culturalFit: DimensionScoreSchema,
+  }),
+  dealbreakerVectorApplied: z.array(z.string()).default([]),
+  isQualified: z.boolean(),
+  renormalizationLog: z.array(RenormalizationEntrySchema),
+  backgroundFit: BackgroundFitSchema.optional(),
+});
+export type LegacyScoringDetails = z.infer<typeof LegacyScoringDetailsSchema>;
+
 export const DiscoveredJobListingSchema = z.object({
   identityHash: z.string(),
   candidateId: z.string(),
@@ -361,14 +470,14 @@ export const DiscoveredJobListingSchema = z.object({
   }),
   level: SeniorityLevelSchema,
   applicationUrl: z.string().url(),
-  canonicalUrl: z.string().url(),
+  canonicalUrl: z.string().url().optional(),
   reqId: z.string().optional(),
   source: z.object({
-    type: z.enum(['DIRECT_ATS', 'SEARCH_GROUNDED', 'NEURAL_SEARCH']),
+    type: z.enum(['DIRECT_ATS', 'SEARCH_GROUNDED', 'EXA', 'NEURAL_SEARCH']),
     atsProvider: z.enum(['greenhouse', 'lever', 'ashby']).optional(),
-    sourcePlatform: z.string(),
+    sourcePlatform: z.string().optional(),
   }),
-  publishedAt: z.string().nullable(),
+  publishedAt: z.string().nullable().optional(),
   sourceModifiedAt: z.string().nullable().optional(),
   retrievedAt: z.string(),
   verifiedAt: z.string(),
@@ -376,40 +485,24 @@ export const DiscoveredJobListingSchema = z.object({
   companyMarketContext: CompanyMarketContextSchema.optional(),
   advisorTake: z.array(z.string()).optional(),
   publishedSalary: z.object({
-    raw: z.string(),
+    raw: z.string().optional(),
     min: z.number().optional(),
     max: z.number().optional(),
     currency: z.string().optional(),
     period: z.enum(['year', 'month', 'hour']).optional(),
   }).optional(),
-  scoringDetails: z.object({
-    compositeScore: z.number().min(0).max(100),
-    rawSumScore: z.number(),
-    rawSumWeight: z.number(),
-    dimensions: z.object({
-      roleAlignment: DimensionScoreSchema,
-      technicalCompetencies: DimensionScoreSchema,
-      locationArrangement: DimensionScoreSchema,
-      compensationFit: DimensionScoreSchema,
-      culturalFit: DimensionScoreSchema,
-    }),
-    dealbreakerVectorApplied: z.array(z.string()).default([]),
-    isQualified: z.boolean(),
-    renormalizationLog: z.array(RenormalizationEntrySchema),
-    backgroundFit: BackgroundFitSchema.optional(),
-  }),
-  presentationStatus: z.enum([
-    'PENDING_PRESENTATION',
-    'PRESENTED',
-    'DISMISSED',
-    'APPLIED',
-  ]),
+  /** @deprecated Retained as optional across Phases 2-7 prior to final cleanup in T039 */
+  scoringDetails: LegacyScoringDetailsSchema.optional(),
+  presentationStatus: PresentationStatusSchema,
+  // Shift-Left Application Simulation (authoritative payload replacing legacy scoringDetails)
+  simulation: ApplicationSimulationSchema.optional(),
+  simulationProgress: SimulationProgressSchema.optional(),
 });
 
 export type DiscoveredJobListing = z.infer<typeof DiscoveredJobListingSchema>;
 
 // ============================================================================
-// Phase 1: Tracked Job Application & Pipeline Schemas (AGY-158 / AGY-165)
+// Tracked Job Application & Pipeline Schemas (AGY-158 / AGY-165 / AGY-231)
 // ============================================================================
 
 export const PipelineStageSchema = z.enum([
@@ -484,6 +577,7 @@ export const JobContextPayloadSchema = z.object({
   keyRationales: z.array(z.string().max(500)).max(20).optional(),
   backgroundFit: BackgroundFitSchema.optional(),
   descriptionSnippet: z.string().max(2000).optional(),
+  simulation: ApplicationSimulationSchema.optional(),
 });
 export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
 
@@ -504,7 +598,7 @@ export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
 
 export const TrackedJobApplicationPatchSchema = z.object({
   stage: PipelineStageSchema.optional(),
-  presentationStatus: z.enum(['PENDING_PRESENTATION', 'PRESENTED', 'DISMISSED', 'APPLIED']).optional(),
+  presentationStatus: PresentationStatusSchema.optional(),
   appliedDate: z.string().optional(),
   targetSalary: z.string().optional(),
   userNotes: z.string().optional(),
@@ -514,5 +608,8 @@ export const TrackedJobApplicationPatchSchema = z.object({
   contactRole: z.string().optional(),
   isUnread: z.boolean().optional(),
   backgroundFit: BackgroundFitSchema.optional(),
+  simulation: ApplicationSimulationSchema.optional(),
+  simulationProgress: SimulationProgressSchema.optional(),
 });
 export type TrackedJobApplicationPatch = z.infer<typeof TrackedJobApplicationPatchSchema>;
+

@@ -209,7 +209,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     // Ensure none of the persisted listings are from Stripe
     for (const listing of result.persistedListings) {
       expect(listing.company).not.toBe('Stripe');
-      expect(listing.scoringDetails.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
+      expect(listing.scoringDetails?.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
     }
   });
 
