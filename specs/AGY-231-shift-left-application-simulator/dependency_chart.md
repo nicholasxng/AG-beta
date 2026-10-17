@@ -5,12 +5,12 @@
        EPIC: AGY-231 — Shift-Left Application Simulator & Top-of-Funnel Job Farming (Jev + Artemis)
 =======================================================================================================================
 
-[ Phase 1: Setup (Shared Infrastructure) — AGY-232 / AGY-239–AGY-241 ] (Pending)
-   [ ] T001 [AGY-239]: Configure TypeSafe AI Jev env defaults & timeout constants (src/server/config/env.ts)
+[ Phase 1: Setup (Shared Infrastructure) — AGY-232 / AGY-239–AGY-241 ] (Completed)
+   [X] T001 [AGY-239]: Configure TypeSafe AI Jev env defaults & timeout constants (src/server/config/env.ts)
           │
-          ├─► [ ] T002 [AGY-240] [P]: Scaffold Jev library directory & barrel exports (src/server/lib/jev/index.ts)
+          ├─► [X] T002 [AGY-240] [P]: Scaffold Jev library directory & barrel exports (src/server/lib/jev/index.ts)
           │
-          └─► [ ] T003 [AGY-241] [P]: Document TYPESAFE_API_KEY & JEV_MODEL in .env.example
+          └─► [X] T003 [AGY-241] [P]: Document TYPESAFE_API_KEY & JEV_MODEL in .env.example
                  │
                  ▼
 [ Phase 2: Foundational (Core Schemas, Jev Rubrics & Thin Client Wrapper) — AGY-232 / AGY-242–AGY-248 ] (Pending)

@@ -22,9 +22,16 @@
 
 **Purpose**: Environment configuration and module scaffolding for TypeSafe AI Jev System 1 and Gemini 3.8 Flash System 2 orchestration.
 
-- [ ] T001 [AGY-239] Configure TypeSafe AI Jev environment defaults (`TYPESAFE_API_KEY`, `JEV_MODEL = 'jev-latest'`, timeout constants) and export config helpers in `src/server/config/env.ts`
-- [ ] T002 [AGY-240] [P] Scaffold the Jev library directory and barrel exports in `src/server/lib/jev/index.ts`
-- [ ] T003 [AGY-241] [P] Document `TYPESAFE_API_KEY` and `JEV_MODEL` environment variables in `.env.example`
+- [X] T001 [AGY-239] Configure TypeSafe AI Jev environment defaults (`TYPESAFE_API_KEY`, `JEV_MODEL = 'jev-latest'`, timeout constants) and export config helpers in `src/server/config/env.ts`
+- [X] T002 [AGY-240] [P] Scaffold the Jev library directory and barrel exports in `src/server/lib/jev/index.ts`
+- [X] T003 [AGY-241] [P] Document `TYPESAFE_API_KEY` and `JEV_MODEL` environment variables in `.env.example`
+
+### Phase 1 Retrospective
+
+- **Mistakes Made**: Considered re-exporting future Phase 2 files (`rubrics`, `typesafeClient`) in `src/server/lib/jev/index.ts` ahead of their creation.
+- **Root Cause**: Eagerly setting up barrel exports for files planned in Phase 2 before they were implemented would break `tsc --noEmit` during type checks.
+- **Fix Applied**: Exported Jev configuration constants and `getJevConfig` from `src/server/lib/jev/index.ts` while leaving commented placeholders for Phase 2 exports; verified with `tsc --noEmit` and Vitest (8/8 passing).
+- **Process Improvement**: Ensure library scaffold steps in setup phases only re-export existing artifacts to maintain green CI/typecheck gates between phases.
 
 ---
 
