@@ -1,6 +1,8 @@
-# Data Model: Shift-Left Application Simulator & Job Matching
+# Data Model: AGY-231 — Shift-Left Application Simulator & Job Matching
 
-**Feature**: `015-jev-resume-matching`  
+**Feature**: `AGY-231-shift-left-application-simulator`  
+**Branch**: `AGY-232-jev-resume-matching`  
+**JIRA Epic**: [`AGY-231`](https://nicholas-ng.atlassian.net/browse/AGY-231)  
 **Date**: 2026-10-14  
 **Status**: Ready for Implementation
 

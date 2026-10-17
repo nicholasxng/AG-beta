@@ -1,0 +1,161 @@
+# Complete Project Dependency Chart (AGY-231 / AGY-232-jev-resume-matching)
+
+```text
+=======================================================================================================================
+       EPIC: AGY-231 — Shift-Left Application Simulator & Top-of-Funnel Job Farming (Jev + Artemis)
+=======================================================================================================================
+
+[ Phase 1: Setup (Shared Infrastructure) — AGY-232 / AGY-239–AGY-241 ] (Pending)
+   [ ] T001 [AGY-239]: Configure TypeSafe AI Jev env defaults & timeout constants (src/server/config/env.ts)
+          │
+          ├─► [ ] T002 [AGY-240] [P]: Scaffold Jev library directory & barrel exports (src/server/lib/jev/index.ts)
+          │
+          └─► [ ] T003 [AGY-241] [P]: Document TYPESAFE_API_KEY & JEV_MODEL in .env.example
+                 │
+                 ▼
+[ Phase 2: Foundational (Core Schemas, Jev Rubrics & Thin Client Wrapper) — AGY-232 / AGY-242–AGY-248 ] (Pending)
+   [ ] T004 [AGY-242]: Define ApplicationSimulationSchema, SimulationProgressSchema, DiscoveredJobListingSchema & JobContextPayloadSchema (keeping scoringDetails optional until T039) (src/shared/types.ts)
+          │
+          ├─► [ ] T005 [AGY-243] [P]: Unit tests for simulation & job listing Zod schemas (src/shared/types.test.ts)
+          │
+          ├─► [ ] T006 [AGY-244] [P]: Re-export simulation types & Azure Minimalist verdict badge tokens (src/client/types/jobs.ts)
+          │
+          ├─► [ ] T007 [AGY-245] [P]: Implement 4 universal Jev System 1 screening rubrics (src/server/lib/jev/rubrics.ts)
+          │      │
+          │      └─► [ ] T008 [AGY-246]: Unit tests for createTypeSafeClient, 1500ms timeout & SC-005 golden fixtures (src/server/lib/jev/typesafeClient.test.ts)
+          │             │
+          │             └─► [ ] T009 [AGY-247]: Implement TypeSafeClient (native Node 22 fetch to api.typesafe.ai/systemone), JevEvaluator & StubJevEvaluator with SC-005 golden fixtures (src/server/lib/jev/typesafeClient.ts)
+          │
+          └─► [ ] T010 [AGY-248] [P]: Update mock tracked job fixtures with canonical simulation & simulationProgress payloads (src/client/mocks/jobMocks.ts)
+                 │
+                 ├────────────────────────────────────────────────────────────────────┐
+                 ▼                                                                    ▼
+[ Phase 3: User Story 1 — Top-of-Funnel Job Farming (P1 🎯 MVP) — AGY-233 ] (Pending) [ Phase 4: User Story 2 — Shift-Left Application Simulation (P1) — AGY-234 ] (Pending)
+   [ ] T011 [AGY-249] [P] [US1]: Unit tests for <3000ms timeout & soft-404 rejection   [ ] T017 [AGY-255] [P] [US2]: Unit tests for 0-100 scoring, SC-005 verdicts & edge modes
+                       (src/server/lib/link_checker.test.ts)                                          (src/server/agents/job-finder/simulator.test.ts)
+   [ ] T012 [AGY-250] [P] [US1]: Integration tests for multi-channel farming & gates  [ ] T018 [AGY-256] [P] [US2]: Unit tests for tailoringAgent (maxConcurrency=5, <3000ms p95)
+                       (src/server/agents/job-finder/jobFinderRunner.test.ts)                         (src/server/agents/job-finder/tailoringAgent.test.ts)
+          │                                                                              │
+          ├─► [ ] T013 [AGY-251] [P] [US1]: Enforce <3000ms timeout & soft-404 redirect  └─► [ ] T019 [AGY-257] [US2]: Implement tailoringAgent with gemini-3.8-flash /
+          │                       guard (src/server/lib/link_checker.ts)                                     gemini-3.7-flash & bounded concurrency = 5
+          │                                                                                                  (src/server/agents/job-finder/tailoringAgent.ts)
+          │                                                                                                  │
+          ├─► [ ] T014 [AGY-252] [P] [US1]: Refine 30-day freshness & cross-lifecycle                     │
+          │                       canonical identityHash deduplication                          └─► [ ] T020 [AGY-258] [US2]: Implement simulator.ts (computeCvVersionHash + Jev System 1 +
+          │                       (freshnessFilter.ts, deduplication.ts)                                            gated System 2 + edge evaluation modes)
+          │                                                                                                         (src/server/agents/job-finder/simulator.ts)
+          ├─► [ ] T015 [AGY-253] [P] [US1]: Ensure zero-LLM dealbreaker pre-filtering                                                │
+          │                       (src/server/agents/job-finder/dealbreakerFilter.ts)                                      │
+          │                                                                                                                │
+          └─► [ ] T016 [AGY-254] [US1]: Orchestrate Direct ATS (Greenhouse/Lever/Ashby) +                                  │
+                              Search Grounding & Exa within 20-query cap                                                   │
+                              (src/server/agents/job-finder/jobFinderRunner.ts)                                            │
+                                     │                                                                                     │
+                                     └──────────────────────────────────────────┬──────────────────────────────────────────┘
+                                                                                ▼
+                                     [ ] T021 [AGY-259] [US2]: Integrate shift-left simulator into runJobDiscovery with mismatch yield accounting
+                                                     & Firestore persistence (src/server/agents/job-finder/jobFinderRunner.ts)
+                                                                                │
+                 ┌──────────────────────────────────────────────────────────────┴───────────────────────────────┐
+                 ▼                                                                                              ▼
+[ Phase 5: User Story 3 — ATS Keyword Screen Diagnosis (P2) — AGY-235 ] (Pending) [ Phase 6: User Story 4 — Interactive Tailoring Punchlist (P3) — AGY-236 ] (Pending)
+   [ ] T022 [AGY-260] [P] [US3]: Unit tests for noul ATS vulnerability, missingKeywords     [ ] T025 [AGY-263] [P] [US4]: Unit tests for >=2 verified-fact punchlist cards
+                       & verbatim guardrail notice (simulator.test.ts,                                (src/server/agents/job-finder/tailoringAgent.test.ts)
+                       tailoringAgent.test.ts)
+          │                                                                       [ ] T026 [AGY-264] [P] [US4]: Unit & route tests for togglePunchlistItem &
+          └─► [ ] T023 [AGY-261] [P] [US3]: Update System 2 prompts & Zod schema for                            PATCH /api/jobs/:identityHash/punchlist
+                                  missingKeywords & analogousBridges                                  (jobTrackerService.test.ts, routes.jobs.test.ts)
+                                  (src/server/agents/job-finder/prompts.ts)                        │
+                        │                                                                ├─► [ ] T027 [AGY-265] [US4]: Implement verified-fact tailoringPunchlist
+                        └─► [ ] T024 [AGY-262] [US3]: Synthesize atsScreenDiagnosis with │                   generation (tailoringAgent.ts, prompts.ts)
+                                            verbatim truth guardrail notice              │
+                                            (tailoringAgent.ts, simulator.ts)            └─► [ ] T028 [AGY-266] [US4]: Implement togglePunchlistItem partial Firestore
+                                                   │                                                         update & legacy simulation read fallback (src/server/api/jobTrackerService.ts)
+                                                   │                                                │
+                                                   │                                                └─► [ ] T029 [AGY-267] [US4]: Expose PATCH /:identityHash/punchlist &
+                                                   │                                                                    update GET /api/jobs filters/counts
+                                                   │                                                                    (src/server/api/routes.jobs.ts)
+                                                   │                                                       │
+                                                   └───────────────────────────┬───────────────────────────┘
+                                                                               ▼
+[ Phase 7: User Story 5 — Redesigned Artemis Kanban Cards & Application Simulator Drawer (P4) — AGY-237 ] (Pending)
+   [ ] T030 [AGY-268] [P] [US5]: Unit & route tests for POST /api/jobs/:identityHash/resimulate (jobTrackerService.test.ts, routes.jobs.test.ts)
+   [ ] T031 [AGY-269] [P] [US5]: Component tests for redesigned KanbanCard & verdict pills (src/client/components/jobs/KanbanCard.test.tsx)
+   [ ] T032 [AGY-270] [P] [US5]: Component tests for ApplicationSimulatorDrawer (<100ms render, 4-step stepper, punchlist, re-simulate)
+                       (src/client/components/jobs/ApplicationSimulatorDrawer.test.tsx)
+          │
+          ├─► [ ] T033 [AGY-271] [US5]: Implement resimulateJobListing & POST /api/jobs/:identityHash/resimulate
+          │                   (jobTrackerService.ts, routes.jobs.ts)
+          │      │
+          │      └─► [ ] T034 [AGY-272] [P] [US5]: Add toggleJobPunchlistApi & resimulateTrackedJobApi (src/client/lib/apiClient.ts)
+          │                              and extend useJobPipeline hook (src/client/hooks/useJobPipeline.ts)
+          │
+          ├─► [ ] T035 [AGY-273] [P] [US5]: Redesign KanbanCard.tsx & KanbanColumn.tsx with Azure Minimalist verdict pills & triad
+          │                       (src/client/components/jobs/KanbanCard.tsx, KanbanColumn.tsx)
+          │
+          └─► [ ] T036 [AGY-274] [US5]: Implement ApplicationSimulatorDrawer.tsx (<100ms render, 4-step stepper, empathy popover,
+                              ATS guardrail, 0/N punchlist, live re-simulate animation, Upload CV CTA, Chat CTA)
+                              (src/client/components/jobs/ApplicationSimulatorDrawer.tsx)
+                 │
+                 └─► [ ] T037 [AGY-275] [US5]: Wire ApplicationSimulatorDrawer & verdict filters into JobsView.tsx, and update
+                                     end-to-end LangGraph JobContextPayload handoff across AppShell.tsx,
+                                     ChatMessageItem.tsx, and AccountPartner.ts
+                        │
+                        ▼
+[ Phase 8: Polish & Cross-Cutting Concerns — AGY-238 ] (Pending)
+   [ ] T038 [AGY-276] [P]: Write Playwright E2E suite for Kanban pills, <100ms Drawer, 4-step stepper, punchlist & chat handoff
+                 (e2e/artemisSimulator.spec.ts)
+   [ ] T039 [AGY-277] [P]: Remove deprecated scoringDetails from shared/types.ts & migrate remaining references across feedbackDistiller.ts,
+                 jobTrackerService.test.ts, scoringEngine.ts, JobDetailDrawer.tsx, CandidateBackgroundFitCard.tsx & ArchiveJobModal.test.tsx
+          │
+          └─► [ ] T040 [AGY-278]: Execute full verification suite (npm run lint, npm test, npm run eval:prompts, Playwright E2E, npm run build)
+                        per specs/AGY-231-shift-left-application-simulator/quickstart.md
+
+=======================================================================================================================
+                                     ▼ READY FOR EXECUTION (MVP: PHASES 1–4) ▼
+=======================================================================================================================
+```
+
+---
+
+## Component Data Flow & Dual-Engine Architecture (ASCII)
+
+```text
+[ Stage 1: Top-of-Funnel Job Farming (DEFAULT_MAX_QUERIES = 20) ]
+   ├── Direct Employer ATS Adapters (Greenhouse, Lever, Ashby — Zero API Cost)
+   └── PII-Stripped Search-Grounded Discovery (Google Search Grounding, Exa)
+          │
+          ▼
+[ Stage 2: Deterministic Pre-Filtering & Hygiene Gate ]
+   ├── 30-Day Freshness Filter (freshnessFilter.ts)
+   ├── Link Disposition & Soft-404 Check (<3000ms timeout, reject 404/410 & root /careers redirects)
+   ├── Cross-Lifecycle Canonical Deduplication (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED)
+   └── Deterministic Zero-LLM Dealbreaker Filter (Location, Visa, Comp Floor, Blacklists)
+          │
+          ▼
+[ Stage 3: Shift-Left Application Simulator (simulator.ts) ]
+   ├── System 1: TypeSafe AI Jev (typesafeClient.ts, <150ms p50 / <300ms p95, <1500ms timeout)
+   │      ├── hiring_manager_defensibility (0, 20, 35, 50 pts)
+   │      ├── functional_depth_level (Level 0–4 -> 0, 13, 25, 38, 50 pts)
+   │      ├── ats_keyword_vulnerability (noul probability)
+   │      ├── bridgeable_gap_type
+   │      └── Calibrated Verdict: direct_match (>=75) | adjacent_match (>=60) | stretch (>=45, depth >=2) | mismatch (<45)
+   │
+   ├── [Qualifying: direct_match | adjacent_match | stretch] (Counts toward maxYield)
+   │      └──► System 2: Gemini 3.8 Flash (tailoringAgent.ts, maxConcurrency = 5, <3000ms p95)
+   │              ├── Empathetic boardPlacementReason ("Put on your board because...")
+   │              ├── atsScreenDiagnosis (missingKeywords, analogousBridges, verbatim truth guardrail)
+   │              └── tailoringPunchlist (>=2 verified-fact cards with suggestedContent rewrites)
+   │
+   └── [Non-Qualifying: mismatch] (Excluded from maxYield)
+          └──► Deterministic boardPlacementReason + tailoringPunchlist: []
+          │
+          ▼
+[ Stage 4: Cloud Firestore & Artemis Presentation ]
+   ├── Firestore: user_profiles/{uid}/job_listings/{identityHash}
+   │      ├── simulation: ApplicationSimulation (Immutable)
+   │      └── simulationProgress: { completedPunchlistIds: string[], updatedAt: string } (Mutable via PATCH)
+   ├── KanbanCard.tsx (Azure Minimalist Verdict Pills: Direct Match, Adjacent, Stretch, Mismatch)
+   ├── ApplicationSimulatorDrawer.tsx (<100ms render, 4-Step Stepper, 0/N Punchlist, On-Demand Re-simulate)
+   └── "✨ Discuss with Atlas in Chat" -> AppShell.tsx -> AccountPartner.ts (<ACTIVE_JOB_CONTEXT>)
+```

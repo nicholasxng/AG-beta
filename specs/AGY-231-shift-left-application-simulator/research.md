@@ -1,6 +1,8 @@
-# Research & Architecture Decisions: Shift-Left Application Simulator & Job Matching
+# Research & Architecture Decisions: AGY-231 — Shift-Left Application Simulator & Job Matching
 
-**Feature**: `015-jev-resume-matching`  
+**Feature**: `AGY-231-shift-left-application-simulator`  
+**Branch**: `AGY-232-jev-resume-matching`  
+**JIRA Epic**: [`AGY-231`](https://nicholas-ng.atlassian.net/browse/AGY-231)  
 **Date**: 2026-10-14  
 **Status**: Approved
 
@@ -72,12 +74,12 @@ To optimize speed, cost, and narrative quality:
 
 ## 2. Research Decisions & Alternatives Considered
 
-### Decision 1: Thin Client Interface for TypeSafe AI Jev SDK
-- **Decision**: Wrap `@typesafe-ai/sdk` behind a lightweight interface (`TypeSafeClient`, `JevEvaluator`) in `src/server/lib/jev/typesafeClient.ts`.
-- **Rationale**: `@typesafe-ai/sdk` is an external dependency not yet installed in `package.json`. Placing it behind a thin interface allows unit and integration tests to use a high-fidelity stub (`StubJevEvaluator`) with golden fixtures without requiring live API credentials or external network access.
+### Decision 1: Thin Client Interface for TypeSafe AI Jev (`api.typesafe.ai/systemone`)
+- **Decision**: Implement a self-contained typed client (`TypeSafeClient`, `JevEvaluator`) in `src/server/lib/jev/typesafeClient.ts` targeting `https://api.typesafe.ai/systemone` via Node 22 native `fetch` and `AbortSignal.timeout(1500)`, paired with `createStubJevEvaluator` for offline testing.
+- **Rationale**: Avoids dependency on an unpublished external npm package while encapsulating auth headers, `AbortSignal.timeout(1500)`, and response validation behind a clean local interface (`JevEvaluator`). Unit and integration tests use `StubJevEvaluator` pre-seeded with `SC-005` golden fixtures without requiring live API credentials or network access.
 - **Alternatives Considered**:
-  - *Directly calling `@typesafe-ai/sdk` in `jobFinderRunner.ts`*: Tight coupling makes offline unit testing and mocking complex and brittle.
-  - *Ad-hoc HTTP `fetch` to TypeSafe endpoints*: Re-invents SDK serialization, auth, and error handling.
+  - *Installing an external `@typesafe-ai/sdk` npm package*: Not published on the public npm registry; would break `npm install`.
+  - *Inlining raw `fetch` calls inside `jobFinderRunner.ts`*: Tight coupling makes offline unit testing and mocking brittle.
 
 ### Decision 2: Standardized Latency SLAs & System 2 Concurrency Budgets
 - **Decision**: Standardize System 1 Jev screening latency to `<150ms p50 / <300ms p95 (<1500ms hard timeout)` per listing. System 2 tailoring (Gemini 3.8 Flash) executes with bounded concurrency (`maxConcurrency = 5` via `Promise.allSettled`) and completes within `<3000ms p95` per batch.
@@ -117,11 +119,12 @@ To optimize speed, cost, and narrative quality:
   - *Flat `< 60` cutoff for `mismatch`*: Misclassifies `moderate_stretch_hire` roles at Level 2 ($45$) and Level 3 ($58$) as `mismatch`, skipping System 2 tailoring and violating the `stretch` user story.
   - *Weighted average across all dimensions*: Missing salary info unfairly depresses the match score.
 
-### Decision 5: Fully Replace `scoringDetails` with `simulation` Payload
-- **Decision**: Retire legacy `scoringDetails` and adopt `simulation: ApplicationSimulation` as the canonical scoring and diagnostic payload on `DiscoveredJobListing` and `JobContextPayload`. Maintain canonical Firestore field names `identityHash` and `presentationStatus`.
-- **Rationale**: Eliminates dual sources of truth and ensures clean, unified contracts across backend (`jobFinderRunner.ts`, `routes.jobs.ts`, `jobTrackerService.ts`) and frontend (`JobsView.tsx`, `KanbanColumn.tsx`, `KanbanCard.tsx`, `ApplicationSimulatorDrawer.tsx`).
+### Decision 5: Phased Replacement of `scoringDetails` with `simulation` & Legacy Read Fallback
+- **Decision**: Adopt `simulation: ApplicationSimulation` as the canonical scoring and diagnostic payload on `DiscoveredJobListing` and `JobContextPayload`. Keep `scoringDetails` as an `.optional()` `@deprecated` field during Phases 2–7 so `tsc --noEmit` passes at every phase checkpoint, then remove `scoringDetails` completely in Phase 8 (`T039`). In `getTrackedJobs` (`src/server/api/jobTrackerService.ts`), normalize legacy Firestore documents lacking `simulation` by synthesizing a fallback `ApplicationSimulation` with `needsResimulation: true` and `evaluationMode: 'heuristic_fallback'`.
+- **Rationale**: Prevents intermediate type-check breakages across 19 existing files during phased implementation and protects the UI against crashing on pre-existing Firestore job documents from earlier discovery runs.
 - **Alternatives Considered**:
-  - *Coexisting dual schemas*: Creates technical debt and synchronization overhead.
+  - *Hard-deleting `scoringDetails` in `T004`*: Breaks `npm run lint` across 19 files until Phase 8 completes.
+  - *Permanent dual schemas*: Creates long-term technical debt and synchronization overhead.
 
 ### Decision 6: Single Source of Truth for Punchlist Completion State
 - **Decision**: `tailoringPunchlist` items inside `ApplicationSimulation` are immutable (no `completed: boolean`). UI completion state is tracked exclusively in `DiscoveredJobListing.simulationProgress.completedPunchlistIds: string[]`. Artemis derives the `0/N marked done` progress counter by joining the arrays. Toggle actions execute Firestore partial field updates (`PATCH /api/jobs/:identityHash/punchlist`). Re-simulating with updated CV (`POST /api/jobs/:identityHash/resimulate`) overwrites `simulation`, updates `cvVersionHash`, and resets `completedPunchlistIds: []`.

@@ -1,8 +1,9 @@
-# Quickstart Validation Guide: Shift-Left Application Simulator
+# Quickstart Validation Guide: AGY-231 — Shift-Left Application Simulator
 
-**Feature**: `015-jev-resume-matching`  
+**Feature**: `AGY-231-shift-left-application-simulator`  
+**Branch**: `AGY-232-jev-resume-matching`  
+**JIRA Epic**: [`AGY-231`](https://nicholas-ng.atlassian.net/browse/AGY-231)  
 **Date**: 2026-10-14  
-**Branch**: `015-jev-resume-matching`
 
 This guide details runnable scenarios to validate the Shift-Left Application Simulator, TypeSafe AI Jev System 1 screening, Gemini 3.8 Flash System 2 tailoring, Artemis Kanban cards, and the Application Simulator Drawer.
 
@@ -83,9 +84,10 @@ npx playwright test e2e/artemisSimulator.spec.ts
 
 ## 4. Full Quality Gate Verification
 
-Ensure all static analysis and build gates pass before concluding:
+Ensure all static analysis, prompt evaluation, and build gates pass before concluding:
 ```bash
 npm run lint
 npm test
+npm run eval:prompts
 npm run build
 ```

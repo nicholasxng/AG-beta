@@ -1,8 +1,9 @@
-# Implementation Plan: Shift-Left Application Simulator & Top-of-Funnel Job Farming
+# Implementation Plan - AGY-231: Shift-Left Application Simulator & Top-of-Funnel Job Farming
 
-**Branch**: `015-jev-resume-matching` | **Date**: 2026-10-15 | **Spec**: [specs/015-jev-resume-matching/spec.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/015-jev-resume-matching/spec.md)
+**Branch**: `AGY-232-jev-resume-matching` | **Date**: 2026-10-15 | **Spec**: [specs/AGY-231-shift-left-application-simulator/spec.md](file:///Users/nicholasng/Documents/Aotearoa/AG-beta/specs/AGY-231-shift-left-application-simulator/spec.md)  
+**JIRA Epic**: [`AGY-231`](https://nicholas-ng.atlassian.net/browse/AGY-231)  
 
-**Input**: Feature specification from `specs/015-jev-resume-matching/spec.md`
+**Input**: Feature specification from `specs/AGY-231-shift-left-application-simulator/spec.md`
 
 ## Summary
 
@@ -15,7 +16,7 @@ This feature combines multi-channel Top-of-Funnel Job Farming (Direct ATS harves
 **Language/Version**: TypeScript 5.6, Node 22 (ESM)  
 **Primary Dependencies**:
 - Frontend: React 19, Vite 6, Tailwind CSS v4, Framer Motion, Lucide icons
-- Backend: Express, Google GenAI SDK (`@google/genai`), LangGraph (`@langchain/langgraph`), TypeSafe AI Jev SDK (`@typesafe-ai/sdk`, behind thin interface `src/server/lib/jev/typesafeClient.ts`)  
+- Backend: Express, Google GenAI SDK (`@google/genai`), LangGraph (`@langchain/langgraph`), TypeSafe AI Jev HTTP client (`https://api.typesafe.ai/systemone` via Node 22 native `fetch` behind `src/server/lib/jev/typesafeClient.ts` — no external npm package required)  
 **Storage**: Google Cloud Firestore (`user_profiles/{uid}/job_listings/{identityHash}`), Firebase Storage (resume PDFs)  
 **Testing**: Vitest (unit/integration with stubbed Jev and LLM clients + golden calibration fixtures), Playwright (E2E covering Kanban board and Application Simulator Drawer)  
 **Target Platform**: Node.js 22 server (Google Cloud Run) + Modern Browser SPA  
@@ -31,7 +32,7 @@ This feature combines multi-channel Top-of-Funnel Job Farming (Direct ATS harves
 - Azure Minimalist design tokens (`DESIGN.md`: Epilogue typography, high-contrast white surfaces, `#2563eb` primary, semantic status badges)
 - Yield accounting: `maxYield` strictly caps qualifying listings (`direct_match`, `adjacent_match`, `stretch`), while non-qualifying `mismatch` listings are persisted alongside them for candidate transparency without consuming the target yield
 - Punchlist immutability: `tailoringPunchlist` items inside `ApplicationSimulation` are immutable; user checkmark state is tracked exclusively in `simulationProgress.completedPunchlistIds` via partial updates
-- Schema unification: Retire legacy `scoringDetails` on `DiscoveredJobListing` in favor of `simulation: ApplicationSimulation`  
+- Phased schema unification & legacy Firestore compatibility: Keep `scoringDetails` `.optional()` (`@deprecated`) in `T004` so `npm run lint` passes at every phase checkpoint before removing it in `T039`, and normalize legacy Firestore documents missing `simulation` at read time in `jobTrackerService.ts` (`needsResimulation: true`, `evaluationMode: 'heuristic_fallback'`)  
 **Scale/Scope**: 1 candidate profile per run, 10–20 jobs per discovery cycle (`DEFAULT_MAX_QUERIES = 20`), 4 stepper stages, 1-click chat handoff
 
 ---
@@ -48,7 +49,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | **IV. Continuous Refactoring & Decomposition** | Prevent monoliths, decompose large components, formalize services. | **PASS** | Modular decomposition: `src/server/lib/jev/typesafeClient.ts`, `rubrics.ts`, `simulator.ts`, `tailoringAgent.ts`, `ApplicationSimulatorDrawer.tsx`. |
 | **V. Continuous Validation** | Vitest standard, run tests immediately after modifying logic, type checking passes. | **PASS** | Unit tests for Jev client stub, golden calibration fixtures (`SC-005`), simulator dual-engine, runner discovery, API routes, and UI components; Playwright E2E for Artemis. |
 | **VI. State Management & Render Optimization** | Isolate ephemeral state, prevent context bottlenecks. | **PASS** | Punchlist completion is stored in `simulationProgress` and updated via partial Firestore updates (`PATCH /api/jobs/:identityHash/punchlist`); no global context churn. |
-| **VII. Surgical Feature Branching** | Broken out surgically, continuous integration. | **PASS** | Feature branch `015-jev-resume-matching`. |
+| **VII. Surgical Feature Branching** | Broken out surgically, continuous integration. | **PASS** | Feature branch `AGY-232-jev-resume-matching`. |
 | **VIII. Design System Adherence** | Follow `DESIGN.md` (Azure Minimalist, Epilogue font, high-contrast surfaces). | **PASS** | Redesigned cards and drawer strictly follow `DESIGN.md` tokens and WCAG 2.1 AA contrast. |
 | **IX. Phase Retrospective & Ticket Synchronization** | Capture retrospective notes and push JIRA updates. | **PASS** | Included in phase delivery process. |
 
@@ -59,7 +60,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 ### Documentation (this feature)
 
 ```text
-specs/015-jev-resume-matching/
+specs/AGY-231-shift-left-application-simulator/
 ├── plan.md              # This file (/speckit-plan command output)
 ├── research.md          # Phase 0 output: Architectural decisions and alternatives
 ├── data-model.md        # Phase 1 output: TypeScript entities, Zod schemas, state diagrams
@@ -85,6 +86,9 @@ src/
 │   │   │   └── rubrics.ts                   # Universal screening rubrics (defensibility, depth, ats vulnerability, gap type)
 │   │   └── link_checker.ts                  # Link reachability & soft-404 verification (<3000ms timeout)
 │   ├── agents/
+│   │   ├── account-partner/
+│   │   │   ├── AccountPartner.ts            # Updated casualChatNode <ACTIVE_JOB_CONTEXT> to inject simulation diagnostics
+│   │   │   └── AccountPartner.test.ts       # Updated LangGraph job_context tests
 │   │   └── job-finder/
 │   │       ├── simulator.ts                 # Shift-Left Application Simulator (Jev System 1 + Gemini 3.8 Flash System 2)
 │   │       ├── simulator.test.ts            # Vitest tests for scoring, verdict calibration (SC-005), gating, and edge modes
@@ -93,6 +97,8 @@ src/
 │   │       ├── jobFinderRunner.ts           # Discovery runner with shift-left simulator, multi-channel farming, & yield accounting
 │   │       └── jobFinderRunner.test.ts      # End-to-end discovery, hygiene, dealbreaker, and persistence tests
 │   └── api/
+│       ├── feedbackDistiller.ts             # Updated archive tech-gap extraction from simulation.atsScreenDiagnosis.missingKeywords
+│       ├── feedbackDistiller.test.ts        # Updated distiller unit tests
 │       ├── jobTrackerService.ts             # Firestore persistence for jobs, punchlist toggle, and on-demand CV re-simulation
 │       ├── jobTrackerService.test.ts        # Service layer tests
 │       ├── routes.jobs.ts                   # Express routes: GET /api/jobs, PATCH /:identityHash/punchlist, POST /:identityHash/resimulate
@@ -100,12 +106,20 @@ src/
 └── client/
     ├── types/
     │   └── jobs.ts                          # Re-exported shared types & UI stage/verdict badge metadata
+    ├── lib/
+    │   ├── apiClient.ts                     # Added toggleJobPunchlistApi, resimulateTrackedJobApi, and fetchTrackedJobsApi filters
+    │   └── apiClient.test.ts                # API client unit tests
     ├── mocks/
     │   └── jobMocks.ts                      # Updated mock tracked jobs with pre-computed ApplicationSimulation payloads
     ├── hooks/
     │   ├── useJobPipeline.ts                # Pipeline hook extended with togglePunchlistItem, resimulateJob, and verdict filtering
     │   └── useJobPipeline.test.ts           # Hook unit tests
     └── components/
+        ├── AppShell.tsx                     # Updated handleDiscussWithAtlas to build JobContextPayload from job.simulation
+        ├── AppShell.test.tsx                # Updated chat handoff tests
+        ├── chat/
+        │   ├── ChatMessageItem.tsx          # Updated context-handoff-card to render simulation verdict & substantiveScore
+        │   └── ChatMessageItem.test.tsx     # Updated handoff card tests
         ├── views/
         │   ├── JobsView.tsx                 # Artemis board mounting ApplicationSimulatorDrawer, verdict filter, and chat handoff
         │   └── JobsView.test.tsx            # Board view tests
@@ -126,12 +140,13 @@ e2e/
 
 ### 1. `src/server/lib/jev/typesafeClient.ts` & `rubrics.ts` (Thin Jev Interface & Rubrics)
 - Defines `TypeSafeClient` and `JevEvaluator` interfaces and the 4 Jev screening rubrics (`hiring_manager_defensibility`, `functional_depth_level`, `ats_keyword_vulnerability`, `bridgeable_gap_type`) in `rubrics.ts`.
-- Exposes `createTypeSafeClient(apiKey?: string, model?: string): JevEvaluator` (pinned to `jev-latest` by default).
+- Exposes `createTypeSafeClient(apiKey?: string, model?: string): JevEvaluator` calling `https://api.typesafe.ai/systemone` via Node 22 native `fetch` with `AbortSignal.timeout(1500)` (pinned to `jev-latest` by default; no external npm dependency required).
 - Exposes `createStubJevEvaluator(fixtures?: Map<string, JevResponse>): JevEvaluator` pre-seeded with the `SC-005` golden calibration fixtures (`crusoe-staff-tpm`, `nurse-manager-icu`, `industrial-trades-lead`, `unrelated-mismatch`) for deterministic Vitest execution without network or live API keys.
 - Enforces `<150ms p50 / <300ms p95` latency target and a strict `1500ms` `AbortSignal.timeout` per listing.
 
 ### 2. `src/server/agents/job-finder/simulator.ts` (Shift-Left Application Simulator)
 - Coordinates System 1 (Jev screening) and System 2 (Gemini 3.8 Flash generative tailoring).
+- Exports `computeCvVersionHash(resumeText: string): string` (deterministic SHA-256 digest via `node:crypto`, or `undefined` when no resume is present) used by both initial discovery simulation and on-demand CV re-simulation.
 - **Substantive 0–100 Composite Score (`FR-008`)**:
   $$\text{SubstantiveScore} = \text{RoleAlignmentPoints} + \text{FunctionalDepthPoints}$$
   - Role Alignment Defensibility (max 50 pts): `exceptional_direct_hire` = 50, `defensible_adjacent_hire` = 35, `moderate_stretch_hire` = 20, `indefensible_mismatch` = 0.
@@ -168,9 +183,9 @@ e2e/
   4. **Stage 4 (Yield Accounting & Persistence, `FR-014`)**: `maxYield` strictly caps qualifying listings (`direct_match`, `adjacent_match`, `stretch`). Discovered `mismatch` listings from those iterations are persisted alongside qualifying listings (`user_profiles/{candidateId}/job_listings/{identityHash}`) with `tailoringPunchlist: []` and initialized `simulationProgress: { completedPunchlistIds: [], updatedAt }` without counting toward `maxYield`.
 
 ### 5. `src/server/api/routes.jobs.ts` & `jobTrackerService.ts` (Job Pipeline API)
-- `GET /api/jobs`: Supports `includeMismatches` (default `true`), `includeArchived` (default `false`), `stage`, and `verdict` query filters; returns `{ jobs, total, totalCount, qualifyingCount, mismatchCount }`.
+- `GET /api/jobs`: Supports `includeMismatches` (default `true`), `includeArchived` (default `false`), `stage`, and `verdict` query filters; returns `{ jobs, total, totalCount, qualifyingCount, mismatchCount }`. Includes a read-time normalizer (`normalizeLegacyListingSimulation`) in `getTrackedJobs` so legacy Firestore documents lacking `simulation` are hydrated with a fallback `ApplicationSimulation` (`needsResimulation: true`, `evaluationMode: 'heuristic_fallback'`) derived from `scoringDetails` without crashing the Kanban board or drawer.
 - `PATCH /api/jobs/:identityHash/punchlist`: Atomically toggles a `punchlistId` in `simulationProgress.completedPunchlistIds` and updates `simulationProgress.updatedAt` without mutating `simulation` (`FR-013`).
-- `POST /api/jobs/:identityHash/resimulate`: Fetches latest candidate resume/context, re-runs `simulator.ts` for the listing, overwrites `simulation` with updated `cvVersionHash`, and resets `simulationProgress.completedPunchlistIds` to `[]` (`FR-016`).
+- `POST /api/jobs/:identityHash/resimulate`: Fetches latest candidate resume/context, computes `computeCvVersionHash(resumeText)`, re-runs `simulator.ts` for the listing, overwrites `simulation` with updated `cvVersionHash`, and resets `simulationProgress.completedPunchlistIds` to `[]` (`FR-016`).
 
 ### 6. `src/client/components/jobs/KanbanCard.tsx` (Redesigned Kanban Card)
 - Adheres to Azure Minimalist design tokens (`DESIGN.md`, `FR-015`, `FR-018`).

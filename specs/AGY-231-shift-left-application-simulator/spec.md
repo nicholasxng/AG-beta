@@ -1,8 +1,9 @@
-# Feature Specification: Shift-Left Application Simulator & Top-of-Funnel Job Farming (Jev + Artemis)
+# Feature Specification: AGY-231 — Shift-Left Application Simulator & Top-of-Funnel Job Farming (Jev + Artemis)
 
-**Feature Branch**: `015-jev-resume-matching`  
+**Feature Branch**: `AGY-232-jev-resume-matching`  
+**JIRA Epic**: [`AGY-231`](https://nicholas-ng.atlassian.net/browse/AGY-231)  
 **Created**: 2026-10-07  
-**Updated**: 2026-10-07  
+**Updated**: 2026-10-16  
 **Status**: Ready for Plan  
 
 **Input**: User description: "refactor the job to resume matching system using jev to extract the most important elements of the job description that are discovered... run this simulator on every job search, almost kind of a shift left for the agent... inspired by Jack & Jill's ATS simulator with calibrated verdicts (Stretch/Match), board placement rationale, ATS keyword screen alerts, and actionable tailoring checklists... bring forward top-of-the-funnel job farming to harvest and ingest opportunities."

@@ -1,0 +1,258 @@
+# Tasks: AGY-231 — Shift-Left Application Simulator & Top-of-Funnel Job Farming (Jev + Artemis)
+
+**Input**: Design documents from `/specs/AGY-231-shift-left-application-simulator/` (`spec.md`, `plan.md`, `data-model.md`, `research.md`, `contracts/jev-rubrics.contract.md`, `contracts/job-pipeline-api.contract.md`, `quickstart.md`)  
+**Feature Branch**: `AGY-232-jev-resume-matching`  
+**JIRA Epic**: [`AGY-231`](https://nicholas-ng.atlassian.net/browse/AGY-231)  
+
+**Prerequisites**: `plan.md` (required), `spec.md` (required for user stories), `research.md`, `data-model.md`, `contracts/jev-rubrics.contract.md`, `contracts/job-pipeline-api.contract.md`, `quickstart.md`
+
+**Tests**: Included per Constitution Principle V (Continuous Validation / Test-Driven Discipline) and `plan.md` / `quickstart.md`. Write tests first in each phase and verify they fail before implementing.
+
+**Organization**: Tasks are grouped by user story (`US1`–`US5`) to enable independent implementation, testing, and incremental delivery.
+
+## Format: `- [ ] [ID] [JiraKey] [P?] [Story?] Description with file path`
+
+- **[P]**: Can run in parallel (different files, no dependencies on incomplete tasks)
+- **[Story]**: Which user story this task belongs to (`[US1]`–`[US5]`)
+- Exact repository file paths are included in every task description
+
+---
+
+## Phase 1: Setup (Shared Infrastructure) — `AGY-232`
+
+**Purpose**: Environment configuration and module scaffolding for TypeSafe AI Jev System 1 and Gemini 3.8 Flash System 2 orchestration.
+
+- [ ] T001 [AGY-239] Configure TypeSafe AI Jev environment defaults (`TYPESAFE_API_KEY`, `JEV_MODEL = 'jev-latest'`, timeout constants) and export config helpers in `src/server/config/env.ts`
+- [ ] T002 [AGY-240] [P] Scaffold the Jev library directory and barrel exports in `src/server/lib/jev/index.ts`
+- [ ] T003 [AGY-241] [P] Document `TYPESAFE_API_KEY` and `JEV_MODEL` environment variables in `.env.example`
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites) — `AGY-232`
+
+**Purpose**: Core shared Zod schemas, domain types, Jev screening rubrics, and the thin Jev client/stub interface that all user stories depend on.
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete.
+
+- [ ] T004 [AGY-242] Define `SimulationVerdictSchema`, `SimulationEvaluationModeSchema`, `TailoringPunchlistItemSchema`, `ApplicationSimulationSchema`, `SimulationProgressSchema`, and update `DiscoveredJobListingSchema`, `TrackedJobApplicationPatchSchema`, and `JobContextPayloadSchema` (keeping `scoringDetails` as `.optional()` `@deprecated` alongside `simulation: ApplicationSimulationSchema` so `npm run lint` passes across Phases 2–7 prior to final cleanup in `T039`) in `src/shared/types.ts`
+- [ ] T005 [AGY-243] [P] Add unit tests validating `ApplicationSimulationSchema`, `SimulationProgressSchema`, `DiscoveredJobListingSchema`, and `JobContextPayloadSchema` in `src/shared/types.test.ts`
+- [ ] T006 [AGY-244] [P] Re-export simulation types (`ApplicationSimulation`, `SimulationVerdict`, `SimulationEvaluationMode`, `TailoringPunchlistItem`, `SimulationProgress`) and define Azure Minimalist verdict badge token metadata in `src/client/types/jobs.ts`
+- [ ] T007 [AGY-245] [P] Implement the 4 universal Jev System 1 screening rubric definitions (`hiring_manager_defensibility`, `functional_depth_level`, `ats_keyword_vulnerability`, `bridgeable_gap_type`) per `contracts/jev-rubrics.contract.md` in `src/server/lib/jev/rubrics.ts`
+- [ ] T008 [AGY-246] Write unit tests for `createTypeSafeClient`, `createStubJevEvaluator`, 1500ms timeout enforcement, and `SC-005` golden calibration fixtures (`crusoe-staff-tpm`, `nurse-manager-icu`, `industrial-trades-lead`, `unrelated-mismatch`) in `src/server/lib/jev/typesafeClient.test.ts`
+- [ ] T009 [AGY-247] Implement `TypeSafeClient`, `JevEvaluator`, `createTypeSafeClient` (calling `https://api.typesafe.ai/systemone` via Node 22 native `fetch` with `AbortSignal.timeout(1500)` — no external npm package required), and `createStubJevEvaluator` pre-seeded with `SC-005` golden fixtures in `src/server/lib/jev/typesafeClient.ts`
+- [ ] T010 [AGY-248] [P] Update mock tracked job fixtures to include canonical `simulation: ApplicationSimulation` and `simulationProgress` payloads in `src/client/mocks/jobMocks.ts`
+
+**Checkpoint**: Foundation ready — shared schemas, Jev rubrics, and deterministic Jev evaluator stub are in place.
+
+---
+
+## Phase 3: User Story 1 - Autonomous Top-of-Funnel Job Farming & Harvesting (Priority: P1) 🎯 MVP — `AGY-233`
+
+**Goal**: Continuously farm and harvest fresh job opportunities across direct employer ATS portals (Greenhouse, Lever, Ashby) and PII-stripped search-grounded discovery (Google Search Grounding, Exa) within query budgets (`DEFAULT_MAX_QUERIES = 20`), enforcing 30-day freshness, `<3000ms` link reachability (rejecting 404/410 and soft-404 redirects), cross-lifecycle canonical deduplication, and deterministic zero-LLM dealbreaker filtering.
+
+**Independent Test**: Trigger an autonomous discovery run for a candidate profile via `npx vitest run src/server/agents/job-finder/jobFinderRunner.test.ts` and `src/server/lib/link_checker.test.ts`; verify that Direct ATS adapters and Search Grounding/Exa harvest listings within the 20-query cap, enforce 30-day freshness, reject dead/soft-404 URLs within `<3000ms`, deduplicate across `PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, and `APPLIED` records, and filter out dealbreaker violations.
+
+### Tests for User Story 1 ⚠️
+
+> **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
+
+- [ ] T011 [AGY-249] [P] [US1] Write unit tests for `<3000ms` per-link timeout, HTTP 404/410 rejection, and soft-404 redirect (301/302 to generic root careers landing pages) rejection in `src/server/lib/link_checker.test.ts`
+- [ ] T012 [AGY-250] [P] [US1] Write integration tests for multi-channel farming (Greenhouse, Lever, Ashby, Google Search Grounding, Exa within `DEFAULT_MAX_QUERIES = 20`), ATS empty-feed fallback, 30-day freshness, cross-lifecycle deduplication, and zero-LLM dealbreaker filtering in `src/server/agents/job-finder/jobFinderRunner.test.ts`
+
+### Implementation for User Story 1
+
+- [ ] T013 [AGY-251] [P] [US1] Enhance `checkLinkDisposition` and `isGenericCareersLandingPage` to enforce a `<3000ms` per-link timeout and reject HTTP 404/410 and soft-404 redirects to root careers pages in `src/server/lib/link_checker.ts`
+- [ ] T014 [AGY-252] [P] [US1] Verify and refine 30-day freshness filtering and cross-lifecycle canonical `identityHash` deduplication across `PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, and `APPLIED` states in `src/server/agents/job-finder/freshnessFilter.ts` and `src/server/agents/job-finder/deduplication.ts`
+- [ ] T015 [AGY-253] [P] [US1] Ensure deterministic zero-LLM dealbreaker pre-filtering (location mismatch, work arrangement, visa sponsorship, minimum compensation floor, company blacklists) in `src/server/agents/job-finder/dealbreakerFilter.ts`
+- [ ] T016 [AGY-254] [US1] Update `ingestCandidateListings` in `src/server/agents/job-finder/jobFinderRunner.ts` to orchestrate Direct ATS harvesting (`greenhouseAdapter`, `leverAdapter`, `ashbyAdapter`) and PII-stripped Search-Grounded discovery (`googleSearchProvider`, `exaAdapter`) within `DEFAULT_MAX_QUERIES = 20` with graceful fallback when direct ATS feeds return zero requisitions
+
+**Checkpoint**: User Story 1 is functional and independently testable — top-of-funnel farming, hygiene gates, deduplication, and deterministic dealbreakers operate end-to-end.
+
+---
+
+## Phase 4: User Story 2 - Shift-Left Application Simulation During Discovery (Priority: P1) — `AGY-234`
+
+**Goal**: Execute the Shift-Left Application Simulator on every surviving farmed job listing during `jobFinderRunner` before Firestore persistence using TypeSafe AI Jev (System 1) and Gemini 3.8 Flash (System 2, `maxConcurrency = 5`), producing calibrated verdicts (`direct_match`, `adjacent_match`, `stretch`, `mismatch`), substantive 0–100 scores, empathetic board placement rationales, edge evaluation modes, and yield accounting where `mismatch` roles do not consume `maxYield`.
+
+**Independent Test**: Run `npx vitest run src/server/agents/job-finder/simulator.test.ts` and `src/server/agents/job-finder/jobFinderRunner.test.ts`; verify that 100% of persisted jobs in Firestore contain a pre-computed `simulation` payload, `SC-005` golden fixtures match expected verdicts, `mismatch` roles skip System 2 with `tailoringPunchlist: []` and do not count against `maxYield`, and edge modes (`partial_thin_jd`, `provisional_no_resume`, `heuristic_fallback`) degrade gracefully.
+
+### Tests for User Story 2 ⚠️
+
+- [ ] T017 [AGY-255] [P] [US2] Write unit tests for `computeCvVersionHash` (SHA-256 of resume text), substantive 0–100 composite scoring (`roleAlignmentPoints` + `functionalDepthPoints`), calibrated verdict determination (`direct_match >= 75`, `adjacent_match >= 60`, `stretch >= 45` at depth $\ge 2$, `mismatch < 45` or `indefensible_mismatch`), `SC-005` golden fixtures, unlisted salary neutrality, and edge evaluation modes (`full_jev`, `partial_thin_jd`, `provisional_no_resume`, `heuristic_fallback`) in `src/server/agents/job-finder/simulator.test.ts`
+- [ ] T018 [AGY-256] [P] [US2] Write unit tests for `tailoringAgent` bounded concurrency (`maxConcurrency = 5` via `Promise.allSettled`, `<3000ms p95` batch), empathetic `boardPlacementReason` generation, and `mismatch` System 2 bypass in `src/server/agents/job-finder/tailoringAgent.test.ts`
+
+### Implementation for User Story 2
+
+- [ ] T019 [AGY-257] [US2] Implement `tailoringAgent.ts` using `gemini-3.8-flash` (`GEMINI_PRIMARY_MODEL`) with fallback to `gemini-3.7-flash` (`GEMINI_FALLBACK_MODEL`) and bounded concurrency (`maxConcurrency = 5` via `Promise.allSettled`) to synthesize empathetic `boardPlacementReason` in `src/server/agents/job-finder/tailoringAgent.ts`
+- [ ] T020 [AGY-258] [US2] Implement `simulator.ts` (including deterministic SHA-256 `computeCvVersionHash(resumeText)` via `node:crypto`) to orchestrate Jev System 1 screening, compute substantive 0–100 composite scores and calibrated verdicts, handle edge evaluation modes (`partial_thin_jd` for $<200$ words, `provisional_no_resume`, `heuristic_fallback` on $>1500\text{ms}$ timeout), and gate System 2 tailoring to qualifying verdicts (`direct_match`, `adjacent_match`, `stretch`) while setting deterministic rationale and `tailoringPunchlist: []` for `mismatch` in `src/server/agents/job-finder/simulator.ts`
+- [ ] T021 [AGY-259] [US2] Integrate shift-left `simulator.ts` into `runJobDiscovery` in `src/server/agents/job-finder/jobFinderRunner.ts` prior to Firestore persistence, enforcing yield accounting where `maxYield` strictly caps qualifying listings while persisting `mismatch` listings alongside them (`user_profiles/{uid}/job_listings/{identityHash}`) with `simulationProgress: { completedPunchlistIds: [], updatedAt }`
+
+**Checkpoint**: User Stories 1 and 2 are complete — autonomous discovery persists pre-simulated listings with calibrated Jev verdicts and System 2 board placement rationales.
+
+---
+
+## Phase 5: User Story 3 - ATS Keyword Screen Reality Check & Vulnerability Diagnosis (Priority: P2) — `AGY-235`
+
+**Goal**: Diagnose ATS keyword screen vulnerability using Jev's `ats_keyword_vulnerability` (`noul`) primitive and System 2 keyword extraction, surfacing exact missing screening terms, analogous competency bridges (e.g., Go/Kafka $\rightarrow$ Java/Flink), and the verbatim ATS truth guardrail notice.
+
+**Independent Test**: Run `npx vitest run src/server/agents/job-finder/tailoringAgent.test.ts` and `src/server/agents/job-finder/simulator.test.ts` with a candidate resume omitting specific JD keywords; verify `atsScreenDiagnosis.isVulnerable` is flagged, `missingKeywords` and `analogousBridges` are populated, and `guidance` contains the exact verbatim truth guardrail string.
+
+### Tests for User Story 3 ⚠️
+
+- [ ] T022 [AGY-260] [P] [US3] Add unit tests verifying Jev `ats_keyword_vulnerability` (`noul`) threshold mapping, extraction of exact `missingKeywords` and `analogousBridges`, and inclusion of the verbatim ATS truth guardrail notice in `src/server/agents/job-finder/tailoringAgent.test.ts` and `src/server/agents/job-finder/simulator.test.ts`
+
+### Implementation for User Story 3
+
+- [ ] T023 [AGY-261] [P] [US3] Update System 2 tailoring prompt templates and Zod response schema to extract exact ATS `missingKeywords` and `analogousBridges` comparing the JD against candidate CV/memories in `src/server/agents/job-finder/prompts.ts`
+- [ ] T024 [AGY-262] [US3] Implement `atsScreenDiagnosis` synthesis in `src/server/agents/job-finder/tailoringAgent.ts` and `src/server/agents/job-finder/simulator.ts`, combining Jev's `ats_keyword_vulnerability` `noul` probability with missing terms, analogous skill bridges, and the mandatory verbatim guardrail notice (*"Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word."*)
+
+**Checkpoint**: User Story 3 is complete — every simulated job includes a complete `atsScreenDiagnosis` payload with missing terms, analogous bridges, and the truth guardrail.
+
+---
+
+## Phase 6: User Story 4 - Interactive Tailored Application Punchlist (`0/N marked done`) (Priority: P3) — `AGY-236`
+
+**Goal**: Generate an actionable tailoring punchlist with $\ge 2$ checkable action cards and pre-drafted headline/summary rewrites grounded strictly in verified candidate profile memories, and persist user checkmark progress in Firestore under `simulationProgress.completedPunchlistIds` via partial updates while keeping `simulation` immutable.
+
+**Independent Test**: Run `npx vitest run src/server/agents/job-finder/tailoringAgent.test.ts`, `src/server/api/jobTrackerService.test.ts`, and `src/server/api/routes.jobs.test.ts`; verify that qualifying listings receive $\ge 2$ punchlist items citing only verified candidate memories, and `PATCH /api/jobs/:identityHash/punchlist` toggles `completedPunchlistIds` in Firestore without mutating `simulation`.
+
+### Tests for User Story 4 ⚠️
+
+- [ ] T025 [AGY-263] [P] [US4] Add unit tests verifying System 2 generates $\ge 2$ `TailoringPunchlistItem` cards grounded exclusively in verified candidate profile memories (zero hallucinated companies, degrees, or metrics) in `src/server/agents/job-finder/tailoringAgent.test.ts`
+- [ ] T026 [AGY-264] [P] [US4] Write unit and integration tests for `togglePunchlistItem` partial Firestore updates, read-time fallback normalization (`normalizeLegacyListingSimulation`) for legacy Firestore docs missing `simulation`, and `PATCH /api/jobs/:identityHash/punchlist` (plus `GET /api/jobs` `includeMismatches` / `verdict` filtering) in `src/server/api/jobTrackerService.test.ts` and `src/server/api/routes.jobs.test.ts`
+
+### Implementation for User Story 4
+
+- [ ] T027 [AGY-265] [US4] Implement verified-fact-grounded `tailoringPunchlist` generation ($\ge 2$ checkable action cards with pre-drafted `suggestedContent` headline/summary rewrites for qualifying listings; `[]` for `mismatch`) in `src/server/agents/job-finder/tailoringAgent.ts` and `src/server/agents/job-finder/prompts.ts`
+- [ ] T028 [AGY-266] [US4] Implement `togglePunchlistItem(userId, identityHash, punchlistId, completed)` performing partial Firestore updates on `simulationProgress.completedPunchlistIds` and `simulationProgress.updatedAt` without mutating `simulation`, plus read-time `normalizeLegacyListingSimulation` fallback in `getTrackedJobs` (setting `needsResimulation: true` and `evaluationMode: 'heuristic_fallback'` when `doc.data().simulation` is absent) in `src/server/api/jobTrackerService.ts`
+- [ ] T029 [AGY-267] [US4] Implement `PATCH /api/jobs/:identityHash/punchlist` and update `GET /api/jobs` (supporting `includeMismatches`, `verdict`, and returning `totalCount`, `qualifyingCount`, `mismatchCount` per `contracts/job-pipeline-api.contract.md`) in `src/server/api/routes.jobs.ts`
+
+**Checkpoint**: User Story 4 is complete — verified tailoring punchlists are generated and checkmark state persists reactively via partial Firestore updates.
+
+---
+
+## Phase 7: User Story 5 - Redesigned Artemis Kanban Cards & Application Simulator Drawer (Priority: P4) — `AGY-237`
+
+**Goal**: Redesign Artemis Kanban cards with Azure Minimalist tokens, calibrated verdict pills (`Direct Match`, `Adjacent`, `Stretch`, `Mismatch`), `Level · Location · Comp` triads, and one-line rationales, and build the instant-open (`<100ms`) slide-out `ApplicationSimulatorDrawer` with the 4-step progress stepper, verdict empathy popover, ATS warning card, interactive punchlist (`0/N marked done`), `"Re-simulate with updated CV"` live animation, and `"✨ Discuss with Atlas in Chat"` handoff.
+
+**Independent Test**: Run `npx vitest run src/client/components/jobs/KanbanCard.test.tsx src/client/components/jobs/ApplicationSimulatorDrawer.test.tsx src/client/components/views/JobsView.test.tsx`; verify card verdict pills, `<100ms` drawer rendering with zero spinners, 4-step stepper, punchlist toggle calls, re-simulation resetting `completedPunchlistIds` to `[]`, and chat handoff.
+
+### Tests for User Story 5 ⚠️
+
+- [ ] T030 [AGY-268] [P] [US5] Write unit and route tests for on-demand CV re-simulation (`POST /api/jobs/:identityHash/resimulate`) verifying `simulation` overwrite, `cvVersionHash` update, and `simulationProgress.completedPunchlistIds` reset to `[]` in `src/server/api/jobTrackerService.test.ts` and `src/server/api/routes.jobs.test.ts`
+- [ ] T031 [AGY-269] [P] [US5] Write component tests for redesigned `KanbanCard.tsx` verifying company avatar, `Level · Location · Comp` triad (`"Unlisted"` fallback), one-line `boardPlacementReason`, and Azure Minimalist verdict pills (`Direct Match` emerald, `Adjacent` blue, `Stretch` amber, `Mismatch` slate) in `src/client/components/jobs/KanbanCard.test.tsx`
+- [ ] T032 [AGY-270] [P] [US5] Write component tests for `ApplicationSimulatorDrawer.tsx` verifying `<100ms` zero-spinner render, 4-step stepper, verdict empathy popover, ATS warning card with verbatim guardrail notice, `0/N marked done` punchlist toggles, 1-click copy, `"Re-simulate with updated CV"` live stepper animation, `"Upload CV to Simulate"` CTA (`provisional_no_resume`), and `"✨ Discuss with Atlas in Chat"` handoff in `src/client/components/jobs/ApplicationSimulatorDrawer.test.tsx`
+
+### Implementation for User Story 5
+
+- [ ] T033 [AGY-271] [US5] Implement `resimulateJobListing(userId, identityHash)` (computing `cvVersionHash` via `computeCvVersionHash` from `simulator.ts`, overwriting `simulation`, and resetting `simulationProgress.completedPunchlistIds` to `[]`) in `src/server/api/jobTrackerService.ts` and expose `POST /api/jobs/:identityHash/resimulate` in `src/server/api/routes.jobs.ts`
+- [ ] T034 [AGY-272] [P] [US5] Add `toggleJobPunchlistApi`, `resimulateTrackedJobApi`, and `includeMismatches` / `verdict` query parameters on `fetchTrackedJobsApi` in `src/client/lib/apiClient.ts` (with unit tests in `src/client/lib/apiClient.test.ts`), and wire `togglePunchlistItem`, `resimulateJob`, and verdict filtering in `src/client/hooks/useJobPipeline.ts` and `src/client/hooks/useJobPipeline.test.ts`
+- [ ] T035 [AGY-273] [P] [US5] Redesign `KanbanCard.tsx` and update `KanbanColumn.tsx` using Azure Minimalist tokens (`DESIGN.md`), company avatars, `Level · Location · Comp` triad, calibrated verdict pills (`Direct Match`, `Adjacent`, `Stretch`, `Mismatch`), and one-line `boardPlacementReason` preview in `src/client/components/jobs/KanbanCard.tsx` and `src/client/components/jobs/KanbanColumn.tsx`
+- [ ] T036 [AGY-274] [US5] Implement `ApplicationSimulatorDrawer.tsx` with `<100ms` zero-spinner initial render, 4-step progress stepper (`1. Hygiene & Dealbreakers`, `2. Role & Depth Scoring`, `3. ATS Keyword Screen`, `4. Tailoring Punchlist`), verdict banner with empathy popover, ATS keyword diagnosis card with verbatim guardrail notice, interactive punchlist (`0/N marked done`) with 1-click copy button, edge-mode banners (`"Upload CV to Simulate"` CTA), live step animation on `"Re-simulate with updated CV"`, and `"✨ Discuss with Atlas in Chat"` CTA in `src/client/components/jobs/ApplicationSimulatorDrawer.tsx`
+- [ ] T037 [AGY-275] [US5] Wire `ApplicationSimulatorDrawer` and verdict/mismatch filter controls into `src/client/components/views/JobsView.tsx` (and `JobsView.test.tsx`), and update end-to-end LangGraph chat handoff (`JobContextPayload` with `simulation`) across `src/client/components/AppShell.tsx` (`AppShell.test.tsx`), `src/client/components/chat/ChatMessageItem.tsx` (`ChatMessageItem.test.tsx`), and `src/server/agents/account-partner/AccountPartner.ts` (`AccountPartner.test.ts`)
+
+**Checkpoint**: All 5 user stories are complete and independently testable across backend and frontend.
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns — `AGY-238`
+
+**Purpose**: End-to-end Playwright verification, legacy `scoringDetails` cleanup across all 19 callers, and full quality gate validation.
+
+- [ ] T038 [AGY-276] [P] Write Playwright E2E test suite verifying Artemis Kanban verdict pills, `<100ms` Application Simulator Drawer expansion, 4-step stepper, punchlist checkbox persistence across page reload, on-demand CV re-simulation, and `"✨ Discuss with Atlas in Chat"` workflow transition in `e2e/artemisSimulator.spec.ts`
+- [ ] T039 [AGY-277] [P] Remove the deprecated `scoringDetails` field from `src/shared/types.ts` (`src/shared/types.test.ts`, `src/client/mocks/jobMocks.ts`) and migrate/clean up all remaining `scoringDetails` references across `src/server/api/feedbackDistiller.ts` (`feedbackDistiller.test.ts`), `src/server/api/jobTrackerService.test.ts`, `src/server/agents/job-finder/scoringEngine.ts` (`scoringEngine.test.ts`), `src/client/components/jobs/JobDetailDrawer.tsx` (`JobDetailDrawer.test.tsx`), `src/client/components/jobs/CandidateBackgroundFitCard.tsx`, and `src/client/components/jobs/ArchiveJobModal.test.tsx`
+- [ ] T040 [AGY-278] Execute full verification suite (`npm run lint`, `npm test`, `npm run eval:prompts`, `npx playwright test e2e/artemisSimulator.spec.ts`, `npm run build`) per `specs/AGY-231-shift-left-application-simulator/quickstart.md`
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+```text
+Phase 1: Setup (T001–T003)
+   │
+   ▼
+Phase 2: Foundational (T004–T010) ──► BLOCKS all User Stories
+   │
+   ├─► Phase 3: US1 - Top-of-Funnel Job Farming (P1, MVP) (T011–T016)
+   │      │
+   │      ▼
+   ├─► Phase 4: US2 - Shift-Left Application Simulation (P1) (T017–T021)
+   │      │
+   │      ├─► Phase 5: US3 - ATS Keyword Screen Diagnosis (P2) (T022–T024)
+   │      │
+   │      └─► Phase 6: US4 - Interactive Tailoring Punchlist (P3) (T025–T029)
+   │             │
+   │             ▼
+   └────────► Phase 7: US5 - Redesigned Kanban & Simulator Drawer (P4) (T030–T037)
+                 │
+                 ▼
+              Phase 8: Polish & E2E Verification (T038–T040)
+```
+
+### User Story Dependencies
+
+- **User Story 1 (P1 - Farming & Hygiene)**: Starts immediately after Phase 2 (`Foundational`). No dependency on other stories.
+- **User Story 2 (P1 - Shift-Left Simulation)**: Starts after Phase 2; `T017`–`T020` (`simulator.ts`, `tailoringAgent.ts`) can run in parallel with `US1`, and `T021` integrates into `jobFinderRunner.ts` alongside `T016`.
+- **User Story 3 (P2 - ATS Keyword Screen)**: Extends `simulator.ts` and `tailoringAgent.ts` from `US2`.
+- **User Story 4 (P3 - Tailoring Punchlist & Partial Persistence)**: Extends `tailoringAgent.ts` (`US2`) and adds `PATCH /api/jobs/:identityHash/punchlist` in `jobTrackerService.ts` / `routes.jobs.ts`. Can run in parallel with `US3`.
+- **User Story 5 (P4 - Artemis Kanban Cards & Simulator Drawer)**: UI components (`T031`, `T032`, `T035`, `T036`) can be developed in parallel after Phase 2 using `jobMocks.ts` (`T010`), then wired to the backend endpoints (`T029`, `T033`) in `T034` and `T037`.
+
+---
+
+## Parallel Execution Examples
+
+### Foundational Phase (Phase 2)
+
+```bash
+# Run schema tests, client types, Jev rubrics, and mock fixtures in parallel after T004:
+Task T005: "Add unit tests validating ApplicationSimulationSchema in src/shared/types.test.ts"
+Task T006: "Re-export simulation types and verdict badge metadata in src/client/types/jobs.ts"
+Task T007: "Implement the 4 universal Jev screening rubrics in src/server/lib/jev/rubrics.ts"
+Task T010: "Update mock tracked job fixtures in src/client/mocks/jobMocks.ts"
+```
+
+### User Story 1 (Phase 3)
+
+```bash
+# Run link reachability, freshness/dedup, and dealbreaker tasks in parallel:
+Task T013: "Enhance checkLinkDisposition (<3000ms timeout, soft-404 rejection) in src/server/lib/link_checker.ts"
+Task T014: "Verify and refine 30-day freshness and canonical deduplication in src/server/agents/job-finder/freshnessFilter.ts and deduplication.ts"
+Task T015: "Ensure deterministic zero-LLM dealbreaker filtering in src/server/agents/job-finder/dealbreakerFilter.ts"
+```
+
+### User Story 2 (Phase 4)
+
+```bash
+# Write simulator and tailoringAgent test suites in parallel:
+Task T017: "Write unit tests for composite scoring, SC-005 golden fixtures, and edge modes in src/server/agents/job-finder/simulator.test.ts"
+Task T018: "Write unit tests for tailoringAgent bounded concurrency (maxConcurrency = 5) in src/server/agents/job-finder/tailoringAgent.test.ts"
+```
+
+### User Story 5 (Phase 7)
+
+```bash
+# Develop backend re-simulation test, KanbanCard test, and ApplicationSimulatorDrawer test in parallel:
+Task T030: "Write unit and route tests for POST /api/jobs/:identityHash/resimulate in src/server/api/routes.jobs.test.ts"
+Task T031: "Write component tests for redesigned KanbanCard in src/client/components/jobs/KanbanCard.test.tsx"
+Task T032: "Write component tests for ApplicationSimulatorDrawer in src/client/components/jobs/ApplicationSimulatorDrawer.test.tsx"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (P1 Core Pipeline: User Stories 1 & 2)
+
+1. Complete **Phase 1: Setup** (`T001`–`T003`)
+2. Complete **Phase 2: Foundational** (`T004`–`T010`)
+3. Complete **Phase 3: User Story 1** (`T011`–`T016`) and **Phase 4: User Story 2** (`T017`–`T021`)
+4. **STOP and VALIDATE**: Run `npx vitest run src/server/lib/jev/typesafeClient.test.ts src/server/agents/job-finder/simulator.test.ts src/server/agents/job-finder/jobFinderRunner.test.ts` to confirm autonomous discovery harvests, filters, and shift-left simulates 100% of persisted listings.
+
+### Incremental Delivery
+
+1. **Foundation + US1 + US2 (P1)**: Autonomous farming + Shift-Left Jev/Gemini simulation persisted to Firestore.
+2. **Add US3 (P2)**: Enrich simulation with ATS keyword vulnerability (`noul`), missing terms, analogous bridges, and the verbatim truth guardrail.
+3. **Add US4 (P3)**: Add verified-fact tailoring punchlists and `PATCH /api/jobs/:identityHash/punchlist` partial persistence.
+4. **Add US5 (P4) + Polish**: Deliver redesigned Artemis Kanban cards, `<100ms` Application Simulator Drawer, on-demand CV re-simulation, LangGraph chat handoff, and Playwright E2E verification.
