@@ -161,6 +161,14 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       const rawUrl = 'https://jobs.lever.co/figma/abc-123/?utm_source=linkedin&ref=job_board&gh_src=custom#overview';
       expect(normalizeReqOrUrl(undefined, rawUrl)).toBe('https://jobs.lever.co/figma/abc-123');
     });
+
+    it('preserves requisition-identifying query params (?id=111, ?gh_jid=222) while stripping tracking params', () => {
+      const url1 = 'https://careers.acme.com/job/?id=111&utm_source=linkedin';
+      const url2 = 'https://careers.acme.com/job/?id=222&utm_source=google';
+      expect(normalizeReqOrUrl(undefined, url1)).toBe('https://careers.acme.com/job?id=111');
+      expect(normalizeReqOrUrl(undefined, url2)).toBe('https://careers.acme.com/job?id=222');
+      expect(normalizeReqOrUrl(undefined, url1)).not.toBe(normalizeReqOrUrl(undefined, url2));
+    });
   });
 
   describe('computeCanonicalIdentityHash', () => {
@@ -282,6 +290,24 @@ describe('Canonical Identity & Lexical Normalization Unit Suite (T022 / US2 / AG
       expect(hash1).not.toBe(hash2);
       expect(hash1).not.toBe(hash3);
       expect(hash2).not.toBe(hash3);
+    });
+
+    it('generates distinct hashes when two jobs share path, company, and title but differ by query-string req ID (?id=111 vs ?id=222)', () => {
+      const hash111 = computeCanonicalIdentityHash({
+        company: 'Acme Corp',
+        title: 'Senior Software Engineer',
+        location: 'Remote',
+        url: 'https://careers.acme.com/openings?id=111',
+      });
+
+      const hash222 = computeCanonicalIdentityHash({
+        company: 'Acme Corp',
+        title: 'Senior Software Engineer',
+        location: 'Remote',
+        url: 'https://careers.acme.com/openings?id=222',
+      });
+
+      expect(hash111).not.toBe(hash222);
     });
 
     it('does not depend on candidateId (hash is universal across candidates)', () => {

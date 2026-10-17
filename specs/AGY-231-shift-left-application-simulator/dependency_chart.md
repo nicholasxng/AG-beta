@@ -30,24 +30,24 @@
                  │
                  ├────────────────────────────────────────────────────────────────────┐
                  ▼                                                                    ▼
-[ Phase 3: User Story 1 — Top-of-Funnel Job Farming (P1 🎯 MVP) — AGY-233 ] (Pending) [ Phase 4: User Story 2 — Shift-Left Application Simulation (P1) — AGY-234 ] (Pending)
-   [ ] T011 [AGY-249] [P] [US1]: Unit tests for <3000ms timeout & soft-404 rejection   [ ] T017 [AGY-255] [P] [US2]: Unit tests for 0-100 scoring, SC-005 verdicts & edge modes
+[ Phase 3: User Story 1 — Top-of-Funnel Job Farming (P1 🎯 MVP) — AGY-233 ] (Completed)   [ Phase 4: User Story 2 — Shift-Left Application Simulation (P1) — AGY-234 ] (Pending)
+   [X] T011 [AGY-249] [P] [US1]: Unit tests for <3000ms timeout & soft-404 rejection   [ ] T017 [AGY-255] [P] [US2]: Unit tests for 0-100 scoring, SC-005 verdicts & edge modes
                        (src/server/lib/link_checker.test.ts)                                          (src/server/agents/job-finder/simulator.test.ts)
-   [ ] T012 [AGY-250] [P] [US1]: Integration tests for multi-channel farming & gates  [ ] T018 [AGY-256] [P] [US2]: Unit tests for tailoringAgent (maxConcurrency=5, <3000ms p95)
+   [X] T012 [AGY-250] [P] [US1]: Integration tests for multi-channel farming & gates  [ ] T018 [AGY-256] [P] [US2]: Unit tests for tailoringAgent (maxConcurrency=5, <3000ms p95)
                        (src/server/agents/job-finder/jobFinderRunner.test.ts)                         (src/server/agents/job-finder/tailoringAgent.test.ts)
           │                                                                              │
-          ├─► [ ] T013 [AGY-251] [P] [US1]: Enforce <3000ms timeout & soft-404 redirect  └─► [ ] T019 [AGY-257] [US2]: Implement tailoringAgent with gemini-3.8-flash /
+          ├─► [X] T013 [AGY-251] [P] [US1]: Enforce <3000ms timeout & soft-404 redirect  └─► [ ] T019 [AGY-257] [US2]: Implement tailoringAgent with gemini-3.8-flash /
           │                       guard (src/server/lib/link_checker.ts)                                     gemini-3.7-flash & bounded concurrency = 5
           │                                                                                                  (src/server/agents/job-finder/tailoringAgent.ts)
           │                                                                                                  │
-          ├─► [ ] T014 [AGY-252] [P] [US1]: Refine 30-day freshness & cross-lifecycle                     │
+          ├─► [X] T014 [AGY-252] [P] [US1]: Refine 30-day freshness & cross-lifecycle                     │
           │                       canonical identityHash deduplication                          └─► [ ] T020 [AGY-258] [US2]: Implement simulator.ts (computeCvVersionHash + Jev System 1 +
           │                       (freshnessFilter.ts, deduplication.ts)                                            gated System 2 + edge evaluation modes)
           │                                                                                                         (src/server/agents/job-finder/simulator.ts)
-          ├─► [ ] T015 [AGY-253] [P] [US1]: Ensure zero-LLM dealbreaker pre-filtering                                                │
+          ├─► [X] T015 [AGY-253] [P] [US1]: Ensure zero-LLM dealbreaker pre-filtering                                                │
           │                       (src/server/agents/job-finder/dealbreakerFilter.ts)                                      │
           │                                                                                                                │
-          └─► [ ] T016 [AGY-254] [US1]: Orchestrate Direct ATS (Greenhouse/Lever/Ashby) +                                  │
+          └─► [X] T016 [AGY-254] [US1]: Orchestrate Direct ATS (Greenhouse/Lever/Ashby) +                                  │
                               Search Grounding & Exa within 20-query cap                                                   │
                               (src/server/agents/job-finder/jobFinderRunner.ts)                                            │
                                      │                                                                                     │
@@ -130,7 +130,7 @@
    ├── 30-Day Freshness Filter (freshnessFilter.ts)
    ├── Link Disposition & Soft-404 Check (<3000ms timeout, reject 404/410 & root /careers redirects)
    ├── Cross-Lifecycle Canonical Deduplication (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED)
-   └── Deterministic Zero-LLM Dealbreaker Filter (Location, Visa, Comp Floor, Blacklists)
+   └── Deterministic Zero-LLM Dealbreaker Filter (Location, Comp Floor, Blacklists)
           │
           ▼
 [ Stage 3: Shift-Left Application Simulator (simulator.ts) ]

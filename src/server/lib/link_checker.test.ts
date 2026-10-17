@@ -1,3 +1,4 @@
+import dns from 'dns';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   checkLinkStatus,
@@ -399,5 +400,107 @@ describe('Link Checker', () => {
         expect(resAggRedirect.error).toContain('aggregator');
       });
     });
+
+    describe('Phase 3 US1 Link Health Verification (<3000ms Timeout, 404/410 & Soft-404 Redirects - T011 / AGY-249)', () => {
+      it('enforces <3000ms per-link timeout via AbortSignal and returns TRANSIENT when fetch hangs', async () => {
+        vi.stubEnv('LINK_CHECKER_TIMEOUT_MS', '40');
+
+        global.fetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
+          return new Promise((resolve, reject) => {
+            if (!init?.signal) {
+              // If implementation fails to attach an AbortSignal, resolve 200 so the test fails immediately
+              resolve({ status: 200, ok: true, headers: new Headers() });
+              return;
+            }
+            if (init.signal.aborted) {
+              reject(init.signal.reason || new DOMException('The operation was aborted', 'TimeoutError'));
+              return;
+            }
+            init.signal.addEventListener('abort', () => {
+              reject(init.signal!.reason || new DOMException('The operation was aborted', 'TimeoutError'));
+            });
+          });
+        });
+
+        const res = await checkLinkDisposition('https://slow-ats.example.com/jobs/999');
+        expect(res.active).toBe(false);
+        expect(res.disposition).toBe('TRANSIENT');
+        expect(res.error).toMatch(/timed out/i);
+      });
+
+      it('enforces <3000ms per-link timeout across DNS resolution when dns.lookup hangs in production mode', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        vi.stubEnv('E2E_MOCK_FIRESTORE', '');
+        vi.stubEnv('LINK_CHECKER_TIMEOUT_MS', '40');
+
+        vi.spyOn(dns, 'lookup').mockImplementation(((_hostname: string, _callback: any) => {
+          // Simulate a stalled DNS resolver that never invokes the callback
+        }) as any);
+
+        const start = Date.now();
+        const res = await checkLinkDisposition('https://stalled-dns.example.com/jobs/123');
+        const elapsed = Date.now() - start;
+
+        expect(elapsed).toBeLessThan(1000);
+        expect(res.active).toBe(false);
+        expect(res.disposition).toBe('TRANSIENT');
+        expect(res.error).toMatch(/timed out/i);
+      });
+
+      it('rejects locale-prefixed generic root careers redirects (soft-404) and Cloudflare-protected generic career redirects', async () => {
+        expect(isGenericCareersLandingPage('https://acme.com/en-us/careers')).toBe(true);
+        expect(isGenericCareersLandingPage('https://acme.com/en/jobs/')).toBe(true);
+        expect(isGenericCareersLandingPage('https://acme.com/careers/home')).toBe(true);
+
+        // Soft-404 redirect from deep job URL to locale-prefixed root careers page
+        global.fetch = vi
+          .fn()
+          .mockResolvedValueOnce({
+            status: 302,
+            ok: false,
+            headers: new Headers({ location: 'https://acme.com/en-us/careers' }),
+          })
+          .mockResolvedValueOnce({
+            status: 200,
+            ok: true,
+            headers: new Headers(),
+            text: () => Promise.resolve('<html><body><h1>Explore Careers at Acme</h1></body></html>'),
+          });
+
+        const soft404Res = await checkLinkDisposition('https://acme.com/en-us/careers/jobs/12345');
+        expect(soft404Res.active).toBe(false);
+        expect(soft404Res.disposition).toBe('REDIRECTED_OR_STALE');
+        expect(soft404Res.finalUrl).toBe('https://acme.com/en-us/careers');
+
+        // Soft-404 redirect to /careers that happens to sit behind a 403 Cloudflare challenge
+        const cfHeaders = new Headers({
+          server: 'cloudflare',
+          'cf-ray': '8123456789abcdef-SJC',
+        });
+        global.fetch = vi
+          .fn()
+          .mockResolvedValueOnce({
+            status: 301,
+            ok: false,
+            headers: new Headers({ location: 'https://acme.com/careers' }),
+          })
+          .mockResolvedValueOnce({
+            status: 403,
+            ok: false,
+            headers: cfHeaders,
+          })
+          .mockResolvedValueOnce({
+            status: 403,
+            ok: false,
+            headers: cfHeaders,
+            text: () => Promise.resolve('<html><head><title>Just a moment...</title></head></html>'),
+          });
+
+        const cfRedirectRes = await checkLinkDisposition('https://acme.com/jobs/expired-requisition-777');
+        expect(cfRedirectRes.active).toBe(false);
+        expect(cfRedirectRes.disposition).toBe('REDIRECTED_OR_STALE');
+      });
+    });
   });
 });
+

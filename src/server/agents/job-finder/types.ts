@@ -28,7 +28,7 @@ export interface ListingCandidate {
     period?: 'year' | 'month' | 'hour';
   };
   source: {
-    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'NEURAL_SEARCH';
+    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'EXA' | 'NEURAL_SEARCH';
     atsProvider?: 'greenhouse' | 'lever' | 'ashby';
     sourcePlatform: string;
   };
@@ -82,6 +82,7 @@ export interface JobDiscoveryOptions {
   maxIterations?: number;
   maxYield?: number;
   maxQueries?: number;
+  enableMockFallback?: boolean;
 }
 
 export interface JobDiscoveryResult {

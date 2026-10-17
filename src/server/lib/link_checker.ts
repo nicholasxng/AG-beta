@@ -2,10 +2,48 @@
 // would silently break in a browser bundle (opaque-redirect).
 
 import dns from 'dns';
-import { promisify } from 'util';
-import { isMockEnv } from '../config/env';
+import { getLinkCheckerTimeoutMs, isMockEnv } from '../config/env';
 
-const lookupAsync = promisify(dns.lookup);
+function lookupHostnameWithSignal(
+  hostname: string,
+  signal?: AbortSignal
+): Promise<{ address: string }> {
+  if (signal?.aborted) {
+    return Promise.reject(
+      signal.reason ??
+        Object.assign(new Error('Link check timed out during DNS lookup'), {
+          name: 'TimeoutError',
+        })
+    );
+  }
+
+  return new Promise<{ address: string }>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      reject(
+        signal?.reason ??
+          Object.assign(new Error('Link check timed out during DNS lookup'), {
+            name: 'TimeoutError',
+          })
+      );
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    dns.lookup(hostname, (err, address) => {
+      signal?.removeEventListener('abort', onAbort);
+      if (settled) return;
+      settled = true;
+      if (err) {
+        reject(err);
+      } else {
+        resolve({ address });
+      }
+    });
+  });
+}
 
 export function isPrivateIp(ip: string): boolean {
   if (!ip) return true;
@@ -52,7 +90,10 @@ export function isPrivateIp(ip: string): boolean {
  * Note: Inherent DNS-rebinding TOCTOU window between validation and fetch re-resolution
  * is an accepted trade-off at this scale.
  */
-export async function validateExternalUrl(urlStr: string): Promise<boolean> {
+export async function validateExternalUrl(
+  urlStr: string,
+  signal?: AbortSignal
+): Promise<boolean> {
   if (isMockEnv()) {
     return true;
   }
@@ -69,11 +110,15 @@ export async function validateExternalUrl(urlStr: string): Promise<boolean> {
   }
 
   try {
-    const { address } = await lookupAsync(parsed.hostname);
+    const { address } = await lookupHostnameWithSignal(parsed.hostname, signal);
     if (isPrivateIp(address)) {
       return false;
     }
-  } catch {
+  } catch (err: unknown) {
+    const errName = (err as { name?: string } | null)?.name ?? '';
+    if (signal?.aborted || errName === 'TimeoutError' || errName === 'AbortError') {
+      throw err;
+    }
     return false;
   }
 
@@ -92,7 +137,7 @@ export async function fetchWithRedirectGuard(
   let hops = 0;
 
   while (hops < maxHops) {
-    const isValid = await validateExternalUrl(currentUrl);
+    const isValid = await validateExternalUrl(currentUrl, opts.signal ?? undefined);
     if (!isValid) {
       return null;
     }
@@ -303,11 +348,16 @@ export function isGenericCareersLandingPage(urlStr: string): boolean {
       '/openings',
       '/positions',
       '/careers/all',
+      '/careers/home',
+      '/careers/index',
+      '/careers/overview',
       '/careers/search',
       '/careers/jobs',
       '/careers/open-roles',
       '/careers/open-positions',
       '/careers/opportunities',
+      '/jobs/home',
+      '/jobs/index',
       '/jobs/search',
       '/jobs/all',
       '/about/careers',
@@ -326,6 +376,8 @@ export function isGenericCareersLandingPage(urlStr: string): boolean {
       pathname.endsWith('/jobs') ||
       pathname.endsWith('/join-us') ||
       pathname.endsWith('/working-at') ||
+      pathname.endsWith('/careers/home') ||
+      pathname.endsWith('/jobs/home') ||
       pathname.endsWith('/careers/search') ||
       pathname.endsWith('/jobs/search')
     ) {
@@ -346,6 +398,7 @@ export async function checkLinkDisposition(
   options?: {
     expectedTitle?: string;
     expectedCompany?: string;
+    timeoutMs?: number;
   }
 ): Promise<DetailedLinkStatus> {
   if (!url) {
@@ -372,9 +425,13 @@ export async function checkLinkDisposition(
     };
   }
 
+  const timeoutMs = options?.timeoutMs ?? getLinkCheckerTimeoutMs();
+  const signal = AbortSignal.timeout(timeoutMs);
+
   try {
     const headResult = await fetchWithRedirectGuard(url, {
       method: 'HEAD',
+      signal,
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
@@ -395,6 +452,7 @@ export async function checkLinkDisposition(
     if (response.status === 405 || response.status === 403 || response.status === 503) {
       const getResult = await fetchWithRedirectGuard(finalUrl, {
         method: 'GET',
+        signal,
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
@@ -411,6 +469,28 @@ export async function checkLinkDisposition(
 
     if (status === 404 || status === 410) {
       return { active: false, disposition: 'DEAD_ENDPOINT', status, finalUrl };
+    }
+
+    // Post-redirect guard: Reject if redirect target resolved to an aggregator or generic careers landing page
+    // (evaluated before 403/503 challenge page classification so soft-404 redirects behind Cloudflare are caught)
+    if (isJobAggregatorUrl(finalUrl)) {
+      return {
+        active: false,
+        disposition: 'REDIRECTED_OR_STALE',
+        status,
+        finalUrl,
+        error: `Redirected to third-party job aggregator domain: ${finalUrl}`,
+      };
+    }
+
+    if (isGenericCareersLandingPage(finalUrl)) {
+      return {
+        active: false,
+        disposition: 'REDIRECTED_OR_STALE',
+        status,
+        finalUrl,
+        error: `Resolved or redirected to generic careers landing page: ${finalUrl}`,
+      };
     }
 
     if (status === 429) {
@@ -444,38 +524,31 @@ export async function checkLinkDisposition(
     }
 
     if (response.ok) {
-      // Post-fetch guard 1: Reject if final redirect target resolved to an aggregator
-      if (isJobAggregatorUrl(finalUrl)) {
-        return {
-          active: false,
-          disposition: 'REDIRECTED_OR_STALE',
-          status,
-          finalUrl,
-          error: `Redirected to third-party job aggregator domain: ${finalUrl}`,
-        };
-      }
-
-      // Post-fetch guard 2: Reject if final redirect target resolved to a generic careers landing page
-      if (isGenericCareersLandingPage(finalUrl)) {
-        return {
-          active: false,
-          disposition: 'REDIRECTED_OR_STALE',
-          status,
-          finalUrl,
-          error: `Resolved or redirected to generic careers landing page: ${finalUrl}`,
-        };
-      }
-
       return { active: true, disposition: 'ALIVE', status, finalUrl };
     }
 
     return { active: false, disposition: 'DEAD_ENDPOINT', status, finalUrl };
-  } catch (error: any) {
-    console.error(`Link check failed for ${url}:`, error.message);
+  } catch (error: unknown) {
+    const errObj = error as { name?: string; message?: string } | null;
+    const errName = errObj?.name ?? '';
+    const errMessage = typeof errObj?.message === 'string' ? errObj.message : String(error);
+    if (
+      signal.aborted ||
+      errName === 'TimeoutError' ||
+      errName === 'AbortError' ||
+      /timed out|aborted|timeout/i.test(errMessage)
+    ) {
+      return {
+        active: false,
+        disposition: 'TRANSIENT',
+        error: `Link check timed out after ${timeoutMs}ms`,
+      };
+    }
+    console.error(`Link check failed for ${url}:`, errMessage);
     return {
       active: false,
       disposition: 'DEAD_ENDPOINT',
-      error: error.message,
+      error: errMessage,
     };
   }
 }

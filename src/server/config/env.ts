@@ -114,5 +114,13 @@ export function getJevConfig() {
   };
 }
 
+export function getLinkCheckerTimeoutMs(): number {
+  const raw = process.env.LINK_CHECKER_TIMEOUT_MS;
+  if (!raw) return DEFAULT_LINK_CHECKER_TIMEOUT_MS;
+  const parsed = parseInt(raw, 10);
+  return isNaN(parsed) || parsed < 10 ? DEFAULT_LINK_CHECKER_TIMEOUT_MS : parsed;
+}
+
 // Automatically validate on module import in non-test envs
 validateEnv();
+

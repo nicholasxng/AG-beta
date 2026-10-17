@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDealbreakers } from './dealbreakerFilter';
+import { evaluateDealbreakers, parseMinimumCompensationFloor } from './dealbreakerFilter';
 import { CandidateContextSnapshot, ListingCandidate } from './types';
 
 describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY-152)', () => {
@@ -139,9 +139,9 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
     expect(result.violations.some((v) => v.toLowerCase().includes('remote') || v.toLowerCase().includes('onsite'))).toBe(true);
   });
 
-  it('does not reject listings based on salary (salary is soft-scored in scoringEngine, never binary rejected)', () => {
+  it('rejects listings whose published salary ceiling is below candidate minimum compensation floor, while treating unlisted salary as neutral (FR-004 / FR-006 / T015)', () => {
     const snapshot = createMockSnapshot();
-    // Candidate has minimum $180,000, but listing has $140,000 or missing salary
+    // Candidate has minimum $180,000; listing max $160,000 violates the floor
     const candidateLowSalary = createMockCandidate({
       publishedSalary: {
         raw: '$140,000 - $160,000',
@@ -153,13 +153,69 @@ describe('Deterministic Zero-LLM Dealbreaker Filter Unit Suite (T042 / US5 / AGY
     });
 
     const resultLow = evaluateDealbreakers(candidateLowSalary, snapshot);
-    expect(resultLow.isViolated).toBe(false);
+    expect(resultLow.isViolated).toBe(true);
+    expect(resultLow.violations[0]).toContain('below candidate minimum compensation floor');
 
+    // Listing without published salary is neutral and must NOT be rejected
     const candidateNoSalary = createMockCandidate({
       publishedSalary: undefined,
     });
     const resultNoSalary = evaluateDealbreakers(candidateNoSalary, snapshot);
     expect(resultNoSalary.isViolated).toBe(false);
+  });
+
+  it('correctly parses hourly/monthly compensation floors and rejects non-salary numeric strings like "2 years experience" (T015 Cross-Model Review Fix)', () => {
+    expect(parseMinimumCompensationFloor('2 years experience')).toBeNull();
+    expect(parseMinimumCompensationFloor('5+ yrs experience, 10% bonus')).toBeNull();
+    expect(parseMinimumCompensationFloor('$90/hr')).toBe(187_200);
+    expect(parseMinimumCompensationFloor('$90 per hour')).toBe(187_200);
+    expect(parseMinimumCompensationFloor('$15k/mo')).toBe(180_000);
+    expect(parseMinimumCompensationFloor('$180,000')).toBe(180_000);
+    expect(parseMinimumCompensationFloor('$180k')).toBe(180_000);
+
+    // Candidate with "$90/hr" minimum ($187,200 annualized) vs hourly listing at $70/hr ($145,600 annualized) -> rejected
+    const hourlySnapshot = createMockSnapshot();
+    hourlySnapshot.searchBrief.compensation.minimum = { value: '$90/hr', provenance: 'user' };
+
+    const lowHourlyListing = createMockCandidate({
+      publishedSalary: {
+        raw: '$60 - $70 / hr',
+        min: 60,
+        max: 70,
+        currency: 'USD',
+        period: 'hour',
+      },
+    });
+    expect(evaluateDealbreakers(lowHourlyListing, hourlySnapshot).isViolated).toBe(true);
+
+    // Hourly listing at $100/hr ($208,000 annualized) -> passes "$90/hr" floor
+    const highHourlyListing = createMockCandidate({
+      publishedSalary: {
+        raw: '$95 - $100 / hr',
+        min: 95,
+        max: 100,
+        currency: 'USD',
+        period: 'hour',
+      },
+    });
+    expect(evaluateDealbreakers(highHourlyListing, hourlySnapshot).isViolated).toBe(false);
+
+    // Candidate with "2 years experience" in compensation.minimum must not reject a $150k job
+    const badFloorSnapshot = createMockSnapshot();
+    badFloorSnapshot.searchBrief.compensation.minimum = {
+      value: '2 years experience',
+      provenance: 'user',
+    };
+    const normalSalaryListing = createMockCandidate({
+      publishedSalary: {
+        raw: '$150,000',
+        min: 150000,
+        max: 150000,
+        currency: 'USD',
+        period: 'year',
+      },
+    });
+    expect(evaluateDealbreakers(normalSalaryListing, badFloorSnapshot).isViolated).toBe(false);
   });
 
   it('rejects listings violating high-confidence negative Dealbreaker memories', () => {

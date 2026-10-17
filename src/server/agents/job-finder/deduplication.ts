@@ -1,17 +1,26 @@
 import { adminDb } from '../../api/lib/firestore-admin';
 import { ListingCandidate } from './types';
-import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity';
+import {
+  computeCanonicalIdentityHash,
+  extractExplicitReqId,
+  normalizeCompany,
+  normalizeReqOrUrl,
+  normalizeTitle,
+} from './canonicalIdentity';
 import logger from '../../lib/logger';
+
+export const DEDUPLICATION_LIFECYCLE_STATES = [
+  'PENDING_PRESENTATION',
+  'PRESENTED',
+  'DISMISSED',
+  'APPLIED',
+] as const;
 
 export interface UnreturnedCandidateResult {
   candidate: ListingCandidate;
   identityHash: string;
 }
 
-/**
- * Checks if a specific canonical identity hash has already been stored for a candidate
- * across any historical lifecycle state (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED).
- */
 /**
  * Checks if a specific canonical identity hash or application URL has already been stored for a candidate
  * across any historical lifecycle state (PENDING_PRESENTATION, PRESENTED, DISMISSED, APPLIED).
@@ -31,9 +40,10 @@ export async function isJobAlreadyReturned(
   // Cross-channel URL deduplication fallback
   if (url && url.trim().length > 0 && typeof (db as any).collection === 'function') {
     try {
+      const trimmedUrl = url.trim();
       const urlSnap = await db
         .collection(`user_profiles/${candidateId}/job_listings`)
-        .where('applicationUrl', '==', url.trim())
+        .where('applicationUrl', '==', trimmedUrl)
         .limit(1)
         .get();
       if (!urlSnap.empty) {
@@ -50,7 +60,8 @@ export async function isJobAlreadyReturned(
 /**
  * Takes a raw list of candidate listings, deduplicates intra-batch collisions,
  * and checks Firestore to filter out any listings already returned or persisted
- * for this candidate. Returns unreturned candidate results carrying the computed identityHash.
+ * for this candidate across PENDING_PRESENTATION, PRESENTED, DISMISSED, and APPLIED states.
+ * Returns unreturned candidate results carrying the computed identityHash.
  */
 export async function filterUnreturnedCandidates(
   candidateId: string,
@@ -85,18 +96,24 @@ export async function filterUnreturnedCandidates(
 
     candidate.identityHash = identityHash;
 
-    const normUrl = candidate.url ? candidate.url.trim().toLowerCase().replace(/\/+$/, '') : '';
-    const compNorm = (candidate.company || '').trim().toLowerCase();
-    const companyTitleKey = `${compNorm}:${normalizedTitle}`;
+    const normUrl =
+      candidate.url && candidate.url.trim().length > 0
+        ? normalizeReqOrUrl(undefined, candidate.url)
+        : '';
+    const compNorm = normalizeCompany(candidate.company);
+    const explicitReq = extractExplicitReqId(candidate.reqId, candidate.url);
+    const companyTitleKey = explicitReq
+      ? `${compNorm}:${normalizedTitle}:${explicitReq}`
+      : `${compNorm}:${normalizedTitle}`;
 
     const isDuplicate =
       seenHashesInBatch.has(identityHash) ||
-      (normUrl.length > 0 && seenUrlsInBatch.has(normUrl)) ||
+      (normUrl.length > 0 && normUrl !== 'unknown' && seenUrlsInBatch.has(normUrl)) ||
       seenCompanyTitleKeysInBatch.has(companyTitleKey);
 
     if (!isDuplicate) {
       seenHashesInBatch.add(identityHash);
-      if (normUrl.length > 0) {
+      if (normUrl.length > 0 && normUrl !== 'unknown') {
         seenUrlsInBatch.add(normUrl);
       }
       seenCompanyTitleKeysInBatch.add(companyTitleKey);

@@ -7,6 +7,11 @@ import {
 } from '../_agent-kit/executionRecordWriter';
 import { jobFinderContextSource } from './contextSource';
 import { filterUnreturnedCandidates } from './deduplication';
+import {
+  extractExplicitReqId,
+  normalizeCompany,
+  normalizeReqOrUrl,
+} from './canonicalIdentity';
 import { evaluateListingCandidatesBatched } from './scoringEngine';
 import { evaluateDealbreakers } from './dealbreakerFilter';
 import { assertNoPII } from './piiAssertion';
@@ -114,7 +119,11 @@ export async function ingestCandidateListings(
   candidateId: string,
   context: CandidateContextSnapshot,
   iteration = 1,
-  circuitBreaker?: ProviderCircuitBreaker
+  circuitBreaker?: ProviderCircuitBreaker,
+  options?: {
+    remainingQueryBudget?: number;
+    enableMockFallback?: boolean;
+  }
 ): Promise<{
   candidates: ListingCandidate[];
   piiAssertionPassed: boolean;
@@ -127,6 +136,7 @@ export async function ingestCandidateListings(
   let piiAssertionPassed = true;
   const piiViolations: string[] = [];
   let queriesExecuted = 0;
+  const queryBudget = Math.max(0, options?.remainingQueryBudget ?? DEFAULT_MAX_QUERIES);
 
   const targetCompanies = [
     ...(brief.targetCompanies?.wouldLike || []).map((s: any) =>
@@ -135,17 +145,22 @@ export async function ingestCandidateListings(
     ...(brief.targetCompanies?.similarTo || []).map((s: any) =>
       typeof s === 'string' ? s : s.text
     ),
-  ];
+  ].filter(Boolean);
 
-  const targetRoleTitles = (brief.targetJobs?.exampleRoleTitles || []).map((s: any) =>
-    typeof s === 'string' ? s : s.text
-  );
-  const targetLocations = (brief.location?.mustHave || []).map((s: any) =>
-    typeof s === 'string' ? s : s.text
-  );
-  const targetSkills = (brief.skillsAndTools?.wantsToWorkWith || []).map((s: any) =>
-    typeof s === 'string' ? s : s.text
-  );
+  const targetRoleTitles = (brief.targetJobs?.exampleRoleTitles || [])
+    .map((s: any) => (typeof s === 'string' ? s : s.text))
+    .filter(Boolean);
+
+  const targetLocations = (brief.location?.mustHave || [])
+    .map((s: any) => (typeof s === 'string' ? s : s.text))
+    .filter(Boolean);
+  const targetSkills = (brief.skillsAndTools?.wantsToWorkWith || [])
+    .map((s: any) => (typeof s === 'string' ? s : s.text))
+    .filter(Boolean);
+
+  // Reserve at least 1 query slot for Channel 2 (Search-Grounded / Exa fallback) when role titles exist
+  const reserveForSearchChannel = targetRoleTitles.length > 0 && queryBudget > 1 ? 1 : 0;
+  const atsQueryCap = Math.max(0, queryBudget - reserveForSearchChannel);
 
   // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
   // Partition target companies across iterations (batch of 2 per iteration)
@@ -153,16 +168,24 @@ export async function ingestCandidateListings(
   const iterationCompanies = targetCompanies.slice(batchStart, batchStart + 2);
 
   for (const company of iterationCompanies) {
-    if (circuitBreaker && !circuitBreaker.isAvailable('greenhouse') && !circuitBreaker.isAvailable('lever') && !circuitBreaker.isAvailable('ashby')) {
+    if (queriesExecuted >= atsQueryCap) {
+      break;
+    }
+    if (
+      circuitBreaker &&
+      !circuitBreaker.isAvailable('greenhouse') &&
+      !circuitBreaker.isAvailable('lever') &&
+      !circuitBreaker.isAvailable('ashby')
+    ) {
       logger.warn('[JobFinderRunner] All ATS providers circuit-broken, skipping direct ATS queries');
       break;
     }
 
-    if (!circuitBreaker || circuitBreaker.isAvailable('greenhouse')) {
+    if (queriesExecuted < atsQueryCap && (!circuitBreaker || circuitBreaker.isAvailable('greenhouse'))) {
       try {
+        queriesExecuted++;
         const gh = await fetchGreenhouseJobs(company, company);
         candidates.push(...gh);
-        queriesExecuted++;
         circuitBreaker?.recordSuccess('greenhouse');
       } catch (err: any) {
         circuitBreaker?.recordFailure('greenhouse', err.status);
@@ -170,11 +193,11 @@ export async function ingestCandidateListings(
       }
     }
 
-    if (!circuitBreaker || circuitBreaker.isAvailable('lever')) {
+    if (queriesExecuted < atsQueryCap && (!circuitBreaker || circuitBreaker.isAvailable('lever'))) {
       try {
+        queriesExecuted++;
         const lev = await fetchLeverJobs(company, company);
         candidates.push(...lev);
-        queriesExecuted++;
         circuitBreaker?.recordSuccess('lever');
       } catch (err: any) {
         circuitBreaker?.recordFailure('lever', err.status);
@@ -182,11 +205,11 @@ export async function ingestCandidateListings(
       }
     }
 
-    if (!circuitBreaker || circuitBreaker.isAvailable('ashby')) {
+    if (queriesExecuted < atsQueryCap && (!circuitBreaker || circuitBreaker.isAvailable('ashby'))) {
       try {
+        queriesExecuted++;
         const ash = await fetchAshbyJobs(company, company);
         candidates.push(...ash);
-        queriesExecuted++;
         circuitBreaker?.recordSuccess('ashby');
       } catch (err: any) {
         circuitBreaker?.recordFailure('ashby', err.status);
@@ -195,7 +218,7 @@ export async function ingestCandidateListings(
     }
   }
 
-  // 2. Google Search Grounding Channel with progressive query refinement
+  // 2. Google Search Grounding & Exa Channel with progressive query refinement
   let selectedRoles: string[] = [];
   let locationClause = targetLocations[0] || 'Remote';
   let queryTargetDesc = '';
@@ -221,7 +244,7 @@ export async function ingestCandidateListings(
     queryTargetDesc = `Broadened roles: ${selectedRoles.join(', ')} | Loc: ${locationClause}`;
   }
 
-  if (selectedRoles.length > 0) {
+  if (selectedRoles.length > 0 && queriesExecuted < queryBudget) {
     const rawQuery = `(site:greenhouse.io OR site:lever.co OR site:jobs.ashbyhq.com OR site:jobs.gem.com OR site:careers.workable.com) ("${selectedRoles.join('" OR "')}") ("${locationClause}")`;
     const piiCheck = assertNoPII(rawQuery, context);
 
@@ -236,14 +259,19 @@ export async function ingestCandidateListings(
       const exaKey = process.env.EXA_API_KEY;
 
       // 2A. Primary: Exa Neural ATS Search (Iteration 1 only to optimize search cost - AGY-193)
-      if (iteration === 1 && exaKey && (!circuitBreaker || circuitBreaker.isAvailable('exa'))) {
+      if (
+        iteration === 1 &&
+        exaKey &&
+        queriesExecuted < queryBudget &&
+        (!circuitBreaker || circuitBreaker.isAvailable('exa'))
+      ) {
         try {
+          queriesExecuted++;
           const exaCandidates = await executeExaDiscovery(
             selectedRoles,
             [locationClause],
             context
           );
-          queriesExecuted++;
           if (exaCandidates.length > 0) {
             candidates.push(...exaCandidates);
             exaDiscoveredCount = exaCandidates.length;
@@ -261,8 +289,13 @@ export async function ingestCandidateListings(
       }
 
       // 2B. Secondary / Fallback: Google Search Grounding (Iteration > 1 or Exa yielded 0 / unavailable)
-      if (exaDiscoveredCount === 0 && (!circuitBreaker || circuitBreaker.isAvailable('googleSearch'))) {
+      if (
+        exaDiscoveredCount === 0 &&
+        queriesExecuted < queryBudget &&
+        (!circuitBreaker || circuitBreaker.isAvailable('googleSearch'))
+      ) {
         try {
+          queriesExecuted++;
           const grounded = await executeSearchGroundingDiscovery(
             selectedRoles,
             [locationClause],
@@ -271,7 +304,6 @@ export async function ingestCandidateListings(
           );
           if (grounded.length > 0) {
             candidates.push(...grounded);
-            queriesExecuted++;
             circuitBreaker?.recordSuccess('googleSearch');
           }
         } catch (err: any) {
@@ -282,8 +314,10 @@ export async function ingestCandidateListings(
     }
   }
 
-  // T059: Fallback to stub generator ONLY in mock/test environments
-  if (candidates.length === 0 && (isMockEnv() || process.env.NODE_ENV === 'test')) {
+  // T059: Fallback to stub generator ONLY in mock/test environments when not explicitly disabled
+  const allowMockFallback =
+    options?.enableMockFallback !== false && (isMockEnv() || process.env.NODE_ENV === 'test');
+  if (candidates.length === 0 && allowMockFallback) {
     return {
       candidates: generateStubListingCandidates(candidateId, context),
       piiAssertionPassed,
@@ -509,7 +543,10 @@ export async function runJobDiscovery(
         piiViolations,
         queriesExecuted,
         queryTarget,
-      } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker);
+      } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker, {
+        remainingQueryBudget: Math.max(0, maxQueries - totalQueriesExecuted),
+        enableMockFallback: options?.enableMockFallback,
+      });
 
       totalQueriesExecuted += queriesExecuted;
       if (!piiAssertionPassed) {
@@ -525,9 +562,12 @@ export async function runJobDiscovery(
       // 6. Cross-Lifecycle Deduplication (checks historical Firestore + intra-run uniqueness)
       const unreturnedFromDb = await filterUnreturnedCandidates(candidateId, freshCandidates);
       const unreturnedCandidates = unreturnedFromDb.filter((c) => {
-        const normUrl = (c.candidate.url || '').trim().toLowerCase().replace(/\/+$/, '');
-        const compNorm = (c.candidate.company || '').trim().toLowerCase();
-        const companyTitleKey = `${compNorm}:${c.candidate.normalizedTitle}`;
+        const normUrl = normalizeReqOrUrl('', c.candidate.url);
+        const compNorm = normalizeCompany(c.candidate.company);
+        const explicitReq = extractExplicitReqId(c.candidate.reqId, c.candidate.url);
+        const companyTitleKey = explicitReq
+          ? `${compNorm}:${c.candidate.normalizedTitle}:${explicitReq}`
+          : `${compNorm}:${c.candidate.normalizedTitle}`;
         return (
           !seenIdentityHashesInRun.has(c.identityHash) &&
           (normUrl.length === 0 || !seenNormalizedUrlsInRun.has(normUrl)) &&
@@ -589,9 +629,12 @@ export async function runJobDiscovery(
             break;
           }
 
-          const normUrl = (listing.applicationUrl || '').trim().toLowerCase().replace(/\/+$/, '');
-          const compNorm = (listing.company || '').trim().toLowerCase();
-          const companyTitleKey = `${compNorm}:${listing.normalizedTitle}`;
+          const normUrl = normalizeReqOrUrl('', listing.applicationUrl);
+          const compNorm = normalizeCompany(listing.company);
+          const explicitReq = extractExplicitReqId(listing.reqId, listing.applicationUrl);
+          const companyTitleKey = explicitReq
+            ? `${compNorm}:${listing.normalizedTitle}:${explicitReq}`
+            : `${compNorm}:${listing.normalizedTitle}`;
 
           if (
             seenIdentityHashesInRun.has(listing.identityHash) ||
@@ -714,6 +757,7 @@ export async function runJobDiscovery(
         degradedReasons: context.degradedReasons,
         dealbreakerCountApplied: allRunEvaluatedDealbreakers.size,
         totalIterations: loopTrace.length,
+        totalQueriesExecuted,
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedValidatedListings.length === 0,
@@ -740,6 +784,7 @@ export async function runJobDiscovery(
       diagnostics: {
         isDegraded: context.isDegraded,
         totalIterations: loopTrace.length,
+        totalQueriesExecuted,
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedValidatedListings.length === 0,
