@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JobDetailDrawer } from './JobDetailDrawer';
 import { TrackedJobApplication } from '../../types/jobs';
+import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
 
 const mockJob: TrackedJobApplication = {
   identityHash: 'temporal-principal-1',
@@ -233,6 +234,45 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     expect(screen.getByText('Location & Arrangement')).toBeInTheDocument();
     expect(screen.getByText('Compensation Fit')).toBeInTheDocument();
     expect(screen.getByText('Culture & Environment')).toBeInTheDocument();
+  });
+
+  it('renders a simulation-only listing (no legacy scoringDetails) without crashing', () => {
+    const { scoringDetails: _legacy, ...rest } = MOCK_TRACKED_JOBS[0];
+    const simulationOnlyJob: TrackedJobApplication = { ...rest };
+    expect(simulationOnlyJob.scoringDetails).toBeUndefined();
+    expect(simulationOnlyJob.simulation).toBeDefined();
+
+    render(
+      <JobDetailDrawer
+        job={simulationOnlyJob}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
+
+    expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('drawer-composite-score'),
+    ).toHaveTextContent(String(simulationOnlyJob.simulation!.substantiveScore));
+    expect(screen.queryByText('Dimensional Score Breakdown')).not.toBeInTheDocument();
+  });
+
+  it('renders an explicit no-score state when neither scoringDetails nor simulation exist', () => {
+    const { scoringDetails: _legacy, simulation: _sim, ...rest } = mockJob;
+    render(
+      <JobDetailDrawer
+        job={rest as TrackedJobApplication}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
+
+    expect(screen.getByTestId('drawer-composite-score')).toHaveTextContent('—');
+    expect(screen.queryByText('Dimensional Score Breakdown')).not.toBeInTheDocument();
   });
 
   it('renders Candidate Background vs Role Fit comparison section per FR-005', () => {

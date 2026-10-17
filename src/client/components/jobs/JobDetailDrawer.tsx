@@ -105,44 +105,49 @@ export function JobDetailDrawer({
   // Dual backgroundFit location: read scoringDetails.backgroundFit or root backgroundFit
   const backgroundFit = job.scoringDetails?.backgroundFit || job.backgroundFit;
 
-  const scoringDetails = job.scoringDetails!;
-  const dimensions = [
-    {
-      key: 'roleAlignment',
-      label: 'Role Alignment',
-      score: scoringDetails.dimensions.roleAlignment.score,
-      max: scoringDetails.dimensions.roleAlignment.weightUsed,
-      rationale: scoringDetails.dimensions.roleAlignment.rationale,
-    },
-    {
-      key: 'technicalCompetencies',
-      label: 'Technical Competencies',
-      score: scoringDetails.dimensions.technicalCompetencies.score,
-      max: scoringDetails.dimensions.technicalCompetencies.weightUsed,
-      rationale: scoringDetails.dimensions.technicalCompetencies.rationale,
-    },
-    {
-      key: 'locationArrangement',
-      label: 'Location & Arrangement',
-      score: scoringDetails.dimensions.locationArrangement.score,
-      max: scoringDetails.dimensions.locationArrangement.weightUsed,
-      rationale: scoringDetails.dimensions.locationArrangement.rationale,
-    },
-    {
-      key: 'compensationFit',
-      label: 'Compensation Fit',
-      score: scoringDetails.dimensions.compensationFit.score,
-      max: scoringDetails.dimensions.compensationFit.weightUsed,
-      rationale: scoringDetails.dimensions.compensationFit.rationale,
-    },
-    {
-      key: 'culturalFit',
-      label: 'Culture & Environment',
-      score: scoringDetails.dimensions.culturalFit.score,
-      max: scoringDetails.dimensions.culturalFit.weightUsed,
-      rationale: scoringDetails.dimensions.culturalFit.rationale,
-    },
-  ];
+  // Legacy scoringDetails is optional (@deprecated, removed in T039). Simulation-only
+  // listings persisted from Phase 4 onward have no dimensional breakdown.
+  const scoringDetails = job.scoringDetails;
+  const compositeScore = scoringDetails?.compositeScore ?? job.simulation?.substantiveScore;
+  const dimensions = scoringDetails
+    ? [
+        {
+          key: 'roleAlignment',
+          label: 'Role Alignment',
+          score: scoringDetails.dimensions.roleAlignment.score,
+          max: scoringDetails.dimensions.roleAlignment.weightUsed,
+          rationale: scoringDetails.dimensions.roleAlignment.rationale,
+        },
+        {
+          key: 'technicalCompetencies',
+          label: 'Technical Competencies',
+          score: scoringDetails.dimensions.technicalCompetencies.score,
+          max: scoringDetails.dimensions.technicalCompetencies.weightUsed,
+          rationale: scoringDetails.dimensions.technicalCompetencies.rationale,
+        },
+        {
+          key: 'locationArrangement',
+          label: 'Location & Arrangement',
+          score: scoringDetails.dimensions.locationArrangement.score,
+          max: scoringDetails.dimensions.locationArrangement.weightUsed,
+          rationale: scoringDetails.dimensions.locationArrangement.rationale,
+        },
+        {
+          key: 'compensationFit',
+          label: 'Compensation Fit',
+          score: scoringDetails.dimensions.compensationFit.score,
+          max: scoringDetails.dimensions.compensationFit.weightUsed,
+          rationale: scoringDetails.dimensions.compensationFit.rationale,
+        },
+        {
+          key: 'culturalFit',
+          label: 'Culture & Environment',
+          score: scoringDetails.dimensions.culturalFit.score,
+          max: scoringDetails.dimensions.culturalFit.weightUsed,
+          rationale: scoringDetails.dimensions.culturalFit.rationale,
+        },
+      ]
+    : [];
 
 
   return (
@@ -312,7 +317,7 @@ export function JobDetailDrawer({
                 }`}
               >
                 <Sparkles size={15} />
-                Artemis Fit ({scoringDetails.compositeScore}%)
+                Artemis Fit {compositeScore !== undefined ? `(${compositeScore}%)` : ''}
               </button>
               <button
                 onClick={() => setActiveTab('tracker')}
@@ -349,12 +354,21 @@ export function JobDetailDrawer({
                         Overall Artemis Compatibility
                       </div>
                       <div className="text-[13px] text-brand-on-surface-variant mt-0.5">
-                        Scored across 5 standardized candidate dimensions
+                        {scoringDetails
+                          ? 'Scored across 5 standardized candidate dimensions'
+                          : compositeScore !== undefined
+                            ? 'Shift-left application simulation score'
+                            : 'Not yet scored'}
                       </div>
                     </div>
-                    <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 font-mono">
-                      {scoringDetails.compositeScore}
-                      <span className="text-sm font-normal text-brand-outline">/100</span>
+                    <div
+                      data-testid="drawer-composite-score"
+                      className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 font-mono"
+                    >
+                      {compositeScore ?? '—'}
+                      {compositeScore !== undefined && (
+                        <span className="text-sm font-normal text-brand-outline">/100</span>
+                      )}
                     </div>
                   </div>
 
@@ -363,7 +377,8 @@ export function JobDetailDrawer({
                   {/* Candidate Background vs Role Fit Comparison Section (FR-005 / T014) */}
                   <CandidateBackgroundFitCard job={job} backgroundFit={backgroundFit} />
 
-                  {/* 5-Dimension Visual Breakdown */}
+                  {/* 5-Dimension Visual Breakdown (legacy scoringDetails only) */}
+                  {dimensions.length > 0 && (
                   <div className="space-y-4">
                     <h4 className="text-[13px] font-bold text-brand-on-surface uppercase tracking-wider">
                       Dimensional Score Breakdown
@@ -399,6 +414,7 @@ export function JobDetailDrawer({
                       );
                     })}
                   </div>
+                  )}
                 </div>
               )}
 

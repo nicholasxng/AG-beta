@@ -11,6 +11,7 @@ import {
   TYPESAFE_SYSTEMONE_ENDPOINT,
   JevTimeoutError,
   JevRequestError,
+  JevStubFixtureMissingError,
   type JevEvaluationInput,
   type JevResponse,
 } from './typesafeClient';
@@ -155,6 +156,26 @@ describe('TypeSafe AI Jev Client & Golden Fixtures (T008 / T009 / AGY-246 / AGY-
       });
       expect(res.answers.hiring_manager_defensibility.choice).toBe('exceptional_direct_hire');
       expect(res.answers.functional_depth_level.score).toBe(4);
+    });
+
+    it('throws JevStubFixtureMissingError instead of fabricating a verdict for unmatched jobs', async () => {
+      const stub = createStubJevEvaluator();
+
+      await expect(
+        stub.evaluate({
+          ...baseInput,
+          jobId: 'unlisted-job-123',
+          state: {
+            ...baseInput.state,
+            job: {
+              ...baseInput.state.job,
+              company: 'Acme Widgets',
+              title: 'Regional Sales Coordinator',
+              descriptionText: 'Coordinate regional widget sales pipelines and CRM hygiene.',
+            },
+          },
+        }),
+      ).rejects.toThrow(JevStubFixtureMissingError);
     });
   });
 

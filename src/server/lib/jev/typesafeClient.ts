@@ -123,6 +123,19 @@ export class JevRequestError extends Error {
   }
 }
 
+/** Thrown by the stub evaluator when no fixture matches the input job. */
+export class JevStubFixtureMissingError extends Error {
+  public readonly jobId?: string;
+  constructor(jobId?: string) {
+    super(
+      `No Jev stub fixture registered for job "${jobId ?? '(no jobId)'}". ` +
+        'Pass an explicit fixture to createStubJevEvaluator().',
+    );
+    this.name = 'JevStubFixtureMissingError';
+    this.jobId = jobId;
+  }
+}
+
 const DEFAULT_DEPTH_LEGEND: Record<string, string> = {
   '0': 'Level 0: None / Unrelated',
   '1': 'Level 1: Foundational / Task-Level',
@@ -346,8 +359,9 @@ export function createStubJevEvaluator(
         return fixtureMap.get('unrelated-mismatch')!;
       }
 
-      // Default to high-confidence direct match for standard matching mock jobs
-      return fixtureMap.get('nurse-manager-icu')!;
+      // Fail closed: never fabricate a verdict for an unregistered job. Callers must
+      // register an explicit fixture (by jobId) so verdict tests cannot pass by accident.
+      throw new JevStubFixtureMissingError(input.jobId);
     },
   };
 }

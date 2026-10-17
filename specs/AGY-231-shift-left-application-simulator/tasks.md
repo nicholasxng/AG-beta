@@ -61,10 +61,21 @@
   2. TypeScript's `strict: true` mode immediately flagged unguarded property accesses on `job.scoringDetails` across legacy UI components, runner scripts, and tests.
 - **Fix Applied**:
   1. Updated `createTypeSafeClient` catch block in `src/server/lib/jev/typesafeClient.ts` to check `signal.aborted` directly alongside duck-typed `(err as { name?: string })?.name` and `message` inspection.
-  2. Added safe optional chaining / fallback guards in the 10 legacy `scoringDetails` call sites so `npx tsc --noEmit` passes with zero errors across Phases 2–7 prior to `T039` removal.
+  2. ~~Added safe optional chaining / fallback guards in the 10 legacy `scoringDetails` call sites~~ **(Corrected after cross-model review)** Made the 10 legacy `scoringDetails` call sites compile under `strict: true`. This was a mix: `KanbanCard.tsx`, `JobsView.tsx`, and `CandidateBackgroundFitCard.tsx` use optional chaining (with a `?? 0` score fallback), but `JobDetailDrawer.tsx` used a non-null assertion (`job.scoringDetails!`), and `scoringEngine.test.ts` plus the `scripts/smoke-*.ts` files use `!` throughout. The drawer assertion was a latent crash for simulation-only listings, fixed in the follow-up below.
 - **Process Improvement**:
   - Always check `AbortSignal.aborted` and duck-typed error properties (`name`, `message`) rather than relying solely on `instanceof Error` when handling `fetch` / `DOMException` aborts across Node and JSDOM test environments.
   - When deprecating a required schema field to `.optional()` for multi-phase migration, immediately run `npx tsc --noEmit` and add temporary optional-chaining guards at legacy call sites to keep the typecheck gate green.
+  - A non-null assertion (`!`) silences the compiler; it does not guard. In production UI code, add a real guard and a regression test that renders the component without the optional field.
+
+### Phase 2 Cross-Model Review Follow-up
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `JobDetailDrawer.tsx` `job.scoringDetails!` crashes on simulation-only listings | **Fixed.** Real guard; score falls back to `simulation.substantiveScore`, then an explicit `—` no-score state; the dimensional breakdown renders only when legacy dimensions exist. Removing the assertion also exposed a second unguarded read in the "Artemis Fit (N%)" tab label, now guarded too. Two regression tests added to `JobDetailDrawer.test.tsx`. |
+| 2 | Retrospective overstated "safe guards" | **Fixed.** Corrected above. `!` in `scoringEngine.test.ts` and `scripts/` is accepted as test/script-only code; these files are migrated or removed in `T039`. |
+| 3 | `createStubJevEvaluator` silently defaulted to the `direct_match` nurse fixture | **Fixed.** Unmatched jobs now throw `JevStubFixtureMissingError`, so `T017` verdict tests must register an explicit fixture. Regression test added. |
+| 4 | `?? 0` in `KanbanCard.tsx` / `JobsView.tsx` shows and filters a false zero | **Deferred to `T035`** (Kanban redesign); it must use an explicit no-score state. Not reachable until Phase 4 persists simulation-only listings. |
+| 5 | Phase 1 leftovers: unused `LINK_CHECKER_TIMEOUT_MS`; `getJevConfig()` re-parses zod-validated env | **Deferred.** `T013` wires `LINK_CHECKER_TIMEOUT_MS` into `checkLinkDisposition` (the `<3000ms` per-link timeout) and documents it in `.env.example`. `T020` removes the duplicate parsing in `getJevConfig()` when `simulator.ts` first consumes it. |
 
 ---
 
