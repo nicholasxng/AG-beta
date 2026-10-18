@@ -14,9 +14,10 @@ import {
 } from 'lucide-react';
 import { KanbanColumn } from '../jobs/KanbanColumn';
 import { JobDetailDrawer } from '../jobs/JobDetailDrawer';
+import { ApplicationSimulatorDrawer } from '../jobs/ApplicationSimulatorDrawer';
 import { ArchiveJobModal, ArchiveFeedback } from '../jobs/ArchiveJobModal';
 import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
-import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
+import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES, SimulationVerdict } from '../../types/jobs';
 import { useJobPipeline } from '../../hooks/useJobPipeline';
 
 export interface JobsViewProps {
@@ -31,9 +32,16 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     jobs,
     isLoading,
     error: pipelineError,
+    counts,
+    verdictFilter,
+    setVerdictFilter,
+    includeMismatches,
+    setIncludeMismatches,
     moveJobStage,
     updateJob,
     archiveJob,
+    togglePunchlistItem,
+    resimulateJob,
     triggerDiscovery,
     clearError,
   } = useJobPipeline(initialJobs);
@@ -41,7 +49,9 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [archivingJob, setArchivingJob] = useState<TrackedJobApplication | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'remote' | 'high_match' | 'staff'>('all');
+  const [filterType, setFilterType] = useState<
+    'all' | 'remote' | 'high_match' | 'staff' | 'direct_match' | 'adjacent_match' | 'stretch' | 'mismatch'
+  >('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
 
@@ -171,14 +181,23 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
       if (!matchesSearch) return false;
 
+      // Mismatch visibility guard: if mismatches are excluded and the filter is not explicitly set to 'mismatch'
+      if (!includeMismatches && filterType !== 'mismatch' && job.simulation?.verdict === 'mismatch') {
+        return false;
+      }
+
       // Filter chips
       if (filterType === 'remote') return job.location.isRemote;
       if (filterType === 'high_match') return (job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore ?? 0) >= 90;
       if (filterType === 'staff') return ['staff', 'principal', 'lead'].includes(job.level);
+      if (filterType === 'direct_match') return job.simulation?.verdict === 'direct_match';
+      if (filterType === 'adjacent_match') return job.simulation?.verdict === 'adjacent_match';
+      if (filterType === 'stretch') return job.simulation?.verdict === 'stretch';
+      if (filterType === 'mismatch') return job.simulation?.verdict === 'mismatch';
 
       return true;
     });
-  }, [jobs, searchQuery, filterType]);
+  }, [jobs, searchQuery, filterType, includeMismatches]);
 
   // Stage groups
   const jobsByStage = useMemo(() => {
@@ -312,7 +331,11 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
           {/* Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
-              onClick={() => setFilterType('all')}
+              data-testid="filter-chip-all"
+              onClick={() => {
+                setFilterType('all');
+                setVerdictFilter('all');
+              }}
               className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
                 filterType === 'all'
                   ? 'bg-brand-primary text-white'
@@ -322,7 +345,53 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               All Roles
             </button>
             <button
-              onClick={() => setFilterType('remote')}
+              data-testid="filter-chip-direct"
+              onClick={() => {
+                const next = filterType === 'direct_match' ? 'all' : 'direct_match';
+                setFilterType(next);
+                setVerdictFilter(next);
+              }}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'direct_match'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+              }`}
+            >
+              Direct Match
+            </button>
+            <button
+              data-testid="filter-chip-adjacent"
+              onClick={() => {
+                const next = filterType === 'adjacent_match' ? 'all' : 'adjacent_match';
+                setFilterType(next);
+                setVerdictFilter(next);
+              }}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'adjacent_match'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800'
+              }`}
+            >
+              Adjacent
+            </button>
+            <button
+              data-testid="filter-chip-stretch"
+              onClick={() => {
+                const next = filterType === 'stretch' ? 'all' : 'stretch';
+                setFilterType(next);
+                setVerdictFilter(next);
+              }}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'stretch'
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+              }`}
+            >
+              Stretch
+            </button>
+            <button
+              data-testid="filter-chip-remote"
+              onClick={() => setFilterType(filterType === 'remote' ? 'all' : 'remote')}
               className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
                 filterType === 'remote'
                   ? 'bg-brand-primary text-white'
@@ -332,7 +401,8 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               Remote
             </button>
             <button
-              onClick={() => setFilterType('high_match')}
+              data-testid="filter-chip-high-match"
+              onClick={() => setFilterType(filterType === 'high_match' ? 'all' : 'high_match')}
               className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
                 filterType === 'high_match'
                   ? 'bg-brand-primary text-white'
@@ -342,7 +412,8 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               ✨ 90%+ Match
             </button>
             <button
-              onClick={() => setFilterType('staff')}
+              data-testid="filter-chip-staff"
+              onClick={() => setFilterType(filterType === 'staff' ? 'all' : 'staff')}
               className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
                 filterType === 'staff'
                   ? 'bg-brand-primary text-white'
@@ -350,6 +421,24 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               }`}
             >
               Staff / Lead
+            </button>
+            <button
+              data-testid="filter-chip-mismatch"
+              onClick={() => {
+                const next = filterType === 'mismatch' ? 'all' : 'mismatch';
+                setFilterType(next);
+                setVerdictFilter(next);
+                if (next === 'mismatch') {
+                  setIncludeMismatches(true);
+                }
+              }}
+              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
+                filterType === 'mismatch'
+                  ? 'bg-slate-700 text-white'
+                  : 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+              }`}
+            >
+              Mismatches {counts.mismatchCount > 0 ? `(${counts.mismatchCount})` : ''}
             </button>
           </div>
         </div>
@@ -381,15 +470,28 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         </div>
       </div>
 
-      {/* Slide-out Sheet Detail Drawer */}
-      <JobDetailDrawer
-        job={selectedJob}
-        isOpen={Boolean(selectedJob)}
-        onClose={handleCloseSelectedJob}
-        onUpdateJob={handleUpdateJob}
-        onDiscussWithAtlas={handleDiscussWithAtlasDrawer}
-        onArchiveJob={handleSetArchivingJob}
-      />
+      {/* Slide-out Sheet Detail Drawer / Application Simulator Drawer */}
+      {selectedJob?.simulation ? (
+        <ApplicationSimulatorDrawer
+          job={selectedJob}
+          isOpen={Boolean(selectedJob)}
+          onClose={handleCloseSelectedJob}
+          onUpdateJob={handleUpdateJob}
+          onTogglePunchlistItem={togglePunchlistItem}
+          onResimulate={resimulateJob}
+          onDiscussWithAtlas={handleDiscussWithAtlasDrawer}
+          onArchiveJob={handleSetArchivingJob}
+        />
+      ) : (
+        <JobDetailDrawer
+          job={selectedJob}
+          isOpen={Boolean(selectedJob)}
+          onClose={handleCloseSelectedJob}
+          onUpdateJob={handleUpdateJob}
+          onDiscussWithAtlas={handleDiscussWithAtlasDrawer}
+          onArchiveJob={handleSetArchivingJob}
+        />
+      )}
 
       {/* Archive & Memory Update Modal Dialog */}
       <ArchiveJobModal

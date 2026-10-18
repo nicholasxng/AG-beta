@@ -5,10 +5,33 @@ import {
   archiveJobListing,
   togglePunchlistItem,
   normalizeJobListing,
+  resimulateJobListing,
 } from './jobTrackerService';
 import { ArchiveFeedback, ApplicationSimulationSchema } from '../../shared/types';
 import { distillFeedback } from './feedbackDistiller';
 import { adminDb } from './lib/firestore-admin';
+import { simulateApplication } from '../agents/job-finder/simulator';
+
+vi.mock('../agents/job-finder/simulator', async () => {
+  const actual = await vi.importActual('../agents/job-finder/simulator');
+  return {
+    ...actual,
+    simulateApplication: vi.fn(),
+  };
+});
+
+vi.mock('../agents/job-finder/contextSource', () => {
+  return {
+    JobFinderContextSource: class {
+      hydrate = vi.fn().mockResolvedValue({
+        searchBrief: { targetJobs: { exampleRoleTitles: ['Staff Engineer'] } },
+        resume: { role: 'Senior Engineer', skills: ['TypeScript', 'Node.js'] },
+        statusFlags: { searchBrief: 'present', resume: 'present', memories: 'present' },
+        careerMemories: [],
+      });
+    },
+  };
+});
 
 vi.mock('./feedbackDistiller', () => ({
   distillFeedback: vi.fn().mockResolvedValue({
@@ -516,6 +539,127 @@ describe('jobTrackerService', () => {
       expect(setOptions).toEqual({ merge: true });
       expect(savedPayload.simulationProgress.completedPunchlistIds).toEqual(['punch-2']);
       expect(savedPayload.simulation).toBeUndefined();
+    });
+  });
+
+  describe('Phase 7 US5: resimulateJobListing (T030 / AGY-268 / T033 / AGY-271)', () => {
+    it('throws an error if userId is empty', async () => {
+      await expect(resimulateJobListing('', mockJobHash)).rejects.toThrow(
+        'userId is required to re-simulate job listing',
+      );
+    });
+
+    it('throws an error if identityHash is empty', async () => {
+      await expect(resimulateJobListing(mockUserId, '')).rejects.toThrow(
+        'identityHash is required to re-simulate job listing',
+      );
+    });
+
+    it('throws an error if job listing is not found', async () => {
+      mockDoc.get.mockResolvedValueOnce({
+        exists: false,
+      });
+
+      await expect(resimulateJobListing(mockUserId, mockJobHash)).rejects.toThrow(
+        'Job listing not found',
+      );
+    });
+
+    it('re-simulates job listing: overwrites simulation, updates cvVersionHash, resets completedPunchlistIds to []', async () => {
+      const existingListing = {
+        identityHash: mockJobHash,
+        company: 'CloudScale AI',
+        title: 'Staff Distributed Systems Engineer',
+        normalizedTitle: 'staff distributed systems engineer',
+        level: 'staff',
+        applicationUrl: 'https://cloudscale.ai/jobs/101',
+        descriptionText: 'Design and operate large-scale streaming systems.',
+        simulation: {
+          jobId: mockJobHash,
+          verdict: 'adjacent_match',
+          evaluationMode: 'full_jev',
+          needsResimulation: true,
+          substantiveScore: 68,
+          functionalDepthLevel: 2,
+          verdictRationale: 'Adjacent match: strong experience, some missing terms.',
+          boardPlacementReason: 'Strong foundation in distributed systems.',
+          dimensionalBreakdown: {
+            roleAlignmentPoints: 35,
+            functionalDepthPoints: 33,
+            locationStatus: 'pass',
+            compensationStatus: 'neutral',
+          },
+          atsScreenDiagnosis: {
+            isVulnerable: true,
+            missingKeywords: ['Kafka', 'Flink'],
+            analogousBridges: [],
+            guidance: 'Each is on the CV only if it is true of your work...',
+          },
+          tailoringPunchlist: [{ id: 'punch-old', stepNumber: 1, title: 'Old Step', description: 'Old' }],
+          cvVersionHash: 'old-sha256-hash',
+          simulatedAt: '2026-10-01T00:00:00.000Z',
+          simulationVersion: 'jev-1.0.0',
+        },
+        simulationProgress: {
+          completedPunchlistIds: ['punch-old'],
+          updatedAt: '2026-10-02T00:00:00.000Z',
+        },
+      };
+
+      mockDoc.get.mockResolvedValueOnce({
+        exists: true,
+        data: () => existingListing,
+      });
+
+      const updatedSimulation = {
+        jobId: mockJobHash,
+        verdict: 'direct_match',
+        evaluationMode: 'full_jev',
+        needsResimulation: false,
+        substantiveScore: 88,
+        functionalDepthLevel: 3,
+        verdictRationale: 'Direct match: Candidate background directly satisfies requirements.',
+        boardPlacementReason: 'Put on your board because your track record directly matches.',
+        dimensionalBreakdown: {
+          roleAlignmentPoints: 50,
+          functionalDepthPoints: 38,
+          locationStatus: 'pass',
+          compensationStatus: 'pass',
+        },
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: [],
+          analogousBridges: [],
+          guidance: 'Each is on the CV only if it is true of your work...',
+        },
+        tailoringPunchlist: [
+          { id: 'punch-new-1', stepNumber: 1, title: 'Lead with scale metrics', description: 'Highlight scale' },
+        ],
+        cvVersionHash: 'updated-cv-sha256-hash',
+        simulatedAt: '2026-10-18T10:00:00.000Z',
+        simulationVersion: 'jev-1.0.0',
+      };
+
+      vi.mocked(simulateApplication).mockResolvedValueOnce(updatedSimulation as any);
+      mockDoc.set.mockResolvedValueOnce(undefined);
+
+      const result = await resimulateJobListing(mockUserId, mockJobHash);
+
+      expect(result.identityHash).toBe(mockJobHash);
+      expect(result.simulation).toEqual(updatedSimulation);
+      expect(result.simulation.cvVersionHash).toBe('updated-cv-sha256-hash');
+      // completedPunchlistIds must be reset to empty array!
+      expect(result.simulationProgress.completedPunchlistIds).toEqual([]);
+      expect(result.simulationProgress.updatedAt).toBeDefined();
+
+      // Verify Firestore persistence call
+      expect(mockDoc.set).toHaveBeenCalledTimes(1);
+      const [savedPayload, setOptions] = mockDoc.set.mock.calls[0];
+      expect(setOptions).toEqual({ merge: true });
+      expect(savedPayload.simulation).toEqual(updatedSimulation);
+      expect(savedPayload.simulationProgress.completedPunchlistIds).toEqual([]);
+      expect(savedPayload.needsResimulation).toBe(false);
+      expect(savedPayload.lastUpdated).toBeDefined();
     });
   });
 });

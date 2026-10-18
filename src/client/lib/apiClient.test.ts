@@ -16,6 +16,8 @@ import {
   archiveTrackedJobApi,
   initOnboardingThreadApi,
   updateTrackedJobApi,
+  toggleJobPunchlistApi,
+  resimulateTrackedJobApi,
 } from './apiClient';
 
 describe('apiClient', () => {
@@ -398,6 +400,120 @@ describe('apiClient', () => {
       expect(result).toEqual({ state: 'active' });
     });
   });
+
+  describe('Phase 7 US5: fetchTrackedJobsApi query params (T034 / AGY-272)', () => {
+    it('passes includeMismatches and verdict parameters in URL query string', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ jobs: [], total: 0 }),
+      });
+
+      await fetchTrackedJobsApi({
+        includeMismatches: false,
+        verdict: 'direct_match',
+      });
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/jobs?includeMismatches=false&verdict=direct_match',
+        expect.any(Object),
+      );
+    });
+
+    it('omits verdict when set to all', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ jobs: [], total: 0 }),
+      });
+
+      await fetchTrackedJobsApi({
+        includeMismatches: true,
+        verdict: 'all',
+      });
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/jobs?includeMismatches=true',
+        expect.any(Object),
+      );
+    });
+  });
+
+  describe('Phase 7 US5: toggleJobPunchlistApi (T034 / AGY-272)', () => {
+    it('throws error when response fails', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: 'Cannot toggle mismatch' }),
+      });
+
+      await expect(toggleJobPunchlistApi('job-1', 'punch-1', true)).rejects.toThrow(
+        'Cannot toggle mismatch',
+      );
+    });
+
+    it('sends PATCH request and returns updated simulationProgress', async () => {
+      const mockResponse = {
+        identityHash: 'job-1',
+        simulationProgress: {
+          completedPunchlistIds: ['punch-1'],
+          updatedAt: '2026-10-18T10:00:00.000Z',
+        },
+      };
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(mockResponse),
+      });
+
+      const result = await toggleJobPunchlistApi('job-1', 'punch-1', true);
+      expect(result).toEqual(mockResponse);
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/jobs/job-1/punchlist',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ punchlistId: 'punch-1', completed: true }),
+        }),
+      );
+    });
+  });
+
+  describe('Phase 7 US5: resimulateTrackedJobApi (T034 / AGY-272)', () => {
+    it('throws error when response fails', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: 'Job not found' }),
+      });
+
+      await expect(resimulateTrackedJobApi('job-missing')).rejects.toThrow('Job not found');
+    });
+
+    it('sends POST request and returns updated simulation', async () => {
+      const mockResponse = {
+        identityHash: 'job-1',
+        simulation: {
+          jobId: 'job-1',
+          verdict: 'direct_match',
+          substantiveScore: 90,
+        },
+        simulationProgress: {
+          completedPunchlistIds: [],
+          updatedAt: '2026-10-18T10:00:00.000Z',
+        },
+      };
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(mockResponse),
+      });
+
+      const result = await resimulateTrackedJobApi('job-1');
+      expect(result).toEqual(mockResponse);
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/jobs/job-1/resimulate',
+        expect.objectContaining({
+          method: 'POST',
+        }),
+      );
+    });
+  });
+});
 });
 
-});

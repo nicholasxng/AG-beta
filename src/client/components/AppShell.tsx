@@ -80,6 +80,7 @@ export interface DiscussableJobInput {
   descriptionSnippet?: string;
   descriptionText?: string;
   description?: string;
+  simulation?: TrackedJobApplication['simulation'];
 }
 
 export default function AppShell() {
@@ -208,7 +209,7 @@ export default function AppShell() {
     setIsRightPanelMaximized(false);
 
     // 2. Build structured jobContext payload with real data provenance
-    const compositeScore = job.scoringDetails?.compositeScore ?? job.compositeScore ?? undefined;
+    const compositeScore = job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore ?? job.compositeScore ?? undefined;
     const matchSuffix = compositeScore !== undefined ? ` (${compositeScore}% Artemis match)` : '';
     const promptText = `Let's discuss the ${job.title} role at ${job.company}${matchSuffix}. How can I best position my experience and prepare for this role?`;
     const messageId = `m-user-${Date.now()}`;
@@ -247,6 +248,7 @@ export default function AppShell() {
       keyRationales: job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
       backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
       descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
+      simulation: job.simulation,
     };
 
     const userMessage: Message = {

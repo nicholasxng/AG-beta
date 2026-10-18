@@ -50,6 +50,28 @@ export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message,
                       {msg.jobContext.compositeScore}% Match
                     </span>
                   )}
+                  {msg.jobContext.simulation?.verdict && (
+                    <span
+                      data-testid="chat-verdict-pill"
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                        msg.jobContext.simulation.verdict === 'direct_match'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                          : msg.jobContext.simulation.verdict === 'adjacent_match'
+                          ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                          : msg.jobContext.simulation.verdict === 'stretch'
+                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {msg.jobContext.simulation.verdict === 'direct_match'
+                        ? 'Direct Match'
+                        : msg.jobContext.simulation.verdict === 'adjacent_match'
+                        ? 'Adjacent'
+                        : msg.jobContext.simulation.verdict === 'stretch'
+                        ? 'Stretch'
+                        : 'Mismatch'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="font-semibold text-[14px] text-gray-900 dark:text-brand-on-surface truncate">
@@ -60,6 +82,15 @@ export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message,
                   {msg.jobContext.location && ` • ${msg.jobContext.location}`}
                   {msg.jobContext.salaryBand && ` • ${msg.jobContext.salaryBand}`}
                 </div>
+
+                {msg.jobContext.simulation?.boardPlacementReason && (
+                  <div
+                    data-testid="chat-board-placement-reason"
+                    className="mt-1.5 text-[11px] text-gray-600 dark:text-brand-on-surface-variant italic"
+                  >
+                    "{msg.jobContext.simulation.boardPlacementReason}"
+                  </div>
+                )}
 
                 {msg.jobContext.backgroundFit?.strengths && msg.jobContext.backgroundFit.strengths.length > 0 && (
                   <div className="mt-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600 dark:text-brand-on-surface-variant flex items-center gap-1.5">

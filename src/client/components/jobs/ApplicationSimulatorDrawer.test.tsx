@@ -1,0 +1,239 @@
+import React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { ApplicationSimulatorDrawer } from './ApplicationSimulatorDrawer';
+import { TrackedJobApplication } from '../../types/jobs';
+import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../../../server/agents/job-finder/prompts';
+
+const mockSimulatedJob: TrackedJobApplication = {
+  identityHash: 'hash-sim-1',
+  candidateId: 'user-1',
+  title: 'Staff Distributed Systems Engineer',
+  normalizedTitle: 'staff distributed systems engineer',
+  company: 'CloudScale AI',
+  location: { isRemote: true, arrangement: 'remote', city: 'San Francisco', state: 'CA' },
+  level: 'staff',
+  applicationUrl: 'https://cloudscale.ai/jobs/101',
+  canonicalUrl: 'https://cloudscale.ai/jobs/101',
+  source: {
+    type: 'DIRECT_ATS',
+    atsProvider: 'greenhouse',
+  },
+  publishedSalary: {
+    raw: '$220k - $275k',
+    min: 220000,
+    max: 275000,
+    currency: 'USD',
+    period: 'year',
+  },
+  retrievedAt: '2026-10-18T00:00:00.000Z',
+  verifiedAt: '2026-10-18T00:00:05.000Z',
+  descriptionText: 'Lead our next-generation stream processing engine.',
+  presentationStatus: 'PRESENTED',
+  stage: 'inbox',
+  simulation: {
+    jobId: 'hash-sim-1',
+    verdict: 'direct_match',
+    evaluationMode: 'full_jev',
+    needsResimulation: false,
+    substantiveScore: 88,
+    functionalDepthLevel: 3,
+    verdictRationale: 'Direct match: Background and track record strongly satisfy role requirements.',
+    boardPlacementReason: 'Put on your board because your distributed streaming architecture aligns directly with this opening.',
+    dimensionalBreakdown: {
+      roleAlignmentPoints: 50,
+      functionalDepthPoints: 38,
+      locationStatus: 'pass',
+      compensationStatus: 'pass',
+    },
+    atsScreenDiagnosis: {
+      isVulnerable: true,
+      missingKeywords: ['Apache Flink', 'RocksDB'],
+      analogousBridges: ['Go Stream Pipelines -> Java Flink'],
+      guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+    },
+    tailoringPunchlist: [
+      {
+        id: 'punch-1',
+        stepNumber: 1,
+        title: 'Highlight event-driven streaming patterns',
+        description: 'Mention stateful streaming and throughput scale in headline.',
+        suggestedContent: 'Staff Platform Engineer specialized in high-throughput stateful stream processing pipelines.',
+      },
+      {
+        id: 'punch-2',
+        stepNumber: 2,
+        title: 'Bridge Go streaming experience to Flink ecosystem',
+        description: 'Frame storage engine experience in terms of state backend tuning.',
+        suggestedContent: 'Tuned LSM-tree state backends supporting 50k ops/sec with sub-millisecond p99 latencies.',
+      },
+    ],
+    cvVersionHash: 'sha256-v1-hash',
+    simulatedAt: '2026-10-18T01:00:00.000Z',
+    simulationVersion: 'jev-1.0.0',
+  },
+  simulationProgress: {
+    completedPunchlistIds: ['punch-1'],
+    updatedAt: '2026-10-18T01:30:00.000Z',
+  },
+};
+
+describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)', () => {
+  const defaultProps = {
+    job: mockSimulatedJob,
+    isOpen: true,
+    onClose: vi.fn(),
+    onTogglePunchlistItem: vi.fn(),
+    onResimulate: vi.fn().mockResolvedValue(undefined),
+    onDiscussWithAtlas: vi.fn(),
+    onUploadCv: vi.fn(),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('renders instantly without loading spinner when pre-computed simulation is present (<100ms render)', () => {
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    // Zero spinner check
+    expect(screen.queryByTestId('loading-spinner')).not.toBeInTheDocument();
+    expect(screen.getByTestId('simulator-drawer')).toBeInTheDocument();
+    expect(screen.getByText('CloudScale AI')).toBeInTheDocument();
+    expect(screen.getByText('Staff Distributed Systems Engineer')).toBeInTheDocument();
+  });
+
+  it('renders 4-step progress stepper clearly', () => {
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    expect(screen.getByTestId('stepper-step-1')).toHaveTextContent(/1\. Hygiene & Dealbreakers/i);
+    expect(screen.getByTestId('stepper-step-2')).toHaveTextContent(/2\. Role & Depth Scoring/i);
+    expect(screen.getByTestId('stepper-step-3')).toHaveTextContent(/3\. ATS Keyword Screen/i);
+    expect(screen.getByTestId('stepper-step-4')).toHaveTextContent(/4\. Tailoring Punchlist/i);
+  });
+
+  it('surfaces verdict banner, substantive score, and empathy popover in Step 2', () => {
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    expect(screen.getByTestId('drawer-verdict-pill')).toHaveTextContent('Direct Match');
+    expect(screen.getByTestId('drawer-substantive-score')).toHaveTextContent('88');
+
+    // Empathy popover / placement reason trigger
+    const empathyTrigger = screen.getByTestId('verdict-empathy-trigger');
+    expect(empathyTrigger).toBeInTheDocument();
+    fireEvent.click(empathyTrigger);
+
+    expect(screen.getByTestId('verdict-empathy-content')).toHaveTextContent(
+      /Put on your board because your distributed streaming architecture aligns directly/i,
+    );
+  });
+
+  it('renders ATS Keyword Screen card with missing keywords, analogous bridges, and verbatim truth notice', () => {
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    expect(screen.getByTestId('ats-vulnerability-badge')).toHaveTextContent(/vulnerable/i);
+    expect(screen.getByText('Apache Flink')).toBeInTheDocument();
+    expect(screen.getByText('RocksDB')).toBeInTheDocument();
+    expect(screen.getByText(/Go Stream Pipelines -> Java Flink/i)).toBeInTheDocument();
+
+    const guardrail = screen.getByTestId('ats-truth-guardrail-notice');
+    expect(guardrail).toBeInTheDocument();
+    expect(guardrail).toHaveTextContent(
+      'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+    );
+  });
+
+  it('displays interactive punchlist (1/2 marked done), toggles items, and provides 1-click copy', async () => {
+    vi.useFakeTimers();
+    const clipboardWriteTextSpy = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: clipboardWriteTextSpy,
+      },
+    });
+
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    // 1 of 2 marked done badge
+    expect(screen.getByTestId('punchlist-progress-badge')).toHaveTextContent('1/2 marked done');
+
+    // Click checkbox for punch-2 (uncompleted -> toggle true)
+    const checkbox2 = screen.getByTestId('punchlist-checkbox-punch-2');
+    fireEvent.click(checkbox2);
+    expect(defaultProps.onTogglePunchlistItem).toHaveBeenCalledWith('hash-sim-1', 'punch-2', true);
+
+    // Click 1-click copy for punch-1 suggestedContent
+    const copyBtn1 = screen.getByTestId('punchlist-copy-punch-1');
+    act(() => {
+      fireEvent.click(copyBtn1);
+    });
+    expect(clipboardWriteTextSpy).toHaveBeenCalledWith(
+      'Staff Platform Engineer specialized in high-throughput stateful stream processing pipelines.',
+    );
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.useRealTimers();
+  });
+
+  it('plays stepper animation and calls onResimulate when "Re-simulate with updated CV" is clicked', async () => {
+    vi.useFakeTimers();
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    const resimulateBtn = screen.getByTestId('resimulate-cv-btn');
+    expect(resimulateBtn).toBeInTheDocument();
+
+    act(() => {
+      fireEvent.click(resimulateBtn);
+    });
+    expect(defaultProps.onResimulate).toHaveBeenCalledWith('hash-sim-1');
+
+    act(() => {
+      vi.runAllTimers();
+    });
+    vi.useRealTimers();
+  });
+
+  it('displays "Upload CV to Simulate" CTA when in provisional_no_resume mode', () => {
+    const provisionalJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        evaluationMode: 'provisional_no_resume',
+        needsResimulation: true,
+      },
+    };
+
+    render(
+      <ApplicationSimulatorDrawer
+        {...defaultProps}
+        job={provisionalJob}
+      />
+    );
+
+    const uploadCta = screen.getByTestId('upload-cv-cta');
+    expect(uploadCta).toBeInTheDocument();
+    expect(uploadCta).toHaveTextContent(/Upload CV to Simulate/i);
+
+    fireEvent.click(uploadCta);
+    expect(defaultProps.onUploadCv).toHaveBeenCalled();
+  });
+
+  it('triggers onDiscussWithAtlas when "✨ Discuss with Atlas in Chat" is clicked', () => {
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    const chatBtn = screen.getByTestId('discuss-with-atlas-btn');
+    expect(chatBtn).toBeInTheDocument();
+
+    fireEvent.click(chatBtn);
+    expect(defaultProps.onDiscussWithAtlas).toHaveBeenCalledWith(mockSimulatedJob);
+  });
+
+  it('invokes onClose when close button or backdrop is clicked', () => {
+    render(<ApplicationSimulatorDrawer {...defaultProps} />);
+
+    const closeBtn = screen.getByTestId('close-drawer-btn');
+    fireEvent.click(closeBtn);
+    expect(defaultProps.onClose).toHaveBeenCalled();
+  });
+});

@@ -78,26 +78,26 @@
                                                    │                                                       │
                                                    └───────────────────────────┬───────────────────────────┘
                                                                                ▼
-[ Phase 7: User Story 5 — Redesigned Artemis Kanban Cards & Application Simulator Drawer (P4) — AGY-237 ] (Pending)
-   [ ] T030 [AGY-268] [P] [US5]: Unit & route tests for POST /api/jobs/:identityHash/resimulate (jobTrackerService.test.ts, routes.jobs.test.ts)
-   [ ] T031 [AGY-269] [P] [US5]: Component tests for redesigned KanbanCard & verdict pills (src/client/components/jobs/KanbanCard.test.tsx)
-   [ ] T032 [AGY-270] [P] [US5]: Component tests for ApplicationSimulatorDrawer (<100ms render, 4-step stepper, punchlist, re-simulate)
+[ Phase 7: User Story 5 — Redesigned Artemis Kanban Cards & Application Simulator Drawer (P4) — AGY-237 ] (Completed)
+   [X] T030 [AGY-268] [P] [US5]: Unit & route tests for POST /api/jobs/:identityHash/resimulate (jobTrackerService.test.ts, routes.jobs.test.ts)
+   [X] T031 [AGY-269] [P] [US5]: Component tests for redesigned KanbanCard & verdict pills (src/client/components/jobs/KanbanCard.test.tsx)
+   [X] T032 [AGY-270] [P] [US5]: Component tests for ApplicationSimulatorDrawer (<100ms render, 4-step stepper, punchlist, re-simulate)
                        (src/client/components/jobs/ApplicationSimulatorDrawer.test.tsx)
           │
-          ├─► [ ] T033 [AGY-271] [US5]: Implement resimulateJobListing & POST /api/jobs/:identityHash/resimulate
+          ├─► [X] T033 [AGY-271] [US5]: Implement resimulateJobListing & POST /api/jobs/:identityHash/resimulate
           │                   (jobTrackerService.ts, routes.jobs.ts)
           │      │
-          │      └─► [ ] T034 [AGY-272] [P] [US5]: Add toggleJobPunchlistApi & resimulateTrackedJobApi (src/client/lib/apiClient.ts)
+          │      └─► [X] T034 [AGY-272] [P] [US5]: Add toggleJobPunchlistApi & resimulateTrackedJobApi (src/client/lib/apiClient.ts)
           │                              and extend useJobPipeline hook (src/client/hooks/useJobPipeline.ts)
           │
-          ├─► [ ] T035 [AGY-273] [P] [US5]: Redesign KanbanCard.tsx & KanbanColumn.tsx with Azure Minimalist verdict pills & triad
+          ├─► [X] T035 [AGY-273] [P] [US5]: Redesign KanbanCard.tsx & KanbanColumn.tsx with Azure Minimalist verdict pills & triad
           │                       (src/client/components/jobs/KanbanCard.tsx, KanbanColumn.tsx)
           │
-          └─► [ ] T036 [AGY-274] [US5]: Implement ApplicationSimulatorDrawer.tsx (<100ms render, 4-step stepper, empathy popover,
+          └─► [X] T036 [AGY-274] [US5]: Implement ApplicationSimulatorDrawer.tsx (<100ms render, 4-step stepper, empathy popover,
                               ATS guardrail, 0/N punchlist, live re-simulate animation, Upload CV CTA, Chat CTA)
                               (src/client/components/jobs/ApplicationSimulatorDrawer.tsx)
                  │
-                 └─► [ ] T037 [AGY-275] [US5]: Wire ApplicationSimulatorDrawer & verdict filters into JobsView.tsx, and update
+                 └─► [X] T037 [AGY-275] [US5]: Wire ApplicationSimulatorDrawer & verdict filters into JobsView.tsx, and update
                                      end-to-end LangGraph JobContextPayload handoff across AppShell.tsx,
                                      ChatMessageItem.tsx, and AccountPartner.ts
                         │

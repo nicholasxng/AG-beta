@@ -1,5 +1,13 @@
 import { auth } from './auth';
-import { TrackedJobApplication, TrackedJobApplicationPatch, ArchiveFeedback, JobContextPayload } from '@/shared/types';
+import {
+  TrackedJobApplication,
+  TrackedJobApplicationPatch,
+  ArchiveFeedback,
+  JobContextPayload,
+  ApplicationSimulation,
+  SimulationProgress,
+  SimulationVerdict,
+} from '@/shared/types';
 import type {
   BriefingApiResponse,
   DismissSignalPayload,
@@ -212,10 +220,21 @@ export const fetchOnboardingStateApi = async () => {
 export const fetchTrackedJobsApi = async (params?: {
   stage?: string;
   includeArchived?: boolean;
-}): Promise<{ jobs: TrackedJobApplication[]; total: number }> => {
+  includeMismatches?: boolean;
+  verdict?: SimulationVerdict | string;
+}): Promise<{
+  jobs: TrackedJobApplication[];
+  total: number;
+  totalCount?: number;
+  qualifyingCount?: number;
+  mismatchCount?: number;
+  pendingResimulationCount?: number;
+}> => {
   const query = new URLSearchParams();
   if (params?.stage) query.set('stage', params.stage);
   if (params?.includeArchived) query.set('includeArchived', 'true');
+  if (params?.includeMismatches !== undefined) query.set('includeMismatches', String(params.includeMismatches));
+  if (params?.verdict && params.verdict !== 'all') query.set('verdict', params.verdict);
   const qs = query.toString() ? `?${query.toString()}` : '';
 
   const res = await fetch(`/api/jobs${qs}`, {
@@ -223,6 +242,46 @@ export const fetchTrackedJobsApi = async (params?: {
   });
   const data = await res.json();
   if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch jobs');
+  return data;
+};
+
+export const toggleJobPunchlistApi = async (
+  identityHash: string,
+  punchlistId: string,
+  completed: boolean,
+): Promise<{
+  identityHash: string;
+  simulationProgress: SimulationProgress;
+}> => {
+  const res = await fetch(`/api/jobs/${identityHash}/punchlist`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+    body: JSON.stringify({ punchlistId, completed }),
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to toggle punchlist item');
+  return data;
+};
+
+export const resimulateTrackedJobApi = async (
+  identityHash: string,
+): Promise<{
+  identityHash: string;
+  simulation: ApplicationSimulation;
+  simulationProgress: SimulationProgress;
+}> => {
+  const res = await fetch(`/api/jobs/${identityHash}/resimulate`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await getAuthHeaders()),
+    },
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to re-simulate job');
   return data;
 };
 

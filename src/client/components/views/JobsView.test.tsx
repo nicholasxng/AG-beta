@@ -139,7 +139,7 @@ describe('JobsView', () => {
     expect(agingIndicators.length).toBeGreaterThan(0);
   });
 
-  it('renders "Competitive / Not Published" when compensation is omitted', () => {
+  it('renders "Unlisted" when compensation is omitted in metadata triad', () => {
     const jobWithoutSalary = createMockTrackedJob({
       identityHash: 'job-no-salary',
       company: 'Stealth AI',
@@ -151,7 +151,7 @@ describe('JobsView', () => {
     render(<JobsView initialJobs={[jobWithoutSalary]} />);
 
     expect(screen.getByText('Founding Engineer')).toBeInTheDocument();
-    expect(screen.getByText('Competitive / Not Published')).toBeInTheDocument();
+    expect(screen.getByTestId('card-metadata-triad')).toHaveTextContent(/Unlisted/i);
   });
 
   it('triggers real Artemis discovery and displays confirmation notification', async () => {
@@ -598,5 +598,182 @@ describe('JobsView', () => {
 
     expect(betaIndex).toBeLessThan(alphaIndex);
     expect(alphaIndex).toBeLessThan(gammaIndex);
+  });
+
+  it('opens ApplicationSimulatorDrawer when clicking a simulated job card and handles discuss with Atlas (US5 / T037)', async () => {
+    const onDiscussWithAtlasSpy = vi.fn();
+    const simulatedJob = createMockTrackedJob({
+      identityHash: 'cloudscale-sim-1',
+      company: 'CloudScale AI',
+      title: 'Staff Distributed Systems Engineer',
+      stage: 'inbox',
+      simulation: {
+        jobId: 'cloudscale-sim-1',
+        verdict: 'direct_match',
+        substantiveScore: 88,
+        boardPlacementReason: 'Strong overlap in streaming infrastructure.',
+        verdictRationale: 'Exceptional direct match in streaming infrastructure.',
+        functionalDepthLevel: 3,
+        dimensionalBreakdown: {
+          roleAlignmentPoints: 50,
+          functionalDepthPoints: 38,
+          locationStatus: 'pass',
+          compensationStatus: 'pass',
+        },
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: ['Flink'],
+          analogousBridges: ['Go Stream Pipelines -> Apache Flink'],
+          guidance: 'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+        },
+        tailoringPunchlist: [
+          {
+            id: 'punch-1',
+            stepNumber: 1,
+            title: 'Highlight stream processing',
+            description: 'Highlight stream processing directly in headline.',
+            suggestedContent: 'Staff Platform Engineer specialized in high-throughput stateful stream processing pipelines.',
+          },
+        ],
+        evaluationMode: 'full_jev',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        cvVersionHash: 'cv-hash-1',
+        needsResimulation: false,
+      },
+      simulationProgress: {
+        completedPunchlistIds: [],
+        updatedAt: '2026-03-30T12:00:00.000Z',
+      },
+    });
+
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValueOnce({
+      jobs: [simulatedJob],
+      total: 1,
+    });
+
+    render(<JobsView initialJobs={[simulatedJob]} onDiscussWithAtlas={onDiscussWithAtlasSpy} />);
+
+    // Click card to open drawer
+    const cardTitle = screen.getByText('Staff Distributed Systems Engineer');
+    fireEvent.click(cardTitle);
+
+    // Verify ApplicationSimulatorDrawer opened
+    expect(screen.getByTestId('application-simulator-drawer')).toBeInTheDocument();
+    expect(screen.getByTestId('drawer-verdict-pill')).toHaveTextContent('Direct Match');
+    expect(screen.getByTestId('drawer-substantive-score')).toHaveTextContent('88');
+
+    // Click Discuss with Atlas
+    const discussBtn = screen.getByTestId('discuss-with-atlas-btn');
+    fireEvent.click(discussBtn);
+
+    expect(onDiscussWithAtlasSpy).toHaveBeenCalledWith(simulatedJob);
+  });
+
+  it('filters simulated jobs by calibrated verdict chips (Direct Match, Adjacent, Stretch, Mismatches) (US5 / T037)', () => {
+    const directJob = createMockTrackedJob({
+      identityHash: 'job-direct',
+      company: 'Direct Corp',
+      title: 'Direct Role',
+      stage: 'inbox',
+      simulation: {
+        jobId: 'job-direct',
+        verdict: 'direct_match',
+        substantiveScore: 90,
+        boardPlacementReason: 'Direct match.',
+        verdictRationale: 'Direct match.',
+        functionalDepthLevel: 4,
+        dimensionalBreakdown: { roleAlignmentPoints: 50, functionalDepthPoints: 40, locationStatus: 'pass', compensationStatus: 'pass' },
+        atsScreenDiagnosis: { isVulnerable: false, missingKeywords: [], guidance: 'guidance' },
+        tailoringPunchlist: [],
+        evaluationMode: 'full_jev',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        cvVersionHash: 'cv-1',
+        needsResimulation: false,
+      },
+    });
+
+    const stretchJob = createMockTrackedJob({
+      identityHash: 'job-stretch',
+      company: 'Stretch Corp',
+      title: 'Stretch Role',
+      stage: 'inbox',
+      simulation: {
+        jobId: 'job-stretch',
+        verdict: 'stretch',
+        substantiveScore: 55,
+        boardPlacementReason: 'Stretch hire.',
+        verdictRationale: 'Stretch hire.',
+        functionalDepthLevel: 3,
+        dimensionalBreakdown: { roleAlignmentPoints: 20, functionalDepthPoints: 35, locationStatus: 'pass', compensationStatus: 'pass' },
+        atsScreenDiagnosis: { isVulnerable: true, missingKeywords: ['K8s'], guidance: 'guidance' },
+        tailoringPunchlist: [],
+        evaluationMode: 'full_jev',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        cvVersionHash: 'cv-1',
+        needsResimulation: false,
+      },
+    });
+
+    const mismatchJob = createMockTrackedJob({
+      identityHash: 'job-mismatch',
+      company: 'Mismatch Corp',
+      title: 'Mismatch Role',
+      stage: 'inbox',
+      simulation: {
+        jobId: 'job-mismatch',
+        verdict: 'mismatch',
+        substantiveScore: 25,
+        boardPlacementReason: 'Unrelated discipline.',
+        verdictRationale: 'Unrelated discipline.',
+        functionalDepthLevel: 2,
+        dimensionalBreakdown: { roleAlignmentPoints: 0, functionalDepthPoints: 25, locationStatus: 'fail', compensationStatus: 'pass' },
+        atsScreenDiagnosis: { isVulnerable: true, missingKeywords: ['ICU Nursing'], guidance: 'guidance' },
+        tailoringPunchlist: [],
+        evaluationMode: 'full_jev',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        cvVersionHash: 'cv-1',
+        needsResimulation: false,
+      },
+    });
+
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValueOnce({
+      jobs: [directJob, stretchJob, mismatchJob],
+      total: 3,
+    });
+
+    render(<JobsView initialJobs={[directJob, stretchJob, mismatchJob]} />);
+
+    // Initially, both direct and stretch are visible; mismatch is visible when includeMismatches is default true
+    expect(screen.getByText('Direct Role')).toBeInTheDocument();
+    expect(screen.getByText('Stretch Role')).toBeInTheDocument();
+    expect(screen.getByText('Mismatch Role')).toBeInTheDocument();
+
+    // Click Direct Match filter
+    const directChip = screen.getByTestId('filter-chip-direct');
+    fireEvent.click(directChip);
+
+    expect(screen.getByText('Direct Role')).toBeInTheDocument();
+    expect(screen.queryByText('Stretch Role')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mismatch Role')).not.toBeInTheDocument();
+
+    // Click Stretch filter
+    const stretchChip = screen.getByTestId('filter-chip-stretch');
+    fireEvent.click(stretchChip);
+
+    expect(screen.queryByText('Direct Role')).not.toBeInTheDocument();
+    expect(screen.getByText('Stretch Role')).toBeInTheDocument();
+    expect(screen.queryByText('Mismatch Role')).not.toBeInTheDocument();
+
+    // Click Mismatches filter
+    const mismatchChip = screen.getByTestId('filter-chip-mismatch');
+    fireEvent.click(mismatchChip);
+
+    expect(screen.queryByText('Direct Role')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stretch Role')).not.toBeInTheDocument();
+    expect(screen.getByText('Mismatch Role')).toBeInTheDocument();
   });
 });

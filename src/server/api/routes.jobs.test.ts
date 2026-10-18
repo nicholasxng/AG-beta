@@ -454,4 +454,93 @@ describe('Job Pipeline REST Routes', () => {
       );
     });
   });
+
+  describe('Phase 7 US5: POST /api/jobs/:identityHash/resimulate (T030 / AGY-268 / T033 / AGY-271)', () => {
+    it('returns 401 Unauthorized when Authorization header is missing', async () => {
+      const res = await request(app).post('/api/jobs/job-1/resimulate');
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+    });
+
+    it('returns 404 when job listing does not exist', async () => {
+      vi.mocked(jobTrackerService.resimulateJobListing).mockRejectedValueOnce(
+        new Error('Job listing not found'),
+      );
+
+      const res = await request(app)
+        .post('/api/jobs/job-missing/resimulate')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('Job listing not found');
+    });
+
+    it('returns 500 when service throws unexpected error', async () => {
+      vi.mocked(jobTrackerService.resimulateJobListing).mockRejectedValueOnce(
+        new Error('Unexpected simulation failure'),
+      );
+
+      const res = await request(app)
+        .post('/api/jobs/job-1/resimulate')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(500);
+      expect(res.body.error).toContain('Unexpected simulation failure');
+    });
+
+    it('returns 200 with updated simulation and reset simulationProgress when re-simulation succeeds', async () => {
+      const mockResult = {
+        identityHash: 'job-1',
+        simulation: {
+          jobId: 'job-1',
+          verdict: 'direct_match',
+          evaluationMode: 'full_jev',
+          needsResimulation: false,
+          substantiveScore: 92,
+          functionalDepthLevel: 4,
+          verdictRationale: 'Direct match',
+          boardPlacementReason: 'Strong match',
+          dimensionalBreakdown: {
+            roleAlignmentPoints: 50,
+            functionalDepthPoints: 42,
+            locationStatus: 'pass',
+            compensationStatus: 'pass',
+          },
+          atsScreenDiagnosis: {
+            isVulnerable: false,
+            missingKeywords: [],
+            guidance: 'Each is on the CV only if it is true of your work...',
+          },
+          tailoringPunchlist: [
+            {
+              id: 'punch-1',
+              stepNumber: 1,
+              title: 'Highlight scale metrics',
+              description: 'Detail Kafka throughput',
+            },
+          ],
+          cvVersionHash: 'sha256-new-cv-hash',
+          simulatedAt: '2026-10-18T10:00:00.000Z',
+          simulationVersion: 'jev-1.0.0',
+        },
+        simulationProgress: {
+          completedPunchlistIds: [],
+          updatedAt: '2026-10-18T10:00:00.000Z',
+        },
+      };
+
+      vi.mocked(jobTrackerService.resimulateJobListing).mockResolvedValueOnce(mockResult as any);
+
+      const res = await request(app)
+        .post('/api/jobs/job-1/resimulate')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.identityHash).toBe('job-1');
+      expect(res.body.simulation.verdict).toBe('direct_match');
+      expect(res.body.simulation.cvVersionHash).toBe('sha256-new-cv-hash');
+      expect(res.body.simulationProgress.completedPunchlistIds).toEqual([]);
+      expect(jobTrackerService.resimulateJobListing).toHaveBeenCalledWith('mock-user-123', 'job-1');
+    });
+  });
 });

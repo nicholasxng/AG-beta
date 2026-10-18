@@ -12,6 +12,10 @@ import {
 import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../agents/job-finder/prompts';
 import logger from '../lib/logger';
 import { distillFeedback } from './feedbackDistiller';
+import { simulateApplication, computeCvVersionHash, SimulatorOptions } from '../agents/job-finder/simulator';
+import { JobFinderContextSource } from '../agents/job-finder/contextSource';
+import type { CandidateContextSnapshot, ListingCandidate } from '../agents/job-finder/types';
+import type { ContextSource } from '../agents/_agent-kit/types';
 
 /**
  * Normalizes job listing documents from Firestore into a canonical TrackedJobApplication.
@@ -295,5 +299,81 @@ export async function togglePunchlistItem(
       simulationProgress: updatedProgress,
     };
   });
+}
+
+export async function resimulateJobListing(
+  userId: string,
+  identityHash: string,
+  options?: {
+    simulatorOptions?: SimulatorOptions;
+    contextSource?: ContextSource<CandidateContextSnapshot>;
+  },
+): Promise<{
+  identityHash: string;
+  simulation: ApplicationSimulation;
+  simulationProgress: SimulationProgress;
+}> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to re-simulate job listing');
+  }
+  if (!identityHash || identityHash.trim() === '') {
+    throw new Error('identityHash is required to re-simulate job listing');
+  }
+
+  const docRef = adminDb
+    .collection('user_profiles')
+    .doc(userId)
+    .collection('job_listings')
+    .doc(identityHash);
+
+  const docSnap = await docRef.get();
+  if (!docSnap.exists) {
+    throw new Error('Job listing not found');
+  }
+
+  const data = docSnap.data() || {};
+
+  const contextSource = options?.contextSource ?? new JobFinderContextSource();
+  const context = await contextSource.hydrate(userId);
+
+  const candidate: ListingCandidate = {
+    identityHash,
+    company: data.company || 'Unknown Company',
+    title: data.title || 'Unknown Title',
+    normalizedTitle: data.normalizedTitle || data.title || 'Unknown Title',
+    level: data.level || 'mid',
+    url: data.applicationUrl || data.canonicalUrl || 'https://example.com',
+    canonicalUrl: data.canonicalUrl,
+    reqId: data.reqId,
+    location: data.location || { isRemote: false },
+    publishedSalary: data.publishedSalary,
+    descriptionText: data.descriptionText || '',
+    source: data.source || { type: 'SEARCH_GROUNDED' },
+    retrievedAt: data.retrievedAt || new Date().toISOString(),
+    publishedAt: data.publishedAt,
+  };
+
+  const newSimulation = await simulateApplication(candidate, context, options?.simulatorOptions);
+
+  const updatedProgress: SimulationProgress = {
+    completedPunchlistIds: [],
+    updatedAt: new Date().toISOString(),
+  };
+
+  await docRef.set(
+    {
+      simulation: newSimulation,
+      simulationProgress: updatedProgress,
+      needsResimulation: newSimulation.needsResimulation,
+      lastUpdated: updatedProgress.updatedAt,
+    },
+    { merge: true },
+  );
+
+  return {
+    identityHash,
+    simulation: newSimulation,
+    simulationProgress: updatedProgress,
+  };
 }
 

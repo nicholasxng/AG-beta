@@ -7,6 +7,7 @@ import {
   updateJobListing,
   archiveJobListing,
   togglePunchlistItem,
+  resimulateJobListing,
 } from './jobTrackerService';
 import {
   TrackedJobApplicationPatchSchema,
@@ -228,6 +229,23 @@ router.patch('/:identityHash/punchlist', requireAuth, async (req, res) => {
     }
     logger.error(`[PATCH /api/jobs/${identityHash}/punchlist] Error: ${error.message}`);
     res.status(500).json({ error: error.message });
+  }
+});
+
+// Re-simulate job with updated CV
+router.post('/:identityHash/resimulate', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.params;
+
+  try {
+    const result = await resimulateJobListing(userId, identityHash);
+    res.json(result);
+  } catch (error: any) {
+    if (error.message === 'Job listing not found') {
+      return res.status(404).json({ error: 'Job listing not found' });
+    }
+    logger.error(`[POST /api/jobs/${identityHash}/resimulate] Error: ${error.message}`);
+    res.status(500).json({ error: error.message || 'Internal server error during re-simulation' });
   }
 });
 

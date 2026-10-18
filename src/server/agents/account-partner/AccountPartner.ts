@@ -1202,6 +1202,25 @@ ${JSON.stringify(secObj)}`;
         ? `\n- Scoring Rationales:\n${jc.keyRationales.map((r) => `  * ${r}`).join('\n')}`
         : '';
 
+      const simulationStr = jc.simulation
+        ? `\n- Application Simulator Pre-computed Diagnostics:
+  * Calibrated Hiring Verdict: ${jc.simulation.verdict.toUpperCase().replace('_', ' ')}
+  * Substantive Match Score: ${jc.simulation.substantiveScore}/100
+  * Functional Competency Depth: Level ${jc.simulation.functionalDepthLevel}/4
+  * Board Placement Rationale: "${jc.simulation.boardPlacementReason}"
+  * ATS Missing Keywords: ${jc.simulation.atsScreenDiagnosis.missingKeywords.length ? jc.simulation.atsScreenDiagnosis.missingKeywords.join(', ') : 'None missing'}
+${
+  jc.simulation.atsScreenDiagnosis.analogousBridges?.length
+    ? `  * Analogous Experience Bridges:\n${jc.simulation.atsScreenDiagnosis.analogousBridges.map((b) => `    • ${b}`).join('\n')}`
+    : ''
+}
+${
+  jc.simulation.tailoringPunchlist.length
+    ? `  * Tailoring Punchlist Action Items:\n${jc.simulation.tailoringPunchlist.map((p) => `    [Step ${p.stepNumber}] ${p.title}: ${p.description}${p.suggestedContent ? ` (Suggested: "${p.suggestedContent}")` : ''}`).join('\n')}`
+    : ''
+}`
+        : '';
+
       jobContextStr = `\n\n<ACTIVE_JOB_CONTEXT>
 The candidate is actively consulting with you about a specific job posting:
 - Role Title: ${jc.title}
@@ -1211,6 +1230,7 @@ ${jc.salaryBand ? `- Salary Band: ${jc.salaryBand}` : ''}
 ${jc.compositeScore !== undefined ? `- Artemis Fit Score: ${jc.compositeScore}/100` : ''}
 ${reqsStr}
 ${rationalesStr}
+${simulationStr}
 ${strengthsStr}
 ${gapsStr}
 ${jc.descriptionSnippet ? `- Role Description Snippet:\n  "${jc.descriptionSnippet}"` : ''}
@@ -1219,7 +1239,7 @@ INSTRUCTIONS FOR CONSULTING ON ACTIVE JOB:
 1. Directly acknowledge and reference this specific role, company, and candidate match profile.
 2. Ground your advice in the role requirements, strengths, and potential growth areas.
 3. Be proactive: offer strategic interview advice, resume tailoring suggestions, or positioning talking points.
-</ACTIVE_JOB_CONTEXT>\n`;
+${jc.simulation ? '4. If Application Simulator diagnostics or tailoring punchlists are provided above, reference the specific analogous bridges, missing keywords, or recommended CV punchlist rewrites to give high-leverage tailoring guidance.\n' : ''}</ACTIVE_JOB_CONTEXT>\n`;
     }
 
     let marketContextStr = '';

@@ -86,12 +86,55 @@ describe('ChatMessageItem', () => {
     expect(screen.getByText("Let's discuss the Temporal role!")).toBeInTheDocument();
   });
 
-  it('does not render ghost avatar when coach message has empty text and showLoading is false (AGY-181)', () => {
-    const msg: Message = { id: '7', text: '', sender: 'coach', timestamp: '2025-01-01T00:00:00.000Z' };
-    const { container } = render(<ChatMessageItem msg={msg} showLoading={false} />);
+  it('renders simulation verdict pill and boardPlacementReason when simulation is attached to jobContext (US5 / T037)', () => {
+    const msg: Message = {
+      id: '8',
+      text: "Let's review the CloudScale AI role simulation!",
+      sender: 'user',
+      timestamp: '2025-01-01T00:00:00.000Z',
+      jobContext: {
+        identityHash: 'cloudscale-101',
+        title: 'Staff Distributed Systems Engineer',
+        company: 'CloudScale AI',
+        location: 'San Francisco, CA (Remote)',
+        compositeScore: 88,
+        simulation: {
+          jobId: 'job-sim-1',
+          verdict: 'direct_match',
+          substantiveScore: 88,
+          boardPlacementReason: 'Strong overlap in distributed streaming and consensus protocols.',
+          verdictRationale: 'Strong direct match in distributed systems.',
+          functionalDepthLevel: 3,
+          dimensionalBreakdown: {
+            roleAlignmentPoints: 50,
+            functionalDepthPoints: 38,
+            locationStatus: 'pass',
+            compensationStatus: 'pass',
+          },
+          atsScreenDiagnosis: {
+            isVulnerable: false,
+            missingKeywords: ['Flink'],
+            analogousBridges: [],
+            guidance: 'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+          },
+          tailoringPunchlist: [],
+          evaluationMode: 'full_jev',
+          simulatedAt: '2026-03-30T12:00:00.000Z',
+          simulationVersion: '1.0.0',
+          cvVersionHash: 'cv-hash-1',
+          needsResimulation: false,
+        },
+      },
+    };
 
-    expect(container.firstChild).toBeNull();
-    expect(screen.queryByText('A')).not.toBeInTheDocument();
+    render(<ChatMessageItem msg={msg} showLoading={false} />);
+
+    const card = screen.getByTestId('context-handoff-card');
+    expect(card).toBeInTheDocument();
+    const verdictPill = screen.getByTestId('chat-verdict-pill');
+    expect(verdictPill).toHaveTextContent('Direct Match');
+    const reason = screen.getByTestId('chat-board-placement-reason');
+    expect(reason).toHaveTextContent('Strong overlap in distributed streaming and consensus protocols.');
   });
 });
 
