@@ -140,59 +140,56 @@ export function candidateCorpusContainsTerm(corpus: string, term: string): boole
   return regex.test(corpus);
 }
 
-const STOP_WORDS = new Set([
-  'a', 'about', 'above', 'across', 'after', 'again', 'against', 'all', 'almost',
-  'also', 'am', 'an', 'and', 'any', 'apply', 'are', 'aren', 'as', 'at', 'be',
-  'because', 'been', 'being', 'below', 'between', 'both', 'build', 'building',
-  'but', 'by', 'can', 'cannot', 'candidate', 'company', 'could', 'couldn',
-  'deep', 'degree', 'demonstrated', 'did', 'didn', 'do', 'does', 'doesn',
-  'doing', 'don', 'down', 'due', 'during', 'duties', 'each', 'engineer',
-  'etc', 'every', 'experience', 'expertise', 'familiarity', 'few', 'for',
-  'from', 'further', 'had', 'hadn', 'has', 'hasn', 'have', 'haven', 'having',
-  'he', 'her', 'here', 'hers', 'herself', 'him', 'himself', 'hiring', 'his',
-  'how', 'i', 'if', 'in', 'into', 'is', 'isn', 'it', 'its', 'itself', 'job',
-  'join', 'just', 'knowledge', 'lead', 'looking', 'manager', 'me', 'might',
-  'more', 'most', 'must', 'my', 'myself', 'no', 'nor', 'not', 'of', 'off',
-  'on', 'once', 'only', 'opportunity', 'or', 'other', 'our', 'ours',
-  'ourselves', 'out', 'over', 'own', 'plus', 'position', 'preferred',
-  'principal', 'proficiency', 'proficient', 'proven', 'qualifications',
-  'record', 'requirements', 'responsibilities', 'role', 'same', 'seeking',
-  'senior', 'should', 'shouldn', 'skills', 'so', 'some', 'staff', 'strong',
-  'such', 'team', 'than', 'that', 'the', 'their', 'theirs', 'them',
-  'themselves', 'then', 'there', 'these', 'they', 'this', 'those', 'through',
-  'to', 'too', 'track', 'under', 'understanding', 'until', 'up', 'using',
-  'very', 'was', 'wasn', 'we', 'were', 'weren', 'what', 'when', 'where',
-  'which', 'while', 'who', 'whom', 'why', 'will', 'with', 'would', 'wouldn',
-  'year', 'years', 'you', 'your', 'yours', 'yourself', 'yourselves',
+// Boilerplate all-caps tokens that are never credentials, certifications, or tools.
+const ACRONYM_BOILERPLATE = new Set([
+  'EEO', 'EOE', 'EEOC', 'ADA', 'FMLA', 'PDF', 'US', 'USA', 'USD', 'EUR', 'GBP',
+  'AM', 'PM', 'PST', 'EST', 'PTO', 'FT', 'PT', 'HR', 'LLC', 'INC', 'LTD', 'CV', 'ID',
+  'AND', 'THE', 'FOR', 'WITH', 'NOT', 'ALL', 'YOU', 'OUR', 'ETC', 'AN', 'OR', 'TO',
+  'OF', 'IN', 'IS', 'BE', 'BY', 'IT', 'AT', 'AS', 'DO', 'IF', 'NO', 'ON', 'UP', 'WE',
+  'MY', 'SO',
 ]);
 
-function isValidKeywordTerm(term: string): boolean {
-  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return false;
+const ACRONYM_PATTERN = /\b[A-Z]{2,6}\b/g;
+const MAX_DETERMINISTIC_KEYWORDS = 6;
+const UPPERCASE_POSTING_RATIO = 0.6;
 
-  // Filter out terms where all words are stopwords or pure digits/symbols (e.g. "5+", "years", "we are")
-  const nonStopWords = words.filter(
-    (w) => !STOP_WORDS.has(w) && !/^[\d+.-]+$/.test(w) && w.length >= 2,
-  );
-  if (nonStopWords.length === 0) return false;
+/**
+ * A posting that is mostly capital letters (headline-style or shouty ads) cannot be told apart
+ * from role titles and section headings by capitalisation alone, so the deterministic path
+ * reports nothing for it rather than guessing.
+ */
+function isMostlyUppercase(text: string): boolean {
+  const letters = text.replace(/[^A-Za-z]/g, '');
+  if (letters.length < 20) return false;
+  const upper = letters.replace(/[^A-Z]/g, '').length;
+  return upper / letters.length > UPPERCASE_POSTING_RATIO;
+}
 
-  // Reject phrases whose leading or trailing word is a stopword (e.g. "looking for", "we are", "with java")
-  if (STOP_WORDS.has(words[0]) || STOP_WORDS.has(words[words.length - 1])) {
-    return false;
-  }
+// Full roman numeral grammar (I to MMMCMXCIX), so numbered levels such as "XIV" or "XV" are not credentials.
+const ROMAN_NUMERAL_PATTERN = /^M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/;
 
-  // Reject purely numeric/year indicators
-  if (/^[\d+\s\w.-]*years?[\d+\s\w.-]*$/i.test(term)) {
-    return false;
-  }
-
+function isCredentialAcronym(token: string): boolean {
+  if (ACRONYM_BOILERPLATE.has(token)) return false;
+  if (ROMAN_NUMERAL_PATTERN.test(token)) return false;
   return true;
 }
 
+/**
+ * Deterministic, domain-neutral missing-keyword extraction (fallback and mismatch paths only).
+ *
+ * Admits only all-caps acronyms of two to six letters: credentials, certifications, licences
+ * and tools (BSN, ACLS, PRAXIS, CSCP, WMS). Acronyms are recognised by shape, not by a
+ * per-domain vocabulary, so the same rule applies to nursing, teaching, legal and logistics
+ * postings. It deliberately under-reports: prose with no acronyms yields nothing, which the
+ * card surfaces through needsResimulation rather than through invented chips.
+ */
 function extractMissingKeywordsHeuristic(
   candidate: ListingCandidate,
   context: CandidateContextSnapshot,
 ): string[] {
+  const text = candidate.descriptionText || '';
+  if (isMostlyUppercase(text)) return [];
+
   const { verifiedBullets, verifiedSkills, primaryRole, primaryCompany } =
     extractVerifiedCandidateFacts(context);
   const candidateCorpus = [
@@ -201,40 +198,22 @@ function extractMissingKeywordsHeuristic(
     ...verifiedBullets,
     ...verifiedSkills,
   ].join(' ');
-
-  const candidateTokens: string[] = [];
-  const text = candidate.descriptionText || '';
-
-  // 1. Requirement triggers (e.g. experience with X, proficient in Y, requirements: Z)
-  const reqMatches = text.matchAll(
-    /(?:experience with|proficient in|knowledge of|requirements?:?|qualifications?:?|skills?:?|must have|certified in|certification in)\s+([^,.;:\n]+)/gi,
+  // Employer's own name words (e.g. "NHS" in "NHS England") are never candidate credentials.
+  const companyWords = new Set(
+    candidate.company
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean),
   );
-  for (const m of reqMatches) {
-    if (m[1]) {
-      const items = m[1].split(/\s+(?:and|or)\s+|\s*\/\s*/i);
-      for (const item of items) {
-        candidateTokens.push(item.trim());
-      }
-    }
-  }
-
-  // 2. Acronyms & technical / domain proper tokens (e.g. BSN, ACLS, AWS, GCP, Java, Flink, Kafka)
-  const tokenMatches = text.match(/\b[A-Z][A-Za-z0-9+#.-]{1,}(?:\s+[A-Z][A-Za-z0-9+#.-]{1,})*\b/g) || [];
-  candidateTokens.push(...tokenMatches);
 
   const missing: string[] = [];
-  for (const raw of candidateTokens) {
-    const cleaned = raw.replace(/^[^a-zA-Z0-9+#]+|[^a-zA-Z0-9+#]+$/g, '').trim();
-    if (!isValidKeywordTerm(cleaned)) continue;
-    const lower = cleaned.toLowerCase();
-    if (
-      lower !== candidate.company.toLowerCase() &&
-      !candidateCorpusContainsTerm(candidateCorpus, cleaned) &&
-      !missing.some((m) => m.toLowerCase() === lower)
-    ) {
-      missing.push(cleaned);
-    }
-    if (missing.length >= 4) break;
+  for (const token of text.match(ACRONYM_PATTERN) || []) {
+    if (!isCredentialAcronym(token)) continue;
+    if (companyWords.has(token.toLowerCase())) continue;
+    if (candidateCorpusContainsTerm(candidateCorpus, token)) continue;
+    if (missing.includes(token)) continue;
+    missing.push(token);
+    if (missing.length >= MAX_DETERMINISTIC_KEYWORDS) break;
   }
   return missing;
 }

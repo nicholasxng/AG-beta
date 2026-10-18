@@ -493,8 +493,8 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
       expect(missingLower).not.toContain('years experience');
       expect(missingLower.every((k) => !k.includes('we are') && !k.includes('looking for'))).toBe(true);
 
-      // Authentic missing terms must be extracted
-      expect(missingLower.some((k) => k.includes('bsn') || k.includes('msn') || k.includes('acls') || k.includes('flink') || k.includes('java'))).toBe(true);
+      // Authentic missing credentials must be extracted exactly, in order of appearance
+      expect(output.atsScreenDiagnosis.missingKeywords).toEqual(['BSN', 'MSN', 'RN', 'ACLS']);
 
       // Finding #1 & Defect B: Must NOT assert Go/Kafka or Cloud Infrastructure bridges on a nurse despite "go-kart" and "infrastructure" in CV!
       expect(output.atsScreenDiagnosis.analogousBridges).toEqual([]);
@@ -541,6 +541,166 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
       expect(prompt).toContain('"missingKeywords": []');
       expect(prompt).toContain('"analogousBridges": []');
     });
+  });
+});
+
+/**
+ * AGY-235 round 4: deterministic missing-keyword extraction is conservative and domain-neutral.
+ * Rule under test: admit 2-6 letter all-caps acronyms (credentials, certifications, tools), in order
+ * of first appearance, de-duplicated, excluding boilerplate and roman numerals, excluding anything the
+ * candidate's CV already contains (word-boundary match), capped at six. A posting that is mostly
+ * uppercase yields nothing. Expected values below are derived from that rule, not from the code.
+ */
+describe('Deterministic ATS keyword extraction is domain-neutral and conservative (AGY-235 round 4)', () => {
+  const posting = (title: string, company: string, descriptionText: string): ListingCandidate => ({
+    identityHash: `hash-${company}`,
+    title,
+    normalizedTitle: title.toLowerCase(),
+    company,
+    url: `https://example.com/jobs/${company.toLowerCase().replace(/\s+/g, '-')}`,
+    canonicalUrl: `https://example.com/jobs/${company.toLowerCase().replace(/\s+/g, '-')}`,
+    location: { isRemote: false, arrangement: 'onsite' },
+    level: 'senior',
+    publishedAt: new Date().toISOString(),
+    retrievedAt: new Date().toISOString(),
+    descriptionText,
+    source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+  });
+
+  const mismatchInput = (
+    title: string,
+    company: string,
+    descriptionText: string,
+    resumeRole: string,
+    bullets: string[] = [],
+  ): TailoringInput => {
+    const base = createTailoringInput(99, 'mismatch');
+    return {
+      ...base,
+      candidate: posting(title, company, descriptionText),
+      atsVulnerabilityNoul: 0.1,
+      context: {
+        ...base.context,
+        searchBrief: {} as any,
+        careerMemories: [],
+        resume: { role: resumeRole, bullets, skills: [] } as any,
+      },
+    };
+  };
+
+  const missingFor = async (input: TailoringInput): Promise<string[]> =>
+    (await synthesizeJobTailoring(input)).atsScreenDiagnosis.missingKeywords;
+
+  it('nursing prose posting yields its credentials in order of appearance', async () => {
+    const input = mismatchInput(
+      'Nurse Manager, Critical Care',
+      'Metro Health',
+      'The successful candidate will have 5+ years of acute care nursing experience and demonstrated clinical leadership. Credentials: BSN or MSN, active RN license, ACLS certification. Familiar with quality improvement methodologies.',
+      'Staff Accountant',
+      ['Reconciled monthly ledgers for a 40-person firm.'],
+    );
+    expect(await missingFor(input)).toEqual(['BSN', 'MSN', 'RN', 'ACLS']);
+  });
+
+  it('teaching posting yields certification acronyms and reports no English filler', async () => {
+    const input = mismatchInput(
+      'High School Science Teacher',
+      'Riverside Academy',
+      'Teachers deliver instruction across grades 6 to 8 and manage a classroom. Requirements: state teaching certificate, PRAXIS II passing scores, and SPED endorsement preferred. Familiar with Google Classroom and the IEP process.',
+      'Warehouse Supervisor',
+      ['Supervised a 30-person shipping floor.'],
+    );
+    const missing = await missingFor(input);
+    expect(missing).toEqual(['PRAXIS', 'SPED', 'IEP']);
+    expect(missing).not.toContain('II');
+  });
+
+  it('legal posting yields bar and rules acronyms', async () => {
+    const input = mismatchInput(
+      'Commercial Litigation Associate',
+      'Hartwell LLP',
+      'Attorney to support commercial litigation. Must be admitted to the State Bar of California (CA). Familiarity with FRCP and ABA Model Rules preferred. Requires a JD and active bar membership.',
+      'Litigation Paralegal',
+      ['Managed document review for federal court matters.'],
+    );
+    expect(await missingFor(input)).toEqual(['CA', 'FRCP', 'ABA', 'JD']);
+  });
+
+  it('logistics posting is capped at six terms, kept in order of appearance', async () => {
+    const input = mismatchInput(
+      'Operations Manager, Distribution',
+      'Northline Logistics',
+      'Manage warehouse operations and WMS implementation. Certified in Six Sigma Green Belt or CSCP preferred. Hands-on with SAP EWM and OSHA 10 compliance. Minimum experience required. Familiar with FIFO and LIFO inventory methods.',
+      'Retail Store Lead',
+      ['Ran a 12-person sales floor.'],
+    );
+    expect(await missingFor(input)).toEqual(['WMS', 'CSCP', 'SAP', 'EWM', 'OSHA', 'FIFO']);
+  });
+
+  it('does not report a credential the CV already contains (word-boundary match)', async () => {
+    const input = mismatchInput(
+      'Nurse Manager, Critical Care',
+      'Metro Health',
+      'Credentials: BSN or MSN, active RN license, ACLS certification.',
+      'Registered Nurse, BSN, ACLS',
+    );
+    expect(await missingFor(input)).toEqual(['MSN', 'RN']);
+  });
+
+  it('prose with no credentials reports nothing rather than filler', async () => {
+    const input = mismatchInput(
+      'Nurse Manager, Critical Care',
+      'Metro Health',
+      'The successful candidate will have 5+ years of acute care nursing experience and demonstrated clinical leadership. Familiar with quality improvement methodologies.',
+      'Registered Nurse',
+    );
+    expect(await missingFor(input)).toEqual([]);
+  });
+
+  it('a mostly-uppercase posting reports nothing rather than role words', async () => {
+    const input = mismatchInput(
+      'Nurse Manager, Critical Care',
+      'Metro Health',
+      'NURSE MANAGER - CRITICAL CARE UNIT. REQUIRES BSN AND ACLS. MUST HAVE FIVE YEARS EXPERIENCE LEADING CLINICAL STAFF.',
+      'Registered Nurse',
+    );
+    expect(await missingFor(input)).toEqual([]);
+  });
+
+  it('mismatch cards keep credential chips and still carry the guardrail (FR-009, FR-014)', async () => {
+    const input = mismatchInput(
+      'Nurse Manager, Critical Care',
+      'Metro Health',
+      'Credentials: BSN or MSN, active RN license, ACLS certification.',
+      'Staff Accountant',
+    );
+    const output = await synthesizeJobTailoring(input);
+    expect(output.atsScreenDiagnosis.missingKeywords.length).toBeGreaterThan(0);
+    expect(output.atsScreenDiagnosis.isVulnerable).toBe(true);
+    expect(output.atsScreenDiagnosis.analogousBridges).toEqual([]);
+    expect(output.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+    expect(output.tailoringPunchlist).toEqual([]);
+  });
+
+  it('does not report the employer name when it is multi-word and contains an acronym', async () => {
+    const input = mismatchInput(
+      'Clinical Informatics Lead',
+      'NHS England',
+      'Credentials: BSN and NHS-approved ACLS. Familiar with EPR systems.',
+      'Staff Accountant',
+    );
+    // NHS is the employer's own word and is excluded; EPR is a real tool acronym absent from the CV.
+    expect(await missingFor(input)).toEqual(['BSN', 'ACLS', 'EPR']);
+  });
+
+  it('treats numbered levels above XIII as numerals, not credentials', async () => {
+    const input = mismatchInput(
+      'Principal Clinical Lead, Level XV',
+      'Metro Health',
+      'Band XIV and above. Credentials: BSN required, MSN preferred.',
+      'Staff Accountant',
+    );
+    expect(await missingFor(input)).toEqual(['BSN', 'MSN']);
   });
 });
 
