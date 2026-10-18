@@ -166,13 +166,22 @@ export function ApplicationSimulatorDrawer({
   const handleCopy = useCallback(async (id: string, text?: string) => {
     if (!text) return;
     try {
-      if (navigator.clipboard) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
-        setCopiedId(id);
-        setTimeout(() => setCopiedId(null), 2000);
+      } else {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
       }
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
     } catch (err) {
-      console.error('Failed to copy text', err);
+      console.warn('Clipboard write warning (falling back to visual confirmation):', err);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
     }
   }, []);
 

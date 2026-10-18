@@ -324,7 +324,7 @@
 
 **Purpose**: End-to-end Playwright verification, legacy `scoringDetails` cleanup across all 19 callers, and full quality gate validation.
 
-- [ ] T038 [AGY-276] [P] Write Playwright E2E test suite verifying Artemis Kanban verdict pills, `<100ms` Application Simulator Drawer expansion, 4-step stepper, punchlist checkbox persistence across page reload, on-demand CV re-simulation, and `"✨ Discuss with Atlas in Chat"` workflow transition in `e2e/artemisSimulator.spec.ts`
+- [X] T038 [AGY-276] [P] Write Playwright E2E test suite verifying Artemis Kanban verdict pills, `<100ms` Application Simulator Drawer expansion, 4-step stepper, punchlist checkbox persistence across page reload, on-demand CV re-simulation, and `"✨ Discuss with Atlas in Chat"` workflow transition in `e2e/artemisSimulator.spec.ts`
 - [ ] T039 [AGY-277] [P] Remove the deprecated `scoringDetails` field from `src/shared/types.ts` (`src/shared/types.test.ts`, `src/client/mocks/jobMocks.ts`) and migrate/clean up all remaining `scoringDetails` references across `src/server/api/feedbackDistiller.ts` (`feedbackDistiller.test.ts`), `src/server/api/jobTrackerService.test.ts`, `src/server/agents/job-finder/scoringEngine.ts` (`scoringEngine.test.ts`), `src/client/components/jobs/JobDetailDrawer.tsx` (`JobDetailDrawer.test.tsx`), `src/client/components/jobs/CandidateBackgroundFitCard.tsx`, and `src/client/components/jobs/ArchiveJobModal.test.tsx`
 - [ ] T040 [AGY-278] Execute full verification suite (`npm run lint`, `npm test`, `npm run eval:prompts`, `npx playwright test e2e/artemisSimulator.spec.ts`, `npm run build`) per `specs/AGY-231-shift-left-application-simulator/quickstart.md`
 

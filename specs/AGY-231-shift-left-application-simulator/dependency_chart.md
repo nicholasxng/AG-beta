@@ -103,7 +103,7 @@
                         │
                         ▼
 [ Phase 8: Polish & Cross-Cutting Concerns — AGY-238 ] (Pending)
-   [ ] T038 [AGY-276] [P]: Write Playwright E2E suite for Kanban pills, <100ms Drawer, 4-step stepper, punchlist & chat handoff
+   [X] T038 [AGY-276] [P]: Write Playwright E2E suite for Kanban pills, <100ms Drawer, 4-step stepper, punchlist & chat handoff
                  (e2e/artemisSimulator.spec.ts)
    [ ] T039 [AGY-277] [P]: Remove deprecated scoringDetails from shared/types.ts & migrate remaining references across feedbackDistiller.ts,
                  jobTrackerService.test.ts, scoringEngine.ts, JobDetailDrawer.tsx, CandidateBackgroundFitCard.tsx & ArchiveJobModal.test.tsx

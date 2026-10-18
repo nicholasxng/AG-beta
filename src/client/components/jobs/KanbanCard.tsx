@@ -58,6 +58,7 @@ export const KanbanCard = React.memo(function KanbanCard({
   return (
     <div
       onClick={() => onClick(job)}
+      data-testid={`kanban-card-${job.identityHash}`}
       className="group relative bg-white dark:bg-brand-surface-lowest p-4 rounded-xl border border-gray-200 dark:border-brand-outline-variant shadow-sm hover:shadow-md hover:border-brand-primary/50 dark:hover:border-brand-primary/50 transition-all cursor-pointer flex flex-col justify-between gap-3 font-sans"
     >
       {/* Header: Company Avatar + Title + Verdict Pill */}
