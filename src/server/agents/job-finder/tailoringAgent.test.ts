@@ -455,14 +455,15 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
       expect(candidateCorpusContainsTerm(corpus, 'laws')).toBe(true);
     });
 
-    it('extracts non-tech keywords (e.g. clinical/nursing) without false software bridges (Findings #1 & #3)', async () => {
+    it('extracts non-tech keywords without filler stopwords and strictly suppresses unearned bridges (Findings #1, Defect A & B)', async () => {
       const nurseCandidate = createTailoringInput(15, 'adjacent_match');
       nurseCandidate.candidate.title = 'Nurse Manager, Critical Care / ICU';
       nurseCandidate.candidate.company = 'Metro Health';
+      // JD contains authentic requirements, potential collision targets (data center, Flink, Java), and filler phrases
       nurseCandidate.candidate.descriptionText =
-        'Requirements: BSN or MSN, active RN license, ACLS certification. 5+ years of acute care nursing and clinical leadership. Proven experience with staffing and quality improvement.';
+        'We are looking for a candidate with 5+ years experience. Requirements: BSN or MSN, active RN license, ACLS certification. Experience with data center deployments, Apache Flink, and Java telemetry systems. 5+ years of acute care nursing and clinical leadership. Proven experience with staffing and quality improvement.';
       
-      // Candidate resume mentions hospital governance and patient algorithms, but lacks BSN / ACLS / acute care nursing
+      // Candidate resume mentions "go-kart" and "hospital infrastructure", which previously triggered false Go & Cloud bridges
       nurseCandidate.context = {
         ...nurseCandidate.context,
         resume: {
@@ -470,6 +471,8 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
           company: 'County Hospital',
           period: '2020-2025',
           bullets: [
+            'Coached go-kart racing teams during community outreach.',
+            'Coordinated hospital infrastructure renovations across ICU wards.',
             'Participated in unit governance committees to evaluate patient triage algorithms.',
             'Complied with healthcare laws and patient safety standards.',
           ],
@@ -482,11 +485,18 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
         }),
       });
 
-      // Must extract missing clinical keywords
+      // Defect A: Filler phrases like "We are", "looking for", "5+ years", "years experience" must NEVER be in missing keywords
       const missingLower = output.atsScreenDiagnosis.missingKeywords.map((k) => k.toLowerCase());
-      expect(missingLower.some((k) => k.includes('bsn') || k.includes('acls') || k.includes('acute care') || k.includes('clinical leadership'))).toBe(true);
+      expect(missingLower).not.toContain('we are');
+      expect(missingLower).not.toContain('looking for');
+      expect(missingLower).not.toContain('5+ years');
+      expect(missingLower).not.toContain('years experience');
+      expect(missingLower.every((k) => !k.includes('we are') && !k.includes('looking for'))).toBe(true);
 
-      // Must NOT assert Go/Kafka or AWS bridges on a nurse based on governance/laws words in resume!
+      // Authentic missing terms must be extracted
+      expect(missingLower.some((k) => k.includes('bsn') || k.includes('msn') || k.includes('acls') || k.includes('flink') || k.includes('java'))).toBe(true);
+
+      // Finding #1 & Defect B: Must NOT assert Go/Kafka or Cloud Infrastructure bridges on a nurse despite "go-kart" and "infrastructure" in CV!
       expect(output.atsScreenDiagnosis.analogousBridges).toEqual([]);
     });
 

@@ -140,6 +140,55 @@ export function candidateCorpusContainsTerm(corpus: string, term: string): boole
   return regex.test(corpus);
 }
 
+const STOP_WORDS = new Set([
+  'a', 'about', 'above', 'across', 'after', 'again', 'against', 'all', 'almost',
+  'also', 'am', 'an', 'and', 'any', 'apply', 'are', 'aren', 'as', 'at', 'be',
+  'because', 'been', 'being', 'below', 'between', 'both', 'build', 'building',
+  'but', 'by', 'can', 'cannot', 'candidate', 'company', 'could', 'couldn',
+  'deep', 'degree', 'demonstrated', 'did', 'didn', 'do', 'does', 'doesn',
+  'doing', 'don', 'down', 'due', 'during', 'duties', 'each', 'engineer',
+  'etc', 'every', 'experience', 'expertise', 'familiarity', 'few', 'for',
+  'from', 'further', 'had', 'hadn', 'has', 'hasn', 'have', 'haven', 'having',
+  'he', 'her', 'here', 'hers', 'herself', 'him', 'himself', 'hiring', 'his',
+  'how', 'i', 'if', 'in', 'into', 'is', 'isn', 'it', 'its', 'itself', 'job',
+  'join', 'just', 'knowledge', 'lead', 'looking', 'manager', 'me', 'might',
+  'more', 'most', 'must', 'my', 'myself', 'no', 'nor', 'not', 'of', 'off',
+  'on', 'once', 'only', 'opportunity', 'or', 'other', 'our', 'ours',
+  'ourselves', 'out', 'over', 'own', 'plus', 'position', 'preferred',
+  'principal', 'proficiency', 'proficient', 'proven', 'qualifications',
+  'record', 'requirements', 'responsibilities', 'role', 'same', 'seeking',
+  'senior', 'should', 'shouldn', 'skills', 'so', 'some', 'staff', 'strong',
+  'such', 'team', 'than', 'that', 'the', 'their', 'theirs', 'them',
+  'themselves', 'then', 'there', 'these', 'they', 'this', 'those', 'through',
+  'to', 'too', 'track', 'under', 'understanding', 'until', 'up', 'using',
+  'very', 'was', 'wasn', 'we', 'were', 'weren', 'what', 'when', 'where',
+  'which', 'while', 'who', 'whom', 'why', 'will', 'with', 'would', 'wouldn',
+  'year', 'years', 'you', 'your', 'yours', 'yourself', 'yourselves',
+]);
+
+function isValidKeywordTerm(term: string): boolean {
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+
+  // Filter out terms where all words are stopwords or pure digits/symbols (e.g. "5+", "years", "we are")
+  const nonStopWords = words.filter(
+    (w) => !STOP_WORDS.has(w) && !/^[\d+.-]+$/.test(w) && w.length >= 2,
+  );
+  if (nonStopWords.length === 0) return false;
+
+  // Reject phrases whose leading or trailing word is a stopword (e.g. "looking for", "we are", "with java")
+  if (STOP_WORDS.has(words[0]) || STOP_WORDS.has(words[words.length - 1])) {
+    return false;
+  }
+
+  // Reject purely numeric/year indicators
+  if (/^[\d+\s\w.-]*years?[\d+\s\w.-]*$/i.test(term)) {
+    return false;
+  }
+
+  return true;
+}
+
 function extractMissingKeywordsHeuristic(
   candidate: ListingCandidate,
   context: CandidateContextSnapshot,
@@ -153,39 +202,32 @@ function extractMissingKeywordsHeuristic(
     ...verifiedSkills,
   ].join(' ');
 
-  const stopWords = new Set([
-    'with', 'that', 'this', 'from', 'your', 'have', 'will', 'work', 'team',
-    'role', 'years', 'experience', 'looking', 'seeking', 'hiring', 'about',
-    'senior', 'staff', 'lead', 'principal', 'manager', 'engineer', 'across',
-    'build', 'building', 'strong', 'deep', 'expertise', 'using', 'into',
-    'duties', 'requirements', 'qualifications', 'responsibilities', 'candidate',
-    'position', 'apply', 'join', 'company', 'opportunity', 'plus', 'preferred',
-    'degree', 'knowledge', 'understanding', 'skills', 'ability', 'proficient',
-    'proficiency', 'familiarity', 'demonstrated', 'proven', 'track', 'record',
-  ]);
-
   const candidateTokens: string[] = [];
   const text = candidate.descriptionText || '';
 
   // 1. Requirement triggers (e.g. experience with X, proficient in Y, requirements: Z)
   const reqMatches = text.matchAll(
-    /(?:experience with|proficient in|knowledge of|requirements?:?|qualifications?:?|skills?:?|must have|certified in|certification in)\s+([A-Za-z0-9+#.-]+(?:\s+[A-Za-z0-9+#.-]+){0,2})/gi,
+    /(?:experience with|proficient in|knowledge of|requirements?:?|qualifications?:?|skills?:?|must have|certified in|certification in)\s+([^,.;:\n]+)/gi,
   );
   for (const m of reqMatches) {
-    if (m[1]) candidateTokens.push(m[1].trim());
+    if (m[1]) {
+      const items = m[1].split(/\s+(?:and|or)\s+|\s*\/\s*/i);
+      for (const item of items) {
+        candidateTokens.push(item.trim());
+      }
+    }
   }
 
   // 2. Acronyms & technical / domain proper tokens (e.g. BSN, ACLS, AWS, GCP, Java, Flink, Kafka)
-  const tokenMatches = text.match(/\b[A-Za-z0-9+#.-]{2,}(?:\s+[A-Za-z0-9+#.-]{2,})?\b/g) || [];
+  const tokenMatches = text.match(/\b[A-Z][A-Za-z0-9+#.-]{1,}(?:\s+[A-Z][A-Za-z0-9+#.-]{1,})*\b/g) || [];
   candidateTokens.push(...tokenMatches);
 
   const missing: string[] = [];
   for (const raw of candidateTokens) {
     const cleaned = raw.replace(/^[^a-zA-Z0-9+#]+|[^a-zA-Z0-9+#]+$/g, '').trim();
+    if (!isValidKeywordTerm(cleaned)) continue;
     const lower = cleaned.toLowerCase();
     if (
-      cleaned.length >= 2 &&
-      !stopWords.has(lower) &&
       lower !== candidate.company.toLowerCase() &&
       !candidateCorpusContainsTerm(candidateCorpus, cleaned) &&
       !missing.some((m) => m.toLowerCase() === lower)
@@ -198,67 +240,18 @@ function extractMissingKeywordsHeuristic(
 }
 
 /**
- * Heuristically identifies analogous competency bridges when candidates have verified equivalent
- * capabilities under different tooling or domain terminology (e.g. Go/Kafka -> Java/Flink).
- * Uses strict word-boundary matching and never asserts generic unearned bridges or bridges on mismatch roles.
+ * Heuristically identifies analogous competency bridges.
+ * To prevent asserting unearned cross-domain bridges (e.g. software or cloud bridges on nursing candidates),
+ * transferable competency bridges are synthesized exclusively by System 2 Generative Tailoring (Gemini 3.8 Flash)
+ * using the candidate's verified profile against the job description.
+ * Deterministic and fallback paths return [] rather than asserting unearned bridges.
  */
 export function extractAnalogousBridgesHeuristic(
-  candidate: ListingCandidate,
-  context: CandidateContextSnapshot,
+  _candidate: ListingCandidate,
+  _context: CandidateContextSnapshot,
   _gapType?: BridgeableGapTypeChoice,
 ): string[] {
-  const { verifiedSkills, verifiedBullets, primaryRole } = extractVerifiedCandidateFacts(context);
-  const textToScan = `${candidate.title} ${candidate.descriptionText || ''}`;
-  const candidateCorpus = [primaryRole, ...verifiedSkills, ...verifiedBullets].join(' ');
-
-  const bridgePatterns: Array<{
-    sourceMatches: string[];
-    targetMatches: string[];
-    label: string;
-  }> = [
-    {
-      sourceMatches: ['kafka', 'go', 'golang'],
-      targetMatches: ['flink', 'java', 'kinesis'],
-      label: 'Go & Kafka -> Java & Flink (distributed streaming architecture)',
-    },
-    {
-      sourceMatches: ['cloud', 'distributed compute', 'infrastructure', 'compute cluster'],
-      targetMatches: ['data center', 'datacenter', 'switchgear', 'power distribution'],
-      label: 'Cloud Infrastructure Rollout -> Data Center Deployment (infrastructure scaling)',
-    },
-    {
-      sourceMatches: ['siemens', 'scada'],
-      targetMatches: ['allen-bradley', 'rockwell', 'plc'],
-      label: 'Siemens / SCADA -> Allen-Bradley / Rockwell (industrial PLC controls)',
-    },
-    {
-      sourceMatches: ['aws'],
-      targetMatches: ['gcp', 'google cloud', 'azure'],
-      label: 'AWS -> GCP/Azure (cloud infrastructure management)',
-    },
-    {
-      sourceMatches: ['react'],
-      targetMatches: ['vue', 'angular', 'svelte'],
-      label: 'React -> Vue/Angular (component-driven frontend architecture)',
-    },
-    {
-      sourceMatches: ['kubernetes', 'k8s'],
-      targetMatches: ['ecs', 'nomad'],
-      label: 'Kubernetes -> Nomad/ECS (container orchestration)',
-    },
-  ];
-
-  const bridges: string[] = [];
-  for (const pattern of bridgePatterns) {
-    const hasSource = pattern.sourceMatches.some((s) => candidateCorpusContainsTerm(candidateCorpus, s));
-    const hasTarget = pattern.targetMatches.some((t) => candidateCorpusContainsTerm(textToScan, t));
-    if (hasSource && hasTarget) {
-      bridges.push(pattern.label);
-    }
-  }
-
-  // Strictly return concrete, evidence-backed bridges only. Never assert generic unearned bridges.
-  return Array.from(new Set(bridges));
+  return [];
 }
 
 /**
