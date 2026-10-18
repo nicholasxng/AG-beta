@@ -12,7 +12,7 @@ import {
   normalizeCompany,
   normalizeReqOrUrl,
 } from './canonicalIdentity';
-import { evaluateListingCandidatesBatched } from './scoringEngine';
+import { isQualifyingVerdict, simulateListingsBatch } from './simulator';
 import { evaluateDealbreakers } from './dealbreakerFilter';
 import { assertNoPII } from './piiAssertion';
 import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter';
@@ -499,7 +499,8 @@ export async function runJobDiscovery(
 
     const circuitBreaker = new ProviderCircuitBreaker();
 
-    const accumulatedValidatedListings: DiscoveredJobListing[] = [];
+    const accumulatedQualifyingListings: DiscoveredJobListing[] = [];
+    const accumulatedMismatchListings: DiscoveredJobListing[] = [];
     const seenIdentityHashesInRun = new Set<string>();
     const seenNormalizedUrlsInRun = new Set<string>();
     const seenCompanyTitleKeysInRun = new Set<string>();
@@ -512,8 +513,8 @@ export async function runJobDiscovery(
 
     // 3. Multi-Step Bounded Agentic Discovery Loop (FR-021)
     for (let iteration = 1; iteration <= maxIterations; iteration++) {
-      // Loop Guard 1: Target yield reached
-      if (accumulatedValidatedListings.length >= maxYield) {
+      // Loop Guard 1: Target yield reached (strictly caps qualifying listings per FR-014)
+      if (accumulatedQualifyingListings.length >= maxYield) {
         if (loopTrace.length > 0) {
           loopTrace[loopTrace.length - 1].terminationReason = 'TARGET_YIELD_REACHED';
         }
@@ -592,92 +593,108 @@ export async function runJobDiscovery(
           continue;
         }
 
+        candidate.identityHash = identityHash;
         dealbreakerFilteredCandidates.push(candidate);
         candidateDealbreakerMap.set(identityHash, dbResult.dealbreakerVectorApplied);
         candidateDealbreakerMap.set(candidate.url, dbResult.dealbreakerVectorApplied);
       }
 
-      // 8. Batched Evidentiary Scoring Stage (US3 / US5 / AGY-136, AGY-154)
+      // 8. Link Pre-Validation & Intra-Run Deduplication (Stage 2 Hygiene Gate - FR-002, Principle III)
       let newlyQualifiedThisIteration = 0;
       if (dealbreakerFilteredCandidates.length > 0) {
-        // Pre-rank candidates to prioritize target roles & search grounding before deep LLM scoring
-        const candidatesToScore = rankCandidatesForScoring(
+        const candidatesToVerify = rankCandidatesForScoring(
           dealbreakerFilteredCandidates,
           context,
           15
         );
 
-        const evaluatedListings = await evaluateListingCandidatesBatched(
-          context,
-          candidatesToScore
-        );
-
-        for (const listing of evaluatedListings) {
-          if (listing.scoringDetails) {
-            listing.scoringDetails.dealbreakerVectorApplied =
-              candidateDealbreakerMap.get(listing.identityHash) ||
-              candidateDealbreakerMap.get(listing.applicationUrl) ||
-              [];
-          }
-        }
-
-        const qualifyingCandidates = evaluatedListings.filter((l) => l.scoringDetails?.isQualified);
-
-        // 9. Link Pre-Validation & Reachability Check
-        for (const listing of qualifyingCandidates) {
-          if (accumulatedValidatedListings.length >= maxYield) {
-            break;
-          }
-
-          const normUrl = normalizeReqOrUrl('', listing.applicationUrl);
-          const compNorm = normalizeCompany(listing.company);
-          const explicitReq = extractExplicitReqId(listing.reqId, listing.applicationUrl);
+        const verifiedCandidates: ListingCandidate[] = [];
+        for (const candidate of candidatesToVerify) {
+          const identityHash = candidate.identityHash!;
+          const normUrl = normalizeReqOrUrl('', candidate.url);
+          const compNorm = normalizeCompany(candidate.company);
+          const explicitReq = extractExplicitReqId(candidate.reqId, candidate.url);
           const companyTitleKey = explicitReq
-            ? `${compNorm}:${listing.normalizedTitle}:${explicitReq}`
-            : `${compNorm}:${listing.normalizedTitle}`;
+            ? `${compNorm}:${candidate.normalizedTitle}:${explicitReq}`
+            : `${compNorm}:${candidate.normalizedTitle}`;
 
           if (
-            seenIdentityHashesInRun.has(listing.identityHash) ||
+            seenIdentityHashesInRun.has(identityHash) ||
             (normUrl.length > 0 && seenNormalizedUrlsInRun.has(normUrl)) ||
             seenCompanyTitleKeysInRun.has(companyTitleKey)
           ) {
             logger.info('[JobFinderRunner] Discarding intra-run duplicate listing', {
-              title: listing.title,
-              company: listing.company,
-              url: listing.applicationUrl,
+              title: candidate.title,
+              company: candidate.company,
+              url: candidate.url,
             });
             continue;
           }
 
           let linkCheck: any;
           try {
-            linkCheck = await linkChecker(listing.applicationUrl);
+            linkCheck = await linkChecker(candidate.url);
           } catch (err: any) {
             linkCheck = { active: false, disposition: 'DEAD_ENDPOINT', error: err.message };
           }
 
           if (!linkCheck.active || linkCheck.disposition === 'REDIRECTED_OR_STALE') {
             logger.info('[JobFinderRunner] Discarding inactive or stale redirect listing', {
-              title: listing.title,
-              company: listing.company,
-              url: listing.applicationUrl,
+              title: candidate.title,
+              company: candidate.company,
+              url: candidate.url,
               disposition: linkCheck.disposition,
             });
             continue;
           }
 
-          listing.verifiedAt = new Date().toISOString();
           if (linkCheck.finalUrl) {
-            listing.canonicalUrl = linkCheck.finalUrl;
+            candidate.canonicalUrl = linkCheck.finalUrl;
           }
 
-          seenIdentityHashesInRun.add(listing.identityHash);
+          seenIdentityHashesInRun.add(identityHash);
           if (normUrl.length > 0) {
             seenNormalizedUrlsInRun.add(normUrl);
           }
           seenCompanyTitleKeysInRun.add(companyTitleKey);
-          accumulatedValidatedListings.push(listing);
-          newlyQualifiedThisIteration++;
+          verifiedCandidates.push(candidate);
+        }
+
+        // 9. Shift-Left Application Simulator (Stage 3 - FR-005, FR-014)
+        if (verifiedCandidates.length > 0) {
+          const simulatedListings = await simulateListingsBatch(
+            verifiedCandidates,
+            context,
+            {
+              jevEvaluator: options?.jevEvaluator,
+              dealbreakerMap: candidateDealbreakerMap,
+            }
+          );
+
+          for (const listing of simulatedListings) {
+            const isQualifying = listing.simulation
+              ? isQualifyingVerdict(listing.simulation.verdict)
+              : Boolean(listing.scoringDetails?.isQualified);
+
+            // maxYield strictly caps qualifying listings; mismatch listings do not consume maxYield
+            if (isQualifying && accumulatedQualifyingListings.length >= maxYield) {
+              continue;
+            }
+
+            if (!listing.simulationProgress) {
+              listing.simulationProgress = {
+                completedPunchlistIds: [],
+                updatedAt: listing.verifiedAt,
+              };
+            }
+
+            if (isQualifying) {
+              accumulatedQualifyingListings.push(listing);
+              newlyQualifiedThisIteration++;
+            } else {
+              accumulatedMismatchListings.push(listing);
+            }
+          }
         }
       }
 
@@ -691,12 +708,12 @@ export async function runJobDiscovery(
       // Record iteration telemetry step
       const isLastIteration =
         iteration === maxIterations ||
-        accumulatedValidatedListings.length >= maxYield ||
+        accumulatedQualifyingListings.length >= maxYield ||
         totalQueriesExecuted >= maxQueries ||
         consecutiveZeroYieldCount >= MAX_CONSECUTIVE_ZERO_YIELD;
 
       const terminationReason =
-        accumulatedValidatedListings.length >= maxYield
+        accumulatedQualifyingListings.length >= maxYield
           ? 'TARGET_YIELD_REACHED'
           : totalQueriesExecuted >= maxQueries
             ? 'QUERY_BUDGET_EXHAUSTED'
@@ -715,7 +732,7 @@ export async function runJobDiscovery(
         unreturnedCandidatesCount: unreturnedCandidates.length,
         qualifyingCandidatesCount: newlyQualifiedThisIteration,
         consecutiveZeroYieldCount,
-        accumulatedYield: accumulatedValidatedListings.length,
+        accumulatedYield: accumulatedQualifyingListings.length,
         terminationReason: isLastIteration ? terminationReason : undefined,
       });
 
@@ -725,10 +742,15 @@ export async function runJobDiscovery(
       }
     }
 
+    const allPersistedListings: DiscoveredJobListing[] = [
+      ...accumulatedQualifyingListings,
+      ...accumulatedMismatchListings,
+    ];
+
     // 10. Persist Listings to Firestore under user_profiles/{candidateId}/job_listings/{hash}
-    if (accumulatedValidatedListings.length > 0) {
+    if (allPersistedListings.length > 0) {
       const batch = adminDb.batch();
-      for (const listing of accumulatedValidatedListings) {
+      for (const listing of allPersistedListings) {
         const listingRef = adminDb.doc(
           `user_profiles/${candidateId}/job_listings/${listing.identityHash}`
         );
@@ -748,8 +770,8 @@ export async function runJobDiscovery(
       completedAt: endTime,
       status: 'SUCCESS',
       jobsDiscoveredCount: allDiscoveredRawCandidates.length,
-      jobsQualifyingCount: accumulatedValidatedListings.length,
-      jobsPersistedCount: accumulatedValidatedListings.length,
+      jobsQualifyingCount: accumulatedQualifyingListings.length,
+      jobsPersistedCount: allPersistedListings.length,
       sourcesQueried,
       stageFailureReasons,
       diagnostics: {
@@ -760,8 +782,8 @@ export async function runJobDiscovery(
         totalQueriesExecuted,
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
-        zeroYield: accumulatedValidatedListings.length === 0,
-        zeroYieldReason: accumulatedValidatedListings.length === 0 ? 'NO_QUALIFYING_CANDIDATES' : undefined,
+        zeroYield: accumulatedQualifyingListings.length === 0,
+        zeroYieldReason: accumulatedQualifyingListings.length === 0 ? 'NO_QUALIFYING_CANDIDATES' : undefined,
       },
     };
 
@@ -775,9 +797,9 @@ export async function runJobDiscovery(
       date,
       status: 'SUCCESS',
       jobsDiscoveredCount: allDiscoveredRawCandidates.length,
-      jobsQualifyingCount: accumulatedValidatedListings.length,
-      jobsPersistedCount: accumulatedValidatedListings.length,
-      persistedListings: accumulatedValidatedListings,
+      jobsQualifyingCount: accumulatedQualifyingListings.length,
+      jobsPersistedCount: allPersistedListings.length,
+      persistedListings: allPersistedListings,
       sourcesQueried,
       contextSourceFlags: context.statusFlags,
       piiAssertionPassed: overallPiiAssertionPassed,
@@ -787,7 +809,7 @@ export async function runJobDiscovery(
         totalQueriesExecuted,
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
-        zeroYield: accumulatedValidatedListings.length === 0,
+        zeroYield: accumulatedQualifyingListings.length === 0,
       },
     };
   } catch (err: any) {

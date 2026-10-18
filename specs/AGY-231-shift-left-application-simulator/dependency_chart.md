@@ -30,18 +30,18 @@
                  │
                  ├────────────────────────────────────────────────────────────────────┐
                  ▼                                                                    ▼
-[ Phase 3: User Story 1 — Top-of-Funnel Job Farming (P1 🎯 MVP) — AGY-233 ] (Completed)   [ Phase 4: User Story 2 — Shift-Left Application Simulation (P1) — AGY-234 ] (Pending)
-   [X] T011 [AGY-249] [P] [US1]: Unit tests for <3000ms timeout & soft-404 rejection   [ ] T017 [AGY-255] [P] [US2]: Unit tests for 0-100 scoring, SC-005 verdicts & edge modes
+[ Phase 3: User Story 1 — Top-of-Funnel Job Farming (P1 🎯 MVP) — AGY-233 ] (Completed)   [ Phase 4: User Story 2 — Shift-Left Application Simulation (P1) — AGY-234 ] (Completed)
+   [X] T011 [AGY-249] [P] [US1]: Unit tests for <3000ms timeout & soft-404 rejection   [X] T017 [AGY-255] [P] [US2]: Unit tests for 0-100 scoring, SC-005 verdicts & edge modes
                        (src/server/lib/link_checker.test.ts)                                          (src/server/agents/job-finder/simulator.test.ts)
-   [X] T012 [AGY-250] [P] [US1]: Integration tests for multi-channel farming & gates  [ ] T018 [AGY-256] [P] [US2]: Unit tests for tailoringAgent (maxConcurrency=5, <3000ms p95)
+   [X] T012 [AGY-250] [P] [US1]: Integration tests for multi-channel farming & gates  [X] T018 [AGY-256] [P] [US2]: Unit tests for tailoringAgent (maxConcurrency=5, <3000ms p95)
                        (src/server/agents/job-finder/jobFinderRunner.test.ts)                         (src/server/agents/job-finder/tailoringAgent.test.ts)
           │                                                                              │
-          ├─► [X] T013 [AGY-251] [P] [US1]: Enforce <3000ms timeout & soft-404 redirect  └─► [ ] T019 [AGY-257] [US2]: Implement tailoringAgent with gemini-3.8-flash /
+          ├─► [X] T013 [AGY-251] [P] [US1]: Enforce <3000ms timeout & soft-404 redirect  └─► [X] T019 [AGY-257] [US2]: Implement tailoringAgent with gemini-3.8-flash /
           │                       guard (src/server/lib/link_checker.ts)                                     gemini-3.7-flash & bounded concurrency = 5
           │                                                                                                  (src/server/agents/job-finder/tailoringAgent.ts)
           │                                                                                                  │
           ├─► [X] T014 [AGY-252] [P] [US1]: Refine 30-day freshness & cross-lifecycle                     │
-          │                       canonical identityHash deduplication                          └─► [ ] T020 [AGY-258] [US2]: Implement simulator.ts (computeCvVersionHash + Jev System 1 +
+          │                       canonical identityHash deduplication                          └─► [X] T020 [AGY-258] [US2]: Implement simulator.ts (computeCvVersionHash + Jev System 1 +
           │                       (freshnessFilter.ts, deduplication.ts)                                            gated System 2 + edge evaluation modes)
           │                                                                                                         (src/server/agents/job-finder/simulator.ts)
           ├─► [X] T015 [AGY-253] [P] [US1]: Ensure zero-LLM dealbreaker pre-filtering                                                │
@@ -53,7 +53,7 @@
                                      │                                                                                     │
                                      └──────────────────────────────────────────┬──────────────────────────────────────────┘
                                                                                 ▼
-                                     [ ] T021 [AGY-259] [US2]: Integrate shift-left simulator into runJobDiscovery with mismatch yield accounting
+                                     [X] T021 [AGY-259] [US2]: Integrate shift-left simulator into runJobDiscovery with mismatch yield accounting
                                                      & Firestore persistence (src/server/agents/job-finder/jobFinderRunner.ts)
                                                                                 │
                  ┌──────────────────────────────────────────────────────────────┴───────────────────────────────┐

@@ -1,0 +1,282 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  ATS_TRUTH_GUARDRAIL_NOTICE,
+  DEFAULT_TAILORING_MAX_CONCURRENCY,
+  synthesizeJobTailoring,
+  synthesizeTailoringBatch,
+  type TailoringInput,
+} from './tailoringAgent';
+import type { CandidateContextSnapshot, ListingCandidate } from './types';
+
+function createMockContext(): CandidateContextSnapshot {
+  return {
+    candidateId: 'cand-tailor-test-01',
+    snapshotTimestamp: '2026-10-17T09:00:00.000Z',
+    searchBrief: {
+      schemaVersion: 2,
+      targetJobs: {
+        exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }],
+      },
+      skillsAndTools: {
+        wantsToWorkWith: [
+          { text: 'TypeScript', provenance: 'user' },
+          { text: 'Go', provenance: 'user' },
+          { text: 'Kafka', provenance: 'user' },
+        ],
+      },
+      location: {
+        mustHave: [{ text: 'Remote', provenance: 'user' }],
+      },
+    } as any,
+    careerMemories: [
+      {
+        id: 'mem-1',
+        memory: 'Architected event-driven streaming pipeline at CloudSync handling 1.2M events/sec with Go and Kafka.',
+        sentiment: 'positive',
+        confidence: 0.96,
+      },
+      {
+        id: 'mem-2',
+        memory: 'Led platform reliability initiative at FinCore cutting deployment rollback rate by 65%.',
+        sentiment: 'positive',
+        confidence: 0.92,
+      },
+    ],
+    resume: {
+      role: 'Senior Platform Engineer',
+      company: 'CloudSync',
+      period: '2022 - 2026',
+      bullets: [
+        'Scaled event ingestion using Go and Kafka to 1.2M events/sec across 3 regions.',
+        'Reduced deployment rollback rate by 65% at FinCore through automated canary analysis.',
+      ],
+    },
+    statusFlags: {
+      searchBrief: 'present',
+      memories: 'present',
+      resume: 'present',
+    },
+  };
+}
+
+function createTailoringInput(
+  index: number,
+  verdict: TailoringInput['verdict'] = 'stretch',
+): TailoringInput {
+  const candidate: ListingCandidate = {
+    identityHash: `job-hash-${index}`,
+    title: `Staff Streaming Platform Engineer #${index}`,
+    normalizedTitle: 'staff streaming platform engineer',
+    company: `StreamCorp-${index}`,
+    url: `https://boards.greenhouse.io/streamcorp/jobs/${index}`,
+    canonicalUrl: `https://boards.greenhouse.io/streamcorp/jobs/${index}`,
+    location: { isRemote: true, arrangement: 'remote' },
+    level: 'staff',
+    publishedAt: new Date().toISOString(),
+    retrievedAt: new Date().toISOString(),
+    descriptionText:
+      'StreamCorp is hiring a Staff Streaming Platform Engineer with deep expertise in Java, Apache Flink, and distributed event streaming at scale.',
+    source: {
+      type: 'DIRECT_ATS',
+      atsProvider: 'greenhouse',
+      sourcePlatform: 'greenhouse',
+    },
+  };
+
+  return {
+    jobId: `job-hash-${index}`,
+    candidate,
+    context: createMockContext(),
+    verdict,
+    substantiveScore: verdict === 'mismatch' ? 15 : verdict === 'stretch' ? 58 : 85,
+    functionalDepthLevel: verdict === 'mismatch' ? 0 : 3,
+    defensibility:
+      verdict === 'mismatch'
+        ? 'indefensible_mismatch'
+        : verdict === 'stretch'
+          ? 'moderate_stretch_hire'
+          : 'exceptional_direct_hire',
+    gapType:
+      verdict === 'mismatch'
+        ? 'unbridgeable_deficit'
+        : verdict === 'stretch'
+          ? 'terminology_or_tooling_only'
+          : 'direct_fit_minimal_gap',
+    atsVulnerabilityNoul: 0.78,
+  };
+}
+
+describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
+  it('enforces bounded concurrency (maxConcurrency = 5) via Promise.allSettled and completes a batch within <3000ms', async () => {
+    expect(DEFAULT_TAILORING_MAX_CONCURRENCY).toBe(5);
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+
+    const delayedLlmCaller = vi.fn().mockImplementation(async () => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      inFlight--;
+      return JSON.stringify({
+        boardPlacementReason:
+          'Put on your board because your profile fits, but your current CV does not make a strong case for this role.',
+        atsScreenDiagnosis: {
+          isVulnerable: true,
+          missingKeywords: ['Apache Flink', 'Java'],
+          analogousBridges: ['Go & Kafka (1.2M events/sec at CloudSync) -> Java & Apache Flink'],
+          guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+        },
+        tailoringPunchlist: [
+          {
+            id: 'step-1',
+            stepNumber: 1,
+            title: 'Bridge CloudSync Go/Kafka streaming to Flink architecture',
+            description: 'Frame your 1.2M events/sec pipeline at CloudSync around stateful stream processing.',
+            suggestedContent:
+              'Architected stateful event-streaming pipelines at CloudSync processing 1.2M events/sec.',
+          },
+          {
+            id: 'step-2',
+            stepNumber: 2,
+            title: 'Lead with FinCore deployment reliability metrics',
+            description: 'Highlight the 65% rollback reduction from automated canary analysis.',
+            suggestedContent:
+              'Spearheaded automated canary analysis at FinCore, cutting production rollbacks by 65%.',
+          },
+        ],
+      });
+    });
+
+    // 12 qualifying inputs -> at maxConcurrency = 5 and 60ms each, takes ~3 waves (~180ms << 3000ms)
+    const inputs = Array.from({ length: 12 }, (_, idx) => createTailoringInput(idx + 1, 'stretch'));
+
+    const startMs = Date.now();
+    const results = await synthesizeTailoringBatch(inputs, {
+      maxConcurrency: 5,
+      llmCaller: delayedLlmCaller,
+    });
+    const elapsedMs = Date.now() - startMs;
+
+    expect(results.size).toBe(12);
+    expect(peakInFlight).toBeLessThanOrEqual(5);
+    expect(peakInFlight).toBeGreaterThanOrEqual(2);
+    expect(elapsedMs).toBeLessThan(3000);
+    expect(delayedLlmCaller).toHaveBeenCalledTimes(12);
+  });
+
+  it('generates empathetic boardPlacementReason and configures gemini-3.8-flash primary with gemini-3.7-flash fallback', async () => {
+    const llmSpy = vi.fn().mockResolvedValue(
+      JSON.stringify({
+        boardPlacementReason:
+          'Put on your board because your profile fits, but your current CV does not make a strong case for this role.',
+        atsScreenDiagnosis: {
+          isVulnerable: true,
+          missingKeywords: ['Apache Flink'],
+          analogousBridges: ['Kafka -> Apache Flink'],
+          guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+        },
+        tailoringPunchlist: [
+          {
+            id: 'step-1',
+            stepNumber: 1,
+            title: 'Reframe CloudSync streaming throughput in summary',
+            description: 'Place 1.2M events/sec Kafka throughput in top summary.',
+            suggestedContent: 'Senior Platform Engineer scaling event streaming to 1.2M events/sec at CloudSync.',
+          },
+          {
+            id: 'step-2',
+            stepNumber: 2,
+            title: 'Surface FinCore canary reliability win',
+            description: 'Add 65% rollback reduction metric to experience lead bullet.',
+            suggestedContent: 'Reduced production rollbacks by 65% at FinCore via automated canary pipelines.',
+          },
+        ],
+      }),
+    );
+
+    const input = createTailoringInput(1, 'stretch');
+    const output = await synthesizeJobTailoring(input, { llmCaller: llmSpy });
+
+    expect(output.skippedSystem2).toBe(false);
+    expect(output.boardPlacementReason).toContain(
+      'Put on your board because your profile fits, but your current CV does not make a strong case for this role',
+    );
+    expect(output.atsScreenDiagnosis.guidance).toContain(ATS_TRUTH_GUARDRAIL_NOTICE);
+    expect(output.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+
+    expect(llmSpy).toHaveBeenCalledTimes(1);
+    const [, llmConfig] = llmSpy.mock.calls[0];
+    expect(llmConfig.primaryModel).toBe('gemini-3.8-flash');
+    expect(llmConfig.fallbackModel).toBe('gemini-3.7-flash');
+  });
+
+  it('bypasses System 2 LLM completely for mismatch verdicts and returns tailoringPunchlist: []', async () => {
+    const llmSpy = vi.fn();
+    const mismatchInput = createTailoringInput(99, 'mismatch');
+
+    const output = await synthesizeJobTailoring(mismatchInput, { llmCaller: llmSpy });
+
+    expect(llmSpy).not.toHaveBeenCalled();
+    expect(output.skippedSystem2).toBe(true);
+    expect(output.tailoringPunchlist).toEqual([]);
+    expect(output.boardPlacementReason.length).toBeGreaterThan(10);
+    expect(output.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+  });
+
+  it('isolates individual LLM failures via Promise.allSettled without failing the rest of the batch', async () => {
+    let callCount = 0;
+    const flakyLlmCaller = vi.fn().mockImplementation(async () => {
+      callCount++;
+      if (callCount === 2) {
+        throw new Error('Transient Gemini 503 error on item 2');
+      }
+      return JSON.stringify({
+        boardPlacementReason:
+          'Put on your board because your core engineering depth transfers directly to this team.',
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: [],
+          analogousBridges: [],
+          guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+        },
+        tailoringPunchlist: [
+          {
+            id: 'step-1',
+            stepNumber: 1,
+            title: 'Highlight CloudSync 1.2M events/sec architecture',
+            description: 'Lead with verified CloudSync throughput.',
+          },
+          {
+            id: 'step-2',
+            stepNumber: 2,
+            title: 'Cite FinCore 65% rollback reduction',
+            description: 'Demonstrate platform reliability impact at FinCore.',
+          },
+        ],
+      });
+    });
+
+    const inputs = [
+      createTailoringInput(1, 'adjacent_match'),
+      createTailoringInput(2, 'stretch'),
+      createTailoringInput(3, 'direct_match'),
+      createTailoringInput(4, 'mismatch'),
+    ];
+
+    const batchResults = await synthesizeTailoringBatch(inputs, {
+      llmCaller: flakyLlmCaller,
+    });
+
+    expect(batchResults.size).toBe(4);
+    // Only the 3 qualifying jobs invoke the LLM; mismatch bypasses System 2
+    expect(flakyLlmCaller).toHaveBeenCalledTimes(3);
+    // Item 2 gracefully degrades to deterministic synthesis with >= 2 verified punchlist items
+    const item2 = batchResults.get('job-hash-2')!;
+    expect(item2.boardPlacementReason.length).toBeGreaterThan(10);
+    expect(item2.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+    // Item 4 is mismatch with empty punchlist
+    const item4 = batchResults.get('job-hash-4')!;
+    expect(item4.tailoringPunchlist).toEqual([]);
+  });
+});

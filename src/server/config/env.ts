@@ -104,13 +104,25 @@ export function getPhemeConfig() {
   };
 }
 
+const jevConfigSchema = envSchema.pick({
+  TYPESAFE_API_KEY: true,
+  JEV_MODEL: true,
+  JEV_TIMEOUT_MS: true,
+});
+
 export function getJevConfig() {
+  const parsed = jevConfigSchema.safeParse(process.env);
+  if (parsed.success) {
+    return {
+      apiKey: parsed.data.TYPESAFE_API_KEY,
+      model: parsed.data.JEV_MODEL || DEFAULT_JEV_MODEL,
+      timeoutMs: parsed.data.JEV_TIMEOUT_MS,
+    };
+  }
   return {
     apiKey: process.env.TYPESAFE_API_KEY,
     model: process.env.JEV_MODEL || DEFAULT_JEV_MODEL,
-    timeoutMs: process.env.JEV_TIMEOUT_MS
-      ? parseInt(process.env.JEV_TIMEOUT_MS, 10) || DEFAULT_JEV_TIMEOUT_MS
-      : DEFAULT_JEV_TIMEOUT_MS,
+    timeoutMs: DEFAULT_JEV_TIMEOUT_MS,
   };
 }
 

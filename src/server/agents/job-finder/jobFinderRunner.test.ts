@@ -10,6 +10,31 @@ import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider
 vi.mock('../../lib/llm', () => ({
   callLLM: vi.fn().mockResolvedValue(
     JSON.stringify({
+      boardPlacementReason:
+        'Put on your board because your verified track record and technical depth directly match this role.',
+      atsScreenDiagnosis: {
+        isVulnerable: false,
+        missingKeywords: [],
+        analogousBridges: [],
+        guidance:
+          'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+      },
+      tailoringPunchlist: [
+        {
+          id: 'step-1',
+          stepNumber: 1,
+          title: 'Align top CV summary with role title',
+          description: 'Lead with verified engineering delivery at TechCorp.',
+          suggestedContent: 'Senior Engineer at TechCorp delivering TypeScript and Node.js systems.',
+        },
+        {
+          id: 'step-2',
+          stepNumber: 2,
+          title: 'Highlight core stack overlap',
+          description: 'Surface TypeScript, React, and Node.js in top experience bullets.',
+          suggestedContent: 'Built distributed web applications using TypeScript, React, and Node.js at TechCorp.',
+        },
+      ],
       evaluations: Array.from({ length: 10 }, (_, i) => ({
         listingIndex: i,
         compositeScore: 85,
@@ -814,5 +839,163 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(result.persistedListings[0].title).toBe('Senior Backend Engineer (Compliant)');
     });
   });
+
+  describe('Phase 4 US2: Shift-Left Application Simulation & Mismatch Yield Accounting (T021 / AGY-259)', () => {
+    const us2CandidateId = 'cand-us2-phase4-1010';
+
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${us2CandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${us2CandidateId}/executions/${today}`).delete();
+      const existingListings = await adminDb
+        .collection(`user_profiles/${us2CandidateId}/job_listings`)
+        .get();
+      const cleanBatch = adminDb.batch();
+      existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+      await cleanBatch.commit();
+
+      await adminDb.doc(`user_profiles/${us2CandidateId}`).set({
+        uid: us2CandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [
+              { text: 'Staff Technical Program Manager', provenance: 'user' },
+              { text: 'Nurse Manager', provenance: 'user' },
+            ],
+          },
+          targetCompanies: {
+            wouldLike: [{ text: 'Crusoe', provenance: 'user' }],
+          },
+          location: {
+            mustHave: [{ text: 'Remote', provenance: 'user' }],
+          },
+        },
+        careerMemories: [
+          {
+            id: 'mem-us2-1',
+            memory: 'Led cross-functional infrastructure delivery at CloudSync reducing lead time by 38%.',
+            sentiment: 'positive',
+            confidence: 0.95,
+          },
+        ],
+        resume: {
+          role: 'Staff Technical Program Manager',
+          company: 'CloudSync',
+          period: '2021 - 2026',
+          bullets: [
+            'Directed distributed compute cluster deployments across 6 engineering teams.',
+            'Reduced infrastructure provisioning time by 38% at CloudSync.',
+          ],
+        },
+      });
+    });
+
+    it('persists pre-computed simulation and simulationProgress on 100% of discovered jobs, validates SC-005 golden fixtures, and excludes mismatch from maxYield', async () => {
+      const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+      const now = Date.now();
+
+      // Return all 4 SC-005 golden calibration roles in a single discovery sweep with maxYield = 2
+      vi.mocked(fetchGreenhouseJobs).mockResolvedValueOnce([
+        {
+          company: 'Metro Health',
+          title: 'Nurse Manager, Critical Care / ICU',
+          url: 'https://boards.greenhouse.io/metrohealth/jobs/2001',
+          canonicalUrl: 'https://boards.greenhouse.io/metrohealth/jobs/2001',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Metro Health seeks a Nurse Manager for Critical Care ICU operations, clinical staffing, and patient safety.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        {
+          company: 'Pacific Power',
+          title: 'Lead Industrial Instrumentation & Controls Technician',
+          url: 'https://boards.greenhouse.io/pacificpower/jobs/2002',
+          canonicalUrl: 'https://boards.greenhouse.io/pacificpower/jobs/2002',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Pacific Power is hiring a Lead Industrial Instrumentation & Controls Technician for SCADA and PLC systems.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        {
+          company: 'Crusoe',
+          title: 'Staff Technical Program Manager (AI Data Center Infrastructure)',
+          url: 'https://boards.greenhouse.io/crusoe/jobs/2003',
+          canonicalUrl: 'https://boards.greenhouse.io/crusoe/jobs/2003',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Crusoe is hiring a Staff Technical Program Manager for AI Data Center Infrastructure and GPU cluster delivery.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        {
+          company: 'Quant Trading Firm',
+          title: 'Principal FPGA Kernel Engineer',
+          url: 'https://boards.greenhouse.io/quantfirm/jobs/2004',
+          canonicalUrl: 'https://boards.greenhouse.io/quantfirm/jobs/2004',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Quant Trading Firm requires a Principal FPGA Kernel Engineer with Verilog and ultra-low-latency hardware synthesis.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+      ]);
+
+      // Set maxYield: 2 -> caps qualifying listings at 2 (direct_match 100 + adjacent_match 73),
+      // while the 1 mismatch listing (0 pts) is ALSO persisted alongside them without consuming maxYield!
+      const result = await runJobDiscovery(us2CandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        maxYield: 2,
+        enableMockFallback: false,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.jobsQualifyingCount).toBe(2);
+      // 2 qualifying + 1 mismatch = 3 persisted in Firestore
+      expect(result.jobsPersistedCount).toBe(3);
+      expect(result.persistedListings).toHaveLength(3);
+
+      for (const listing of result.persistedListings) {
+        expect(listing.simulation).toBeDefined();
+        expect(listing.simulationProgress).toEqual({
+          completedPunchlistIds: [],
+          updatedAt: expect.any(String),
+        });
+
+        const snap = await adminDb
+          .doc(`user_profiles/${us2CandidateId}/job_listings/${listing.identityHash}`)
+          .get();
+        expect(snap.exists).toBe(true);
+        expect(snap.data()?.simulation).toBeDefined();
+        expect(snap.data()?.simulationProgress).toEqual({
+          completedPunchlistIds: [],
+          updatedAt: expect.any(String),
+        });
+      }
+
+      const directListing = result.persistedListings.find((l) => l.company === 'Metro Health')!;
+      expect(directListing.simulation?.verdict).toBe('direct_match');
+      expect(directListing.simulation?.substantiveScore).toBe(100);
+      expect(directListing.simulation?.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+
+      const adjacentListing = result.persistedListings.find((l) => l.company === 'Pacific Power')!;
+      expect(adjacentListing.simulation?.verdict).toBe('adjacent_match');
+      expect(adjacentListing.simulation?.substantiveScore).toBe(73);
+
+      const mismatchListing = result.persistedListings.find((l) => l.company === 'Quant Trading Firm')!;
+      expect(mismatchListing.simulation?.verdict).toBe('mismatch');
+      expect(mismatchListing.simulation?.substantiveScore).toBe(0);
+      expect(mismatchListing.simulation?.tailoringPunchlist).toEqual([]);
+    });
+  });
 });
+
 

@@ -77,12 +77,15 @@ export interface LoopTraceStep {
   terminationReason?: 'TARGET_YIELD_REACHED' | 'MAX_ITERATIONS_REACHED' | 'QUERY_BUDGET_EXHAUSTED' | 'CONSECUTIVE_ZERO_YIELD';
 }
 
+import type { JevEvaluator } from '../../lib/jev/typesafeClient';
+
 export interface JobDiscoveryOptions {
   forceRun?: boolean;
   maxIterations?: number;
   maxYield?: number;
   maxQueries?: number;
   enableMockFallback?: boolean;
+  jevEvaluator?: JevEvaluator;
 }
 
 export interface JobDiscoveryResult {
