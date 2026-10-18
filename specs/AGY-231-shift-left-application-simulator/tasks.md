@@ -182,14 +182,32 @@
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T022 [AGY-260] [P] [US3] Add unit tests verifying Jev `ats_keyword_vulnerability` (`noul`) threshold mapping, extraction of exact `missingKeywords` and `analogousBridges`, and inclusion of the verbatim ATS truth guardrail notice in `src/server/agents/job-finder/tailoringAgent.test.ts` and `src/server/agents/job-finder/simulator.test.ts`
+- [X] T022 [AGY-260] [P] [US3] Add unit tests verifying Jev `ats_keyword_vulnerability` (`noul`) threshold mapping, extraction of exact `missingKeywords` and `analogousBridges`, and inclusion of the verbatim ATS truth guardrail notice in `src/server/agents/job-finder/tailoringAgent.test.ts` and `src/server/agents/job-finder/simulator.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T023 [AGY-261] [P] [US3] Update System 2 tailoring prompt templates and Zod response schema to extract exact ATS `missingKeywords` and `analogousBridges` comparing the JD against candidate CV/memories in `src/server/agents/job-finder/prompts.ts`
-- [ ] T024 [AGY-262] [US3] Implement `atsScreenDiagnosis` synthesis in `src/server/agents/job-finder/tailoringAgent.ts` and `src/server/agents/job-finder/simulator.ts`, combining Jev's `ats_keyword_vulnerability` `noul` probability with missing terms, analogous skill bridges, and the mandatory verbatim guardrail notice (*"Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word."*)
+- [X] T023 [AGY-261] [P] [US3] Update System 2 tailoring prompt templates and Zod response schema to extract exact ATS `missingKeywords` and `analogousBridges` comparing the JD against candidate CV/memories in `src/server/agents/job-finder/prompts.ts`
+- [X] T024 [AGY-262] [US3] Implement `atsScreenDiagnosis` synthesis in `src/server/agents/job-finder/tailoringAgent.ts` and `src/server/agents/job-finder/simulator.ts`, combining Jev's `ats_keyword_vulnerability` `noul` probability with missing terms, analogous skill bridges, and the mandatory verbatim guardrail notice (*"Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word."*)
 
 **Checkpoint**: User Story 3 is complete — every simulated job includes a complete `atsScreenDiagnosis` payload with missing terms, analogous bridges, and the truth guardrail.
+
+### Phase 5 Retrospective
+
+- **Mistakes Made**:
+  1. Jev noul vulnerability override defect: When the LLM returned `isVulnerable: false`, evaluating `data.atsScreenDiagnosis.isVulnerable ?? isVulnerableByNoul` evaluated to `false`, inadvertently overriding Jev's quantitative screening vulnerability even when `atsVulnerabilityNoul >= 0.5`.
+  2. Generative phrasing variation on guardrail notice: Relying on the LLM to output the exact verbatim string resulted in occasional paraphrasing or omitted tokens in `guidance`.
+  3. Empty fallback bridges: In mismatch paths and fallback generation, `analogousBridges` defaulted to `[]` even when candidate competencies directly mapped to JD requirements.
+- **Root Cause**:
+  1. The nullish coalescing operator (`??`) treats `false` as a valid defined value, allowing LLM stochasticity to suppress Jev's calibrated mathematical probability.
+  2. Generative LLMs do not guarantee character-for-character reproduction of long multi-sentence notices unless enforced deterministically.
+  3. Mismatch and fallback paths bypassed System 2 keyword analysis entirely without running a lightweight deterministic skill-bridge heuristic.
+- **Fix Applied**:
+  1. Synthesized `isVulnerable` using `isVulnerableByNoul || Boolean(data.atsScreenDiagnosis.isVulnerable) || missingKeywords.length > 0` in both `tailoringAgent.ts` and `simulator.ts`, ensuring high Jev vulnerability cannot be suppressed.
+  2. Enforced `guidance: ATS_TRUTH_GUARDRAIL_NOTICE` deterministically across all output paths (`tailoringAgent.ts` success/fallback and `simulator.ts` mismatch paths).
+  3. Implemented `extractAnalogousBridgesHeuristic` in `tailoringAgent.ts` scanning candidate skills against JD requirements for common equivalences (e.g., Go/Kafka $\rightarrow$ Java/Flink, AWS $\rightarrow$ GCP, React $\rightarrow$ Vue/Angular).
+- **Process Improvement**:
+  - Always enforce legal/ethical guardrails and strict numeric thresholds deterministically in post-processing code rather than trusting prompt-following alone.
+  - Maintain explicit boundary test cases for calibrated thresholds (`noul = 0.50` vs `0.49`) in both simulator and agent test suites.
 
 ---
 

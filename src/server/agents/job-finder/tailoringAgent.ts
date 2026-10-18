@@ -13,25 +13,29 @@ import type {
   HiringManagerDefensibilityChoice,
 } from '../../lib/jev/rubrics';
 import type { CandidateContextSnapshot, ListingCandidate } from './types';
+import {
+  ATS_TRUTH_GUARDRAIL_NOTICE,
+  AtsScreenDiagnosisZodSchema,
+  System2TailoringResponseSchema,
+  System2TailoringResponseZodSchema,
+  buildSystem2TailoringPrompt,
+  extractVerifiedCandidateFacts,
+  type System2TailoringPromptInput,
+} from './prompts';
+
+export {
+  ATS_TRUTH_GUARDRAIL_NOTICE,
+  AtsScreenDiagnosisZodSchema,
+  System2TailoringResponseSchema,
+  System2TailoringResponseZodSchema,
+};
+export const buildSystem2Prompt = buildSystem2TailoringPrompt;
 
 export const DEFAULT_TAILORING_MAX_CONCURRENCY = 5;
 export const SYSTEM2_PRIMARY_MODEL = 'gemini-3.8-flash';
 export const SYSTEM2_FALLBACK_MODEL = 'gemini-3.7-flash';
 
-export const ATS_TRUTH_GUARDRAIL_NOTICE =
-  'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.';
-
-export interface TailoringInput {
-  jobId: string;
-  candidate: ListingCandidate;
-  context: CandidateContextSnapshot;
-  verdict: SimulationVerdict;
-  substantiveScore: number;
-  functionalDepthLevel: FunctionalDepthLevel;
-  defensibility: HiringManagerDefensibilityChoice;
-  gapType: BridgeableGapTypeChoice;
-  atsVulnerabilityNoul: number;
-}
+export interface TailoringInput extends System2TailoringPromptInput {}
 
 export interface TailoringOutput {
   jobId: string;
@@ -47,17 +51,6 @@ export interface TailoringAgentOptions {
   primaryModel?: string;
   fallbackModel?: string;
 }
-
-export const System2TailoringResponseSchema = z.object({
-  boardPlacementReason: z.string().min(10),
-  atsScreenDiagnosis: z.object({
-    isVulnerable: z.boolean(),
-    missingKeywords: z.array(z.string()).default([]),
-    analogousBridges: z.array(z.string()).optional(),
-    guidance: z.string().optional(),
-  }),
-  tailoringPunchlist: z.array(TailoringPunchlistItemSchema).min(2),
-});
 
 /**
  * Builds an empathetic, plain-English boardPlacementReason from System 1 screening signals.
@@ -89,53 +82,7 @@ export function buildDeterministicBoardPlacementReason(
   return `Put on your board because your verified track record and functional depth directly match the core responsibilities for ${roleLabel}.`;
 }
 
-/**
- * Extracts verified facts from the candidate's resume and career memories so fallback
- * punchlist items cite exclusively real candidate history (zero hallucinated companies/metrics).
- */
-function extractVerifiedCandidateFacts(context: CandidateContextSnapshot): {
-  primaryCompany: string;
-  primaryRole: string;
-  verifiedBullets: string[];
-  verifiedSkills: string[];
-} {
-  const resumeAny = (context.resume || {}) as Record<string, any>;
-  const expFirst = Array.isArray(resumeAny.experience) ? resumeAny.experience[0] : undefined;
 
-  const primaryCompany =
-    (typeof resumeAny.company === 'string' && resumeAny.company.trim()) ||
-    (typeof expFirst?.company === 'string' && expFirst.company.trim()) ||
-    'your prior organization';
-
-  const primaryRole =
-    (typeof resumeAny.role === 'string' && resumeAny.role.trim()) ||
-    (typeof expFirst?.role === 'string' && expFirst.role.trim()) ||
-    context.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text ||
-    'your current role';
-
-  const resumeBullets: string[] = Array.isArray(resumeAny.bullets)
-    ? resumeAny.bullets.filter((b: unknown): b is string => typeof b === 'string' && b.trim().length > 0)
-    : [];
-  const memoryBullets: string[] = (context.careerMemories || [])
-    .map((m) => m.memory)
-    .filter((m): m is string => typeof m === 'string' && m.trim().length > 0);
-
-  const verifiedBullets = [...resumeBullets, ...memoryBullets];
-
-  const briefSkills = (context.searchBrief?.skillsAndTools?.wantsToWorkWith || [])
-    .map((s: any) => (typeof s === 'string' ? s : s?.text))
-    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
-  const resumeSkills = Array.isArray(resumeAny.skills)
-    ? resumeAny.skills.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
-    : [];
-
-  return {
-    primaryCompany,
-    primaryRole,
-    verifiedBullets,
-    verifiedSkills: Array.from(new Set([...briefSkills, ...resumeSkills])),
-  };
-}
 
 /**
  * Deterministic fallback punchlist grounded strictly in verified candidate context.
@@ -220,74 +167,70 @@ function extractMissingKeywordsHeuristic(
   return missing;
 }
 
-function buildSystem2Prompt(input: TailoringInput): string {
-  const { primaryCompany, primaryRole, verifiedBullets, verifiedSkills } =
-    extractVerifiedCandidateFacts(input.context);
+/**
+ * Heuristically identifies analogous competency bridges when candidates have equivalent
+ * capabilities under different tooling or domain terminology (e.g. Go/Kafka -> Java/Flink).
+ */
+export function extractAnalogousBridgesHeuristic(
+  candidate: ListingCandidate,
+  context: CandidateContextSnapshot,
+  gapType?: BridgeableGapTypeChoice,
+): string[] {
+  const { verifiedSkills, verifiedBullets, primaryRole } = extractVerifiedCandidateFacts(context);
+  const textToScan = `${candidate.title} ${candidate.descriptionText || ''}`.toLowerCase();
+  const candidateCorpus = [primaryRole, ...verifiedSkills, ...verifiedBullets].join(' ').toLowerCase();
 
-  const payload = {
-    job: {
-      title: input.candidate.title,
-      company: input.candidate.company,
-      level: input.candidate.level,
-      descriptionSnippet: (input.candidate.descriptionText || '').slice(0, 2000),
-    },
-    screeningResult: {
-      verdict: input.verdict,
-      substantiveScore: input.substantiveScore,
-      functionalDepthLevel: input.functionalDepthLevel,
-      defensibility: input.defensibility,
-      gapType: input.gapType,
-      atsVulnerabilityNoul: input.atsVulnerabilityNoul,
-    },
-    verifiedCandidateHistory: {
-      primaryRole,
-      primaryCompany,
-      verifiedBullets,
-      verifiedSkills,
-    },
-  };
-
-  return `You are the Atlas Shift-Left Application Simulator (System 2 Tailoring Engine).
-Synthesize an empathetic boardPlacementReason, ATS keyword screen diagnosis, and an actionable tailoring punchlist (>= 2 items) for this candidate and job.
-
-### STRICT RULES
-1. Plain English only. NEVER use the word "underwriting" (use "screening" or "vetting").
-2. For \`stretch\` roles, \`boardPlacementReason\` MUST empathetically explain why it was placed on the board (e.g., "Put on your board because your profile fits, but your current CV does not make a strong case for this role").
-3. Ground every \`tailoringPunchlist\` item and \`suggestedContent\` rewrite EXCLUSIVELY in \`verifiedCandidateHistory\`. Never invent companies, degrees, or metrics not present in \`verifiedCandidateHistory\`.
-4. Include at least 2 \`tailoringPunchlist\` items with \`id\`, \`stepNumber\` (1, 2, ...), \`title\`, \`description\`, and \`suggestedContent\`.
-5. Set \`atsScreenDiagnosis.guidance\` to the exact string: "${ATS_TRUTH_GUARDRAIL_NOTICE}"
-
-### INPUT CONTEXT
-\`\`\`json
-${JSON.stringify(payload, null, 2)}
-\`\`\`
-
-Respond ONLY with valid JSON matching:
-{
-  "boardPlacementReason": "...",
-  "atsScreenDiagnosis": {
-    "isVulnerable": true,
-    "missingKeywords": ["..."],
-    "analogousBridges": ["..."],
-    "guidance": "${ATS_TRUTH_GUARDRAIL_NOTICE}"
-  },
-  "tailoringPunchlist": [
+  const bridgePatterns: Array<{
+    sourceMatches: string[];
+    targetMatches: string[];
+    label: string;
+  }> = [
     {
-      "id": "step-1",
-      "stepNumber": 1,
-      "title": "...",
-      "description": "...",
-      "suggestedContent": "..."
+      sourceMatches: ['kafka', 'go', 'golang'],
+      targetMatches: ['flink', 'java', 'kinesis'],
+      label: 'Go & Kafka -> Java & Flink (distributed streaming architecture)',
     },
     {
-      "id": "step-2",
-      "stepNumber": 2,
-      "title": "...",
-      "description": "...",
-      "suggestedContent": "..."
+      sourceMatches: ['cloud', 'distributed compute', 'infrastructure', 'compute cluster'],
+      targetMatches: ['data center', 'datacenter', 'switchgear', 'power distribution'],
+      label: 'Cloud Infrastructure Rollout -> Data Center Deployment (infrastructure scaling)',
+    },
+    {
+      sourceMatches: ['siemens', 'scada'],
+      targetMatches: ['allen-bradley', 'rockwell', 'plc'],
+      label: 'Siemens / SCADA -> Allen-Bradley / Rockwell (industrial PLC controls)',
+    },
+    {
+      sourceMatches: ['aws'],
+      targetMatches: ['gcp', 'google cloud', 'azure'],
+      label: 'AWS -> GCP/Azure (cloud infrastructure management)',
+    },
+    {
+      sourceMatches: ['react'],
+      targetMatches: ['vue', 'angular', 'svelte'],
+      label: 'React -> Vue/Angular (component-driven frontend architecture)',
+    },
+    {
+      sourceMatches: ['kubernetes', 'k8s'],
+      targetMatches: ['ecs', 'nomad'],
+      label: 'Kubernetes -> Nomad/ECS (container orchestration)',
+    },
+  ];
+
+  const bridges: string[] = [];
+  for (const pattern of bridgePatterns) {
+    const hasSource = pattern.sourceMatches.some((s) => candidateCorpus.includes(s));
+    const hasTarget = pattern.targetMatches.some((t) => textToScan.includes(t));
+    if (hasSource && hasTarget) {
+      bridges.push(pattern.label);
     }
-  ]
-}`;
+  }
+
+  if (bridges.length === 0 && gapType === 'terminology_or_tooling_only') {
+    bridges.push(`Transferable functional competencies directly bridge to ${candidate.title} tooling.`);
+  }
+
+  return Array.from(new Set(bridges));
 }
 
 /**
@@ -302,13 +245,19 @@ export async function synthesizeJobTailoring(
 
   // Mismatch roles skip System 2 completely (FR-011, FR-014)
   if (input.verdict === 'mismatch') {
+    const missingKeywords = extractMissingKeywordsHeuristic(input.candidate, input.context);
+    const analogousBridges = extractAnalogousBridgesHeuristic(
+      input.candidate,
+      input.context,
+      input.gapType,
+    );
     return {
       jobId: input.jobId,
       boardPlacementReason: buildDeterministicBoardPlacementReason(input),
       atsScreenDiagnosis: {
-        isVulnerable: isVulnerableByNoul,
-        missingKeywords: extractMissingKeywordsHeuristic(input.candidate, input.context),
-        analogousBridges: [],
+        isVulnerable: isVulnerableByNoul || missingKeywords.length > 0,
+        missingKeywords,
+        analogousBridges,
         guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
       },
       tailoringPunchlist: [],
@@ -325,7 +274,7 @@ export async function synthesizeJobTailoring(
     process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'mock-api-key';
 
   try {
-    const prompt = buildSystem2Prompt(input);
+    const prompt = buildSystem2TailoringPrompt(input);
     const rawText = await llmCaller(prompt, {
       geminiApiKey: apiKey,
       primaryModel,
@@ -339,13 +288,22 @@ export async function synthesizeJobTailoring(
 
     if (validated.success) {
       const data = validated.data;
+      const missingKeywords = Array.from(
+        new Set((data.atsScreenDiagnosis.missingKeywords || []).map((k) => k.trim()).filter(Boolean)),
+      );
+      const isVulnerable =
+        isVulnerableByNoul ||
+        Boolean(data.atsScreenDiagnosis.isVulnerable) ||
+        missingKeywords.length > 0;
       return {
         jobId: input.jobId,
         boardPlacementReason: data.boardPlacementReason,
         atsScreenDiagnosis: {
-          isVulnerable: data.atsScreenDiagnosis.isVulnerable ?? isVulnerableByNoul,
-          missingKeywords: data.atsScreenDiagnosis.missingKeywords,
-          analogousBridges: data.atsScreenDiagnosis.analogousBridges ?? [],
+          isVulnerable,
+          missingKeywords,
+          analogousBridges: Array.from(
+            new Set((data.atsScreenDiagnosis.analogousBridges || []).map((b) => b.trim()).filter(Boolean)),
+          ),
           guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
         },
         tailoringPunchlist: data.tailoringPunchlist.map((item, idx) => ({
@@ -369,13 +327,18 @@ export async function synthesizeJobTailoring(
   }
 
   const missingKeywords = extractMissingKeywordsHeuristic(input.candidate, input.context);
+  const analogousBridges = extractAnalogousBridgesHeuristic(
+    input.candidate,
+    input.context,
+    input.gapType,
+  );
   return {
     jobId: input.jobId,
     boardPlacementReason: buildDeterministicBoardPlacementReason(input),
     atsScreenDiagnosis: {
       isVulnerable: isVulnerableByNoul || missingKeywords.length > 0,
       missingKeywords,
-      analogousBridges: [],
+      analogousBridges,
       guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
     },
     tailoringPunchlist: buildDeterministicPunchlist(input),
@@ -383,10 +346,6 @@ export async function synthesizeJobTailoring(
   };
 }
 
-/**
- * Executes System 2 tailoring across a batch of listings with bounded concurrency
- * (`maxConcurrency = 5` by default) and `Promise.allSettled` fault isolation.
- */
 /**
  * Builds a complete deterministic TailoringOutput fallback without invoking any LLM.
  */
@@ -398,6 +357,11 @@ export function buildDeterministicTailoringOutput(
     input.candidate,
     input.context,
   );
+  const analogousBridges = extractAnalogousBridgesHeuristic(
+    input.candidate,
+    input.context,
+    input.gapType,
+  );
   return {
     jobId: input.jobId,
     boardPlacementReason: buildDeterministicBoardPlacementReason(input),
@@ -405,7 +369,7 @@ export function buildDeterministicTailoringOutput(
       isVulnerable:
         input.atsVulnerabilityNoul >= 0.5 || missingKeywords.length > 0,
       missingKeywords,
-      analogousBridges: [],
+      analogousBridges,
       guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
     },
     tailoringPunchlist: isMismatch ? [] : buildDeterministicPunchlist(input),

@@ -16,6 +16,7 @@ import {
   type JevEvaluator,
 } from '../../lib/jev/typesafeClient';
 import { ApplicationSimulationSchema } from '../../../shared/types';
+import { ATS_TRUTH_GUARDRAIL_NOTICE } from './tailoringAgent';
 import type { CandidateContextSnapshot, ListingCandidate } from './types';
 
 function buildLongDescription(baseText: string, minWords = 220): string {
@@ -657,5 +658,214 @@ describe('Shift-Left Application Simulator (T017 / US2 / AGY-255)', () => {
       batchSpy.mockRestore();
     });
   });
+
+  describe('Phase 5 US3: ATS Keyword Screen Reality Check & Vulnerability Diagnosis (T022 / AGY-260)', () => {
+    const stubJev = createStubJevEvaluator(GOLDEN_JEV_FIXTURES);
+
+    it('populates complete atsScreenDiagnosis with exact missing keywords, analogous bridges, and verbatim truth guardrail across SC-005 fixtures', async () => {
+      const mockLlm = vi.fn().mockImplementation(async (promptText: string) => {
+        if (promptText.includes('Crusoe')) {
+          return JSON.stringify({
+            boardPlacementReason:
+              'Put on your board because your profile fits, but your current CV does not make a strong case for this role.',
+            atsScreenDiagnosis: {
+              isVulnerable: true,
+              missingKeywords: ['Data Center Construction', 'High-Voltage Power Distribution'],
+              analogousBridges: ['Cloud Infrastructure Rollout -> Data Center Deployment (infrastructure scaling)'],
+              guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+            },
+            tailoringPunchlist: [
+              {
+                id: 'p1',
+                stepNumber: 1,
+                title: 'Bridge physical data center infrastructure in executive summary',
+                description: 'Frame CloudSync cluster deployments around physical data center environments.',
+                suggestedContent: 'Directed cross-functional compute cluster deployments across 6 engineering teams.',
+              },
+              {
+                id: 'p2',
+                stepNumber: 2,
+                title: 'Surface 38% provisioning lead-time metric',
+                description: 'Demonstrate operational throughput reduction.',
+                suggestedContent: 'Reduced compute provisioning lead time by 38% through automated infrastructure.',
+              },
+            ],
+          });
+        }
+
+        if (promptText.includes('Metro Health')) {
+          return JSON.stringify({
+            boardPlacementReason:
+              'Put on your board because your verified track record directly matches this critical care unit.',
+            atsScreenDiagnosis: {
+              isVulnerable: false,
+              missingKeywords: [],
+              analogousBridges: [],
+              guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+            },
+            tailoringPunchlist: [
+              {
+                id: 'p1',
+                stepNumber: 1,
+                title: 'Lead with ICU clinical governance outcomes',
+                description: 'Highlight nursing ratio and patient satisfaction improvements.',
+                suggestedContent: 'Managed 32-bed ICU critical care unit with 94% staff retention.',
+              },
+              {
+                id: 'p2',
+                stepNumber: 2,
+                title: 'Surface Magnet accreditation leadership',
+                description: 'Demonstrate clinical compliance track record.',
+                suggestedContent: 'Chaired Magnet hospital clinical excellence steering committee.',
+              },
+            ],
+          });
+        }
+
+        return JSON.stringify({
+          boardPlacementReason:
+            'Put on your board because your transferable instrumentation capabilities align with this role.',
+          atsScreenDiagnosis: {
+            isVulnerable: true,
+            missingKeywords: ['Rockwell Automation', 'Allen-Bradley PLC'],
+            analogousBridges: ['Siemens / SCADA -> Allen-Bradley / Rockwell (Industrial PLC Controls)'],
+            guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+          },
+          tailoringPunchlist: [
+            {
+              id: 'p1',
+              stepNumber: 1,
+              title: 'Reframe instrumentation calibration scope',
+              description: 'Detail high-voltage telemetry experience.',
+              suggestedContent: 'Calibrated industrial instrumentation and high-voltage telemetry systems.',
+            },
+            {
+              id: 'p2',
+              stepNumber: 2,
+              title: 'Cite substation safety compliance',
+              description: 'Highlight zero-incident safety record.',
+              suggestedContent: 'Maintained 100% safety compliance across 14 substation telemetry overhauls.',
+            },
+          ],
+        });
+      });
+
+      // 1. Crusoe Staff TPM (stretch, noul = 0.76 -> isVulnerable = true)
+      const crusoeCandidate = createTestCandidate({
+        identityHash: 'crusoe-staff-tpm',
+        company: 'Crusoe',
+        title: 'Staff Technical Program Manager (AI Data Center Infrastructure)',
+      });
+      const crusoeSim = await simulateApplication(crusoeCandidate, createTestContext(), {
+        jevEvaluator: stubJev,
+        llmCaller: mockLlm,
+      });
+
+      expect(crusoeSim.atsScreenDiagnosis.isVulnerable).toBe(true);
+      expect(crusoeSim.atsScreenDiagnosis.missingKeywords).toContain('Data Center Construction');
+      expect(crusoeSim.atsScreenDiagnosis.missingKeywords).toContain('High-Voltage Power Distribution');
+      expect(crusoeSim.atsScreenDiagnosis.analogousBridges?.[0]).toContain('Data Center Deployment');
+      expect(crusoeSim.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+
+      // 2. Nurse Manager ICU (direct_match, noul = 0.12 -> isVulnerable = false)
+      const nurseCandidate = createTestCandidate({
+        identityHash: 'nurse-manager-icu',
+        company: 'Metro Health',
+        title: 'Nurse Manager, Critical Care / ICU',
+        descriptionText: buildLongDescription(
+          'Metro Health seeks a Nurse Manager for our Critical Care ICU unit overseeing clinical operations and nursing staff.',
+        ),
+      });
+      const nurseSim = await simulateApplication(nurseCandidate, createTestContext(), {
+        jevEvaluator: stubJev,
+        llmCaller: mockLlm,
+      });
+
+      expect(nurseSim.atsScreenDiagnosis.isVulnerable).toBe(false);
+      expect(nurseSim.atsScreenDiagnosis.missingKeywords).toEqual([]);
+      expect(nurseSim.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+
+      // 3. Unrelated Mismatch (mismatch, noul = 0.98 -> isVulnerable = true, skipped System 2)
+      const mismatchCandidate = createTestCandidate({
+        identityHash: 'unrelated-mismatch',
+        company: 'Quant Trading Firm',
+        title: 'Principal FPGA Kernel Engineer',
+        descriptionText: buildLongDescription(
+          'Quant Trading Firm is seeking a Principal FPGA Kernel Engineer with deep Verilog, VHDL, and PCIe DMA pipeline optimization experience.',
+        ),
+      });
+      const mismatchSim = await simulateApplication(mismatchCandidate, createTestContext(), {
+        jevEvaluator: stubJev,
+        llmCaller: mockLlm,
+      });
+
+      expect(mismatchSim.atsScreenDiagnosis.isVulnerable).toBe(true);
+      expect(mismatchSim.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+      expect(mismatchSim.tailoringPunchlist).toEqual([]);
+    });
+
+    it('preserves complete atsScreenDiagnosis for 100% of listings in simulateListingsBatch', async () => {
+      const candidates = [
+        createTestCandidate({
+          identityHash: 'crusoe-staff-tpm',
+          company: 'Crusoe',
+          title: 'Staff Technical Program Manager',
+        }),
+        createTestCandidate({
+          identityHash: 'nurse-manager-icu',
+          company: 'Metro Health',
+          title: 'Nurse Manager, Critical Care / ICU',
+          descriptionText: buildLongDescription('ICU unit manager.'),
+        }),
+        createTestCandidate({
+          identityHash: 'unrelated-mismatch',
+          company: 'Quant Trading',
+          title: 'Principal FPGA Engineer',
+        }),
+      ];
+
+      const listings = await simulateListingsBatch(candidates, createTestContext(), {
+        jevEvaluator: stubJev,
+        llmCaller: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            boardPlacementReason: 'Put on your board because your track record aligns.',
+            atsScreenDiagnosis: {
+              isVulnerable: true,
+              missingKeywords: ['Infrastructure Hardware'],
+              analogousBridges: ['Cloud -> Physical Hardware'],
+              guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+            },
+            tailoringPunchlist: [
+              {
+                id: 'p1',
+                stepNumber: 1,
+                title: 'Surface cluster scaling',
+                description: 'Highlight scale.',
+                suggestedContent: 'Directed cluster deployments.',
+              },
+              {
+                id: 'p2',
+                stepNumber: 2,
+                title: 'Cite lead time wins',
+                description: 'Show metrics.',
+                suggestedContent: 'Cut provisioning by 38%.',
+              },
+            ],
+          }),
+        ),
+      });
+
+      expect(listings).toHaveLength(3);
+      for (const listing of listings) {
+        expect(listing.simulation).toBeDefined();
+        const diag = listing.simulation!.atsScreenDiagnosis;
+        expect(diag).toBeDefined();
+        expect(typeof diag.isVulnerable).toBe('boolean');
+        expect(Array.isArray(diag.missingKeywords)).toBe(true);
+        expect(diag.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+      }
+    });
+  });
 });
+
 

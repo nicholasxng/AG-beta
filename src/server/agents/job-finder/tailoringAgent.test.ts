@@ -279,4 +279,154 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
     const item4 = batchResults.get('job-hash-4')!;
     expect(item4.tailoringPunchlist).toEqual([]);
   });
+
+  describe('Phase 5 US3: ATS Keyword Screen Reality Check & Vulnerability Diagnosis (T022 / AGY-260)', () => {
+    it('maps Jev ats_keyword_vulnerability noul threshold: >= 0.5 is vulnerable, < 0.5 is not vulnerable (when no missing keywords)', async () => {
+      const llmCaller = vi.fn().mockImplementation(async () =>
+        JSON.stringify({
+          boardPlacementReason: 'Put on your board because your track record directly matches.',
+          atsScreenDiagnosis: {
+            isVulnerable: false,
+            missingKeywords: [],
+            analogousBridges: [],
+            guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+          },
+          tailoringPunchlist: [
+            {
+              id: 'p1',
+              stepNumber: 1,
+              title: 'Highlight CloudSync throughput',
+              description: 'Demonstrate scale.',
+              suggestedContent: 'Led distributed compute scaling.',
+            },
+            {
+              id: 'p2',
+              stepNumber: 2,
+              title: 'Highlight FinCore canary wins',
+              description: 'Demonstrate reliability.',
+              suggestedContent: 'Cut rollbacks by 65%.',
+            },
+          ],
+        }),
+      );
+
+      // Boundary test at 0.50
+      const vulnerableInput = createTailoringInput(1, 'direct_match');
+      vulnerableInput.atsVulnerabilityNoul = 0.5;
+      const vulnerableOutput = await synthesizeJobTailoring(vulnerableInput, { llmCaller });
+      expect(vulnerableOutput.atsScreenDiagnosis.isVulnerable).toBe(true);
+
+      // High noul: 0.85
+      const highNoulInput = createTailoringInput(2, 'stretch');
+      highNoulInput.atsVulnerabilityNoul = 0.85;
+      const highNoulOutput = await synthesizeJobTailoring(highNoulInput, { llmCaller });
+      expect(highNoulOutput.atsScreenDiagnosis.isVulnerable).toBe(true);
+
+      // Boundary test at 0.49 (below threshold, empty missing keywords)
+      const safeBoundaryInput = createTailoringInput(3, 'direct_match');
+      safeBoundaryInput.atsVulnerabilityNoul = 0.49;
+      const safeBoundaryOutput = await synthesizeJobTailoring(safeBoundaryInput, { llmCaller });
+      expect(safeBoundaryOutput.atsScreenDiagnosis.isVulnerable).toBe(false);
+
+      // Low noul: 0.12 (Nurse Manager fixture level)
+      const lowNoulInput = createTailoringInput(4, 'direct_match');
+      lowNoulInput.atsVulnerabilityNoul = 0.12;
+      const lowNoulOutput = await synthesizeJobTailoring(lowNoulInput, { llmCaller });
+      expect(lowNoulOutput.atsScreenDiagnosis.isVulnerable).toBe(false);
+    });
+
+    it('flags isVulnerable = true when noul < 0.5 but screening keywords are missing from candidate CV', async () => {
+      const llmCaller = vi.fn().mockResolvedValue(
+        JSON.stringify({
+          boardPlacementReason: 'Put on your board because your profile fits well.',
+          atsScreenDiagnosis: {
+            isVulnerable: true,
+            missingKeywords: ['Apache Flink', 'Java', 'DynamoDB'],
+            analogousBridges: ['Go & Kafka -> Java & Flink (distributed event streaming)'],
+            guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+          },
+          tailoringPunchlist: [
+            {
+              id: 'p1',
+              stepNumber: 1,
+              title: 'Bridge Kafka to Flink',
+              description: 'Detail stream processing.',
+              suggestedContent: 'Engineered 1.2M events/sec pipelines.',
+            },
+            {
+              id: 'p2',
+              stepNumber: 2,
+              title: 'Surface Canary deployment impact',
+              description: 'Cite 65% rollback reduction.',
+              suggestedContent: 'Reduced rollbacks by 65%.',
+            },
+          ],
+        }),
+      );
+
+      const input = createTailoringInput(10, 'adjacent_match');
+      input.atsVulnerabilityNoul = 0.32; // below 0.5, but has missing keywords
+
+      const output = await synthesizeJobTailoring(input, { llmCaller });
+      expect(output.atsScreenDiagnosis.isVulnerable).toBe(true);
+      expect(output.atsScreenDiagnosis.missingKeywords).toEqual(['Apache Flink', 'Java', 'DynamoDB']);
+      expect(output.atsScreenDiagnosis.analogousBridges).toContain(
+        'Go & Kafka -> Java & Flink (distributed event streaming)',
+      );
+    });
+
+    it('enforces the exact verbatim ATS truth guardrail notice and sanitizes altered guidance strings', async () => {
+      const llmWithAlteredGuidance = vi.fn().mockResolvedValue(
+        JSON.stringify({
+          boardPlacementReason: 'Put on your board because your track record aligns.',
+          atsScreenDiagnosis: {
+            isVulnerable: true,
+            missingKeywords: ['Rust'],
+            analogousBridges: ['C++ -> Rust'],
+            guidance: 'You should add these keywords even if you only studied them once.', // Non-compliant guidance
+          },
+          tailoringPunchlist: [
+            {
+              id: 'p1',
+              stepNumber: 1,
+              title: 'Add Rust to headline',
+              description: 'Mention systems programming.',
+              suggestedContent: 'Systems programmer.',
+            },
+            {
+              id: 'p2',
+              stepNumber: 2,
+              title: 'Cite reliability metrics',
+              description: '65% rollback drop.',
+              suggestedContent: 'Cut rollbacks by 65%.',
+            },
+          ],
+        }),
+      );
+
+      const input = createTailoringInput(11, 'stretch');
+      input.atsVulnerabilityNoul = 0.7;
+
+      const output = await synthesizeJobTailoring(input, { llmCaller: llmWithAlteredGuidance });
+      // MUST strictly enforce the exact verbatim truth guardrail notice
+      expect(output.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+    });
+
+    it('synthesizes missing keywords and analogous bridges in deterministic fallback and mismatch modes', async () => {
+      const mismatchInput = createTailoringInput(12, 'mismatch');
+      mismatchInput.jobId = 'mismatch-job-12';
+      mismatchInput.candidate.title = 'Senior Streaming Platform Engineer';
+      mismatchInput.candidate.company = 'StreamScale';
+      mismatchInput.candidate.descriptionText =
+        'StreamScale requires experience with Apache Flink, Java, and AWS Kinesis for real-time analytics.';
+      mismatchInput.atsVulnerabilityNoul = 0.92;
+
+      const output = await synthesizeJobTailoring(mismatchInput);
+      expect(output.skippedSystem2).toBe(true);
+      expect(output.atsScreenDiagnosis.isVulnerable).toBe(true);
+      expect(output.atsScreenDiagnosis.missingKeywords.length).toBeGreaterThan(0);
+      expect(output.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+    });
+  });
 });
+
