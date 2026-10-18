@@ -300,18 +300,22 @@ export function extractVerifiedCandidateFacts(context: CandidateContextSnapshot)
 
   const verifiedBullets = [...resumeBullets, ...memoryBullets];
 
-  const briefSkills = (context.searchBrief?.skillsAndTools?.wantsToWorkWith || [])
-    .map((s: any) => (typeof s === 'string' ? s : s?.text))
-    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
-  const resumeSkills = Array.isArray(resumeAny.skills)
+  const resumeSkills: string[] = Array.isArray(resumeAny.skills)
     ? resumeAny.skills.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+    : [];
+  const expSkills: string[] = Array.isArray(resumeAny.experience)
+    ? resumeAny.experience.flatMap((e: any) =>
+        Array.isArray(e?.skills)
+          ? e.skills.filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+          : [],
+      )
     : [];
 
   return {
     primaryCompany,
     primaryRole,
     verifiedBullets,
-    verifiedSkills: Array.from(new Set([...briefSkills, ...resumeSkills])),
+    verifiedSkills: Array.from(new Set([...resumeSkills, ...expSkills])),
   };
 }
 
@@ -353,8 +357,8 @@ Synthesize an empathetic boardPlacementReason, a comprehensive ATS keyword scree
 1. **Tone & Terminology**: Plain English only. NEVER use the word "underwriting" (use "screening" or "vetting").
 2. **Empathetic Rationale**: For \`stretch\` roles, \`boardPlacementReason\` MUST empathetically explain why the listing was placed on the board (e.g., "Put on your board because your profile fits, but your current CV does not make a strong case for this role"). For other verdicts, provide a clear, positive explanation connecting their verified experience or search brief to the role.
 3. **ATS Keyword Screen Diagnosis (US3)**:
-   - **missingKeywords**: Compare the job description requirements against \`verifiedCandidateHistory\`. Identify exact high-priority screening keywords, tools, frameworks, systems, or domain certifications demanded by the job that are missing from the candidate's CV/memories.
-   - **analogousBridges**: If the candidate has equivalent or directly transferable competencies using different tooling or languages (e.g., Go/Kafka -> Java/Flink for distributed streaming; AWS -> GCP for cloud infrastructure; PyTorch -> JAX for machine learning; Siemens/SCADA -> Allen-Bradley/Rockwell for industrial controls), provide explicit bridge entries explaining the translation (e.g. "Go & Kafka -> Java & Flink (distributed stream processing)"). If no translation applies, return [].
+   - **missingKeywords**: Compare the job description requirements against \`verifiedCandidateHistory\`. Identify exact high-priority screening keywords, certifications, tools, methodologies, or domain terms explicitly demanded by the job description that do not appear in \`verifiedCandidateHistory\`. Return ONLY terms directly mentioned in the job description that the candidate lacks. If the candidate already satisfies all required terms, return [].
+   - **analogousBridges**: If the candidate has verified equivalent competencies under different domain tooling, systems, or standards, provide an explicit bridge explaining the direct functional translation. Ground both sides strictly in \`verifiedCandidateHistory\` and the job requirements. If no direct analogous translation applies, return [].
    - **isVulnerable**: Set to true if \`atsVulnerabilityNoul\` >= 0.5 OR if there are critical required keywords missing that would cause an initial ATS filter or recruiter keyword search to downrank or reject the candidate.
    - **guidance**: MUST be set to the exact verbatim guardrail notice: "${ATS_TRUTH_GUARDRAIL_NOTICE}"
 4. **Tailoring Punchlist (US4)**:
@@ -372,9 +376,9 @@ Respond ONLY with a valid JSON object matching:
 {
   "boardPlacementReason": "Put on your board because...",
   "atsScreenDiagnosis": {
-    "isVulnerable": true,
-    "missingKeywords": ["Apache Flink", "Java"],
-    "analogousBridges": ["Go & Kafka -> Java & Flink (distributed streaming architecture)"],
+    "isVulnerable": false,
+    "missingKeywords": [],
+    "analogousBridges": [],
     "guidance": "${ATS_TRUTH_GUARDRAIL_NOTICE}"
   },
   "tailoringPunchlist": [

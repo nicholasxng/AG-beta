@@ -730,7 +730,10 @@ export async function simulateApplication(
       locationStatus: s1.locationStatus,
       compensationStatus: s1.compensationStatus,
     },
-    atsScreenDiagnosis: s2.atsScreenDiagnosis,
+    atsScreenDiagnosis: {
+      ...s2.atsScreenDiagnosis,
+      analogousBridges: s1.verdict === 'mismatch' ? [] : s2.atsScreenDiagnosis.analogousBridges,
+    },
     tailoringPunchlist: s1.verdict === 'mismatch' ? [] : s2.tailoringPunchlist,
     cvVersionHash: s1.cvVersionHash,
     simulatedAt: new Date().toISOString(),
@@ -900,7 +903,10 @@ export async function simulateListingsBatch(
         locationStatus: s1.locationStatus,
         compensationStatus: s1.compensationStatus,
       },
-      atsScreenDiagnosis: s2.atsScreenDiagnosis,
+      atsScreenDiagnosis: {
+        ...s2.atsScreenDiagnosis,
+        analogousBridges: s1.verdict === 'mismatch' ? [] : s2.atsScreenDiagnosis.analogousBridges,
+      },
       tailoringPunchlist: s1.verdict === 'mismatch' ? [] : s2.tailoringPunchlist,
       cvVersionHash: s1.cvVersionHash,
       simulatedAt: nowIso,

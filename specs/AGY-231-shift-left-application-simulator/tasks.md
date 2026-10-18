@@ -209,6 +209,16 @@
   - Always enforce legal/ethical guardrails and strict numeric thresholds deterministically in post-processing code rather than trusting prompt-following alone.
   - Maintain explicit boundary test cases for calibrated thresholds (`noul = 0.50` vs `0.49`) in both simulator and agent test suites.
 
+### Phase 5 Cross-Model Review Follow-up
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `tailoringAgent.ts` `bridgePatterns` used hardcoded software vocabulary matched with unanchored `.includes(s)`, causing `'go'` to match `"governance"`/`"algorithms"` and `'aws'` to match `"laws"`/`"flaws"`, asserting software bridges on non-tech roles (`T024`) | **Fixed.** Replaced unanchored substring checks with `candidateCorpusContainsTerm` utilizing boundary-aware regex matching (`\b`), and dropped the generic unearned fallback bridge (`"Transferable functional competencies directly bridge..."`). Regression tests added to `tailoringAgent.test.ts`. |
+| 2 | `prompts.ts` System 2 tailoring prompt rule 3 and JSON skeleton hardcoded software examples (`"Go/Kafka -> Java/Flink"`, `["Apache Flink", "Java"]`), priming the LLM to emit software keywords on nursing/legal roles and flipping `isVulnerable` (`T023`) | **Fixed.** Replaced domain-specific prompt rules and response skeleton placeholders with domain-neutral instructions and empty arrays `[]`, preventing model priming across arbitrary professions. Regression tests added to `tailoringAgent.test.ts`. |
+| 3 | `tailoringAgent.ts` keyword extraction used case-sensitive regex (`\b[A-Z]...`) and unanchored substring matching (`.includes('java')` matching inside `"JavaScript"`) (`T024`) | **Fixed.** Expanded token extraction to capture requirement clauses (`reqMatches`), domain tokens, and multi-word phrases, and verified absence using strict word-boundary checks (`candidateCorpusContainsTerm`), preventing `"JavaScript"` from masking missing `"Java"`. Regression tests added to `tailoringAgent.test.ts`. |
+| 4 | `prompts.ts` `extractVerifiedCandidateFacts` included `searchBrief.skillsAndTools.wantsToWorkWith` in `verifiedSkills`, treating aspirational goals as proven experience and suppressing genuine ATS keyword gaps (`T023`) | **Fixed.** Removed `wantsToWorkWith` from verified skills extraction; only proven skills from `resume.skills` and `resume.experience[].skills` are included in `verifiedSkills`. Regression tests added to `tailoringAgent.test.ts`. |
+| 5 | `tailoringAgent.ts` and `simulator.ts` emitted analogous bridges on `verdict === 'mismatch'` listings, asserting contradictory transferable bridges on listings designated to be dropped (`T024`) | **Fixed.** Strictly enforced `analogousBridges: []` across all mismatch code paths (`synthesizeJobTailoring`, `buildDeterministicTailoringOutput`, `simulateApplication`, and `simulateListingsBatch`). Regression tests added to `tailoringAgent.test.ts`. |
+
 ---
 
 ## Phase 6: User Story 4 - Interactive Tailored Application Punchlist (`0/N marked done`) (Priority: P3) — `AGY-236`

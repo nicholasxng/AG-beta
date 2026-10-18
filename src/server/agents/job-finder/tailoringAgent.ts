@@ -124,6 +124,22 @@ export function buildDeterministicPunchlist(
   ];
 }
 
+/**
+ * Checks if a corpus contains a term using strict word-boundary matching so that:
+ * - 'java' does NOT match inside 'javascript'
+ * - 'go' does NOT match inside 'governance' or 'algorithms'
+ * - 'aws' does NOT match inside 'laws' or 'flaws'
+ */
+export function candidateCorpusContainsTerm(corpus: string, term: string): boolean {
+  const trimmed = term.trim();
+  if (!trimmed) return false;
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const leadingBoundary = /^\w/.test(trimmed) ? '\\b' : '(?:^|\\s)';
+  const trailingBoundary = /\w$/.test(trimmed) ? '\\b' : '(?=$|\\s|[.,;:!?])';
+  const regex = new RegExp(`${leadingBoundary}${escaped}${trailingBoundary}`, 'i');
+  return regex.test(corpus);
+}
+
 function extractMissingKeywordsHeuristic(
   candidate: ListingCandidate,
   context: CandidateContextSnapshot,
@@ -135,30 +151,44 @@ function extractMissingKeywordsHeuristic(
     primaryCompany,
     ...verifiedBullets,
     ...verifiedSkills,
-  ]
-    .join(' ')
-    .toLowerCase();
+  ].join(' ');
 
   const stopWords = new Set([
     'with', 'that', 'this', 'from', 'your', 'have', 'will', 'work', 'team',
     'role', 'years', 'experience', 'looking', 'seeking', 'hiring', 'about',
     'senior', 'staff', 'lead', 'principal', 'manager', 'engineer', 'across',
     'build', 'building', 'strong', 'deep', 'expertise', 'using', 'into',
+    'duties', 'requirements', 'qualifications', 'responsibilities', 'candidate',
+    'position', 'apply', 'join', 'company', 'opportunity', 'plus', 'preferred',
+    'degree', 'knowledge', 'understanding', 'skills', 'ability', 'proficient',
+    'proficiency', 'familiarity', 'demonstrated', 'proven', 'track', 'record',
   ]);
 
-  const tokens = (candidate.descriptionText || '')
-    .match(/\b[A-Z][A-Za-z0-9+#.-]{2,}(?:\s+[A-Z][A-Za-z0-9+#.-]{2,})?\b/g) || [];
+  const candidateTokens: string[] = [];
+  const text = candidate.descriptionText || '';
+
+  // 1. Requirement triggers (e.g. experience with X, proficient in Y, requirements: Z)
+  const reqMatches = text.matchAll(
+    /(?:experience with|proficient in|knowledge of|requirements?:?|qualifications?:?|skills?:?|must have|certified in|certification in)\s+([A-Za-z0-9+#.-]+(?:\s+[A-Za-z0-9+#.-]+){0,2})/gi,
+  );
+  for (const m of reqMatches) {
+    if (m[1]) candidateTokens.push(m[1].trim());
+  }
+
+  // 2. Acronyms & technical / domain proper tokens (e.g. BSN, ACLS, AWS, GCP, Java, Flink, Kafka)
+  const tokenMatches = text.match(/\b[A-Za-z0-9+#.-]{2,}(?:\s+[A-Za-z0-9+#.-]{2,})?\b/g) || [];
+  candidateTokens.push(...tokenMatches);
 
   const missing: string[] = [];
-  for (const raw of tokens) {
-    const cleaned = raw.trim();
+  for (const raw of candidateTokens) {
+    const cleaned = raw.replace(/^[^a-zA-Z0-9+#]+|[^a-zA-Z0-9+#]+$/g, '').trim();
     const lower = cleaned.toLowerCase();
     if (
-      cleaned.length >= 3 &&
+      cleaned.length >= 2 &&
       !stopWords.has(lower) &&
       lower !== candidate.company.toLowerCase() &&
-      !candidateCorpus.includes(lower) &&
-      !missing.includes(cleaned)
+      !candidateCorpusContainsTerm(candidateCorpus, cleaned) &&
+      !missing.some((m) => m.toLowerCase() === lower)
     ) {
       missing.push(cleaned);
     }
@@ -168,17 +198,18 @@ function extractMissingKeywordsHeuristic(
 }
 
 /**
- * Heuristically identifies analogous competency bridges when candidates have equivalent
+ * Heuristically identifies analogous competency bridges when candidates have verified equivalent
  * capabilities under different tooling or domain terminology (e.g. Go/Kafka -> Java/Flink).
+ * Uses strict word-boundary matching and never asserts generic unearned bridges or bridges on mismatch roles.
  */
 export function extractAnalogousBridgesHeuristic(
   candidate: ListingCandidate,
   context: CandidateContextSnapshot,
-  gapType?: BridgeableGapTypeChoice,
+  _gapType?: BridgeableGapTypeChoice,
 ): string[] {
   const { verifiedSkills, verifiedBullets, primaryRole } = extractVerifiedCandidateFacts(context);
-  const textToScan = `${candidate.title} ${candidate.descriptionText || ''}`.toLowerCase();
-  const candidateCorpus = [primaryRole, ...verifiedSkills, ...verifiedBullets].join(' ').toLowerCase();
+  const textToScan = `${candidate.title} ${candidate.descriptionText || ''}`;
+  const candidateCorpus = [primaryRole, ...verifiedSkills, ...verifiedBullets].join(' ');
 
   const bridgePatterns: Array<{
     sourceMatches: string[];
@@ -219,17 +250,14 @@ export function extractAnalogousBridgesHeuristic(
 
   const bridges: string[] = [];
   for (const pattern of bridgePatterns) {
-    const hasSource = pattern.sourceMatches.some((s) => candidateCorpus.includes(s));
-    const hasTarget = pattern.targetMatches.some((t) => textToScan.includes(t));
+    const hasSource = pattern.sourceMatches.some((s) => candidateCorpusContainsTerm(candidateCorpus, s));
+    const hasTarget = pattern.targetMatches.some((t) => candidateCorpusContainsTerm(textToScan, t));
     if (hasSource && hasTarget) {
       bridges.push(pattern.label);
     }
   }
 
-  if (bridges.length === 0 && gapType === 'terminology_or_tooling_only') {
-    bridges.push(`Transferable functional competencies directly bridge to ${candidate.title} tooling.`);
-  }
-
+  // Strictly return concrete, evidence-backed bridges only. Never assert generic unearned bridges.
   return Array.from(new Set(bridges));
 }
 
@@ -243,21 +271,16 @@ export async function synthesizeJobTailoring(
 ): Promise<TailoringOutput> {
   const isVulnerableByNoul = input.atsVulnerabilityNoul >= 0.5;
 
-  // Mismatch roles skip System 2 completely (FR-011, FR-014)
+  // Mismatch roles skip System 2 completely (FR-011, FR-014) and never assert bridges to the role
   if (input.verdict === 'mismatch') {
     const missingKeywords = extractMissingKeywordsHeuristic(input.candidate, input.context);
-    const analogousBridges = extractAnalogousBridgesHeuristic(
-      input.candidate,
-      input.context,
-      input.gapType,
-    );
     return {
       jobId: input.jobId,
       boardPlacementReason: buildDeterministicBoardPlacementReason(input),
       atsScreenDiagnosis: {
         isVulnerable: isVulnerableByNoul || missingKeywords.length > 0,
         missingKeywords,
-        analogousBridges,
+        analogousBridges: [],
         guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
       },
       tailoringPunchlist: [],
@@ -357,11 +380,13 @@ export function buildDeterministicTailoringOutput(
     input.candidate,
     input.context,
   );
-  const analogousBridges = extractAnalogousBridgesHeuristic(
-    input.candidate,
-    input.context,
-    input.gapType,
-  );
+  const analogousBridges = isMismatch
+    ? []
+    : extractAnalogousBridgesHeuristic(
+        input.candidate,
+        input.context,
+        input.gapType,
+      );
   return {
     jobId: input.jobId,
     boardPlacementReason: buildDeterministicBoardPlacementReason(input),

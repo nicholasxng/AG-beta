@@ -4,8 +4,14 @@ import {
   DEFAULT_TAILORING_MAX_CONCURRENCY,
   synthesizeJobTailoring,
   synthesizeTailoringBatch,
+  buildDeterministicTailoringOutput,
+  candidateCorpusContainsTerm,
   type TailoringInput,
 } from './tailoringAgent';
+import {
+  extractVerifiedCandidateFacts,
+  buildSystem2TailoringPrompt,
+} from './prompts';
 import type { CandidateContextSnapshot, ListingCandidate } from './types';
 
 function createMockContext(): CandidateContextSnapshot {
@@ -412,7 +418,7 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
       expect(output.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
     });
 
-    it('synthesizes missing keywords and analogous bridges in deterministic fallback and mismatch modes', async () => {
+    it('synthesizes missing keywords and strictly suppresses analogous bridges for mismatch listings (Finding #5)', async () => {
       const mismatchInput = createTailoringInput(12, 'mismatch');
       mismatchInput.jobId = 'mismatch-job-12';
       mismatchInput.candidate.title = 'Senior Streaming Platform Engineer';
@@ -425,7 +431,105 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
       expect(output.skippedSystem2).toBe(true);
       expect(output.atsScreenDiagnosis.isVulnerable).toBe(true);
       expect(output.atsScreenDiagnosis.missingKeywords.length).toBeGreaterThan(0);
+      expect(output.atsScreenDiagnosis.analogousBridges).toEqual([]); // Finding #5: Mismatch must NEVER emit bridges!
       expect(output.atsScreenDiagnosis.guidance).toBe(ATS_TRUTH_GUARDRAIL_NOTICE);
+
+      const fallbackOutput = buildDeterministicTailoringOutput(mismatchInput);
+      expect(fallbackOutput.atsScreenDiagnosis.analogousBridges).toEqual([]);
+    });
+
+    it('enforces word-boundary matching so substrings do not falsely suppress or match keywords (Findings #1 & #3)', () => {
+      const corpus = 'Experienced professional with deep background in JavaScript, corporate governance, and sorting algorithms following legal laws.';
+      
+      // Word boundary: java vs javascript
+      expect(candidateCorpusContainsTerm(corpus, 'Java')).toBe(false);
+      expect(candidateCorpusContainsTerm(corpus, 'JavaScript')).toBe(true);
+
+      // Word boundary: go vs governance / algorithms
+      expect(candidateCorpusContainsTerm(corpus, 'Go')).toBe(false);
+      expect(candidateCorpusContainsTerm(corpus, 'governance')).toBe(true);
+      expect(candidateCorpusContainsTerm(corpus, 'algorithms')).toBe(true);
+
+      // Word boundary: aws vs laws / flaws
+      expect(candidateCorpusContainsTerm(corpus, 'AWS')).toBe(false);
+      expect(candidateCorpusContainsTerm(corpus, 'laws')).toBe(true);
+    });
+
+    it('extracts non-tech keywords (e.g. clinical/nursing) without false software bridges (Findings #1 & #3)', async () => {
+      const nurseCandidate = createTailoringInput(15, 'adjacent_match');
+      nurseCandidate.candidate.title = 'Nurse Manager, Critical Care / ICU';
+      nurseCandidate.candidate.company = 'Metro Health';
+      nurseCandidate.candidate.descriptionText =
+        'Requirements: BSN or MSN, active RN license, ACLS certification. 5+ years of acute care nursing and clinical leadership. Proven experience with staffing and quality improvement.';
+      
+      // Candidate resume mentions hospital governance and patient algorithms, but lacks BSN / ACLS / acute care nursing
+      nurseCandidate.context = {
+        ...nurseCandidate.context,
+        resume: {
+          role: 'Registered Nurse',
+          company: 'County Hospital',
+          period: '2020-2025',
+          bullets: [
+            'Participated in unit governance committees to evaluate patient triage algorithms.',
+            'Complied with healthcare laws and patient safety standards.',
+          ],
+        },
+      };
+
+      const output = await synthesizeJobTailoring(nurseCandidate, {
+        llmCaller: vi.fn().mockImplementation(async () => {
+          throw new Error('LLM offline, use deterministic fallback');
+        }),
+      });
+
+      // Must extract missing clinical keywords
+      const missingLower = output.atsScreenDiagnosis.missingKeywords.map((k) => k.toLowerCase());
+      expect(missingLower.some((k) => k.includes('bsn') || k.includes('acls') || k.includes('acute care') || k.includes('clinical leadership'))).toBe(true);
+
+      // Must NOT assert Go/Kafka or AWS bridges on a nurse based on governance/laws words in resume!
+      expect(output.atsScreenDiagnosis.analogousBridges).toEqual([]);
+    });
+
+    it('excludes aspirational searchBrief wantsToWorkWith from verified skills (Finding #4)', () => {
+      const context = createTailoringInput(16, 'direct_match').context;
+      // Candidate aspires to work with Flink and Rust, but has never used them
+      context.searchBrief = {
+        ...context.searchBrief,
+        skillsAndTools: {
+          wantsToWorkWith: [
+            { text: 'Apache Flink', provenance: 'user' },
+            { text: 'Rust', provenance: 'user' },
+          ],
+          exclusions: [],
+        },
+      } as any;
+      (context.resume as any).skills = ['TypeScript', 'Node.js'];
+
+      const facts = extractVerifiedCandidateFacts(context);
+      expect(facts.verifiedSkills).toEqual(['TypeScript', 'Node.js']);
+      expect(facts.verifiedSkills).not.toContain('Apache Flink');
+      expect(facts.verifiedSkills).not.toContain('Rust');
+    });
+
+    it('uses domain-neutral examples in buildSystem2TailoringPrompt without priming software keywords (Finding #2)', () => {
+      const input = createTailoringInput(17, 'stretch');
+      const prompt = buildSystem2TailoringPrompt({
+        jobId: input.jobId,
+        candidate: input.candidate,
+        context: input.context,
+        verdict: input.verdict,
+        substantiveScore: input.substantiveScore,
+        functionalDepthLevel: input.functionalDepthLevel,
+        defensibility: input.defensibility,
+        gapType: input.gapType,
+        atsVulnerabilityNoul: input.atsVulnerabilityNoul,
+      });
+
+      // Prompt must not prime Apache Flink, Java, or Go/Kafka in required response skeleton
+      expect(prompt).not.toContain('"missingKeywords": ["Apache Flink", "Java"]');
+      expect(prompt).not.toContain('"analogousBridges": ["Go & Kafka -> Java & Flink');
+      expect(prompt).toContain('"missingKeywords": []');
+      expect(prompt).toContain('"analogousBridges": []');
     });
   });
 });
