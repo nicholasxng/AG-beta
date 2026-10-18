@@ -81,6 +81,7 @@ export interface DiscussableJobInput {
   descriptionText?: string;
   description?: string;
   simulation?: TrackedJobApplication['simulation'];
+  needsResimulation?: boolean;
 }
 
 export default function AppShell() {
@@ -249,6 +250,8 @@ export default function AppShell() {
       backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
       descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
       simulation: job.simulation,
+      evaluationMode: job.simulation?.evaluationMode,
+      needsResimulation: job.needsResimulation || job.simulation?.needsResimulation,
     };
 
     const userMessage: Message = {

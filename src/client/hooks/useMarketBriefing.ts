@@ -34,23 +34,40 @@ export function useMarketBriefing(): UseMarketBriefingReturn {
   const [error, setError] = useState<string | null>(null);
 
   const signalsRef = useRef<MarketSignal[]>([]);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     signalsRef.current = signals;
   }, [signals]);
 
   const fetchBriefing = useCallback(async () => {
     try {
-      setIsLoading(true);
-      setError(null);
+      if (isMountedRef.current) {
+        setIsLoading(true);
+        setError(null);
+      }
       const res = await fetchMarketBriefingApi();
-      setSignals(res.signals || []);
-      signalsRef.current = res.signals || [];
-      setProvenance(res.provenance || null);
-      setIsSparseProfile(Boolean(res.isSparseProfile));
+      if (isMountedRef.current) {
+        setSignals(res.signals || []);
+        signalsRef.current = res.signals || [];
+        setProvenance(res.provenance || null);
+        setIsSparseProfile(Boolean(res.isSparseProfile));
+      }
     } catch (err: any) {
-      setError(err.message || 'Failed to load market intelligence briefing');
+      if (isMountedRef.current) {
+        setError(err.message || 'Failed to load market intelligence briefing');
+      }
     } finally {
-      setIsLoading(false);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 

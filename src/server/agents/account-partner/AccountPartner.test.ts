@@ -298,6 +298,76 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(promptText).toContain('</ACTIVE_JOB_CONTEXT>');
   });
 
+  it('injects provisional resume notice and masks missing keywords when evaluationMode is provisional_no_resume', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    const jobContextProvisional: JobContextPayload = {
+      identityHash: 'prov-job-1',
+      title: 'Senior Software Engineer',
+      company: 'DataTech',
+      evaluationMode: 'provisional_no_resume',
+      needsResimulation: true,
+      simulation: {
+        jobId: 'prov-job-sim-1',
+        verdict: 'direct_match',
+        substantiveScore: 82,
+        boardPlacementReason: 'Estimated match from search brief.',
+        verdictRationale: 'Estimated match from search brief.',
+        functionalDepthLevel: 3,
+        dimensionalBreakdown: {
+          roleAlignmentPoints: 45,
+          functionalDepthPoints: 37,
+          locationStatus: 'pass',
+          compensationStatus: 'pass',
+        },
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: ['Rust'],
+          analogousBridges: ['C++ Systems Programming -> Rust'],
+          guidance: 'Guidance notice',
+        },
+        tailoringPunchlist: [
+          {
+            id: 'punch-1',
+            stepNumber: 1,
+            title: 'Highlight systems programming',
+            description: 'Focus on low latency memory management.',
+          },
+        ],
+        evaluationMode: 'provisional_no_resume',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        needsResimulation: true,
+      },
+    };
+
+    const state = {
+      mode: 'chat',
+      profile: {
+        name: 'Bob Candidate',
+        status: 'COMPLETE' as const,
+      },
+      messages: [new HumanMessage("What do you think of this role at DataTech?")],
+      job_context: jobContextProvisional,
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'test-thread-jc-prov-1' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'test-thread-jc-prov-1' } });
+
+    expect(mockLlmInvoke).toHaveBeenCalled();
+    const callArgs = mockLlmInvoke.mock.calls[0][0];
+    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
+    expect(systemPromptMsg).toBeDefined();
+
+    const promptText = systemPromptMsg.content as string;
+    expect(promptText).toContain('Calibrated Hiring Verdict: DIRECT MATCH (PROVISIONAL - NO RESUME)');
+    expect(promptText).toContain('Evaluation Mode: provisional_no_resume');
+    expect(promptText).toContain('Needs Re-simulation: YES');
+    expect(promptText).toContain('ATS Missing Keywords: Unverified (No CV uploaded)');
+    expect(promptText).toContain('PROVISIONAL RESUME NOTICE: The candidate has NOT uploaded a CV yet');
+    expect(promptText).toContain('Do NOT claim their CV is missing keywords');
+  });
+
   it('injects <ACTIVE_MARKET_PULSE> block when market_context is present (T019)', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 

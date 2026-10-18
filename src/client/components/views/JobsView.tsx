@@ -444,6 +444,24 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
         </div>
       </div>
 
+      {/* Pending Re-simulation Notice */}
+      {counts.pendingResimulationCount > 0 && (
+        <div
+          data-testid="pending-resimulation-banner"
+          className="mx-6 mt-3 px-4 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 flex items-center justify-between text-xs text-amber-800 dark:text-amber-200"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>
+              <strong>{counts.pendingResimulationCount} {counts.pendingResimulationCount === 1 ? 'role requires' : 'roles require'}</strong> CV upload or re-simulation for verified ATS screening.
+            </span>
+          </div>
+          <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+            Open role drawer to verify
+          </span>
+        </div>
+      )}
+
       {/* Kanban Board Canvas */}
       <div className="flex-1 overflow-x-auto p-6 bg-brand-surface-low/50 relative">
         {isLoading && jobs.length === 0 && (

@@ -318,9 +318,13 @@ describe('types.ts schemas', () => {
         salaryBand: 'Unlisted',
         descriptionSnippet: 'Lead AI data center deployment.',
         simulation: validSimulation,
+        evaluationMode: 'full_jev',
+        needsResimulation: false,
       });
       expect(payload.simulation?.verdict).toBe('stretch');
       expect(payload.simulation?.atsScreenDiagnosis.missingKeywords).toContain('MEP Commissioning');
+      expect(payload.evaluationMode).toBe('full_jev');
+      expect(payload.needsResimulation).toBe(false);
     });
   });
 });

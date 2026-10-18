@@ -262,6 +262,91 @@ describe('KanbanCard Component (T077 / AGY-189)', () => {
         unmount();
       }
     });
+
+    it('renders provisional verdict pill with dashed border when evaluationMode is provisional_no_resume or needsResimulation is true', () => {
+      const provisionalJob: TrackedJobApplication = {
+        ...baseJob,
+        needsResimulation: true,
+        simulation: {
+          jobId: 'hash-card-prov',
+          verdict: 'direct_match',
+          evaluationMode: 'provisional_no_resume',
+          needsResimulation: true,
+          substantiveScore: 85,
+          functionalDepthLevel: 3,
+          verdictRationale: 'Provisional match based on brief.',
+          boardPlacementReason: 'Provisional placement.',
+          dimensionalBreakdown: {
+            roleAlignmentPoints: 45,
+            functionalDepthPoints: 40,
+            locationStatus: 'pass',
+            compensationStatus: 'pass',
+          },
+          atsScreenDiagnosis: {
+            isVulnerable: false,
+            missingKeywords: [],
+            guidance: 'Guidance',
+          },
+          tailoringPunchlist: [],
+          simulatedAt: new Date().toISOString(),
+          simulationVersion: 'jev-1.0.0',
+        },
+      };
+
+      render(
+        <KanbanCard
+          job={provisionalJob}
+          onClick={vi.fn()}
+          onMoveStage={vi.fn()}
+        />
+      );
+
+      const pill = screen.getByTestId('verdict-pill');
+      expect(pill).toBeInTheDocument();
+      expect(pill).toHaveTextContent('Direct Match (Provisional)');
+      expect(pill.className).toContain('border-dashed');
+    });
+
+    it('falls back to "Unlisted" when location city and isRemote are false and arrangement is unspecified', () => {
+      const unlistedLocJob: TrackedJobApplication = {
+        ...baseJob,
+        location: {
+          isRemote: false,
+        },
+      };
+
+      render(
+        <KanbanCard
+          job={unlistedLocJob}
+          onClick={vi.fn()}
+          onMoveStage={vi.fn()}
+        />
+      );
+
+      const triad = screen.getByTestId('card-metadata-triad');
+      expect(triad).toHaveTextContent('Unlisted');
+    });
+
+    it('renders "Onsite" when location explicitly specifies onsite arrangement', () => {
+      const onsiteJob: TrackedJobApplication = {
+        ...baseJob,
+        location: {
+          isRemote: false,
+          arrangement: 'onsite',
+        },
+      };
+
+      render(
+        <KanbanCard
+          job={onsiteJob}
+          onClick={vi.fn()}
+          onMoveStage={vi.fn()}
+        />
+      );
+
+      const triad = screen.getByTestId('card-metadata-triad');
+      expect(triad).toHaveTextContent('Onsite');
+    });
   });
 });
 

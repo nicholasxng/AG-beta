@@ -154,7 +154,7 @@ export function ApplicationSimulatorDrawer({
     const isVulnerable = rawAts?.isVulnerable ?? rawAts?.atsScreenVulnerable ?? false;
     const missingKeywords: string[] = rawAts?.missingKeywords || [];
     const analogousBridges: any[] = rawAts?.analogousBridges || [];
-    const guidance: string = rawAts?.guidance || ATS_TRUTH_GUARDRAIL_NOTICE;
+    const guidance: string = ATS_TRUTH_GUARDRAIL_NOTICE;
     return {
       isVulnerable,
       missingKeywords,
@@ -211,10 +211,24 @@ export function ApplicationSimulatorDrawer({
   if (!job) return null;
 
   const verdict = simulation?.verdict || 'mismatch';
-  const verdictConfig = getVerdictBadgeConfig(verdict);
+  const baseVerdictConfig = getVerdictBadgeConfig(verdict);
   const isProvisional = simulation?.evaluationMode === 'provisional_no_resume';
   const isHeuristic =
     simulation?.evaluationMode === 'heuristic_fallback' || job.needsResimulation;
+  const isProvisionalVerdict =
+    isProvisional ||
+    isHeuristic ||
+    job.needsResimulation === true ||
+    simulation?.needsResimulation === true ||
+    simulation === undefined;
+
+  const verdictConfig = isProvisionalVerdict
+    ? {
+        ...baseVerdictConfig,
+        label: `${baseVerdictConfig.label} (Provisional)`,
+        badgeClassName: `${baseVerdictConfig.badgeBg} ${baseVerdictConfig.badgeText} border border-dashed ${baseVerdictConfig.badgeBorder}`,
+      }
+    : baseVerdictConfig;
 
   return (
     <AnimatePresence>
@@ -380,10 +394,16 @@ export function ApplicationSimulatorDrawer({
             {activeTab === 'fit' && (
               <>
             {/* 4-Step Stepper Header */}
-            <div className="bg-gray-50/80 dark:bg-brand-surface-lowest border-b border-gray-200 dark:border-brand-outline-variant px-5 py-2.5">
+            <div
+              data-testid="resimulate-stepper"
+              data-resimulating={isResimulating ? 'true' : 'false'}
+              data-active-step={activeResimulateStep ?? ''}
+              className="bg-gray-50/80 dark:bg-brand-surface-lowest border-b border-gray-200 dark:border-brand-outline-variant px-5 py-2.5"
+            >
               <div className="grid grid-cols-4 gap-2 text-[11px] font-semibold text-brand-on-surface-variant text-center">
                 <div
                   data-testid="stepper-step-1"
+                  data-active={activeResimulateStep === 1 ? 'true' : 'false'}
                   className={`py-1 rounded border transition-colors ${
                     activeResimulateStep === 1
                       ? 'bg-blue-600 text-white border-blue-600 animate-pulse'
@@ -394,6 +414,7 @@ export function ApplicationSimulatorDrawer({
                 </div>
                 <div
                   data-testid="stepper-step-2"
+                  data-active={activeResimulateStep === 2 ? 'true' : 'false'}
                   className={`py-1 rounded border transition-colors ${
                     activeResimulateStep === 2
                       ? 'bg-blue-600 text-white border-blue-600 animate-pulse'
@@ -404,6 +425,7 @@ export function ApplicationSimulatorDrawer({
                 </div>
                 <div
                   data-testid="stepper-step-3"
+                  data-active={activeResimulateStep === 3 ? 'true' : 'false'}
                   className={`py-1 rounded border transition-colors ${
                     activeResimulateStep === 3
                       ? 'bg-blue-600 text-white border-blue-600 animate-pulse'
@@ -414,6 +436,7 @@ export function ApplicationSimulatorDrawer({
                 </div>
                 <div
                   data-testid="stepper-step-4"
+                  data-active={activeResimulateStep === 4 ? 'true' : 'false'}
                   className={`py-1 rounded border transition-colors ${
                     activeResimulateStep === 4
                       ? 'bg-blue-600 text-white border-blue-600 animate-pulse'
@@ -434,10 +457,31 @@ export function ApplicationSimulatorDrawer({
                     <Shield size={14} className="text-blue-600" />
                     Stage 1: Ingestion, Hygiene & Dealbreakers
                   </h4>
-                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/40 flex items-center gap-1">
-                    <CheckCircle2 size={12} />
-                    Verified Pass
-                  </span>
+                  {isProvisional ? (
+                    <span
+                      data-testid="hygiene-badge"
+                      className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-dashed border-amber-200 dark:border-amber-900/40 flex items-center gap-1"
+                    >
+                      <AlertCircle size={12} />
+                      Provisional (Search Brief Only)
+                    </span>
+                  ) : isHeuristic ? (
+                    <span
+                      data-testid="hygiene-badge"
+                      className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-900/40 flex items-center gap-1"
+                    >
+                      <AlertCircle size={12} />
+                      Heuristic Screening
+                    </span>
+                  ) : (
+                    <span
+                      data-testid="hygiene-badge"
+                      className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/40 flex items-center gap-1"
+                    >
+                      <CheckCircle2 size={12} />
+                      Verified Pass
+                    </span>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs text-brand-on-surface-variant pt-1">
                   <div className="flex items-center gap-1.5">
@@ -549,12 +593,20 @@ export function ApplicationSimulatorDrawer({
                   <span
                     data-testid="ats-vulnerability-badge"
                     className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                      atsDiagnosis.isVulnerable
+                      isProvisional
+                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 border-dashed'
+                        : isHeuristic
+                        ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200'
+                        : atsDiagnosis.isVulnerable
                         ? 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200'
                         : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200'
                     }`}
                   >
-                    {atsDiagnosis.isVulnerable
+                    {isProvisional
+                      ? 'Unverified (No CV Uploaded)'
+                      : isHeuristic
+                      ? 'Heuristic Screen (Timeout Fallback)'
+                      : atsDiagnosis.isVulnerable
                       ? 'Vulnerable to ATS Drop'
                       : 'Low Screen Vulnerability'}
                   </span>
@@ -565,7 +617,11 @@ export function ApplicationSimulatorDrawer({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-brand-outline block mb-1.5">
                     Missing Screening Keywords in CV
                   </span>
-                  {atsDiagnosis.missingKeywords.length > 0 ? (
+                  {isProvisional ? (
+                    <p className="text-xs text-amber-700 dark:text-amber-300 italic">
+                      CV not uploaded. Upload your resume to perform genuine ATS keyword screening and vulnerability analysis.
+                    </p>
+                  ) : atsDiagnosis.missingKeywords.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {atsDiagnosis.missingKeywords.map((kw, i) => (
                         <span
@@ -609,7 +665,7 @@ export function ApplicationSimulatorDrawer({
                   <span className="font-bold not-italic text-brand-on-surface mr-1">
                     Truth Guardrail:
                   </span>
-                  {atsDiagnosis.guidance || ATS_TRUTH_GUARDRAIL_NOTICE}
+                  {ATS_TRUTH_GUARDRAIL_NOTICE}
                 </div>
               </div>
 

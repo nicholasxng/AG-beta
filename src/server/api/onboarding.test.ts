@@ -123,6 +123,10 @@ app.use('/api/onboarding', onboardingRoutes);
 describe('Onboarding API Routes (AGY-22)', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    process.env.NODE_ENV = 'test';
+    const { adminAuth, getChatHistoryAdmin } = await import('./lib/firestore-admin');
+    vi.mocked(adminAuth.verifyIdToken).mockResolvedValue({ uid: 'test-user' } as any);
+    vi.mocked(getChatHistoryAdmin).mockResolvedValue([]);
     const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
     const workflowMock = createOnboardingWorkflow();
     workflowMock.getState = vi.fn().mockResolvedValue({

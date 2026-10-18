@@ -43,7 +43,22 @@ export const KanbanCard = React.memo(function KanbanCard({
   const agingLabel = formatAging(agingDate);
 
   // Verdict pill configuration
-  const verdictConfig = job.simulation?.verdict ? getVerdictBadgeConfig(job.simulation.verdict) : null;
+  const isProvisional =
+    job.needsResimulation === true ||
+    job.simulation?.needsResimulation === true ||
+    job.simulation === undefined ||
+    job.simulation?.evaluationMode === 'provisional_no_resume' ||
+    job.simulation?.evaluationMode === 'heuristic_fallback';
+  const baseVerdictConfig = job.simulation?.verdict ? getVerdictBadgeConfig(job.simulation.verdict) : null;
+  const verdictConfig = baseVerdictConfig
+    ? isProvisional
+      ? {
+          ...baseVerdictConfig,
+          label: `${baseVerdictConfig.label} (Provisional)`,
+          badgeClassName: `${baseVerdictConfig.badgeBg} ${baseVerdictConfig.badgeText} border border-dashed ${baseVerdictConfig.badgeBorder}`,
+        }
+      : baseVerdictConfig
+    : null;
   const legacyScore = job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore;
 
   // Metadata triad formatting
@@ -52,7 +67,11 @@ export const KanbanCard = React.memo(function KanbanCard({
     ? 'Remote'
     : job.location.city
     ? `${job.location.city}${job.location.state ? `, ${job.location.state}` : ''}`
-    : 'Onsite';
+    : job.location.arrangement === 'onsite'
+    ? 'Onsite'
+    : job.location.arrangement === 'hybrid'
+    ? 'Hybrid'
+    : 'Unlisted';
   const compText = job.publishedSalary?.raw?.trim() || null;
 
   return (

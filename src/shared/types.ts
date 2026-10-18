@@ -578,6 +578,8 @@ export const JobContextPayloadSchema = z.object({
   backgroundFit: BackgroundFitSchema.optional(),
   descriptionSnippet: z.string().max(2000).optional(),
   simulation: ApplicationSimulationSchema.optional(),
+  evaluationMode: SimulationEvaluationModeSchema.optional(),
+  needsResimulation: z.boolean().optional(),
 });
 export type JobContextPayload = z.infer<typeof JobContextPayloadSchema>;
 

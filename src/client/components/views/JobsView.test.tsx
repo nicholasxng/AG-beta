@@ -776,4 +776,41 @@ describe('JobsView', () => {
     expect(screen.queryByText('Stretch Role')).not.toBeInTheDocument();
     expect(screen.getByText('Mismatch Role')).toBeInTheDocument();
   });
+
+  it('renders pending-resimulation-banner when jobs have needsResimulation: true', async () => {
+    const jobNeedingResim = createMockTrackedJob({
+      identityHash: 'job-pending-resim',
+      company: 'Pending Corp',
+      title: 'Pending Role',
+      stage: 'inbox',
+      needsResimulation: true,
+      simulation: {
+        jobId: 'job-pending-resim',
+        verdict: 'direct_match',
+        substantiveScore: 85,
+        boardPlacementReason: 'Provisional match.',
+        verdictRationale: 'Provisional match.',
+        functionalDepthLevel: 3,
+        dimensionalBreakdown: { roleAlignmentPoints: 45, functionalDepthPoints: 40, locationStatus: 'pass', compensationStatus: 'pass' },
+        atsScreenDiagnosis: { isVulnerable: false, missingKeywords: [], guidance: 'guidance' },
+        tailoringPunchlist: [],
+        evaluationMode: 'provisional_no_resume',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        needsResimulation: true,
+      },
+    });
+
+    vi.mocked(apiClient.fetchTrackedJobsApi).mockResolvedValueOnce({
+      jobs: [jobNeedingResim],
+      total: 1,
+      pendingResimulationCount: 1,
+    });
+
+    render(<JobsView initialJobs={[jobNeedingResim]} />);
+
+    const banner = screen.getByTestId('pending-resimulation-banner');
+    expect(banner).toBeInTheDocument();
+    expect(banner).toHaveTextContent(/1 role requires CV upload or re-simulation for verified ATS screening/i);
+  });
 });

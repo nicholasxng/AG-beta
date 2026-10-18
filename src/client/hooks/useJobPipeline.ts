@@ -79,7 +79,14 @@ export function useJobPipeline(
     mismatchCount: initialJobs.filter(
       (j) => j.simulation?.verdict === 'mismatch',
     ).length,
-    pendingResimulationCount: initialJobs.filter((j) => j.needsResimulation).length,
+    pendingResimulationCount: initialJobs.filter(
+      (j) =>
+        j.needsResimulation === true ||
+        j.simulation?.needsResimulation === true ||
+        j.simulation === undefined ||
+        j.simulation?.evaluationMode === 'provisional_no_resume' ||
+        j.simulation?.evaluationMode === 'heuristic_fallback',
+    ).length,
   });
 
   // Keep jobsRef synchronously in sync with jobs state
@@ -110,7 +117,15 @@ export function useJobPipeline(
           data.mismatchCount ??
           loaded.filter((j) => j.simulation?.verdict === 'mismatch').length,
         pendingResimulationCount:
-          data.pendingResimulationCount ?? loaded.filter((j) => j.needsResimulation).length,
+          data.pendingResimulationCount ??
+          loaded.filter(
+            (j) =>
+              j.needsResimulation === true ||
+              j.simulation?.needsResimulation === true ||
+              j.simulation === undefined ||
+              j.simulation?.evaluationMode === 'provisional_no_resume' ||
+              j.simulation?.evaluationMode === 'heuristic_fallback',
+          ).length,
       });
     } catch (err: any) {
       setError(err.message || 'Failed to load tracked jobs');

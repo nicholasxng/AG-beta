@@ -236,4 +236,80 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
     fireEvent.click(closeBtn);
     expect(defaultProps.onClose).toHaveBeenCalled();
   });
+
+  it('renders Stage 1 as "Provisional (Search Brief Only)" and Stage 3 as "Unverified (No CV Uploaded)" when in provisional_no_resume mode', () => {
+    const provisionalJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        evaluationMode: 'provisional_no_resume',
+        needsResimulation: true,
+      },
+    };
+
+    render(
+      <ApplicationSimulatorDrawer
+        {...defaultProps}
+        job={provisionalJob}
+      />
+    );
+
+    // Stage 1 hygiene badge should be Provisional, NOT Verified Pass
+    expect(screen.getByTestId('hygiene-badge')).toHaveTextContent(/Provisional \(Search Brief Only\)/i);
+    expect(screen.queryByText('Verified Pass')).not.toBeInTheDocument();
+
+    // Stage 3 ATS badge should be Unverified, NOT Low Screen Vulnerability
+    expect(screen.getByTestId('ats-vulnerability-badge')).toHaveTextContent(/Unverified \(No CV Uploaded\)/i);
+    expect(screen.queryByText('Low Screen Vulnerability')).not.toBeInTheDocument();
+    expect(screen.getByText(/CV not uploaded\. Upload your resume to perform genuine ATS keyword screening/i)).toBeInTheDocument();
+
+    // Drawer verdict pill should carry (Provisional) suffix
+    expect(screen.getByTestId('drawer-verdict-pill')).toHaveTextContent(/Direct Match \(Provisional\)/i);
+  });
+
+  it('renders Stage 1 as "Heuristic Screening" and Stage 3 as "Heuristic Screen" when in heuristic_fallback mode', () => {
+    const heuristicJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        evaluationMode: 'heuristic_fallback',
+        needsResimulation: false,
+      },
+    };
+
+    render(
+      <ApplicationSimulatorDrawer
+        {...defaultProps}
+        job={heuristicJob}
+      />
+    );
+
+    expect(screen.getByTestId('hygiene-badge')).toHaveTextContent(/Heuristic Screening/i);
+    expect(screen.getByTestId('ats-vulnerability-badge')).toHaveTextContent(/Heuristic Screen \(Timeout Fallback\)/i);
+    expect(screen.getByTestId('drawer-verdict-pill')).toHaveTextContent(/Direct Match \(Provisional\)/i);
+  });
+
+  it('always renders the byte-identical ATS_TRUTH_GUARDRAIL_NOTICE constant regardless of LLM paraphrase', () => {
+    const paraphrasedJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        atsScreenDiagnosis: {
+          ...mockSimulatedJob.simulation!.atsScreenDiagnosis,
+          guidance: 'A completely hallucinated LLM paraphrase of the truth notice.',
+        },
+      },
+    };
+
+    render(
+      <ApplicationSimulatorDrawer
+        {...defaultProps}
+        job={paraphrasedJob}
+      />
+    );
+
+    const guardrail = screen.getByTestId('ats-truth-guardrail-notice');
+    expect(guardrail).toHaveTextContent(ATS_TRUTH_GUARDRAIL_NOTICE);
+    expect(guardrail).not.toHaveTextContent('A completely hallucinated LLM paraphrase of the truth notice.');
+  });
 });

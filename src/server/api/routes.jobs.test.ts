@@ -355,6 +355,47 @@ describe('Job Pipeline REST Routes', () => {
         noMismatches.body.jobs.some((j: any) => j.identityHash === 'job-mismatch'),
       ).toBe(false);
     });
+
+    it('counts provisional_no_resume and heuristic_fallback listings in pendingResimulationCount', async () => {
+      const provisionalJobs = [
+        {
+          identityHash: 'job-provisional',
+          stage: 'inbox',
+          simulation: {
+            verdict: 'direct_match',
+            evaluationMode: 'provisional_no_resume',
+            needsResimulation: true,
+          },
+        },
+        {
+          identityHash: 'job-heuristic',
+          stage: 'inbox',
+          simulation: {
+            verdict: 'adjacent_match',
+            evaluationMode: 'heuristic_fallback',
+            needsResimulation: false,
+          },
+        },
+        {
+          identityHash: 'job-verified',
+          stage: 'inbox',
+          simulation: {
+            verdict: 'stretch',
+            evaluationMode: 'full_jev',
+            needsResimulation: false,
+          },
+        },
+      ];
+      vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(provisionalJobs as any);
+
+      const res = await request(app)
+        .get('/api/jobs')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.totalCount).toBe(3);
+      expect(res.body.pendingResimulationCount).toBe(2);
+    });
   });
 
   describe('Phase 6 US4: PATCH /api/jobs/:identityHash/punchlist (T026 / AGY-264 / T029 / AGY-267)', () => {

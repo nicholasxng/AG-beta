@@ -170,7 +170,12 @@ router.get('/', requireAuth, async (req, res) => {
       (j) => j.simulation !== undefined && j.simulation.verdict === 'mismatch',
     ).length;
     const pendingResimulationCount = filtered.filter(
-      (j) => j.simulation === undefined,
+      (j) =>
+        j.needsResimulation === true ||
+        j.simulation?.needsResimulation === true ||
+        j.simulation === undefined ||
+        j.simulation?.evaluationMode === 'provisional_no_resume' ||
+        j.simulation?.evaluationMode === 'heuristic_fallback',
     ).length;
 
     // Filter by includeMismatches (default true). Excludes confirmed mismatches only;

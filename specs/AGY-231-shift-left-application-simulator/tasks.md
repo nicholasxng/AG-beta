@@ -314,9 +314,22 @@
   2. Integrated `useJobDetailForm` into `ApplicationSimulatorDrawer.tsx` with top navigation tabs (`Simulation & Fit`, `Application Tracker`, `Job Posting`), ensuring full application tracking capabilities remain fully available.
   3. Replaced ad-hoc mock payloads with strictly validated `ApplicationSimulation` objects conformant to `ApplicationSimulationSchema` across all test files.
   4. Removed extraneous `applicationUrl` from `ListingCandidate` construction in `jobTrackerService.ts`.
+  5. Cross-Model Review Remediation (Honesty & Presentation Layer Alignment):
+     - **Finding 1**: `KanbanCard` now checks `job.simulation?.evaluationMode === 'provisional_no_resume'` and `job.needsResimulation` to render `(Provisional)` with a dashed border instead of confident emerald pills. `JobsView` surfaces a `pending-resimulation-banner` whenever `counts.pendingResimulationCount > 0`.
+     - **Finding 2**: `ApplicationSimulatorDrawer` now deterministically renders the `ATS_TRUTH_GUARDRAIL_NOTICE` constant, preventing any LLM paraphrase from overriding the verbatim truth guardrail.
+     - **Finding 3**: Stage 1 now renders `Provisional (Search Brief Only)` or `Heuristic Screening` instead of claiming `Verified Pass`. Stage 3 now renders `Unverified (No CV Uploaded)` instead of `Low Screen Vulnerability` when no CV was uploaded.
+     - **Finding 4**: `JobContextPayload`, `AppShell`, and `AccountPartner` now propagate `evaluationMode` and `needsResimulation`, with explicit prompt instructions forbidding missing keyword claims on provisional listings lacking a CV.
+     - **Finding 5**: `e2e/artemisSimulator.spec.ts` Journey 4 now proves punchlist checkbox persistence across browser `page.reload()`, and Journey 5 verifies live stepper indicator activation.
+     - **Finding 6**: `KanbanCard` now cleanly falls back to `"Unlisted"` when location arrangement and city are unspecified rather than fabricating `"Onsite"`.
+     - **Re-Review Remediation**:
+       * Aligned `pendingResimulationCount` across server (`routes.jobs.ts`), hook (`useJobPipeline.ts`), and `KanbanCard.tsx` using a unified 5-part predicate so provisional cards cannot show on a board with a hidden banner.
+       * Added `UNSCREENED ROLE NOTICE` and `Application Simulator Diagnostics: UNSCREENED` to `AccountPartner.ts` when `!jc.simulation`, ensuring unscreened/legacy roles receive explicit guidance not to claim missing keywords.
+       * Added `(Provisional)` suffix and `border-dashed` styling to `drawer-verdict-pill` in `ApplicationSimulatorDrawer.tsx` when a role is provisional or heuristic fallback.
+       * Added 800ms controlled delay in `e2e/artemisSimulator.spec.ts` Journey 5 and asserted in-flight `data-resimulating="true"` and `stepper-step-1` `data-active="true"` state transitions; clarified T038 scope in `tasks.md`.
 - **Process Improvement**:
   - When enhancing a drawer or core UI view, retain all existing lifecycle actions and sub-views via tabbed navigation rather than dropping existing features.
   - Run `npm run lint` early and often during frontend and mock authoring to catch schema misalignments before full suite execution.
+  - Never allow presentation badges to make unearned claims of verification when underlying inputs were provisional, unuploaded, or generated via heuristic fallback.
 
 ---
 
@@ -324,7 +337,7 @@
 
 **Purpose**: End-to-end Playwright verification, legacy `scoringDetails` cleanup across all 19 callers, and full quality gate validation.
 
-- [X] T038 [AGY-276] [P] Write Playwright E2E test suite verifying Artemis Kanban verdict pills, `<100ms` Application Simulator Drawer expansion, 4-step stepper, punchlist checkbox persistence across page reload, on-demand CV re-simulation, and `"✨ Discuss with Atlas in Chat"` workflow transition in `e2e/artemisSimulator.spec.ts`
+- [X] T038 [AGY-276] [P] Write Playwright E2E test suite verifying Artemis Kanban verdict pills, `<100ms` Application Simulator Drawer expansion, active 4-step stepper `data-active` state transitions, punchlist checkbox persistence across page reload against the pipeline API route mock, on-demand CV re-simulation reset, and `"✨ Discuss with Atlas in Chat"` workflow transition in `e2e/artemisSimulator.spec.ts`
 - [ ] T039 [AGY-277] [P] Remove the deprecated `scoringDetails` field from `src/shared/types.ts` (`src/shared/types.test.ts`, `src/client/mocks/jobMocks.ts`) and migrate/clean up all remaining `scoringDetails` references across `src/server/api/feedbackDistiller.ts` (`feedbackDistiller.test.ts`), `src/server/api/jobTrackerService.test.ts`, `src/server/agents/job-finder/scoringEngine.ts` (`scoringEngine.test.ts`), `src/client/components/jobs/JobDetailDrawer.tsx` (`JobDetailDrawer.test.tsx`), `src/client/components/jobs/CandidateBackgroundFitCard.tsx`, and `src/client/components/jobs/ArchiveJobModal.test.tsx`
 - [ ] T040 [AGY-278] Execute full verification suite (`npm run lint`, `npm test`, `npm run eval:prompts`, `npx playwright test e2e/artemisSimulator.spec.ts`, `npm run build`) per `specs/AGY-231-shift-left-application-simulator/quickstart.md`
 

@@ -398,6 +398,9 @@ test.describe('Shift-Left Application Simulator E2E Journeys (AGY-237)', () => {
       const matches = url.match(/\/api\/jobs\/([^/]+)\/resimulate/);
       const identityHash = matches ? matches[1] : '';
 
+      // Controlled 800ms delay to exercise live in-flight stepper data-active state transitions
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
       const job = jobsState.find((j: any) => j.identityHash === identityHash);
       if (job) {
         job.simulation.simulatedAt = new Date().toISOString();
@@ -597,6 +600,18 @@ test.describe('Shift-Left Application Simulator E2E Journeys (AGY-237)', () => {
     // Progress updates to 2/2 marked done
     await expect(progressBadge).toHaveText('2/2 marked done');
 
+    // Verify punchlist persistence across browser reload (substantive E2E verification)
+    await page.reload();
+    await page.waitForLoadState('networkidle');
+    const jobsNavAfterReload = page.locator('[role="button"][aria-label="Jobs"]');
+    if (await jobsNavAfterReload.isVisible()) {
+      await jobsNavAfterReload.click();
+    }
+    await page.locator('[data-testid="kanban-card-headway-staff-tpm-101"]').click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.locator('[data-testid="punchlist-progress-badge"]')).toHaveText('2/2 marked done');
+    await expect(drawer.locator('[data-testid="punchlist-checkbox-hw-p2"]')).toBeChecked();
+
     // Test 1-click clipboard copy on punchlist item 1
     const copyBtn1 = drawer.locator('[data-testid="punchlist-copy-hw-p1"]');
     await copyBtn1.click();
@@ -613,7 +628,7 @@ test.describe('Shift-Left Application Simulator E2E Journeys (AGY-237)', () => {
 
     // Switch back to Simulation & Fit
     await drawer.locator('button:has-text("Simulation & Fit")').click();
-    await expect(progressBadge).toBeVisible();
+    await expect(drawer.locator('[data-testid="punchlist-progress-badge"]')).toBeVisible();
   });
 
   test('Journey 5: On-Demand CV Re-simulation Animation & Atlas Chat Transition', async ({ page }) => {
@@ -634,12 +649,16 @@ test.describe('Shift-Left Application Simulator E2E Journeys (AGY-237)', () => {
     const resimulateBtn = drawer.locator('[data-testid="resimulate-cv-btn"]');
     await resimulateBtn.click();
 
-    // Live stepper animation pulses through steps
-    await expect(page.locator('[data-testid="stepper-step-1"]')).toBeVisible();
+    // Live stepper animation pulses through steps with data-resimulating and data-active transitions
+    const stepper = page.locator('[data-testid="resimulate-stepper"]');
+    await expect(stepper).toHaveAttribute('data-resimulating', 'true');
+    await expect(page.locator('[data-testid="stepper-step-1"]')).toHaveAttribute('data-active', 'true');
 
     // Punchlist progress resets to 0/2 after re-simulation completes
     const progressBadge = drawer.locator('[data-testid="punchlist-progress-badge"]');
-    await expect(progressBadge).toHaveText('0/2 marked done');
+    await expect(progressBadge).toHaveText('0/2 marked done', { timeout: 10000 });
+    await expect(stepper).toHaveAttribute('data-resimulating', 'false');
+    await expect(page.locator('[data-testid="stepper-step-1"]')).toHaveAttribute('data-active', 'false');
 
     // Click "Discuss with Atlas in Chat" CTA
     const discussBtn = drawer.locator('[data-testid="discuss-with-atlas-btn"]');

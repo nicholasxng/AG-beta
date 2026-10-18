@@ -69,7 +69,12 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
     const origEnv = { ...process.env };
 
     afterEach(() => {
-      process.env = { ...origEnv };
+      for (const key of Object.keys(process.env)) {
+        if (!(key in origEnv)) {
+          delete process.env[key];
+        }
+      }
+      Object.assign(process.env, origEnv);
       stopDailyJobDiscoveryScheduler();
     });
 
