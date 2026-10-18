@@ -12,7 +12,7 @@
 ### 1.1 Fetch Tracked Jobs
 - **Method**: `GET /api/jobs`
 - **Query Parameters**:
-  - `includeMismatches` (optional, boolean, default `true`): If `true`, returns all discovered listings including those with `verdict === 'mismatch'` (`indefensible_mismatch` or substantive score `< 45`). If `false`, returns only qualifying listings (`direct_match`, `adjacent_match`, `stretch`).
+  - `includeMismatches` (optional, boolean, default `true`): If `true`, returns all discovered listings including those with `verdict === 'mismatch'` (`indefensible_mismatch` or substantive score `< 45`). If `false`, excludes only confirmed mismatches; listings that were never screened (`simulation` absent) remain included and are counted in `pendingResimulationCount`.
   - `includeArchived` (optional, boolean, default `false`): If `true`, includes jobs in the `archived` stage.
   - `stage` (optional, `PipelineStage`): Filter by stage (`inbox`, `saved`, `applied`, `interviewing`, `offer`, `archived`).
   - `verdict` (optional, `SimulationVerdict`): Filter by verdict (`direct_match`, `adjacent_match`, `stretch`, `mismatch`).
@@ -30,6 +30,7 @@
       "presentationStatus": "PRESENTED",
       "stage": "inbox",
       "isUnread": true,
+      "needsResimulation": false,
       "simulation": {
         "jobId": "a1b2c3d4e5f6...",
         "verdict": "direct_match",
@@ -81,8 +82,9 @@
   ],
   "total": 14,
   "totalCount": 14,
-  "qualifyingCount": 11,
-  "mismatchCount": 3
+  "qualifyingCount": 10,
+  "mismatchCount": 3,
+  "pendingResimulationCount": 1
 }
 ```
 
@@ -105,6 +107,9 @@
   }
 }
 ```
+- **Errors**:
+  - `400 Bad Request`: request body fails Zod validation; the listing's `simulation.verdict` is `mismatch`; or `punchlistId` is not present in the listing's `simulation.tailoringPunchlist`.
+  - `404 Not Found`: listing with `:identityHash` does not exist for the authenticated user.
 
 ### 1.3 Re-simulate Job With Updated CV
 - **Method**: `POST /api/jobs/:identityHash/resimulate`
@@ -169,7 +174,7 @@
 
 ## 2. Error Responses
 
-- `400 Bad Request`: Zod validation failure on request payload.
+- `400 Bad Request`: Zod validation failure on request payload; on `PATCH /api/jobs/:identityHash/punchlist`, also returned when the listing's verdict is `mismatch` or the `punchlistId` does not belong to the listing's `simulation.tailoringPunchlist`.
 - `401 Unauthorized`: Missing or expired Firebase ID token or invalid scheduler secret.
 - `404 Not Found`: Listing with `:identityHash` does not exist for the authenticated user.
 - `409 Conflict`: Discovery run already in progress (`ACTIVE_LOCK_HELD`).

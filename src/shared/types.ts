@@ -593,6 +593,7 @@ export const TrackedJobApplicationSchema = DiscoveredJobListingSchema.extend({
   lastUpdated: z.string().optional(),
   isUnread: z.boolean().optional(),
   backgroundFit: BackgroundFitSchema.optional(),
+  needsResimulation: z.boolean().optional(),
 });
 export type TrackedJobApplication = z.infer<typeof TrackedJobApplicationSchema>;
 

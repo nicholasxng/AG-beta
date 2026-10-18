@@ -541,6 +541,180 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
       expect(prompt).toContain('"missingKeywords": []');
       expect(prompt).toContain('"analogousBridges": []');
     });
+
+    describe('Phase 6 US4: Interactive Tailoring Punchlist (T025 / AGY-263)', () => {
+      it('generates >=2 verified-fact punchlist cards for qualifying roles citing verified profile memories', async () => {
+        const mockLlm = vi.fn().mockResolvedValue(
+          JSON.stringify({
+            boardPlacementReason: 'Put on your board because your distributed streaming experience fits.',
+            atsScreenDiagnosis: {
+              isVulnerable: false,
+              missingKeywords: [],
+              analogousBridges: [],
+              guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+            },
+            tailoringPunchlist: [
+              {
+                id: 'punch-1',
+                stepNumber: 1,
+                title: 'Anchor summary in CloudSync streaming scale',
+                description: 'Highlight real-time throughput metrics from CloudSync in your headline.',
+                suggestedContent: 'Senior Platform Engineer with track record scaling event-driven streaming to 1.2M events/sec at CloudSync.',
+              },
+              {
+                id: 'punch-2',
+                stepNumber: 2,
+                title: 'Lead with FinCore reliability impact',
+                description: 'Showcase automated canary deployment achievements from FinCore.',
+                suggestedContent: 'Cut deployment rollback rate by 65% at FinCore through automated canary analysis.',
+              },
+            ],
+          }),
+        );
+
+        const input = createTailoringInput(20, 'direct_match');
+        const output = await synthesizeJobTailoring(input, { llmCaller: mockLlm });
+
+        expect(output.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+        for (const item of output.tailoringPunchlist) {
+          expect(item.id).toBeTruthy();
+          expect(item.stepNumber).toBeGreaterThanOrEqual(1);
+          expect(item.title).toBeTruthy();
+          expect(item.description).toBeTruthy();
+          expect(item.suggestedContent).toBeTruthy();
+        }
+
+        // Grounding checks: verified companies and metrics must be cited
+        const contentCorpus = output.tailoringPunchlist
+          .map((item) => `${item.title} ${item.description} ${item.suggestedContent}`)
+          .join(' ');
+        expect(contentCorpus).toContain('CloudSync');
+        expect(contentCorpus).toContain('FinCore');
+        expect(contentCorpus).toContain('1.2M events/sec');
+        expect(contentCorpus).toContain('65%');
+
+        // Zero hallucination: fictitious companies, degrees, or metrics must NOT appear
+        expect(contentCorpus).not.toContain('Google');
+        expect(contentCorpus).not.toContain('Netflix');
+        expect(contentCorpus).not.toContain('PhD');
+        expect(contentCorpus).not.toContain('99.999%');
+      });
+
+      it('strictly returns empty tailoringPunchlist for mismatch listings (FR-011, FR-014)', async () => {
+        const mismatchInput = createTailoringInput(21, 'mismatch');
+        const output = await synthesizeJobTailoring(mismatchInput);
+
+        expect(output.skippedSystem2).toBe(true);
+        expect(output.tailoringPunchlist).toEqual([]);
+      });
+
+      it('produces >=2 verified-fact cards in deterministic fallback when LLM fails or is offline', async () => {
+        const input = createTailoringInput(22, 'adjacent_match');
+        const failingLlm = vi.fn().mockRejectedValue(new Error('LLM rate limit'));
+
+        const output = await synthesizeJobTailoring(input, { llmCaller: failingLlm });
+
+        expect(output.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+        const card1 = output.tailoringPunchlist[0];
+        const card2 = output.tailoringPunchlist[1];
+
+        expect(card1.stepNumber).toBe(1);
+        expect(card2.stepNumber).toBe(2);
+        expect(card1.suggestedContent).toBeTruthy();
+        expect(card2.suggestedContent).toBeTruthy();
+
+        // Must cite verified primaryCompany and facts
+        expect(card1.suggestedContent).toContain('CloudSync');
+        expect(card1.description).toContain('CloudSync');
+      });
+
+      it('rejects LLM responses with fewer than 2 punchlist cards and falls back to deterministic cards', async () => {
+        const incompleteLlm = vi.fn().mockResolvedValue(
+          JSON.stringify({
+            boardPlacementReason: 'Valid reason here.',
+            atsScreenDiagnosis: {
+              isVulnerable: false,
+              missingKeywords: [],
+              analogousBridges: [],
+              guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+            },
+            tailoringPunchlist: [
+              {
+                id: 'single-punch',
+                stepNumber: 1,
+                title: 'Only one step provided',
+                description: 'This is invalid because schema requires at least 2 items.',
+                suggestedContent: 'Single suggested rewrite.',
+              },
+            ],
+          }),
+        );
+
+        const input = createTailoringInput(23, 'stretch');
+        const output = await synthesizeJobTailoring(input, { llmCaller: incompleteLlm });
+
+        // SafeParse on .min(2) fails -> triggers fallback producing >=2 cards
+        expect(output.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+        expect(output.tailoringPunchlist[0].suggestedContent).toContain('CloudSync');
+      });
+
+      it('repairs blank suggestedContent per-card from deterministic drafts without discarding the System 2 response', async () => {
+        const blankDraftLlm = vi.fn().mockResolvedValue(
+          JSON.stringify({
+            boardPlacementReason: 'Valid reason here.',
+            atsScreenDiagnosis: {
+              isVulnerable: false,
+              missingKeywords: ['Flink'],
+              analogousBridges: ['Go Distributed Systems -> Java Streaming'],
+              guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
+            },
+            tailoringPunchlist: [
+              {
+                id: 'p1',
+                stepNumber: 1,
+                title: 'Headline card',
+                description: 'Valid desc',
+                suggestedContent: 'Valid rewrite for card 1',
+              },
+              {
+                id: 'p2',
+                stepNumber: 2,
+                title: 'Lead with reliability impact',
+                description: 'Valid desc',
+                suggestedContent: '   ',
+              },
+              {
+                id: 'p3',
+                stepNumber: 3,
+                title: 'Third card',
+                description: 'Valid desc',
+                suggestedContent: '      ',
+              },
+            ],
+          }),
+        );
+
+        const input = createTailoringInput(24, 'stretch');
+        const output = await synthesizeJobTailoring(input, { llmCaller: blankDraftLlm });
+
+        // One blank draft must not discard the whole System 2 response
+        expect(output.skippedSystem2).toBe(false);
+        expect(output.atsScreenDiagnosis.missingKeywords).toEqual(['Flink']);
+        expect(output.atsScreenDiagnosis.analogousBridges).toContain(
+          'Go Distributed Systems -> Java Streaming',
+        );
+
+        const [card1, card2, card3] = output.tailoringPunchlist;
+        expect(card1.suggestedContent).toBe('Valid rewrite for card 1');
+        // Blank and whitespace-only drafts on the first two cards are repaired from the
+        // verified-fact deterministic list (strict 1:1 positional correspondence)
+        expect(card2.suggestedContent).toContain('FinCore');
+        // Cards beyond the deterministic list's two drafts omit theirs instead of
+        // receiving a mismatched duplicate of another card's draft
+        expect(card3.suggestedContent).toBeUndefined();
+        expect(card2.suggestedContent).not.toBe(card1.suggestedContent);
+      });
+    });
   });
 });
 

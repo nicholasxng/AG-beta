@@ -241,4 +241,217 @@ describe('Job Pipeline REST Routes', () => {
       );
     });
   });
+
+  describe('Phase 6 US4: GET /api/jobs filters and counts (T026 / AGY-264 / T029 / AGY-267)', () => {
+    const mockSimulatedJobs = [
+      {
+        identityHash: 'job-direct',
+        stage: 'inbox',
+        simulation: { verdict: 'direct_match', substantiveScore: 85 },
+      },
+      {
+        identityHash: 'job-adjacent',
+        stage: 'inbox',
+        simulation: { verdict: 'adjacent_match', substantiveScore: 68 },
+      },
+      {
+        identityHash: 'job-stretch',
+        stage: 'inbox',
+        simulation: { verdict: 'stretch', substantiveScore: 52 },
+      },
+      {
+        identityHash: 'job-mismatch',
+        stage: 'inbox',
+        simulation: { verdict: 'mismatch', substantiveScore: 25 },
+      },
+      {
+        identityHash: 'job-archived',
+        stage: 'archived',
+        simulation: { verdict: 'mismatch', substantiveScore: 20 },
+      },
+    ];
+
+    it('returns totalCount, qualifyingCount, mismatchCount, and total per contracts/job-pipeline-api.contract.md', async () => {
+      vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockSimulatedJobs as any);
+
+      const res = await request(app)
+        .get('/api/jobs')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(200);
+      // Non-archived jobs: 4 jobs (3 qualifying + 1 mismatch)
+      expect(res.body.totalCount).toBe(4);
+      expect(res.body.qualifyingCount).toBe(3);
+      expect(res.body.mismatchCount).toBe(1);
+      expect(res.body.pendingResimulationCount).toBe(0);
+      expect(res.body.total).toBe(4);
+      expect(res.body.jobs).toHaveLength(4);
+    });
+
+    it('filters out mismatch jobs when includeMismatches=false while preserving accurate overall counts', async () => {
+      vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockSimulatedJobs as any);
+
+      const res = await request(app)
+        .get('/api/jobs?includeMismatches=false')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.jobs).toHaveLength(3);
+      expect(res.body.jobs.every((j: any) => j.simulation.verdict !== 'mismatch')).toBe(true);
+      expect(res.body.total).toBe(3);
+      expect(res.body.totalCount).toBe(4);
+      expect(res.body.qualifyingCount).toBe(3);
+      expect(res.body.mismatchCount).toBe(1);
+      expect(res.body.pendingResimulationCount).toBe(0);
+    });
+
+    it('filters by specific verdict when verdict query param is passed', async () => {
+      vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockSimulatedJobs as any);
+
+      const res = await request(app)
+        .get('/api/jobs?verdict=direct_match')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.jobs).toHaveLength(1);
+      expect(res.body.jobs[0].identityHash).toBe('job-direct');
+      expect(res.body.total).toBe(1);
+      expect(res.body.qualifyingCount).toBe(3);
+      expect(res.body.mismatchCount).toBe(1);
+      expect(res.body.pendingResimulationCount).toBe(0);
+      expect(res.body.totalCount).toBe(4);
+    });
+
+    it('counts never-screened legacy listings in their own bucket and excludes them from qualifying', async () => {
+      const mixedJobs = [
+        ...mockSimulatedJobs,
+        {
+          identityHash: 'job-legacy',
+          stage: 'inbox',
+          needsResimulation: true,
+          scoringDetails: { isQualified: false },
+        },
+      ];
+      vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValue(mixedJobs as any);
+
+      const res = await request(app)
+        .get('/api/jobs')
+        .set('Authorization', 'Bearer valid-mock-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.totalCount).toBe(5);
+      expect(res.body.qualifyingCount).toBe(3);
+      expect(res.body.mismatchCount).toBe(1);
+      expect(res.body.pendingResimulationCount).toBe(1);
+
+      const noMismatches = await request(app)
+        .get('/api/jobs?includeMismatches=false')
+        .set('Authorization', 'Bearer valid-mock-token');
+      expect(noMismatches.body.total).toBe(4);
+      expect(
+        noMismatches.body.jobs.some((j: any) => j.identityHash === 'job-legacy'),
+      ).toBe(true);
+      expect(
+        noMismatches.body.jobs.some((j: any) => j.identityHash === 'job-mismatch'),
+      ).toBe(false);
+    });
+  });
+
+  describe('Phase 6 US4: PATCH /api/jobs/:identityHash/punchlist (T026 / AGY-264 / T029 / AGY-267)', () => {
+    it('returns 401 Unauthorized when Authorization header is missing', async () => {
+      const res = await request(app)
+        .patch('/api/jobs/job-1/punchlist')
+        .send({ punchlistId: 'punch-1', completed: true });
+
+      expect(res.status).toBe(401);
+      expect(res.body.error).toBe('Unauthorized');
+    });
+
+    it('returns 400 Bad Request when punchlistId is missing or completed is not boolean', async () => {
+      const resMissingId = await request(app)
+        .patch('/api/jobs/job-1/punchlist')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ completed: true });
+
+      expect(resMissingId.status).toBe(400);
+      expect(resMissingId.body.error).toBe('Validation error');
+
+      const resInvalidCompleted = await request(app)
+        .patch('/api/jobs/job-1/punchlist')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ punchlistId: 'punch-1', completed: 'yes' });
+
+      expect(resInvalidCompleted.status).toBe(400);
+      expect(resInvalidCompleted.body.error).toBe('Validation error');
+    });
+
+    it('returns 404 when job listing does not exist', async () => {
+      vi.mocked(jobTrackerService.togglePunchlistItem).mockRejectedValueOnce(
+        new Error('Job listing not found'),
+      );
+
+      const res = await request(app)
+        .patch('/api/jobs/job-missing/punchlist')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ punchlistId: 'punch-1', completed: true });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('Job listing not found');
+    });
+
+    it('returns 400 when attempting to toggle punchlist on mismatch listing', async () => {
+      vi.mocked(jobTrackerService.togglePunchlistItem).mockRejectedValueOnce(
+        new Error('Cannot toggle punchlist item on mismatch listing'),
+      );
+
+      const res = await request(app)
+        .patch('/api/jobs/job-mismatch/punchlist')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ punchlistId: 'punch-1', completed: true });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain('Cannot toggle punchlist item on mismatch listing');
+    });
+
+    it('returns 400 when punchlist item is not found on job listing', async () => {
+      vi.mocked(jobTrackerService.togglePunchlistItem).mockRejectedValueOnce(
+        new Error("Punchlist item 'punch-invalid' not found on job listing"),
+      );
+
+      const res = await request(app)
+        .patch('/api/jobs/job-1/punchlist')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ punchlistId: 'punch-invalid', completed: true });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain("Punchlist item 'punch-invalid' not found on job listing");
+    });
+
+    it('returns 200 with updated simulationProgress when toggled successfully', async () => {
+      const mockProgress = {
+        completedPunchlistIds: ['punch-1'],
+        updatedAt: '2026-10-18T05:00:00.000Z',
+      };
+
+      vi.mocked(jobTrackerService.togglePunchlistItem).mockResolvedValueOnce({
+        identityHash: 'job-1',
+        simulationProgress: mockProgress,
+      });
+
+      const res = await request(app)
+        .patch('/api/jobs/job-1/punchlist')
+        .set('Authorization', 'Bearer valid-mock-token')
+        .send({ punchlistId: 'punch-1', completed: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.identityHash).toBe('job-1');
+      expect(res.body.simulationProgress).toEqual(mockProgress);
+      expect(jobTrackerService.togglePunchlistItem).toHaveBeenCalledWith(
+        'mock-user-123',
+        'job-1',
+        'punch-1',
+        true,
+      );
+    });
+  });
 });

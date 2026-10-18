@@ -5,9 +5,59 @@ import {
   TrackedJobApplicationPatchSchema,
   ArchiveFeedback,
   ArchiveFeedbackSchema,
+  ApplicationSimulation,
+  SimulationProgress,
+  SimulationVerdict,
 } from '../../shared/types';
+import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../agents/job-finder/prompts';
 import logger from '../lib/logger';
 import { distillFeedback } from './feedbackDistiller';
+
+/**
+ * Normalizes job listing documents from Firestore into a canonical TrackedJobApplication.
+ * Preserves authentic simulation payloads when present, but does NOT fabricate synthetic
+ * rubrics, non-discrete points, or unearned verdicts on legacy documents lacking simulation.
+ * Legacy listings instead present needsResimulation: true with simulation: undefined.
+ */
+export function normalizeJobListing(
+  data: any,
+  docId: string,
+): TrackedJobApplication {
+  const identityHash = data.identityHash || docId;
+  const stage = data.stage || 'inbox';
+  const simulation: ApplicationSimulation | undefined = data.simulation
+    ? {
+        ...data.simulation,
+        jobId: data.simulation.jobId || identityHash,
+      }
+    : undefined;
+
+  const simulationProgress: SimulationProgress = data.simulationProgress || {
+    completedPunchlistIds: [],
+    updatedAt: new Date().toISOString(),
+  };
+
+  const needsResimulation: boolean = simulation ? Boolean(simulation.needsResimulation) : true;
+
+  return {
+    ...data,
+    identityHash,
+    stage,
+    simulation,
+    simulationProgress,
+    needsResimulation,
+  } as TrackedJobApplication;
+}
+
+/**
+ * @deprecated Retained for backwards compatibility; delegates to normalizeJobListing.
+ */
+export function normalizeLegacyListingSimulation(
+  data: any,
+  docId: string,
+): ApplicationSimulation | undefined {
+  return normalizeJobListing(data, docId).simulation;
+}
 
 export async function getTrackedJobs(userId: string): Promise<TrackedJobApplication[]> {
   if (!userId || userId.trim() === '') {
@@ -33,12 +83,7 @@ export async function getTrackedJobs(userId: string): Promise<TrackedJobApplicat
       continue;
     }
 
-    const job: TrackedJobApplication = {
-      ...data,
-      identityHash: data.identityHash || doc.id,
-      stage: data.stage || 'inbox',
-    };
-    jobs.push(job);
+    jobs.push(normalizeJobListing(data, doc.id));
   }
 
   return jobs;
@@ -86,11 +131,12 @@ export async function updateJobListing(
 
   await docRef.set(updatePayload, { merge: true });
 
-  return {
-    ...existingData,
-    ...updatePayload,
-    identityHash,
-  } as TrackedJobApplication;
+  const updatedSnap = await docRef.get();
+  const rawData =
+    updatedSnap && typeof updatedSnap.data === 'function' && updatedSnap.data()
+      ? updatedSnap.data()
+      : { ...existingData, ...updatePayload };
+  return normalizeJobListing(rawData, identityHash);
 }
 
 export async function archiveJobListing(
@@ -170,5 +216,84 @@ export async function archiveJobListing(
     memoryUpdated,
     exclusionsAppended,
   };
+}
+
+export async function togglePunchlistItem(
+  userId: string,
+  identityHash: string,
+  punchlistId: string,
+  completed: boolean,
+): Promise<{
+  identityHash: string;
+  simulationProgress: SimulationProgress;
+}> {
+  if (!userId || userId.trim() === '') {
+    throw new Error('userId is required to toggle punchlist item');
+  }
+  if (!identityHash || identityHash.trim() === '') {
+    throw new Error('identityHash is required to toggle punchlist item');
+  }
+  if (!punchlistId || punchlistId.trim() === '') {
+    throw new Error('punchlistId is required to toggle punchlist item');
+  }
+
+  const docRef = adminDb
+    .collection('user_profiles')
+    .doc(userId)
+    .collection('job_listings')
+    .doc(identityHash);
+
+  return await adminDb.runTransaction(async (transaction: any) => {
+    const snap = await transaction.get(docRef);
+    if (!snap.exists) {
+      throw new Error('Job listing not found');
+    }
+
+    const data = snap.data() || {};
+
+    if (data.simulation?.verdict === 'mismatch') {
+      throw new Error('Cannot toggle punchlist item on mismatch listing');
+    }
+
+    const availablePunchlist = data.simulation?.tailoringPunchlist || [];
+    const itemExists = availablePunchlist.some((item: any) => item.id === punchlistId);
+    if (!itemExists) {
+      throw new Error(`Punchlist item '${punchlistId}' not found on job listing`);
+    }
+
+    const currentProgress = (data.simulationProgress || {}) as Partial<SimulationProgress>;
+    const currentCompleted: string[] = Array.isArray(currentProgress.completedPunchlistIds)
+      ? [...currentProgress.completedPunchlistIds]
+      : [];
+
+    let nextCompleted: string[];
+    if (completed) {
+      nextCompleted = currentCompleted.includes(punchlistId)
+        ? currentCompleted
+        : [...currentCompleted, punchlistId];
+    } else {
+      nextCompleted = currentCompleted.filter((id) => id !== punchlistId);
+    }
+
+    const updatedProgress: SimulationProgress = {
+      completedPunchlistIds: nextCompleted,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Perform partial update on simulationProgress and lastUpdated without mutating simulation
+    transaction.set(
+      docRef,
+      {
+        simulationProgress: updatedProgress,
+        lastUpdated: updatedProgress.updatedAt,
+      },
+      { merge: true },
+    );
+
+    return {
+      identityHash,
+      simulationProgress: updatedProgress,
+    };
+  });
 }
 

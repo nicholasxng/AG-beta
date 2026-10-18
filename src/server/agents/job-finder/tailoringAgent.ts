@@ -290,6 +290,7 @@ export async function synthesizeJobTailoring(
         isVulnerableByNoul ||
         Boolean(data.atsScreenDiagnosis.isVulnerable) ||
         missingKeywords.length > 0;
+      const deterministicPunchlist = buildDeterministicPunchlist(input);
       return {
         jobId: input.jobId,
         boardPlacementReason: data.boardPlacementReason,
@@ -301,11 +302,22 @@ export async function synthesizeJobTailoring(
           ),
           guidance: ATS_TRUTH_GUARDRAIL_NOTICE,
         },
-        tailoringPunchlist: data.tailoringPunchlist.map((item, idx) => ({
-          ...item,
-          id: item.id || `${input.jobId}-punch-${idx + 1}`,
-          stepNumber: idx + 1,
-        })),
+        tailoringPunchlist: data.tailoringPunchlist.map((item, idx) => {
+          // Repair a blank draft per-card so one weak field costs one card, not the whole
+          // System 2 response. Strict 1:1 positional fallback only: the deterministic list
+          // has exactly two drafts (headline, impact), so cards beyond that index omit their
+          // draft rather than receiving one that answers a different question.
+          const fallbackItem = deterministicPunchlist[idx];
+          const trimmedContent =
+            typeof item.suggestedContent === 'string' ? item.suggestedContent.trim() : '';
+          return {
+            id: item.id || `${input.jobId}-punch-${idx + 1}`,
+            stepNumber: idx + 1,
+            title: item.title,
+            description: item.description,
+            suggestedContent: trimmedContent || fallbackItem?.suggestedContent,
+          };
+        }),
         skippedSystem2: false,
       };
     }

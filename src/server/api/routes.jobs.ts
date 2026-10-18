@@ -1,7 +1,13 @@
 import express from 'express';
+import { z } from 'zod';
 import { runJobDiscovery } from '../agents/job-finder/jobFinderRunner';
 import { findActiveCandidatesWithBriefs } from '../agents/job-finder/contextSource';
-import { getTrackedJobs, updateJobListing, archiveJobListing } from './jobTrackerService';
+import {
+  getTrackedJobs,
+  updateJobListing,
+  archiveJobListing,
+  togglePunchlistItem,
+} from './jobTrackerService';
 import {
   TrackedJobApplicationPatchSchema,
   ArchiveFeedbackSchema,
@@ -132,6 +138,11 @@ router.post('/discover', async (req, res) => {
 // Job Application Pipeline Endpoints (Feature 009 / AGY-158 / AGY-167)
 // ============================================================================
 
+const TogglePunchlistItemSchema = z.object({
+  punchlistId: z.string().min(1),
+  completed: z.boolean(),
+});
+
 // List tracked jobs
 router.get('/', requireAuth, async (req, res) => {
   const userId = (req as any).user?.uid;
@@ -147,12 +158,75 @@ router.get('/', requireAuth, async (req, res) => {
       filtered = filtered.filter((j) => j.stage !== 'archived');
     }
 
+    // Compute baseline counts across all matching stage/archive listings.
+    // Listings that were never screened (no simulation) are neither qualifying nor
+    // mismatch: they get their own bucket so the UI can gate on them.
+    const totalCount = filtered.length;
+    const qualifyingCount = filtered.filter(
+      (j) => j.simulation !== undefined && j.simulation.verdict !== 'mismatch',
+    ).length;
+    const mismatchCount = filtered.filter(
+      (j) => j.simulation !== undefined && j.simulation.verdict === 'mismatch',
+    ).length;
+    const pendingResimulationCount = filtered.filter(
+      (j) => j.simulation === undefined,
+    ).length;
+
+    // Filter by includeMismatches (default true). Excludes confirmed mismatches only;
+    // unscreened listings (simulation absent) are not mismatches and must remain visible.
+    const includeMismatches = req.query.includeMismatches !== 'false';
+    if (!includeMismatches) {
+      filtered = filtered.filter((j) => j.simulation?.verdict !== 'mismatch');
+    }
+
+    // Filter by verdict if specified
+    const verdictFilter = req.query.verdict as string | undefined;
+    if (verdictFilter) {
+      filtered = filtered.filter((j) => j.simulation?.verdict === verdictFilter);
+    }
+
     res.json({
       jobs: filtered,
       total: filtered.length,
+      totalCount,
+      qualifyingCount,
+      mismatchCount,
+      pendingResimulationCount,
     });
   } catch (error: any) {
     logger.error(`[GET /api/jobs] Error fetching jobs for ${userId}: ${error.message}`);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Toggle punchlist item completed state
+router.patch('/:identityHash/punchlist', requireAuth, async (req, res) => {
+  const userId = (req as any).user?.uid;
+  const { identityHash } = req.params;
+
+  try {
+    const validated = TogglePunchlistItemSchema.parse(req.body);
+    const result = await togglePunchlistItem(
+      userId,
+      identityHash,
+      validated.punchlistId,
+      validated.completed,
+    );
+    res.json(result);
+  } catch (error: any) {
+    if (error.name === 'ZodError') {
+      return res.status(400).json({ error: 'Validation error', details: error.errors });
+    }
+    if (error.message === 'Job listing not found') {
+      return res.status(404).json({ error: 'Job listing not found' });
+    }
+    if (
+      error.message?.includes('Cannot toggle punchlist item on mismatch listing') ||
+      error.message?.includes('not found on job listing')
+    ) {
+      return res.status(400).json({ error: error.message });
+    }
+    logger.error(`[PATCH /api/jobs/${identityHash}/punchlist] Error: ${error.message}`);
     res.status(500).json({ error: error.message });
   }
 });

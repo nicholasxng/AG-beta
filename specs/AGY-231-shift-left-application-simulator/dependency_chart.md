@@ -58,21 +58,21 @@
                                                                                 │
                  ┌──────────────────────────────────────────────────────────────┴───────────────────────────────┐
                  ▼                                                                                              ▼
-[ Phase 5: User Story 3 — ATS Keyword Screen Diagnosis (P2) — AGY-235 ] (Completed)   [ Phase 6: User Story 4 — Interactive Tailoring Punchlist (P3) — AGY-236 ] (Pending)
-   [X] T022 [AGY-260] [P] [US3]: Unit tests for noul ATS vulnerability, missingKeywords     [ ] T025 [AGY-263] [P] [US4]: Unit tests for >=2 verified-fact punchlist cards
+[ Phase 5: User Story 3 — ATS Keyword Screen Diagnosis (P2) — AGY-235 ] (Completed)   [ Phase 6: User Story 4 — Interactive Tailoring Punchlist (P3) — AGY-236 ] (Completed)
+   [X] T022 [AGY-260] [P] [US3]: Unit tests for noul ATS vulnerability, missingKeywords     [X] T025 [AGY-263] [P] [US4]: Unit tests for >=2 verified-fact punchlist cards
                        & verbatim guardrail notice (simulator.test.ts,                                (src/server/agents/job-finder/tailoringAgent.test.ts)
                        tailoringAgent.test.ts)
-          │                                                                       [ ] T026 [AGY-264] [P] [US4]: Unit & route tests for togglePunchlistItem &
+          │                                                                       [X] T026 [AGY-264] [P] [US4]: Unit & route tests for togglePunchlistItem &
           └─► [X] T023 [AGY-261] [P] [US3]: Update System 2 prompts & Zod schema for                            PATCH /api/jobs/:identityHash/punchlist
                                   missingKeywords & analogousBridges                                  (jobTrackerService.test.ts, routes.jobs.test.ts)
                                   (src/server/agents/job-finder/prompts.ts)                        │
-                        │                                                                ├─► [ ] T027 [AGY-265] [US4]: Implement verified-fact tailoringPunchlist
+                        │                                                                ├─► [X] T027 [AGY-265] [US4]: Implement verified-fact tailoringPunchlist
                         └─► [X] T024 [AGY-262] [US3]: Synthesize atsScreenDiagnosis with │                   generation (tailoringAgent.ts, prompts.ts)
                                             verbatim truth guardrail notice              │
-                                            (tailoringAgent.ts, simulator.ts)            └─► [ ] T028 [AGY-266] [US4]: Implement togglePunchlistItem partial Firestore
+                                            (tailoringAgent.ts, simulator.ts)            └─► [X] T028 [AGY-266] [US4]: Implement togglePunchlistItem partial Firestore
                                                    │                                                         update & legacy simulation read fallback (src/server/api/jobTrackerService.ts)
                                                    │                                                │
-                                                   │                                                └─► [ ] T029 [AGY-267] [US4]: Expose PATCH /:identityHash/punchlist &
+                                                   │                                                └─► [X] T029 [AGY-267] [US4]: Expose PATCH /:identityHash/punchlist &
                                                    │                                                                    update GET /api/jobs filters/counts
                                                    │                                                                    (src/server/api/routes.jobs.ts)
                                                    │                                                       │
