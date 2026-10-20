@@ -24,6 +24,9 @@ vi.mock('@google/genai', () => {
           if (model === 'rate-limited-model') {
             throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 60s');
           }
+          if (model === 'daily-quota-exhausted-model') {
+            throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 77233s');
+          }
           if (model === 'malformed-tool-model') {
             toolCallAttempt++;
             if (toolCallAttempt === 1) {
@@ -200,3 +203,28 @@ test('Fast failover switches immediately to fallbackModel with reset backoff on 
 
   vi.useRealTimers();
 });
+
+test('Caps astronomical rate limit retryDelay (e.g. 77233s) to 10000ms max backoff', async () => {
+  vi.useFakeTimers();
+  const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+
+  const promise = (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'daily-quota-exhausted-model',
+    fallbackModel: undefined,
+  }).catch((e) => e);
+
+  // Fast-forward all retry attempts
+  await vi.runAllTimersAsync();
+
+  // Assert that backoff timer was scheduled for 10000ms (capped), and NOT 77234000ms
+  expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 10000);
+
+  const err = await promise;
+  expect(err).toBeInstanceOf(Error);
+  expect(err.message).toContain('77233s');
+
+  setTimeoutSpy.mockRestore();
+  vi.useRealTimers();
+});
+

@@ -20,6 +20,8 @@ import { beforeAll, afterEach, afterAll, vi } from 'vitest';
 import { server } from './src/client/mocks/server';
 import { clearMockStore } from './src/server/api/lib/firestore-mock';
 
+let mswFetch: typeof globalThis.fetch;
+
 beforeAll(() => {
   // Mock localStorage for jsdom with backing store
   const store: Record<string, string> = {};
@@ -48,8 +50,13 @@ beforeAll(() => {
     },
   });
 
+  mswFetch = globalThis.fetch;
 });
+
 afterEach(() => {
+  if (mswFetch) {
+    globalThis.fetch = mswFetch;
+  }
   server.resetHandlers();
   clearMockStore();
 });

@@ -413,11 +413,12 @@ describe('JobsView', () => {
   it('filters jobs by the ✨ 90%+ Match and Staff / Lead quick filter chips', () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
-    // high_match: compositeScore >= 90 keeps Headway(94)/Roblox(91)/Anthropic(96), drops Figma(89)
+    // high_match: substantiveScore >= 90 keeps Headway(100)/Anthropic(100)/Stripe(100), drops Figma(88)/Roblox(73)
     fireEvent.click(screen.getByRole('button', { name: /90%\+ Match/i }));
     expect(screen.getByText('Anthropic')).toBeInTheDocument();
-    expect(screen.getByText('Roblox')).toBeInTheDocument();
+    expect(screen.getByText('Headway')).toBeInTheDocument();
     expect(screen.queryByText('Figma')).not.toBeInTheDocument();
+    expect(screen.queryByText('Roblox')).not.toBeInTheDocument();
 
     // staff: level in staff/principal/lead drops senior Figma
     fireEvent.click(screen.getByRole('button', { name: /Staff \/ Lead/i }));

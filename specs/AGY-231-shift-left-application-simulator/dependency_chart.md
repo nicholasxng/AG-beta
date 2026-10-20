@@ -102,14 +102,14 @@
                                      ChatMessageItem.tsx, and AccountPartner.ts
                         │
                         ▼
-[ Phase 8: Polish & Cross-Cutting Concerns — AGY-238 ] (Pending)
+[ Phase 8: Polish & Cross-Cutting Concerns — AGY-238 ] (In Progress)
    [X] T038 [AGY-276] [P]: Write Playwright E2E suite for Kanban pills, <100ms Drawer, 4-step stepper, punchlist & chat handoff
                  (e2e/artemisSimulator.spec.ts)
-   [ ] T039 [AGY-277] [P]: Remove deprecated scoringDetails from shared/types.ts & migrate remaining references across feedbackDistiller.ts,
+   [X] T039 [AGY-277] [P]: Remove deprecated scoringDetails from shared/types.ts & migrate remaining references across feedbackDistiller.ts,
                  jobTrackerService.test.ts, scoringEngine.ts, JobDetailDrawer.tsx, CandidateBackgroundFitCard.tsx & ArchiveJobModal.test.tsx
           │
           └─► [ ] T040 [AGY-278]: Execute full verification suite (npm run lint, npm test, npm run eval:prompts, Playwright E2E, npm run build)
-                        per specs/AGY-231-shift-left-application-simulator/quickstart.md
+                        per specs/AGY-231-shift-left-application-simulator/quickstart.md (In Progress / Unverified)
 
 =======================================================================================================================
                                      ▼ READY FOR EXECUTION (MVP: PHASES 1–4) ▼

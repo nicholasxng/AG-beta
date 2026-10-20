@@ -329,7 +329,6 @@ describe('Job Pipeline REST Routes', () => {
           identityHash: 'job-legacy',
           stage: 'inbox',
           needsResimulation: true,
-          scoringDetails: { isQualified: false },
         },
       ];
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValue(mixedJobs as any);

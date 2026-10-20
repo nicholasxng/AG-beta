@@ -3,7 +3,7 @@ import { getJobDiscoveryConfig } from '../../config/env';
 import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema, ListingEvaluation } from './prompts';
 import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity';
 import { CandidateContextSnapshot, ListingCandidate } from './types';
-import { DiscoveredJobListing, DimensionScore, RenormalizationEntry } from '../../../shared/types';
+import { DiscoveredJobListing, DimensionScore, ApplicationSimulation, SimulationVerdict } from '../../../shared/types';
 import logger from '../../lib/logger';
 
 export const QUALIFICATION_SCORE_FLOOR = 70;
@@ -70,7 +70,6 @@ export async function evaluateListingCandidatesBatched(
     const candidate = candidates[idx];
     const evaluation = evaluationsMap.get(idx);
 
-    const renormalizationLog: RenormalizationEntry[] = [];
     let currentTotalWeight = 100;
 
     // 1. Role & Title Alignment (Base weight: 20)
@@ -123,14 +122,7 @@ export async function evaluateListingCandidatesBatched(
       };
     } else {
       // Proportional Renormalization for omitted salary (FR-012 / A8)
-      const priorSum = currentTotalWeight;
       currentTotalWeight -= DIMENSION_DEFAULT_WEIGHT;
-      renormalizationLog.push({
-        dimension: 'compensationFit',
-        reason: 'MISSING_SALARY',
-        priorSumWeight: priorSum,
-        newSumWeight: currentTotalWeight,
-      });
 
       compensationFit = {
         score: 0,
@@ -160,14 +152,7 @@ export async function evaluateListingCandidatesBatched(
       };
     } else {
       // Proportional Renormalization for missing memories
-      const priorSum = currentTotalWeight;
       currentTotalWeight -= DIMENSION_DEFAULT_WEIGHT;
-      renormalizationLog.push({
-        dimension: 'culturalFit',
-        reason: 'MISSING_MEMORIES',
-        priorSumWeight: priorSum,
-        newSumWeight: currentTotalWeight,
-      });
 
       culturalFit = {
         score: 0,
@@ -197,7 +182,14 @@ export async function evaluateListingCandidatesBatched(
     const compositeScore =
       rawSumWeight > 0 ? Math.round((rawSumScore / rawSumWeight) * 100) : 0;
 
-    const isQualified = compositeScore >= QUALIFICATION_SCORE_FLOOR;
+    const verdict: SimulationVerdict =
+      compositeScore >= 75
+        ? 'direct_match'
+        : compositeScore >= 60
+        ? 'adjacent_match'
+        : compositeScore >= 45
+        ? 'stretch'
+        : 'mismatch';
 
     const identityHash =
       candidate.identityHash ||
@@ -231,26 +223,39 @@ export async function evaluateListingCandidatesBatched(
       companyMarketContext: evaluation?.companyMarketContext,
       advisorTake: evaluation?.advisorTake,
       presentationStatus: 'PENDING_PRESENTATION',
-      scoringDetails: {
-        compositeScore,
-        rawSumScore,
-        rawSumWeight,
-        dimensions: {
-          roleAlignment,
-          technicalCompetencies,
-          locationArrangement,
-          compensationFit,
-          culturalFit,
+      simulation: {
+        jobId: identityHash,
+        verdict,
+        evaluationMode: 'heuristic_fallback',
+        needsResimulation: true,
+        substantiveScore: compositeScore,
+        verdictRationale: roleAlignment.rationale,
+        boardPlacementReason: technicalCompetencies.rationale,
+        dimensionalBreakdown: {
+          roleAlignmentPoints: Math.round((roleAlignment.score / 20) * 50),
+          functionalDepthPoints: Math.round((technicalCompetencies.score / 20) * 50),
+          locationStatus: locationArrangement.score >= 15 ? 'pass' : 'neutral',
+          compensationStatus: compensationFit.weightUsed > 0 ? 'pass' : 'neutral',
         },
-        dealbreakerVectorApplied: [],
-        isQualified,
-        renormalizationLog,
+        atsScreenDiagnosis: {
+          isVulnerable: true,
+          missingKeywords: [],
+          analogousBridges: [],
+          guidance: 'Heuristic evaluation — run full Artemis simulation with candidate CV for verified ATS diagnosis.',
+        },
+        tailoringPunchlist: [],
+        simulatedAt: new Date().toISOString(),
+        simulationVersion: '1.0.0',
+      },
+      simulationProgress: {
+        completedPunchlistIds: [],
+        updatedAt: new Date().toISOString(),
       },
     });
   }
 
-  // Sort qualifying listings by composite score descending
+  // Sort qualifying listings by substantive score descending
   return evaluatedListings.sort(
-    (a, b) => (b.scoringDetails?.compositeScore ?? 0) - (a.scoringDetails?.compositeScore ?? 0)
+    (a, b) => (b.simulation?.substantiveScore ?? 0) - (a.simulation?.substantiveScore ?? 0)
   );
 }

@@ -38,46 +38,6 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
       currency: 'USD',
       period: 'year',
     },
-    scoringDetails: {
-      compositeScore: 94,
-      rawSumScore: 94,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Perfect alignment with senior engineering leadership and healthcare/fintech program execution.',
-          evidenceFieldRefs: ['experience.roles', 'searchBrief.targetTitles'],
-        },
-        technicalCompetencies: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'Matches distributed systems, event-driven pipelines, and HIPAA/SOC2 compliance experience.',
-          evidenceFieldRefs: ['skills', 'searchBrief.technicalSkills'],
-        },
-        locationArrangement: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Fully remote US position, matching candidate preference.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 18,
-          weightUsed: 20,
-          rationale: '$210k-$250k base meets candidate target range ($200k+).',
-          evidenceFieldRefs: ['searchBrief.compensation'],
-        },
-        culturalFit: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Mission-driven healthtech with autonomous execution values.',
-          evidenceFieldRefs: ['searchBrief.culturePillars'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-    },
     simulation: {
       jobId: 'headway-staff-tpm-101',
       verdict: 'direct_match',
@@ -186,46 +146,6 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
       currency: 'USD',
       period: 'year',
     },
-    scoringDetails: {
-      compositeScore: 89,
-      rawSumScore: 89,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Direct alignment with large-scale distributed real-time systems programs.',
-          evidenceFieldRefs: ['experience.roles'],
-        },
-        technicalCompetencies: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Deep real-time and WebAssembly/Rust backend infra requirements match background.',
-          evidenceFieldRefs: ['skills'],
-        },
-        locationArrangement: {
-          score: 16,
-          weightUsed: 20,
-          rationale: 'Hybrid (2 days/week in SF office), acceptable per candidate brief.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Top of band touches $235k plus strong equity upside.',
-          evidenceFieldRefs: ['searchBrief.compensation'],
-        },
-        culturalFit: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'High craft and collaborative tool-building environment.',
-          evidenceFieldRefs: ['searchBrief.culturePillars'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-    },
     simulation: {
       jobId: 'figma-tpm-infra-102',
       verdict: 'direct_match',
@@ -323,46 +243,6 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
       currency: 'USD',
       period: 'year',
     },
-    scoringDetails: {
-      compositeScore: 91,
-      rawSumScore: 91,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Principal-level scope aligns with cross-org architecture leadership.',
-          evidenceFieldRefs: ['experience.roles'],
-        },
-        technicalCompetencies: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Large edge compute and creator economy systems.',
-          evidenceFieldRefs: ['skills'],
-        },
-        locationArrangement: {
-          score: 15,
-          weightUsed: 20,
-          rationale: 'San Mateo campus 3-4 days/week. Slightly outside top preference but within commutable distance.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'Extremely competitive base ($245k-$315k) and RSU grant.',
-          evidenceFieldRefs: ['searchBrief.compensation'],
-        },
-        culturalFit: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Values systems thinking, velocity, and self-directed leadership.',
-          evidenceFieldRefs: ['searchBrief.culturePillars'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-    },
     simulation: {
       jobId: 'roblox-principal-tpm-103',
       verdict: 'adjacent_match',
@@ -452,46 +332,6 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
       max: 275000,
       currency: 'USD',
       period: 'year',
-    },
-    scoringDetails: {
-      compositeScore: 93,
-      rawSumScore: 93,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Mission-critical infrastructure governance matches payments experience.',
-          evidenceFieldRefs: ['experience.roles'],
-        },
-        technicalCompetencies: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'Five-nines availability, automated chaos engineering, and distributed ledgers.',
-          evidenceFieldRefs: ['skills'],
-        },
-        locationArrangement: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'US Remote option with flexible hub access.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'High base and top tier liquid stock grants.',
-          evidenceFieldRefs: ['searchBrief.compensation'],
-        },
-        culturalFit: {
-          score: 16,
-          weightUsed: 20,
-          rationale: 'Intense written culture and high rigor.',
-          evidenceFieldRefs: ['searchBrief.culturePillars'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
     },
     simulation: {
       jobId: 'stripe-lead-infra-tpm-104',
@@ -591,46 +431,6 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
       currency: 'USD',
       period: 'year',
     },
-    scoringDetails: {
-      compositeScore: 96,
-      rawSumScore: 96,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'Exceptional fit for high-stakes technical program management and autonomous agent safety.',
-          evidenceFieldRefs: ['experience.roles', 'searchBrief.targetTitles'],
-        },
-        technicalCompetencies: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'GPU cluster scheduling, LLM post-training pipelines, and release governance.',
-          evidenceFieldRefs: ['skills'],
-        },
-        locationArrangement: {
-          score: 17,
-          weightUsed: 20,
-          rationale: 'SF office presence 2 days/week, matching location flexibility.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 20,
-          weightUsed: 20,
-          rationale: 'Top of market compensation band ($280k-$360k) exceeds targets.',
-          evidenceFieldRefs: ['searchBrief.compensation'],
-        },
-        culturalFit: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'AI safety-first mission and high-agency engineering culture.',
-          evidenceFieldRefs: ['searchBrief.culturePillars'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-    },
     simulation: {
       jobId: 'anthropic-systems-lead-105',
       verdict: 'direct_match',
@@ -720,46 +520,6 @@ export const MOCK_TRACKED_JOBS: TrackedJobApplication[] = [
       currency: 'USD',
       period: 'year',
     },
-    scoringDetails: {
-      compositeScore: 88,
-      rawSumScore: 88,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Strong developer tooling and CI/CD workflow program management fit.',
-          evidenceFieldRefs: ['experience.roles'],
-        },
-        technicalCompetencies: {
-          score: 18,
-          weightUsed: 20,
-          rationale: 'Open source ecosystem and telemetry monitoring.',
-          evidenceFieldRefs: ['skills'],
-        },
-        locationArrangement: {
-          score: 19,
-          weightUsed: 20,
-          rationale: 'Remote US with optional SF hub.',
-          evidenceFieldRefs: ['searchBrief.locations'],
-        },
-        compensationFit: {
-          score: 16,
-          weightUsed: 20,
-          rationale: 'Solid base but slightly lower ceiling compared to frontier labs.',
-          evidenceFieldRefs: ['searchBrief.compensation'],
-        },
-        culturalFit: {
-          score: 17,
-          weightUsed: 20,
-          rationale: 'Open-source ethos, developer-centric pragmatism.',
-          evidenceFieldRefs: ['searchBrief.culturePillars'],
-        },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-    },
     simulation: {
       jobId: 'sentry-staff-tpm-106',
       verdict: 'stretch',
@@ -844,16 +604,6 @@ export function createMockTrackedJob(
       ...base.location,
       ...(overrides.location || {}),
     },
-    scoringDetails: base.scoringDetails
-      ? {
-          ...base.scoringDetails,
-          ...(overrides.scoringDetails || {}),
-          dimensions: {
-            ...base.scoringDetails.dimensions,
-            ...(overrides.scoringDetails?.dimensions || {}),
-          },
-        }
-      : overrides.scoringDetails,
     simulation: mergedSimulation,
     simulationProgress: overrides.simulationProgress ??
       base.simulationProgress ?? {

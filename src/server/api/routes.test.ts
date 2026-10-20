@@ -71,20 +71,89 @@ vi.mock('@google/genai', async (importOriginal) => {
   };
 });
 
-const app = express();
-app.use(express.json());
-app.use('/api', routes);
+let app: express.Express;
 
 describe('Express API Routes', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    // Re-initialize mocks that need default return values after clearAllMocks resets them
+    vi.resetAllMocks();
+
+    app = express();
+    app.use(express.json());
+    app.use('/api', routes);
+
+    process.env.NODE_ENV = 'test';
+    process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
+    process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
+    process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'test-api-key';
+
+    mockList.mockReset();
+    mockList.mockResolvedValue([
+      { name: 'models/gemini-1.5-pro', displayName: 'Gemini 1.5 Pro' },
+      { name: 'models/gemma-2', displayName: 'Gemma 2' },
+      { name: 'models/other-model', displayName: 'Other' },
+    ]);
+
+    mockGenerateContent.mockReset();
+    mockGenerateContent.mockImplementation(async (args: any) => {
+      const contentsStr = typeof args?.contents === 'string' ? args.contents : JSON.stringify(args?.contents || '');
+      if (contentsStr.includes('Atlas Job Evaluation Scoring Engine')) {
+        return {
+          text: JSON.stringify({
+            evaluations: Array.from({ length: 5 }, (_, i) => ({
+              listingIndex: i,
+              dimensions: {
+                roleAlignment: { score: 18, rationale: 'Role match', evidenceFieldRefs: ['targetJobs.exampleRoleTitles'] },
+                technicalCompetencies: { score: 18, rationale: 'Tech match', evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'] },
+                locationArrangement: { score: 18, rationale: 'Location match', evidenceFieldRefs: ['location.mustHave'] },
+                compensationFit: { score: 16, rationale: 'Comp match', evidenceFieldRefs: [] },
+                culturalFit: { score: 15, rationale: 'Culture match', evidenceFieldRefs: ['careerMemories'] },
+              },
+            })),
+          }),
+        };
+      }
+      return {
+        text: JSON.stringify({
+          role: 'Mock Role',
+          company: 'Mock Company',
+          period: 'Mock Period',
+          bullets: ['Mock bullet'],
+          edits: [],
+        }),
+      };
+    });
+
+    vi.mocked(WorkflowService.startAssessment).mockReset();
+    vi.mocked(WorkflowService.startAssessment).mockResolvedValue({
+      values: { some: 'value' },
+      next: [],
+    } as any);
+
+    vi.mocked(WorkflowService.resumeWorkflow).mockReset();
+    vi.mocked(WorkflowService.resumeWorkflow).mockResolvedValue({
+      values: { some: 'value2' },
+      next: [],
+    } as any);
+
+    vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockReset();
     vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({
       values: { user_context: '' },
       next: ['casualChat'],
     } as any);
+    vi.mocked(supervisorMod.SupervisorWorkflow.invoke).mockReset();
     vi.mocked(supervisorMod.SupervisorWorkflow.invoke).mockResolvedValue({ values: { resumed: true } } as any);
+    vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockReset();
     vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockResolvedValue(undefined as any);
+
+    vi.mocked(supervisorMod.AccountPartnerWorkflow.getState).mockReset();
+    vi.mocked(supervisorMod.AccountPartnerWorkflow.getState).mockResolvedValue({
+      values: { user_context: '' },
+      next: ['casualChat'],
+    } as any);
+    vi.mocked(supervisorMod.AccountPartnerWorkflow.invoke).mockReset();
+    vi.mocked(supervisorMod.AccountPartnerWorkflow.invoke).mockResolvedValue({ values: { resumed: true } } as any);
+    vi.mocked(supervisorMod.AccountPartnerWorkflow.updateState).mockReset();
+    vi.mocked(supervisorMod.AccountPartnerWorkflow.updateState).mockResolvedValue(undefined as any);
   });
 
   describe('GET /api/health', () => {
@@ -104,16 +173,20 @@ describe('Express API Routes', () => {
     });
 
     it('should return primary and fallback models from environment', async () => {
-      process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
-      process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
+      const prevPrimary = process.env.GEMINI_PRIMARY_MODEL;
+      const prevFallback = process.env.GEMINI_FALLBACK_MODEL;
+      try {
+        process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
+        process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
 
-      const res = await request(app).get('/api/models');
-      expect(res.status).toBe(200);
-      expect(res.body.primaryModel).toBe('gemini-3.8-flash');
-      expect(res.body.fallbackModel).toBe('gemini-3.7-flash');
-
-      delete process.env.GEMINI_PRIMARY_MODEL;
-      delete process.env.GEMINI_FALLBACK_MODEL;
+        const res = await request(app).get('/api/models');
+        expect(res.status).toBe(200);
+        expect(res.body.primaryModel).toBe('gemini-3.8-flash');
+        expect(res.body.fallbackModel).toBe('gemini-3.7-flash');
+      } finally {
+        process.env.GEMINI_PRIMARY_MODEL = prevPrimary || 'gemini-3.8-flash';
+        process.env.GEMINI_FALLBACK_MODEL = prevFallback || 'gemini-3.7-flash';
+      }
     });
 
     it('should handle errors', async () => {

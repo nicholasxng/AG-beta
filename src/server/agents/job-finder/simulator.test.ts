@@ -585,7 +585,7 @@ describe('Shift-Left Application Simulator (T017 / US2 / AGY-255)', () => {
       });
 
       expect(directSim.verdict).toBe('direct_match');
-      expect(directSim.functionalDepthLevel).toBeGreaterThan(mismatchSim.functionalDepthLevel);
+      expect(directSim.functionalDepthLevel!).toBeGreaterThan(mismatchSim.functionalDepthLevel!);
       expect(directSim.substantiveScore).toBeGreaterThan(stretchOrMismatchSim.substantiveScore);
     });
 

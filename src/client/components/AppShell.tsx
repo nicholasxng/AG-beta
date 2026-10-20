@@ -72,7 +72,6 @@ export interface DiscussableJobInput {
   publishedSalary?: { raw?: string };
   targetSalary?: string;
   salaryBand?: string;
-  scoringDetails?: TrackedJobApplication['scoringDetails'];
   compositeScore?: number;
   keyRequirements?: string[];
   keyRationales?: string[];
@@ -210,7 +209,7 @@ export default function AppShell() {
     setIsRightPanelMaximized(false);
 
     // 2. Build structured jobContext payload with real data provenance
-    const compositeScore = job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore ?? job.compositeScore ?? undefined;
+    const compositeScore = job.simulation?.substantiveScore ?? job.compositeScore ?? undefined;
     const matchSuffix = compositeScore !== undefined ? ` (${compositeScore}% Artemis match)` : '';
     const promptText = `Let's discuss the ${job.title} role at ${job.company}${matchSuffix}. How can I best position my experience and prepare for this role?`;
     const messageId = `m-user-${Date.now()}`;
@@ -231,11 +230,9 @@ export default function AppShell() {
       }
     }
 
-    // Extract rationales from scoringDetails.dimensions if explicit keyRationales absent
-    const rationalesFromDimensions = job.scoringDetails?.dimensions
-      ? Object.values(job.scoringDetails.dimensions)
-          .map((d: any) => d?.rationale)
-          .filter(Boolean)
+    // Extract rationales from simulation if explicit keyRationales absent
+    const rationalesFromSimulation = job.simulation
+      ? [job.simulation.verdictRationale, job.simulation.boardPlacementReason].filter(Boolean) as string[]
       : undefined;
 
     const jobContext: JobContextPayload = {
@@ -246,8 +243,8 @@ export default function AppShell() {
       salaryBand: job.publishedSalary?.raw || job.salaryBand || job.targetSalary || undefined,
       compositeScore,
       keyRequirements: job.keyRequirements || undefined,
-      keyRationales: job.keyRationales || (rationalesFromDimensions?.length ? rationalesFromDimensions : undefined),
-      backgroundFit: job.scoringDetails?.backgroundFit ?? job.backgroundFit,
+      keyRationales: job.keyRationales || (rationalesFromSimulation?.length ? rationalesFromSimulation : undefined),
+      backgroundFit: job.backgroundFit,
       descriptionSnippet: job.descriptionSnippet || job.descriptionText?.slice(0, 300) || (typeof job.description === 'string' ? job.description.slice(0, 300) : undefined),
       simulation: job.simulation,
       evaluationMode: job.simulation?.evaluationMode,

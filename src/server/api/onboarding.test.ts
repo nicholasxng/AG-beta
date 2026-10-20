@@ -116,26 +116,97 @@ vi.mock('./lib/firestore-admin', () => {
     },
   };
 });
-const app = express();
-app.use(express.json());
-app.use('/api/onboarding', onboardingRoutes);
+let app: express.Express;
 
 describe('Onboarding API Routes (AGY-22)', () => {
   beforeEach(async () => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+
+    app = express();
+    app.use(express.json());
+    app.use('/api/onboarding', onboardingRoutes);
+
     process.env.NODE_ENV = 'test';
-    const { adminAuth, getChatHistoryAdmin } = await import('./lib/firestore-admin');
+    process.env.GEMINI_API_KEY = 'test-api-key';
+
+    mockGenerateContent.mockReset();
+    mockGenerateContent.mockResolvedValue({ text: 'Extracted raw resume text mock' });
+
+    mockPhemeService.getAtlasBriefingContext.mockReset();
+    mockPhemeService.getAtlasBriefingContext.mockResolvedValue(null);
+    mockPhemeService.detectChatIntelligenceIntent.mockReset();
+    mockPhemeService.detectChatIntelligenceIntent.mockReturnValue({ type: 'NONE' });
+    mockPhemeService.commissionMission.mockReset();
+    mockPhemeService.commissionMission.mockResolvedValue({ missionId: 'msn-test', acknowledgedMessage: 'Queued' });
+    mockPhemeService.distillInChatContent.mockReset();
+    mockPhemeService.distillInChatContent.mockResolvedValue({ takeaways: [], summaryMessage: '' });
+    mockPhemeService.getDossierForTopicOrEntity.mockReset();
+    mockPhemeService.getDossierForTopicOrEntity.mockResolvedValue(null);
+
+    const { adminAuth, getChatHistoryAdmin, adminDb, adminStorage } = await import('./lib/firestore-admin');
+    vi.mocked(adminAuth.verifyIdToken).mockReset();
     vi.mocked(adminAuth.verifyIdToken).mockResolvedValue({ uid: 'test-user' } as any);
+    vi.mocked(getChatHistoryAdmin).mockReset();
     vi.mocked(getChatHistoryAdmin).mockResolvedValue([]);
-    const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
-    const workflowMock = createOnboardingWorkflow();
-    workflowMock.getState = vi.fn().mockResolvedValue({
+
+    vi.mocked(adminStorage!.bucket).mockReset();
+    vi.mocked(adminStorage!.bucket).mockReturnValue({
+      getFiles: vi.fn().mockResolvedValue([[{ delete: vi.fn().mockResolvedValue(undefined) }]]),
+    } as any);
+
+    vi.mocked(adminDb.collection).mockReset();
+    vi.mocked(adminDb.collection).mockReturnValue({
+      doc: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+        set: vi.fn().mockResolvedValue(undefined),
+        delete: vi.fn().mockResolvedValue(undefined),
+      }),
+      where: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          empty: false,
+          size: 1,
+          docs: [{ ref: 'ref1' }],
+        }),
+      }),
+    } as any);
+
+    vi.mocked(adminDb.recursiveDelete).mockReset();
+    vi.mocked(adminDb.recursiveDelete).mockResolvedValue(undefined as any);
+    const batchMock = {
+      delete: vi.fn(),
+      commit: vi.fn().mockResolvedValue(undefined),
+    };
+    vi.mocked(adminDb.batch).mockReset();
+    vi.mocked(adminDb.batch).mockReturnValue(batchMock as any);
+
+    const { createOnboardingWorkflow, performSmartMerge } = await import('../agents/onboardingWorkflow');
+    vi.mocked(createOnboardingWorkflow).mockReturnValue(mockWorkflow as any);
+    vi.mocked(performSmartMerge).mockResolvedValue({
+      experience: 'New merged experience',
+      skills: ['New merged skill'],
+    });
+    mockWorkflow.invoke.mockReset();
+    mockWorkflow.invoke.mockResolvedValue({
+      profile: {
+        experience: 'Mocked experience extracted from test.',
+        skills: ['JavaScript', 'TypeScript'],
+      },
+    });
+    mockWorkflow.getState.mockReset();
+    mockWorkflow.getState.mockResolvedValue({
       values: {
         profile: {
           experience: 'Old experience',
           skills: ['Old skill'],
         },
       },
+    });
+    mockWorkflow.updateState.mockReset();
+    mockWorkflow.updateState.mockResolvedValue(undefined as any);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
     });
   });
 

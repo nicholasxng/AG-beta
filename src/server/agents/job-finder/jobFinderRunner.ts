@@ -577,8 +577,9 @@ export async function runJobDiscovery(
       });
 
       // 7. Deterministic Zero-LLM Dealbreaker Pre-Filter (US5 / AGY-152)
+      // Note: Violating candidates are dropped prior to simulation. Evaluated rules are tracked at the run level
+      // via allRunEvaluatedDealbreakers. Per-candidate dealbreaker maps were deprecated with LegacyScoringDetails.
       const dealbreakerFilteredCandidates: ListingCandidate[] = [];
-      const candidateDealbreakerMap = new Map<string, string[]>();
 
       for (const { candidate, identityHash } of unreturnedCandidates) {
         const dbResult = evaluateDealbreakers(candidate, context);
@@ -595,8 +596,6 @@ export async function runJobDiscovery(
 
         candidate.identityHash = identityHash;
         dealbreakerFilteredCandidates.push(candidate);
-        candidateDealbreakerMap.set(identityHash, dbResult.dealbreakerVectorApplied);
-        candidateDealbreakerMap.set(candidate.url, dbResult.dealbreakerVectorApplied);
       }
 
       // 8. Link Pre-Validation & Intra-Run Deduplication (Stage 2 Hygiene Gate - FR-002, Principle III)
@@ -667,14 +666,11 @@ export async function runJobDiscovery(
             context,
             {
               jevEvaluator: options?.jevEvaluator,
-              dealbreakerMap: candidateDealbreakerMap,
             }
           );
 
           for (const listing of simulatedListings) {
-            const isQualifying = listing.simulation
-              ? isQualifyingVerdict(listing.simulation.verdict)
-              : Boolean(listing.scoringDetails?.isQualified);
+            const isQualifying = Boolean(listing.simulation && isQualifyingVerdict(listing.simulation.verdict));
 
             // maxYield strictly caps qualifying listings; mismatch listings do not consume maxYield
             if (isQualifying && accumulatedQualifyingListings.length >= maxYield) {
@@ -809,6 +805,7 @@ export async function runJobDiscovery(
         totalQueriesExecuted,
         loopTrace,
         circuitBreakerStatus: circuitBreaker.getStatus(),
+        dealbreakerCountApplied: allRunEvaluatedDealbreakers.size,
         zeroYield: accumulatedQualifyingListings.length === 0,
       },
     };

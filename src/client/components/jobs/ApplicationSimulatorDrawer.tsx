@@ -142,11 +142,8 @@ export function ApplicationSimulatorDrawer({
   }, [simulation]);
 
   const functionalDepthLevel = useMemo(() => {
-    return (
-      (simulation as any)?.functionalDepthLevel ??
-      (simulation as any)?.breakdown?.functionalDepthLevel ??
-      0
-    );
+    const raw = (simulation as any)?.functionalDepthLevel ?? (simulation as any)?.breakdown?.functionalDepthLevel;
+    return typeof raw === 'number' ? raw : undefined;
   }, [simulation]);
 
   const atsDiagnosis = useMemo(() => {
@@ -576,8 +573,11 @@ export function ApplicationSimulatorDrawer({
                       Functional Competency Depth
                     </span>
                     <span className="font-bold text-brand-on-surface">
-                      Level {functionalDepthLevel} (
-                      {dimensionalBreakdown.functionalDepthPoints} / 50 pts)
+                      {functionalDepthLevel !== undefined ? (
+                        <>Level {functionalDepthLevel} ({dimensionalBreakdown.functionalDepthPoints} / 50 pts)</>
+                      ) : (
+                        <>{dimensionalBreakdown.functionalDepthPoints} / 50 pts</>
+                      )}
                     </span>
                   </div>
                 </div>

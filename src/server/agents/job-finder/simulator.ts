@@ -32,7 +32,6 @@ import type { CandidateContextSnapshot, ListingCandidate } from './types';
 import type {
   ApplicationSimulation,
   DiscoveredJobListing,
-  LegacyScoringDetails,
   ResumeData,
   SimulationEvaluationMode,
   SimulationVerdict,
@@ -742,78 +741,13 @@ export async function simulateApplication(
 }
 
 /**
- * Builds a backward-compatible LegacyScoringDetails object from ApplicationSimulation
- * so legacy callers continue to function until T039 cleanup in Phase 8.
- */
-function buildCompatScoringDetails(
-  simulation: ApplicationSimulation,
-  dealbreakerVectorApplied: string[] = [],
-): LegacyScoringDetails {
-  const roleScore20 = Math.round((simulation.dimensionalBreakdown.roleAlignmentPoints / 50) * 20);
-  const depthScore20 = Math.round((simulation.dimensionalBreakdown.functionalDepthPoints / 50) * 20);
-  const hasComp = simulation.dimensionalBreakdown.compensationStatus === 'pass';
-
-  return {
-    compositeScore: simulation.substantiveScore,
-    rawSumScore: simulation.substantiveScore,
-    rawSumWeight: 100,
-    dimensions: {
-      roleAlignment: {
-        score: roleScore20,
-        weightUsed: 20,
-        rationale: simulation.verdictRationale,
-        evidenceFieldRefs: ['targetJobs.exampleRoleTitles'],
-      },
-      technicalCompetencies: {
-        score: depthScore20,
-        weightUsed: 20,
-        rationale: simulation.boardPlacementReason,
-        evidenceFieldRefs: ['skillsAndTools.wantsToWorkWith'],
-      },
-      locationArrangement: {
-        score: 20,
-        weightUsed: 20,
-        rationale: 'Location arrangement verified by zero-LLM hygiene gate.',
-        evidenceFieldRefs: ['location.mustHave'],
-      },
-      compensationFit: {
-        score: hasComp ? 20 : 0,
-        weightUsed: hasComp ? 20 : 0,
-        rationale: hasComp
-          ? 'Published salary meets candidate minimum floor.'
-          : 'Salary omitted by employer; treated neutrally without penalty.',
-        evidenceFieldRefs: hasComp ? ['compensation.minimum'] : [],
-      },
-      culturalFit: {
-        score: 18,
-        weightUsed: 20,
-        rationale: 'Evaluated against candidate career memories.',
-        evidenceFieldRefs: ['careerMemories'],
-      },
-    },
-    dealbreakerVectorApplied,
-    isQualified: isQualifyingVerdict(simulation.verdict),
-    renormalizationLog: hasComp
-      ? []
-      : [
-          {
-            dimension: 'compensationFit',
-            reason: 'MISSING_SALARY',
-            priorSumWeight: 100,
-            newSumWeight: 80,
-          },
-        ],
-  };
-}
-
-/**
  * Executes Shift-Left Application Simulation across a batch of surviving job candidates,
  * running bounded-concurrency Jev System 1 screening and System 2 tailoring (`maxConcurrency = 5`).
  */
 export async function simulateListingsBatch(
   candidates: ListingCandidate[],
   context: CandidateContextSnapshot,
-  options?: SimulatorOptions & { dealbreakerMap?: Map<string, string[]> },
+  options?: SimulatorOptions,
 ): Promise<DiscoveredJobListing[]> {
   if (!candidates || candidates.length === 0) {
     return [];
@@ -913,11 +847,6 @@ export async function simulateListingsBatch(
       simulationVersion: SIMULATION_VERSION,
     };
 
-    const dealbreakerVector =
-      options?.dealbreakerMap?.get(s1.jobId) ||
-      options?.dealbreakerMap?.get(s1.candidate.url) ||
-      [];
-
     return {
       identityHash: s1.jobId,
       candidateId: context.candidateId,
@@ -942,7 +871,6 @@ export async function simulateListingsBatch(
         completedPunchlistIds: [],
         updatedAt: nowIso,
       },
-      scoringDetails: buildCompatScoringDetails(simulation, dealbreakerVector),
     };
   });
 

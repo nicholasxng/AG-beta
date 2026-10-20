@@ -102,52 +102,8 @@ export function JobDetailDrawer({
 
   if (!job) return null;
 
-  // Dual backgroundFit location: read scoringDetails.backgroundFit or root backgroundFit
-  const backgroundFit = job.scoringDetails?.backgroundFit || job.backgroundFit;
-
-  // Legacy scoringDetails is optional (@deprecated, removed in T039). Simulation-only
-  // listings persisted from Phase 4 onward have no dimensional breakdown.
-  const scoringDetails = job.scoringDetails;
-  const compositeScore = scoringDetails?.compositeScore ?? job.simulation?.substantiveScore;
-  const dimensions = scoringDetails
-    ? [
-        {
-          key: 'roleAlignment',
-          label: 'Role Alignment',
-          score: scoringDetails.dimensions.roleAlignment.score,
-          max: scoringDetails.dimensions.roleAlignment.weightUsed,
-          rationale: scoringDetails.dimensions.roleAlignment.rationale,
-        },
-        {
-          key: 'technicalCompetencies',
-          label: 'Technical Competencies',
-          score: scoringDetails.dimensions.technicalCompetencies.score,
-          max: scoringDetails.dimensions.technicalCompetencies.weightUsed,
-          rationale: scoringDetails.dimensions.technicalCompetencies.rationale,
-        },
-        {
-          key: 'locationArrangement',
-          label: 'Location & Arrangement',
-          score: scoringDetails.dimensions.locationArrangement.score,
-          max: scoringDetails.dimensions.locationArrangement.weightUsed,
-          rationale: scoringDetails.dimensions.locationArrangement.rationale,
-        },
-        {
-          key: 'compensationFit',
-          label: 'Compensation Fit',
-          score: scoringDetails.dimensions.compensationFit.score,
-          max: scoringDetails.dimensions.compensationFit.weightUsed,
-          rationale: scoringDetails.dimensions.compensationFit.rationale,
-        },
-        {
-          key: 'culturalFit',
-          label: 'Culture & Environment',
-          score: scoringDetails.dimensions.culturalFit.score,
-          max: scoringDetails.dimensions.culturalFit.weightUsed,
-          rationale: scoringDetails.dimensions.culturalFit.rationale,
-        },
-      ]
-    : [];
+  const backgroundFit = job.backgroundFit;
+  const compositeScore = job.simulation?.substantiveScore;
 
 
   return (
@@ -354,11 +310,9 @@ export function JobDetailDrawer({
                         Overall Artemis Compatibility
                       </div>
                       <div className="text-[13px] text-brand-on-surface-variant mt-0.5">
-                        {scoringDetails
-                          ? 'Scored across 5 standardized candidate dimensions'
-                          : compositeScore !== undefined
-                            ? 'Shift-left application simulation score'
-                            : 'Not yet scored'}
+                        {compositeScore !== undefined
+                          ? 'Shift-left application simulation score'
+                          : 'Not yet scored'}
                       </div>
                     </div>
                     <div
@@ -375,45 +329,8 @@ export function JobDetailDrawer({
                   <AdvisorTakeCard advisorTake={job.advisorTake} />
 
                   {/* Candidate Background vs Role Fit Comparison Section (FR-005 / T014) */}
-                  <CandidateBackgroundFitCard job={job} backgroundFit={backgroundFit} />
-
-                  {/* 5-Dimension Visual Breakdown (legacy scoringDetails only) */}
-                  {dimensions.length > 0 && (
-                  <div className="space-y-4">
-                    <h4 className="text-[13px] font-bold text-brand-on-surface uppercase tracking-wider">
-                      Dimensional Score Breakdown
-                    </h4>
-                    {dimensions.map((dim) => {
-                      // Clamp percentage between 0 and 100
-                      const percentage = Math.min(
-                        100,
-                        Math.max(0, Math.round((dim.score / (dim.max || 20)) * 100)),
-                      );
-                      return (
-                        <div
-                          key={dim.key}
-                          className="p-3.5 rounded-xl border border-brand-outline-variant bg-brand-surface-low space-y-2"
-                        >
-                          <div className="flex items-center justify-between text-[13px]">
-                            <span className="font-semibold text-brand-on-surface">{dim.label}</span>
-                            <span className="font-mono font-bold text-brand-on-surface">
-                              {dim.score} / {dim.max}
-                            </span>
-                          </div>
-                          {/* Progress Bar */}
-                          <div className="w-full h-2 rounded-full bg-brand-surface-container overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-brand-primary transition-all duration-500"
-                              style={{ width: `${percentage}%` }}
-                            />
-                          </div>
-                          <p className="text-[12px] text-brand-on-surface-variant leading-relaxed">
-                            {dim.rationale}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {(backgroundFit || job.simulation) && (
+                    <CandidateBackgroundFitCard job={job} backgroundFit={backgroundFit} />
                   )}
                 </div>
               )}

@@ -90,12 +90,18 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
         sourcesQueried: [],
       });
 
-      process.env.NODE_ENV = 'development';
-      delete process.env.VITEST;
-      delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
-      delete process.env.ENABLE_DEV_BOOT_SWEEP;
+      let timer: NodeJS.Timeout | null = null;
+      try {
+        process.env.NODE_ENV = 'development';
+        delete process.env.VITEST;
+        delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
+        delete process.env.ENABLE_DEV_BOOT_SWEEP;
 
-      const timer = initDailyJobDiscoveryScheduler(candidateId);
+        timer = initDailyJobDiscoveryScheduler(candidateId);
+      } finally {
+        process.env.NODE_ENV = 'test';
+        process.env.VITEST = 'true';
+      }
       expect(timer).toBeNull();
 
       // Give event loop a tick
@@ -116,12 +122,18 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
         sourcesQueried: [],
       });
 
-      process.env.NODE_ENV = 'production';
-      delete process.env.VITEST;
-      delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
-      delete process.env.ENABLE_DEV_BOOT_SWEEP;
+      let timer: NodeJS.Timeout | null = null;
+      try {
+        process.env.NODE_ENV = 'production';
+        delete process.env.VITEST;
+        delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
+        delete process.env.ENABLE_DEV_BOOT_SWEEP;
 
-      const timer = initDailyJobDiscoveryScheduler(candidateId);
+        timer = initDailyJobDiscoveryScheduler(candidateId);
+      } finally {
+        process.env.NODE_ENV = 'test';
+        process.env.VITEST = 'true';
+      }
       expect(timer).toBeNull();
 
       await new Promise((r) => setTimeout(r, 10));
@@ -141,11 +153,17 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
         sourcesQueried: [],
       });
 
-      process.env.NODE_ENV = 'production';
-      delete process.env.VITEST;
-      process.env.ENABLE_IN_PROCESS_SCHEDULER = 'true';
+      let timer: NodeJS.Timeout | null = null;
+      try {
+        process.env.NODE_ENV = 'production';
+        delete process.env.VITEST;
+        process.env.ENABLE_IN_PROCESS_SCHEDULER = 'true';
 
-      const timer = initDailyJobDiscoveryScheduler(candidateId);
+        timer = initDailyJobDiscoveryScheduler(candidateId);
+      } finally {
+        process.env.NODE_ENV = 'test';
+        process.env.VITEST = 'true';
+      }
       expect(timer).not.toBeNull();
 
       await new Promise((r) => setTimeout(r, 10));
@@ -165,12 +183,18 @@ describe('DiscoveryScheduler Unit Suite (T021 / US1 / AGY-145)', () => {
         sourcesQueried: [],
       });
 
-      process.env.NODE_ENV = 'development';
-      delete process.env.VITEST;
-      delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
-      process.env.ENABLE_DEV_BOOT_SWEEP = 'true';
+      let timer: NodeJS.Timeout | null = null;
+      try {
+        process.env.NODE_ENV = 'development';
+        delete process.env.VITEST;
+        delete process.env.ENABLE_IN_PROCESS_SCHEDULER;
+        process.env.ENABLE_DEV_BOOT_SWEEP = 'true';
 
-      const timer = initDailyJobDiscoveryScheduler(candidateId);
+        timer = initDailyJobDiscoveryScheduler(candidateId);
+      } finally {
+        process.env.NODE_ENV = 'test';
+        process.env.VITEST = 'true';
+      }
       expect(timer).not.toBeNull();
 
       await new Promise((r) => setTimeout(r, 10));

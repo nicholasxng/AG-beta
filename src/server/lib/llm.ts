@@ -69,8 +69,8 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
           const match = errorMessage.match(/retryDelay[:\s"]+(\d+)s?/i);
           if (match && match[1]) {
             const delaySec = parseInt(match[1]);
-            backoff = (delaySec + 1) * 1000; // Add 1 second buffer
-            console.log(`[LLM] Detected specific retry delay: ${backoff}ms`);
+            backoff = Math.min((delaySec + 1) * 1000, 10000); // Add 1 second buffer, capped at 10s max
+            console.log(`[LLM] Detected specific retry delay: ${delaySec}s (capped backoff: ${backoff}ms)`);
           }
         } catch (parseErr) {
           // ignore parsing error

@@ -118,21 +118,6 @@ describe('jobTrackerService', () => {
         retrievedAt: new Date().toISOString(),
         verifiedAt: new Date().toISOString(),
         descriptionText: 'Build great software',
-        scoringDetails: {
-          compositeScore: 90,
-          rawSumScore: 90,
-          rawSumWeight: 100,
-          dimensions: {
-            roleAlignment: { score: 18, weightUsed: 20, rationale: 'Good match', evidenceFieldRefs: [] },
-            technicalCompetencies: { score: 18, weightUsed: 20, rationale: 'Good match', evidenceFieldRefs: [] },
-            locationArrangement: { score: 18, weightUsed: 20, rationale: 'Good match', evidenceFieldRefs: [] },
-            compensationFit: { score: 18, weightUsed: 20, rationale: 'Good match', evidenceFieldRefs: [] },
-            culturalFit: { score: 18, weightUsed: 20, rationale: 'Good match', evidenceFieldRefs: [] },
-          },
-          dealbreakerVectorApplied: [],
-          isQualified: true,
-          renormalizationLog: [],
-        },
         presentationStatus: 'PRESENTED',
       };
 

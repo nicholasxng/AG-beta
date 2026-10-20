@@ -145,7 +145,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(docSnap.exists).toBe(true);
       const data = docSnap.data();
       expect(data.presentationStatus).toBe('PENDING_PRESENTATION');
-      expect(data.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
+      expect(data.simulation.substantiveScore).toBeGreaterThanOrEqual(70);
     }
 
     // Verify ExecutionRecord written
@@ -234,8 +234,12 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     // Ensure none of the persisted listings are from Stripe
     for (const listing of result.persistedListings) {
       expect(listing.company).not.toBe('Stripe');
-      expect(listing.scoringDetails?.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
     }
+
+    expect(result.diagnostics?.dealbreakerCountApplied).toBeGreaterThan(0);
+    const execRecord = await getExecutionRecord(dealbreakerCandidateId, today);
+    expect(execRecord).toBeDefined();
+    expect(execRecord?.attempts[0].diagnostics?.dealbreakerCountApplied).toBeGreaterThan(0);
   });
 
   describe('Drift Pin 6: Cross-Lifecycle Deduplication Pin (T055 / AGY-156)', () => {

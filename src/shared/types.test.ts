@@ -150,21 +150,6 @@ describe('types.ts schemas', () => {
           'Strong Series D funding provides stable runway.',
           'Focus on distributed systems in the technical round.',
         ],
-        scoringDetails: {
-          compositeScore: 92,
-          rawSumScore: 92,
-          rawSumWeight: 100,
-          dimensions: {
-            roleAlignment: { score: 19, weightUsed: 20, rationale: 'Great fit', evidenceFieldRefs: [] },
-            technicalCompetencies: { score: 18, weightUsed: 20, rationale: 'Deep tech skills', evidenceFieldRefs: [] },
-            locationArrangement: { score: 20, weightUsed: 20, rationale: 'Remote', evidenceFieldRefs: [] },
-            compensationFit: { score: 17, weightUsed: 20, rationale: 'Competitive', evidenceFieldRefs: [] },
-            culturalFit: { score: 18, weightUsed: 20, rationale: 'Strong alignment', evidenceFieldRefs: [] },
-          },
-          dealbreakerVectorApplied: [],
-          isQualified: true,
-          renormalizationLog: [],
-        },
         presentationStatus: 'PENDING_PRESENTATION' as const,
       };
 

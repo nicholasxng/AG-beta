@@ -40,7 +40,18 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
   let app: express.Express;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
+    process.env.NODE_ENV = 'test';
+    vi.mocked(distillationModule.distillContent).mockReset();
+    vi.mocked(distillationModule.distillContent).mockResolvedValue({
+      success: true,
+      insightId: 'ins-default',
+      title: 'Default Summary',
+      takeaways: [],
+      confidence: 'high',
+      sourceReference: 'https://example.com/article',
+      sourceUrl: 'https://example.com/article',
+    } as any);
     app = express();
     app.use(express.json());
     app.use('/api', routes);

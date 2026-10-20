@@ -15,7 +15,11 @@ interface CandidateBackgroundFitCardProps {
 }
 
 export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBackgroundFitCardProps) {
-  const compositeScore = job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore ?? 0;
+  if (!backgroundFit && !job.simulation) {
+    return null;
+  }
+
+  const compositeScore = job.simulation?.substantiveScore ?? 0;
   const alignmentSummary =
     compositeScore >= 80
       ? `High compatibility (${compositeScore}%) based on candidate background, role seniority (${job.level}), and technical competencies.`
@@ -76,8 +80,8 @@ export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBack
               <span>Key Profile Overlaps</span>
             </div>
             <ul className="space-y-1 pl-4 list-disc text-[12px] text-brand-on-surface-variant leading-relaxed">
-              <li>{job.scoringDetails?.dimensions.roleAlignment.rationale}</li>
-              <li>{job.scoringDetails?.dimensions.technicalCompetencies.rationale}</li>
+              <li>{job.simulation?.verdictRationale}</li>
+              <li>{job.simulation?.boardPlacementReason}</li>
             </ul>
           </div>
           <div className="space-y-1 pt-2 border-t border-brand-outline-variant/60">

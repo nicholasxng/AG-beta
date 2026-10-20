@@ -312,4 +312,31 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
     expect(guardrail).toHaveTextContent(ATS_TRUTH_GUARDRAIL_NOTICE);
     expect(guardrail).not.toHaveTextContent('A completely hallucinated LLM paraphrase of the truth notice.');
   });
+
+  it('renders no functional depth level pill when listing is on heuristic fallback path with undefined depth', () => {
+    const heuristicJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        evaluationMode: 'heuristic_fallback',
+        needsResimulation: true,
+        functionalDepthLevel: undefined,
+        dimensionalBreakdown: {
+          ...mockSimulatedJob.simulation!.dimensionalBreakdown,
+          functionalDepthPoints: 35,
+        },
+      },
+    };
+
+    render(
+      <ApplicationSimulatorDrawer
+        {...defaultProps}
+        job={heuristicJob}
+      />
+    );
+
+    // The drawer should render "35 / 50 pts" but NOT "Level 2" or any other Level number
+    expect(screen.getByText(/35 \/ 50 pts/)).toBeInTheDocument();
+    expect(screen.queryByText(/Level \d/)).not.toBeInTheDocument();
+  });
 });

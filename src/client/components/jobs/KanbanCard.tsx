@@ -59,7 +59,7 @@ export const KanbanCard = React.memo(function KanbanCard({
         }
       : baseVerdictConfig
     : null;
-  const legacyScore = job.scoringDetails?.compositeScore ?? job.simulation?.substantiveScore;
+  const score = job.simulation?.substantiveScore;
 
   // Metadata triad formatting
   const levelText = job.level ? job.level.charAt(0).toUpperCase() + job.level.slice(1) : 'Mid';
@@ -111,18 +111,18 @@ export const KanbanCard = React.memo(function KanbanCard({
             >
               {verdictConfig.label}
             </span>
-          ) : legacyScore !== undefined ? (
+          ) : score !== undefined ? (
             <div
               className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 flex items-center gap-1 ${
-                legacyScore >= 90
+                score >= 90
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
-                  : legacyScore >= 80
+                  : score >= 80
                   ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
                   : 'bg-gray-100 text-gray-700 dark:bg-brand-surface-high dark:text-brand-on-surface border-gray-200 dark:border-brand-outline-variant'
               }`}
             >
               <Sparkles size={11} />
-              {legacyScore}%
+              {score}%
             </div>
           ) : null}
         </div>

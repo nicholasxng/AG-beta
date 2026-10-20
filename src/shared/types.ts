@@ -357,7 +357,7 @@ export const ApplicationSimulationSchema = z.object({
     z.literal(2),
     z.literal(3),
     z.literal(4),
-  ]),
+  ]).optional(),
   verdictRationale: z.string(),
   boardPlacementReason: z.string(),
   dimensionalBreakdown: z.object({
@@ -491,8 +491,6 @@ export const DiscoveredJobListingSchema = z.object({
     currency: z.string().optional(),
     period: z.enum(['year', 'month', 'hour']).optional(),
   }).optional(),
-  /** @deprecated Retained as optional across Phases 2-7 prior to final cleanup in T039 */
-  scoringDetails: LegacyScoringDetailsSchema.optional(),
   presentationStatus: PresentationStatusSchema,
   // Shift-Left Application Simulation (authoritative payload replacing legacy scoringDetails)
   simulation: ApplicationSimulationSchema.optional(),

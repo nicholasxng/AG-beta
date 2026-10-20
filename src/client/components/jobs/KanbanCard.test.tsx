@@ -22,21 +22,6 @@ const baseJob: TrackedJobApplication = {
   retrievedAt: new Date().toISOString(),
   verifiedAt: new Date().toISOString(),
   descriptionText: 'Scale cluster design.',
-  scoringDetails: {
-    compositeScore: 92,
-    rawSumScore: 92,
-    rawSumWeight: 100,
-    dimensions: {
-      roleAlignment: { score: 18, weightUsed: 20, rationale: 'Great', evidenceFieldRefs: [] },
-      technicalCompetencies: { score: 19, weightUsed: 20, rationale: 'Great', evidenceFieldRefs: [] },
-      locationArrangement: { score: 20, weightUsed: 20, rationale: 'Great', evidenceFieldRefs: [] },
-      compensationFit: { score: 17, weightUsed: 20, rationale: 'Great', evidenceFieldRefs: [] },
-      culturalFit: { score: 18, weightUsed: 20, rationale: 'Great', evidenceFieldRefs: [] },
-    },
-    dealbreakerVectorApplied: [],
-    isQualified: true,
-    renormalizationLog: [],
-  },
   presentationStatus: 'PENDING_PRESENTATION',
   stage: 'inbox',
 };

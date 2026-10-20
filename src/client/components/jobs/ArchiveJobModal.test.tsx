@@ -28,24 +28,9 @@ describe('ArchiveJobModal (US4 / T023)', () => {
     descriptionText: 'Staff platform engineering role.',
     stage: 'inbox',
     presentationStatus: 'PRESENTED',
-    scoringDetails: {
-      compositeScore: 92,
-      rawSumScore: 92,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: { score: 19, weightUsed: 20, rationale: 'Great alignment', evidenceFieldRefs: [] },
-        technicalCompetencies: { score: 19, weightUsed: 20, rationale: 'High stack overlap', evidenceFieldRefs: [] },
-        locationArrangement: { score: 20, weightUsed: 20, rationale: 'Remote', evidenceFieldRefs: [] },
-        compensationFit: { score: 17, weightUsed: 20, rationale: 'Top tier', evidenceFieldRefs: [] },
-        culturalFit: { score: 17, weightUsed: 20, rationale: 'High ownership', evidenceFieldRefs: [] },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-      backgroundFit: {
-        strengths: ['Large scale systems'],
-        gaps: [],
-      },
+    backgroundFit: {
+      strengths: ['Large scale systems'],
+      gaps: [],
     },
   };
 
