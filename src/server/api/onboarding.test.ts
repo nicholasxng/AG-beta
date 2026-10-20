@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import http from 'http';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import onboardingRoutes from './onboarding';
@@ -117,14 +118,28 @@ vi.mock('./lib/firestore-admin', () => {
   };
 });
 let app: express.Express;
+let server: http.Server;
 
 describe('Onboarding API Routes (AGY-22)', () => {
-  beforeEach(async () => {
-    vi.resetAllMocks();
-
+  beforeAll(async () => {
     app = express();
     app.use(express.json());
     app.use('/api/onboarding', onboardingRoutes);
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+  });
+
+  afterAll(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
 
     process.env.NODE_ENV = 'test';
     process.env.GEMINI_API_KEY = 'test-api-key';
@@ -212,7 +227,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('POST /api/onboarding/upload', () => {
     it('should return 400 if no resumeStorageUrl is provided', async () => {
-      const response = await request(app).post('/api/onboarding/upload').send({ mimeType: 'application/pdf' });
+      const response = await request(server).post('/api/onboarding/upload').send({ mimeType: 'application/pdf' });
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'No resumeStorageUrl provided' });
@@ -224,7 +239,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
 
@@ -251,7 +266,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       });
     });
     it('should return 400 for unsupported mime type', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'image/png' });
 
@@ -263,7 +278,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         ok: false,
         statusText: 'Not Found',
       });
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
 
@@ -271,7 +286,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should handle E2E mock token gracefully', async () => {
-      const response = await request(app).post('/api/onboarding/upload').send({
+      const response = await request(server).post('/api/onboarding/upload').send({
         resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123',
         mimeType: 'application/pdf',
       });
@@ -287,7 +302,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       });
       mockGenerateContent.mockResolvedValueOnce({ text: '' });
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/upload')
         .send({ resumeStorageUrl: 'https://firebasestorage.local/empty.pdf', mimeType: 'application/pdf' });
 
@@ -299,7 +314,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('POST /api/onboarding/init', () => {
     it('should return thread_id and profile without resume', async () => {
-      const response = await request(app).post('/api/onboarding/init').send({ intent: 'I want a job' });
+      const response = await request(server).post('/api/onboarding/init').send({ intent: 'I want a job' });
 
       expect(response.status).toBe(200);
       expect(response.body).toHaveProperty('thread_id');
@@ -309,14 +324,14 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle errors', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       vi.mocked(createOnboardingWorkflow().invoke).mockRejectedValueOnce(new Error('Init error'));
-      const response = await request(app).post('/api/onboarding/init').send();
+      const response = await request(server).post('/api/onboarding/init').send();
       expect(response.status).toBe(500);
     });
   });
 
   describe('POST /api/onboarding/replace-resume', () => {
     it('should return 400 if threadId or resumeStorageUrl is missing', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
 
@@ -325,7 +340,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should return 400 for unsupported mime type', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
 
@@ -333,7 +348,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should handle E2E mock token gracefully', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
 
@@ -347,7 +362,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
 
-      const response = await request(app).post('/api/onboarding/replace-resume').send({
+      const response = await request(server).post('/api/onboarding/replace-resume').send({
         threadId: 'thread-123',
         resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
         mimeType: 'application/pdf',
@@ -378,7 +393,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         candidates: [{ content: { parts: [{ text: '' }] } }],
       });
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
 
@@ -408,7 +423,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         values: { profile: { status: 'COMPLETE' }, messages: [{ role: 'assistant', content: 'final' }] },
       });
 
-      const response = await request(app).get('/api/onboarding/stream/t1');
+      const response = await request(server).get('/api/onboarding/stream/t1');
       expect(response.status).toBe(200);
       expect(response.headers['content-type']).toContain('text/event-stream');
       expect(response.text).toContain('chunk 1');
@@ -421,7 +436,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const workflowMock = createOnboardingWorkflow();
       workflowMock.getState = vi.fn().mockResolvedValue({ values: {} });
 
-      const response = await request(app).get('/api/onboarding/stream/uninitialized-thread');
+      const response = await request(server).get('/api/onboarding/stream/uninitialized-thread');
       expect(response.status).toBe(200);
       expect(response.headers['content-type']).toContain('text/event-stream');
       expect(response.text).toContain('THREAD_NOT_INITIALIZED');
@@ -430,12 +445,12 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('POST /api/onboarding/message/:threadId', () => {
     it('should require message', async () => {
-      const response = await request(app).post('/api/onboarding/message/t1').send({});
+      const response = await request(server).post('/api/onboarding/message/t1').send({});
       expect(response.status).toBe(400);
     });
 
     it('should update state with message', async () => {
-      const response = await request(app).post('/api/onboarding/message/t1').send({ message: 'hello' });
+      const response = await request(server).post('/api/onboarding/message/t1').send({ message: 'hello' });
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
     });
@@ -449,7 +464,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         compositeScore: 90,
       };
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/message/t1')
         .send({ message: 'Let us discuss this role', jobContext: validJobContext });
       expect(response.status).toBe(200);
@@ -465,7 +480,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
     it('should update state with job_context: null when jobContext: null is passed (m1 clear contract)', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/message/t1')
         .send({ message: 'General questions now', jobContext: null });
       expect(response.status).toBe(200);
@@ -480,7 +495,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should return 400 when jobContext is invalid', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/message/t1')
         .send({ message: 'hello', jobContext: { badKey: 123 } });
       expect(response.status).toBe(400);
@@ -501,7 +516,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       };
       mockPhemeService.getAtlasBriefingContext.mockResolvedValueOnce(mockAtlasContext);
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/message/t1')
         .send({ message: 'What is happening in the market?' });
 
@@ -520,7 +535,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       mockPhemeService.getAtlasBriefingContext.mockResolvedValueOnce(null);
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/message/t1')
         .send({ message: 'Hello Atlas' });
 
@@ -539,7 +554,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       mockPhemeService.getAtlasBriefingContext.mockRejectedValueOnce(new Error('Firestore timeout'));
 
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/message/t1')
         .send({ message: 'Proceed with conversation' });
 
@@ -557,19 +572,19 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle errors', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       vi.mocked(createOnboardingWorkflow().updateState).mockRejectedValueOnce(new Error('Msg error'));
-      const response = await request(app).post('/api/onboarding/message/t1').send({ message: 'hello' });
+      const response = await request(server).post('/api/onboarding/message/t1').send({ message: 'hello' });
       expect(response.status).toBe(500);
     });
   });
 
   describe('POST /api/onboarding/profile-sync/:threadId', () => {
     it('should require profile', async () => {
-      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({});
+      const response = await request(server).post('/api/onboarding/profile-sync/t1').send({});
       expect(response.status).toBe(400);
     });
 
     it('should update state with formatted profile', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/profile-sync/t1')
         .send({
           profile: {
@@ -582,7 +597,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should update state with non-array experience', async () => {
-      const response = await request(app)
+      const response = await request(server)
         .post('/api/onboarding/profile-sync/t1')
         .send({
           profile: { experience: 'string exp' },
@@ -594,7 +609,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle errors', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       vi.mocked(createOnboardingWorkflow().updateState).mockRejectedValueOnce(new Error('Sync error'));
-      const response = await request(app).post('/api/onboarding/profile-sync/t1').send({ profile: {} });
+      const response = await request(server).post('/api/onboarding/profile-sync/t1').send({ profile: {} });
       expect(response.status).toBe(500);
     });
   });
@@ -612,7 +627,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         },
       });
 
-      const response = await request(app).get('/api/onboarding/history/t1');
+      const response = await request(server).get('/api/onboarding/history/t1');
       expect(response.status).toBe(200);
       expect(response.body.messages).toHaveLength(2);
 
@@ -650,7 +665,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         } as any,
       ]);
 
-      const response = await request(app).get('/api/onboarding/history/t1');
+      const response = await request(server).get('/api/onboarding/history/t1');
       expect(response.status).toBe(200);
       expect(response.body.messages[0]).toMatchObject({
         id: 'msg-1',
@@ -670,7 +685,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const workflowMock = createOnboardingWorkflow();
       workflowMock.getState = vi.fn().mockRejectedValue(new Error('History error'));
 
-      const response = await request(app).get('/api/onboarding/history/t1');
+      const response = await request(server).get('/api/onboarding/history/t1');
       expect(response.status).toBe(500);
       expect(response.body.error).toBe('History error');
     });
@@ -682,7 +697,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       global.fetch = vi.fn().mockResolvedValue({ ok: true });
       process.env.MEM0_ATLAS_API_KEY = 'test-mem0-key';
 
-      const response = await request(app).post('/api/onboarding/reset').send({ threadId: 'test-user' });
+      const response = await request(server).post('/api/onboarding/reset').send({ threadId: 'test-user' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
@@ -696,7 +711,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { adminAuth } = await import('./lib/firestore-admin');
       vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('UNAUTHORIZED'));
 
-      const response = await request(app).post('/api/onboarding/reset').send({ threadId: 'unauth-user' });
+      const response = await request(server).post('/api/onboarding/reset').send({ threadId: 'unauth-user' });
 
       expect(response.status).toBe(401);
       process.env.NODE_ENV = originalEnv;
@@ -705,7 +720,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('GET /api/onboarding/state', () => {
     it('should return active session if checkpointer state has profile', async () => {
-      const response = await request(app).get('/api/onboarding/state');
+      const response = await request(server).get('/api/onboarding/state');
       expect(response.status).toBe(200);
       expect(response.body.hasActiveSession).toBe(true);
       expect(response.body.profile).toBeDefined();
@@ -720,7 +735,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
         getFiles: vi.fn().mockResolvedValue([[]]),
       } as any);
 
-      const response = await request(app).get('/api/onboarding/state');
+      const response = await request(server).get('/api/onboarding/state');
       expect(response.status).toBe(200);
       expect(response.body.hasActiveSession).toBe(false);
     });
@@ -731,7 +746,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const { adminAuth } = await import('./lib/firestore-admin');
       vi.mocked(adminAuth.verifyIdToken).mockRejectedValueOnce(new Error('UNAUTHORIZED'));
 
-      const response = await request(app).get('/api/onboarding/state');
+      const response = await request(server).get('/api/onboarding/state');
       expect(response.status).toBe(401);
       process.env.NODE_ENV = originalEnv;
     });

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import http from 'http';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import routes from './routes';
@@ -46,17 +47,32 @@ vi.mock('./auth', async (importOriginal) => {
 
 describe('Market Intel Research Mission Routes (T026 / T033)', () => {
   let app: express.Express;
+  let server: http.Server;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
     app = express();
     app.use(express.json());
     app.use('/api', routes);
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+  });
+
+  afterAll(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   describe('POST /api/market-intel/missions', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions')
         .send({ prompt: 'Investigate FinOps at Stripe' });
 
@@ -64,7 +80,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
     });
 
     it('returns 400 when prompt is missing or empty', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions')
         .set('Authorization', 'Bearer valid-token')
         .send({ prompt: '   ' });
@@ -79,7 +95,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
         acknowledgedMessage: 'Pheme has queued your research inquiry: "Investigate FinOps at Stripe".',
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions')
         .set('Authorization', 'Bearer valid-token')
         .send({ prompt: 'Investigate FinOps at Stripe' });
@@ -97,7 +113,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
 
   describe('GET /api/market-intel/missions/:id', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app).get('/api/market-intel/missions/msn-test-123');
+      const res = await request(server).get('/api/market-intel/missions/msn-test-123');
       expect(res.status).toBe(401);
     });
 
@@ -106,7 +122,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
         get: vi.fn().mockResolvedValue({ exists: false }),
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/market-intel/missions/msn-not-found')
         .set('Authorization', 'Bearer valid-token');
 
@@ -159,7 +175,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
         return { get: vi.fn().mockResolvedValue({ exists: false }) };
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/market-intel/missions/msn-test-123')
         .set('Authorization', 'Bearer valid-token');
 
@@ -172,7 +188,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
 
   describe('POST /api/market-intel/missions/:id/feedback', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions/msn-test-123/feedback')
         .send({ usefulnessRating: 5 });
 
@@ -180,7 +196,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
     });
 
     it('returns 400 when usefulnessRating is invalid (< 1 or > 5)', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions/msn-test-123/feedback')
         .set('Authorization', 'Bearer valid-token')
         .send({ usefulnessRating: 6 });
@@ -191,7 +207,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
     });
 
     it('returns 400 when traceableActions contains an invalid actionType', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions/msn-test-123/feedback')
         .set('Authorization', 'Bearer valid-token')
         .send({
@@ -209,7 +225,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
         set: mockSet,
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/missions/msn-test-123/feedback')
         .set('Authorization', 'Bearer valid-token')
         .send({
@@ -235,7 +251,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
 
   describe('GET /api/market-intel/dossiers/:id', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app).get('/api/market-intel/dossiers/dos-123');
+      const res = await request(server).get('/api/market-intel/dossiers/dos-123');
       expect(res.status).toBe(401);
     });
 
@@ -244,7 +260,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
         get: vi.fn().mockResolvedValue({ exists: false }),
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/market-intel/dossiers/non-existent-dos')
         .set('Authorization', 'Bearer valid-token');
 
@@ -269,7 +285,7 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
         }),
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/market-intel/dossiers/dos-123')
         .set('Authorization', 'Bearer valid-token');
 

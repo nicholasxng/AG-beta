@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import http from 'http';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import routes from './routes';
@@ -38,6 +39,24 @@ vi.mock('./auth', async (importOriginal) => {
 
 describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
   let app: express.Express;
+  let server: http.Server;
+
+  beforeAll(async () => {
+    app = express();
+    app.use(express.json());
+    app.use('/api', routes);
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+  });
+
+  afterAll(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -52,14 +71,11 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
       sourceReference: 'https://example.com/article',
       sourceUrl: 'https://example.com/article',
     } as any);
-    app = express();
-    app.use(express.json());
-    app.use('/api', routes);
   });
 
   describe('POST /api/market-intel/distill', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/distill')
         .send({ url: 'https://example.com/article' });
 
@@ -68,7 +84,7 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
     });
 
     it('returns 400 when neither url nor textExcerpt is provided', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/distill')
         .set('Authorization', 'Bearer test-token')
         .send({});
@@ -101,7 +117,7 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
         sourceUrl: 'https://example.com/article',
       } as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/distill')
         .set('Authorization', 'Bearer test-token')
         .send({ url: 'https://example.com/article' });
@@ -142,7 +158,7 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
         sourceUrl: null,
       } as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/distill')
         .set('Authorization', 'Bearer test-token')
         .send({ textExcerpt: 'Databricks expands lakehouse query acceleration...' });
@@ -164,7 +180,7 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
         )
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/distill')
         .set('Authorization', 'Bearer test-token')
         .send({ url: 'https://wsj.com/paywalled-article' });
@@ -178,7 +194,7 @@ describe('Market Intel Distillation Route (T037 / T041 / US3)', () => {
     it('returns 500 when distillation encounters unexpected error', async () => {
       vi.mocked(distillationModule.distillContent).mockRejectedValueOnce(new Error('Internal LLM crash'));
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/distill')
         .set('Authorization', 'Bearer test-token')
         .send({ url: 'https://example.com/crash' });

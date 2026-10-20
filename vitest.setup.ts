@@ -43,7 +43,12 @@ beforeAll(() => {
     onUnhandledRequest: (request: any, print: any) => {
       // Ignore supertest localhost requests
       const url = new URL(request.url);
-      if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
+      if (
+        url.hostname === '127.0.0.1' ||
+        url.hostname === 'localhost' ||
+        url.hostname === '::1' ||
+        url.hostname === '[::1]'
+      ) {
         return;
       }
       print.error();

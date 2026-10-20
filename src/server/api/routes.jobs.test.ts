@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import routes from './routes';
@@ -21,19 +21,36 @@ vi.mock('./auth', async (importOriginal) => {
   };
 });
 
+import http from 'http';
+
 describe('Job Pipeline REST Routes', () => {
   let app: express.Express;
+  let server: http.Server;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
     app = express();
     app.use(express.json());
     app.use('/api', routes);
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+  });
+
+  afterAll(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   describe('GET /api/jobs', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
-      const res = await request(app).get('/api/jobs');
+      const res = await request(server).get('/api/jobs');
       expect(res.status).toBe(401);
       expect(res.body.error).toBe('Unauthorized');
     });
@@ -58,7 +75,7 @@ describe('Job Pipeline REST Routes', () => {
 
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -76,7 +93,7 @@ describe('Job Pipeline REST Routes', () => {
 
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs?stage=saved')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -94,7 +111,7 @@ describe('Job Pipeline REST Routes', () => {
 
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockJobs as any);
 
-      const resDefault = await request(app)
+      const resDefault = await request(server)
         .get('/api/jobs')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -104,7 +121,7 @@ describe('Job Pipeline REST Routes', () => {
 
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockJobs as any);
 
-      const resWithArchived = await request(app)
+      const resWithArchived = await request(server)
         .get('/api/jobs?includeArchived=true')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -115,7 +132,7 @@ describe('Job Pipeline REST Routes', () => {
 
   describe('PATCH /api/jobs/:identityHash', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-1')
         .send({ stage: 'saved' });
 
@@ -124,7 +141,7 @@ describe('Job Pipeline REST Routes', () => {
     });
 
     it('returns 400 if patch payload has invalid stage enum', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-1')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ stage: 'not-a-valid-stage' });
@@ -138,7 +155,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error('Job listing not found'),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-missing')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ stage: 'saved' });
@@ -157,7 +174,7 @@ describe('Job Pipeline REST Routes', () => {
 
       vi.mocked(jobTrackerService.updateJobListing).mockResolvedValueOnce(updated as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-1')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ stage: 'applied' });
@@ -175,7 +192,7 @@ describe('Job Pipeline REST Routes', () => {
 
   describe('POST /api/jobs/:identityHash/archive', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-1/archive')
         .send({ reasonChips: ['comp'] });
 
@@ -184,7 +201,7 @@ describe('Job Pipeline REST Routes', () => {
     });
 
     it('returns 400 if reasonChips contains invalid chips', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-1/archive')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ reasonChips: ['invalid-chip-string'] });
@@ -198,7 +215,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error('Job listing not found'),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-missing/archive')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ reasonChips: ['comp'] });
@@ -215,7 +232,7 @@ describe('Job Pipeline REST Routes', () => {
         exclusionsAppended: ['Austin, TX', 'Onsite'],
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-1/archive')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({
@@ -274,7 +291,7 @@ describe('Job Pipeline REST Routes', () => {
     it('returns totalCount, qualifyingCount, mismatchCount, and total per contracts/job-pipeline-api.contract.md', async () => {
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockSimulatedJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -291,7 +308,7 @@ describe('Job Pipeline REST Routes', () => {
     it('filters out mismatch jobs when includeMismatches=false while preserving accurate overall counts', async () => {
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockSimulatedJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs?includeMismatches=false')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -308,7 +325,7 @@ describe('Job Pipeline REST Routes', () => {
     it('filters by specific verdict when verdict query param is passed', async () => {
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(mockSimulatedJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs?verdict=direct_match')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -333,7 +350,7 @@ describe('Job Pipeline REST Routes', () => {
       ];
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValue(mixedJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -343,7 +360,7 @@ describe('Job Pipeline REST Routes', () => {
       expect(res.body.mismatchCount).toBe(1);
       expect(res.body.pendingResimulationCount).toBe(1);
 
-      const noMismatches = await request(app)
+      const noMismatches = await request(server)
         .get('/api/jobs?includeMismatches=false')
         .set('Authorization', 'Bearer valid-mock-token');
       expect(noMismatches.body.total).toBe(4);
@@ -387,7 +404,7 @@ describe('Job Pipeline REST Routes', () => {
       ];
       vi.mocked(jobTrackerService.getTrackedJobs).mockResolvedValueOnce(provisionalJobs as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/jobs')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -399,7 +416,7 @@ describe('Job Pipeline REST Routes', () => {
 
   describe('Phase 6 US4: PATCH /api/jobs/:identityHash/punchlist (T026 / AGY-264 / T029 / AGY-267)', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-1/punchlist')
         .send({ punchlistId: 'punch-1', completed: true });
 
@@ -408,7 +425,7 @@ describe('Job Pipeline REST Routes', () => {
     });
 
     it('returns 400 Bad Request when punchlistId is missing or completed is not boolean', async () => {
-      const resMissingId = await request(app)
+      const resMissingId = await request(server)
         .patch('/api/jobs/job-1/punchlist')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ completed: true });
@@ -416,7 +433,7 @@ describe('Job Pipeline REST Routes', () => {
       expect(resMissingId.status).toBe(400);
       expect(resMissingId.body.error).toBe('Validation error');
 
-      const resInvalidCompleted = await request(app)
+      const resInvalidCompleted = await request(server)
         .patch('/api/jobs/job-1/punchlist')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ punchlistId: 'punch-1', completed: 'yes' });
@@ -430,7 +447,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error('Job listing not found'),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-missing/punchlist')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ punchlistId: 'punch-1', completed: true });
@@ -444,7 +461,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error('Cannot toggle punchlist item on mismatch listing'),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-mismatch/punchlist')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ punchlistId: 'punch-1', completed: true });
@@ -458,7 +475,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error("Punchlist item 'punch-invalid' not found on job listing"),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-1/punchlist')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ punchlistId: 'punch-invalid', completed: true });
@@ -478,7 +495,7 @@ describe('Job Pipeline REST Routes', () => {
         simulationProgress: mockProgress,
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .patch('/api/jobs/job-1/punchlist')
         .set('Authorization', 'Bearer valid-mock-token')
         .send({ punchlistId: 'punch-1', completed: true });
@@ -497,7 +514,7 @@ describe('Job Pipeline REST Routes', () => {
 
   describe('Phase 7 US5: POST /api/jobs/:identityHash/resimulate (T030 / AGY-268 / T033 / AGY-271)', () => {
     it('returns 401 Unauthorized when Authorization header is missing', async () => {
-      const res = await request(app).post('/api/jobs/job-1/resimulate');
+      const res = await request(server).post('/api/jobs/job-1/resimulate');
       expect(res.status).toBe(401);
       expect(res.body.error).toBe('Unauthorized');
     });
@@ -507,7 +524,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error('Job listing not found'),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-missing/resimulate')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -520,7 +537,7 @@ describe('Job Pipeline REST Routes', () => {
         new Error('Unexpected simulation failure'),
       );
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-1/resimulate')
         .set('Authorization', 'Bearer valid-mock-token');
 
@@ -571,7 +588,7 @@ describe('Job Pipeline REST Routes', () => {
 
       vi.mocked(jobTrackerService.resimulateJobListing).mockResolvedValueOnce(mockResult as any);
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/jobs/job-1/resimulate')
         .set('Authorization', 'Bearer valid-mock-token');
 

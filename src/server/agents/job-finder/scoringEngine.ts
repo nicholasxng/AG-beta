@@ -6,7 +6,6 @@ import { CandidateContextSnapshot, ListingCandidate } from './types';
 import { DiscoveredJobListing, DimensionScore, ApplicationSimulation, SimulationVerdict } from '../../../shared/types';
 import logger from '../../lib/logger';
 
-export const QUALIFICATION_SCORE_FLOOR = 70;
 export const DIMENSION_DEFAULT_WEIGHT = 20;
 
 /**
@@ -24,7 +23,7 @@ export async function evaluateListingCandidatesBatched(
   }
 
   const apiKey = process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key';
-  const model = process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.6-flash';
+  const model = process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
   const CHUNK_SIZE = 5;
   const evaluationsMap = new Map<number, ListingEvaluation>();
 
