@@ -214,6 +214,21 @@ e2e/
 
 ---
 
+## Post-Merge Hardening Port (from PR #189) — `AGY-279`
+
+**Priority**: Execute on follow-up branch `feat/AGY-279-pr189-hardening-port` post-merge of PR #206.
+
+Two low-risk hardening fixes are ported from the parallel `poc/jev-prompt-score` branch (PR #189) into Atlas:
+
+1. **`llm.ts` quota-exhaustion fast-fail** (`T041`): when the upstream Gemini error requests a `retryDelay` >15s and no untried fallback model remains, throw a clear "Quota Exhausted" error immediately rather than retrying against a dead quota. If an untried fallback model is configured, immediately switch to fallback with 200ms reset backoff.
+2. **`useJobPipeline` & `JobsView` silent background sync** (`T042`): a `silent?: boolean` option on `updateJob` wired to consumer `src/client/components/views/JobsView.tsx:76` so background unread-badge syncs never raise error alerts/toasts, while user-initiated updates (line 114) retain error alerts.
+
+**Deliberately EXCLUDED from #189** (regressions, do not port): `gemini-3.6-flash` fallback, the 5th `cultural_alignment` rubric, retained `scoringDetails` legacy schema, and the SDK-based Jev client.
+
+**Deferred / Excluded**: Two-signal staleness engine and the "Re-check Links" reverify flow (`link_checker.ts`). Naive string matching against raw HTML produces false positives on client-side rendered ATS portals (Ashby/Workday/Greenhouse), falsely closing active job listings.
+
+---
+
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |

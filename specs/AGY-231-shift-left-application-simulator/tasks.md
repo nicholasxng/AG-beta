@@ -395,6 +395,26 @@
 
 ---
 
+## Phase 9: Post-Merge Hardening Port (from PR #189) — `AGY-279`
+
+**Purpose**: Port two low-risk, high-value hardening fixes from the parallel `poc/jev-prompt-score` branch (PR #189) into Atlas on follow-up branch `feat/AGY-279-pr189-hardening-port`.
+
+**Deliberately EXCLUDED from #189** (regressions, do not port):
+- `gemini-3.6-flash` model fallback (unsanctioned; keep `gemini-3.8-flash`/`gemini-3.7-flash`)
+- 5th `cultural_alignment` Jev rubric (keep the clean 4-rubric set)
+- retained `scoringDetails` legacy schema (already purged in #206)
+- `@typesafe-ai/sdk`-based Jev client (keep Zod-validated native-fetch client)
+- Client-hydration vulnerable staleness string-matcher
+
+**Tests**: Write first per Constitution Principle V; verify they fail before implementing.
+
+- [ ] T041 [AGY-280] [P] Port `llm.ts` quota-exhaustion fast-fail: when upstream requests a `retryDelay` >15s and no untried fallback model remains, throw a clear "Gemini API Quota Exhausted" error immediately instead of burning 5 retries; if an untried fallback model is configured, immediately switch to fallback with 200ms reset backoff. Test-first in `src/server/lib/llm.test.ts`; implement in `src/server/lib/llm.ts`.
+- [ ] T042 [AGY-281] [P] Port `useJobPipeline` & `JobsView` silent background sync: add `silent?: boolean` to `updateJob` in `useJobPipeline.ts` and wire `JobsView.tsx:76` to pass `{ silent: true }` so background unread-badge syncs skip `setError`, while retaining error alerts for user-initiated updates (line 114). Test-first in `src/client/hooks/useJobPipeline.test.ts` and `src/client/components/views/JobsView.test.tsx`.
+
+**Checkpoint**: Low-risk hardening wins are in place and green.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -419,6 +439,9 @@ Phase 2: Foundational (T004–T010) ──► BLOCKS all User Stories
                  │
                  ▼
               Phase 8: Polish & E2E Verification (T038–T040)
+                 │
+                 ▼
+              Phase 9: Post-Merge Hardening Port (T041–T042)
 ```
 
 ### User Story Dependencies
