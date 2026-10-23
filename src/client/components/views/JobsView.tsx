@@ -73,7 +73,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     (job: TrackedJobApplication) => {
       setSelectedJobId(job.identityHash);
       if (job.isUnread) {
-        updateJob(job.identityHash, { isUnread: false }).catch(() => {});
+        updateJob(job.identityHash, { isUnread: false }, { silent: true }).catch(() => {});
       }
     },
     [updateJob],

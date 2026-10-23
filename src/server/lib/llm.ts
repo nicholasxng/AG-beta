@@ -64,25 +64,45 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
       // Try to extract retry delay from Gemini API error structure
       let backoff = Math.pow(2, attempt) * 1000;
       if (isRateLimit) {
+        let delaySec = 0;
         try {
           // The SDK error often wraps the JSON response in the message
           const match = errorMessage.match(/retryDelay[:\s"]+(\d+)s?/i);
           if (match && match[1]) {
-            const delaySec = parseInt(match[1]);
-            backoff = Math.min((delaySec + 1) * 1000, 10000); // Add 1 second buffer, capped at 10s max
-            console.log(`[LLM] Detected specific retry delay: ${delaySec}s (capped backoff: ${backoff}ms)`);
+            delaySec = parseInt(match[1], 10);
+            console.log(`[LLM] Detected specific retry delay from upstream: ${delaySec}s`);
           }
         } catch (parseErr) {
           // ignore parsing error
         }
 
-        // On FIRST rate limit, switch to fallback model immediately if available
-        if (!config.useFallback && config.fallbackModel) {
-          console.log(
-            `[LLM] Rate limit hit on ${config.primaryModel}. Switching to fallback ${config.fallbackModel} immediately.`,
-          );
-          config.useFallback = true;
-          backoff = 200; // Reset backoff to 200ms so fallback doesn't inherit primary 60s quota sleep
+        if (delaySec > 15) {
+          if (!config.useFallback && config.fallbackModel) {
+            console.log(
+              `[LLM] Quota exhausted on ${config.primaryModel} (${delaySec}s requested). Switching to fallback ${config.fallbackModel} immediately.`,
+            );
+            config.useFallback = true;
+            backoff = 200;
+          } else {
+            console.error(
+              `[LLM] Fatal quota exhaustion: upstream requested ${delaySec}s backoff. Aborting retry loop.`,
+            );
+            throw new Error(
+              `Gemini API Quota Exhausted: Upstream requested ${delaySec}s delay.`,
+            );
+          }
+        } else {
+          if (delaySec > 0) {
+            backoff = Math.min((delaySec + 1) * 1000, 10000); // Add 1 second buffer, capped at 10s max
+          }
+          // On FIRST rate limit, switch to fallback model immediately if available
+          if (!config.useFallback && config.fallbackModel) {
+            console.log(
+              `[LLM] Rate limit hit on ${config.primaryModel}. Switching to fallback ${config.fallbackModel} immediately.`,
+            );
+            config.useFallback = true;
+            backoff = 200; // Reset backoff to 200ms so fallback doesn't inherit primary 60s quota sleep
+          }
         }
       }
 

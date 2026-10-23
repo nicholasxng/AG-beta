@@ -27,6 +27,9 @@ vi.mock('@google/genai', () => {
           if (model === 'daily-quota-exhausted-model') {
             throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 77233s');
           }
+          if (model === 'short-rate-limited-model') {
+            throw new Error('429 RESOURCE_EXHAUSTED retryDelay: 5s');
+          }
           if (model === 'malformed-tool-model') {
             toolCallAttempt++;
             if (toolCallAttempt === 1) {
@@ -204,7 +207,7 @@ test('Fast failover switches immediately to fallbackModel with reset backoff on 
   vi.useRealTimers();
 });
 
-test('Caps astronomical rate limit retryDelay (e.g. 77233s) to 10000ms max backoff', async () => {
+test('Quota fast-fail: throws immediately on astronomical retryDelay (>15s) when no fallback model is available', async () => {
   vi.useFakeTimers();
   const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
 
@@ -214,15 +217,59 @@ test('Caps astronomical rate limit retryDelay (e.g. 77233s) to 10000ms max backo
     fallbackModel: undefined,
   }).catch((e) => e);
 
-  // Fast-forward all retry attempts
+  // Fast-forward any timers if scheduled
   await vi.runAllTimersAsync();
-
-  // Assert that backoff timer was scheduled for 10000ms (capped), and NOT 77234000ms
-  expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 10000);
 
   const err = await promise;
   expect(err).toBeInstanceOf(Error);
+  expect(err.message).toContain('Gemini API Quota Exhausted');
   expect(err.message).toContain('77233s');
+
+  // Verify it failed fast without retrying with 10000ms backoff sleep
+  expect(setTimeoutSpy).not.toHaveBeenCalledWith(expect.any(Function), 10000);
+
+  setTimeoutSpy.mockRestore();
+  vi.useRealTimers();
+});
+
+test('Quota fast-failover: switches immediately to fallbackModel on astronomical retryDelay (>15s) when fallback is available', async () => {
+  vi.useFakeTimers();
+
+  const promise = (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'daily-quota-exhausted-model',
+    fallbackModel: 'gemini-3.7-flash',
+    useFallback: false,
+  });
+
+  // Advance time by 300ms (enough for 200ms reset backoff)
+  await vi.advanceTimersByTimeAsync(300);
+
+  const result = await promise;
+  expect(result.text).toBe('Success from gemini-3.7-flash');
+
+  vi.useRealTimers();
+});
+
+test('Standard rate limit (retryDelay <= 15s) uses backoff buffer up to 10s cap when no fallback configured', async () => {
+  vi.useFakeTimers();
+  const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+
+  const promise = (await import('./llm')).callLLMWithResponse('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'short-rate-limited-model',
+    fallbackModel: undefined,
+  }).catch((e) => e);
+
+  // Fast-forward all retry attempts
+  await vi.runAllTimersAsync();
+
+  // 5s delay -> (5 + 1) * 1000 = 6000ms
+  expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 6000);
+
+  const err = await promise;
+  expect(err).toBeInstanceOf(Error);
+  expect(err.message).toContain('5s');
 
   setTimeoutSpy.mockRestore();
   vi.useRealTimers();

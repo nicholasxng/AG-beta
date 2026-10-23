@@ -170,6 +170,67 @@ describe('useJobPipeline hook', () => {
     expect(job?.userNotes).toBe('Great team culture');
   });
 
+  it('rolls back optimistic update and sets error when server patch fails without silent option', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(
+      new Error('Failed to save patch'),
+    );
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      try {
+        await result.current.updateJob('job-1', {
+          targetSalary: '$250,000',
+        });
+      } catch (_) {}
+    });
+
+    // Rolled back
+    const rolledBack = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(rolledBack?.targetSalary).not.toBe('$250,000');
+    expect(result.current.error).toContain('Failed to update job: Failed to save patch');
+  });
+
+  it('rolls back optimistic update and suppresses error state when silent: true is provided', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(
+      new Error('Network error on background sync'),
+    );
+
+    const { result } = renderHook(() => useJobPipeline());
+
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    let caughtError: any;
+    await act(async () => {
+      try {
+        await result.current.updateJob(
+          'job-1',
+          { isUnread: false },
+          { silent: true },
+        );
+      } catch (err) {
+        caughtError = err;
+      }
+    });
+
+    // Promise still throws for caller inspection
+    expect(caughtError).toBeDefined();
+    expect(caughtError.message).toBe('Network error on background sync');
+
+    // Rolled back to original state
+    const rolledBack = result.current.jobs.find((j) => j.identityHash === 'job-1');
+    expect(rolledBack?.isUnread).toBe(mockJob1.isUnread);
+
+    // Error state is NOT set (silent)
+    expect(result.current.error).toBeNull();
+  });
+
   it('archives job and rolls back on failure', async () => {
     vi.mocked(apiClient.archiveTrackedJobApi).mockResolvedValueOnce({
       success: true,

@@ -17,6 +17,10 @@ import {
   resimulateTrackedJobApi,
 } from '../lib/apiClient';
 
+export interface UpdateJobOptions {
+  silent?: boolean;
+}
+
 export interface UseJobPipelineOptions {
   includeMismatches?: boolean;
   verdict?: SimulationVerdict | 'all';
@@ -38,7 +42,11 @@ export interface UseJobPipelineReturn {
   includeMismatches: boolean;
   setIncludeMismatches: (include: boolean) => void;
   moveJobStage: (jobId: string, newStage: PipelineStage) => Promise<void>;
-  updateJob: (jobId: string, patch: TrackedJobApplicationPatch) => Promise<TrackedJobApplication>;
+  updateJob: (
+    jobId: string,
+    patch: TrackedJobApplicationPatch,
+    options?: UpdateJobOptions,
+  ) => Promise<TrackedJobApplication>;
   archiveJob: (
     jobId: string,
     feedback: ArchiveFeedback,
@@ -196,7 +204,11 @@ export function useJobPipeline(
   );
 
   const updateJob = useCallback(
-    async (jobId: string, patch: TrackedJobApplicationPatch) => {
+    async (
+      jobId: string,
+      patch: TrackedJobApplicationPatch,
+      options?: UpdateJobOptions,
+    ) => {
       const currentJobs = jobsRef.current;
       const target = currentJobs.find((j) => j.identityHash === jobId);
 
@@ -231,8 +243,10 @@ export function useJobPipeline(
           jobsRef.current = rolledBackJobs;
           setJobs(rolledBackJobs);
         }
-        const errMsg = `Failed to update job: ${err.message || 'Network error'}. Rolled back changes.`;
-        setError(errMsg);
+        if (!options?.silent) {
+          const errMsg = `Failed to update job: ${err.message || 'Network error'}. Rolled back changes.`;
+          setError(errMsg);
+        }
         throw err;
       }
     },
