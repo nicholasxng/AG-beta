@@ -296,15 +296,32 @@ export async function distillContent(
   });
 
   // 5. Call LLM (single-pass Gemini 1M+ context window)
-  const llmResponse = await callLLMWithResponse(prompt, {
-    temperature: 0.2,
-    thinkingBudget: 0,
-    geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
-    primaryModel: process.env.GEMINI_PRIMARY_MODEL,
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL,
-  });
-
-  const responseText = llmResponse.text.trim();
+  let responseText: string;
+  if (process.env.E2E_MOCK_FIRESTORE === 'true') {
+    responseText = JSON.stringify({
+      extractedTitle: rawTitle || 'Market Insight',
+      takeaways: [
+        {
+          point: 'Key industry update distilled for candidate background.',
+          relevance: 'high',
+        },
+        {
+          point: 'Strategic development in tech hiring and market trends.',
+          relevance: 'medium',
+        },
+      ],
+      confidence: 'high',
+    });
+  } else {
+    const llmResponse = await callLLMWithResponse(prompt, {
+      temperature: 0.2,
+      thinkingBudget: 0,
+      geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+      primaryModel: process.env.GEMINI_PRIMARY_MODEL,
+      fallbackModel: process.env.GEMINI_FALLBACK_MODEL,
+    });
+    responseText = llmResponse.text.trim();
+  }
 
   // 6. Parse and validate LLM output
   let parsedJson: any;

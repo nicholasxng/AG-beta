@@ -263,7 +263,7 @@ ${state.resumeText}
 
     try {
       let safeExtracted;
-      if (state.resumeText.includes('mock resume text for E2E testing')) {
+      if (state.resumeText.includes('mock resume text for E2E testing') || process.env.E2E_MOCK_FIRESTORE === 'true') {
         safeExtracted = {
           name: 'Jack Test',
           experience: 'Senior Software Engineer with 10 years of experience.',
@@ -311,6 +311,9 @@ ${state.resumeText}
     let currentProfile = { ...profile };
     let pendingOverridesOut: any[] = [];
     let synthesisFailedOut = false;
+    if (process.env.E2E_MOCK_FIRESTORE === 'true') {
+      return { profile: currentProfile, pendingOverrides: [], synthesisFailed: false };
+    }
     const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
     if (userMessages.length > 0) {
@@ -1310,7 +1313,14 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
         ? primaryWithTools.withFallbacks({ fallbacks: [fallbackWithTools] })
         : primaryWithTools;
 
-      const initialResponse = await llmWithTools.invoke(inputMessages);
+      let initialResponse: any;
+      if (process.env.E2E_MOCK_FIRESTORE === 'true') {
+        initialResponse = new AIMessage({
+          content: 'I can certainly help you research career opportunities and align your background with current market demand.',
+        });
+      } else {
+        initialResponse = await llmWithTools.invoke(inputMessages);
+      }
 
       let finalResponse = initialResponse;
 
@@ -1448,7 +1458,7 @@ INSTRUCTIONS:
 
   try {
     let safeExtracted;
-    if (newResumeText.includes('mock resume text for E2E testing')) {
+    if (newResumeText.includes('mock resume text for E2E testing') || process.env.E2E_MOCK_FIRESTORE === 'true') {
       safeExtracted = {
         name: 'Jack Test Updated',
         experience: 'Senior Software Engineer with 12 years of experience.',
