@@ -113,10 +113,10 @@
           └─► [ ] T040b [AGY-278]: Prompt evaluation suite on live Gemini model upon provider quota reset (FU-4 / FU-5)
                  │
                  ▼
-[ Phase 9: Post-Merge Hardening Port (from PR #189) — AGY-279 ] (In Progress)
-   [ ] T041 [AGY-280] [P]: Port llm.ts quota-exhaustion fast-fail (throw immediately when retryDelay >15s and no untried fallback remains)
+[ Phase 9: Post-Merge Hardening Port (from PR #189) — AGY-279 ] (Completed)
+   [X] T041 [AGY-280] [P]: Port llm.ts quota-exhaustion fast-fail (throw immediately when retryDelay >15s and no untried fallback remains)
             (src/server/lib/llm.ts + llm.test.ts)   [Independent]
-   [ ] T042 [AGY-281] [P]: Port useJobPipeline silent updates + JobsView:76 background badge sync consumer
+   [X] T042 [AGY-281] [P]: Port useJobPipeline silent updates + JobsView:76 background badge sync consumer
             (src/client/hooks/useJobPipeline.ts + useJobPipeline.test.ts + JobsView.tsx + JobsView.test.tsx)   [Independent]
    (Deferred / Excluded: two-signal staleness engine [SPA hydration false-positive risk on Ashby/Workday/Greenhouse] + "Re-check Links" reverify flow + zero-yield messaging)
 

@@ -408,8 +408,8 @@
 
 **Tests**: Write first per Constitution Principle V; verify they fail before implementing.
 
-- [ ] T041 [AGY-280] [P] Port `llm.ts` quota-exhaustion fast-fail: when upstream requests a `retryDelay` >15s and no untried fallback model remains, throw a clear "Gemini API Quota Exhausted" error immediately instead of burning 5 retries; if an untried fallback model is configured, immediately switch to fallback with 200ms reset backoff. Test-first in `src/server/lib/llm.test.ts`; implement in `src/server/lib/llm.ts`.
-- [ ] T042 [AGY-281] [P] Port `useJobPipeline` & `JobsView` silent background sync: add `silent?: boolean` to `updateJob` in `useJobPipeline.ts` and wire `JobsView.tsx:76` to pass `{ silent: true }` so background unread-badge syncs skip `setError`, while retaining error alerts for user-initiated updates (line 114). Test-first in `src/client/hooks/useJobPipeline.test.ts` and `src/client/components/views/JobsView.test.tsx`.
+- [X] T041 [AGY-280] [P] Port `llm.ts` quota-exhaustion fast-fail: when upstream requests a `retryDelay` >15s and no untried fallback model remains, throw a clear "Gemini API Quota Exhausted" error immediately instead of burning 5 retries; if an untried fallback model is configured, immediately switch to fallback with 200ms reset backoff. Test-first in `src/server/lib/llm.test.ts`; implement in `src/server/lib/llm.ts`.
+- [X] T042 [AGY-281] [P] Port `useJobPipeline` & `JobsView` silent background sync: add `silent?: boolean` to `updateJob` in `useJobPipeline.ts` and wire `JobsView.tsx:76` to pass `{ silent: true }` so background unread-badge syncs skip `setError`, while retaining error alerts for user-initiated updates (line 114). Test-first in `src/client/hooks/useJobPipeline.test.ts` and `src/client/components/views/JobsView.test.tsx`.
 
 **Checkpoint**: Low-risk hardening wins are in place and green.
 
