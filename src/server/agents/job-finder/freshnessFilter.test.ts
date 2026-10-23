@@ -51,6 +51,22 @@ describe('30-Day Freshness Filter & Provenance Tracker (T035 / US4 / AGY-151)', 
     expect(isListingFresh(undatedListing, 30, now)).toBe(true);
   });
 
+  it('rejects undated postings whose sourceModifiedAt is older than 30 days (T014 behaviour change)', () => {
+    const staleUndatedListing: ListingCandidate = {
+      company: 'Acme',
+      title: 'Senior Engineer',
+      url: 'https://example.com/4',
+      descriptionText: 'Senior software engineering role',
+      publishedAt: null,
+      sourceModifiedAt: new Date(now - 45 * 24 * 60 * 60 * 1000).toISOString(),
+      retrievedAt: new Date(now).toISOString(),
+      location: { isRemote: true },
+      source: { type: 'DIRECT_ATS', sourcePlatform: 'greenhouse' },
+    };
+
+    expect(isListingFresh(staleUndatedListing, 30, now)).toBe(false);
+  });
+
   it('filterFreshCandidates filters an array and returns only fresh candidates', () => {
     const candidates: ListingCandidate[] = [
       {

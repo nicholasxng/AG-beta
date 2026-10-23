@@ -185,19 +185,20 @@ async function runJobFinderSmoke(): Promise<void> {
       result.persistedListings.forEach((job, idx) => {
         console.log(`[${idx + 1}] ${job.title} @ ${job.company}`);
         console.log(`    Firestore Doc:   user_profiles/${candidateId}/job_listings/${job.identityHash}`);
-        console.log(`    Location:        ${job.location.city || ''} ${job.location.state || ''} (${job.location.arrangement})`);
-        console.log(`    Composite Score: ${job.scoringDetails.compositeScore}/100 (Threshold: >=70)`);
+        console.log(`    Substantive Score: ${job.simulation?.substantiveScore ?? 'N/A'}/100 (Verdict: ${job.simulation?.verdict ?? 'N/A'})`);
         console.log(`    Status:          ${job.presentationStatus} (Ready for Atlas presentation)`);
         console.log(`    Apply URL:       ${job.applicationUrl}`);
         console.log(`    Identity Hash:   ${job.identityHash}`);
         console.log(`    Link Verified:   ${job.verifiedAt}`);
-        console.log(`    Scored Dimensions:`);
-        console.log(`      - Role Alignment:     ${job.scoringDetails.dimensions.roleAlignment.score}/20 (Evidence: ${job.scoringDetails.dimensions.roleAlignment.evidenceFieldRefs.join(', ') || 'N/A'})`);
-        console.log(`      - Tech Competencies:  ${job.scoringDetails.dimensions.technicalCompetencies.score}/20 (Evidence: ${job.scoringDetails.dimensions.technicalCompetencies.evidenceFieldRefs.join(', ') || 'N/A'})`);
-        console.log(`      - Location/Arrang.:   ${job.scoringDetails.dimensions.locationArrangement.score}/20 (Evidence: ${job.scoringDetails.dimensions.locationArrangement.evidenceFieldRefs.join(', ') || 'N/A'})`);
-        console.log(`      - Compensation:       ${job.scoringDetails.dimensions.compensationFit.score}/${job.scoringDetails.dimensions.compensationFit.weightUsed}`);
-        console.log(`      - Cultural Fit:       ${job.scoringDetails.dimensions.culturalFit.score}/${job.scoringDetails.dimensions.culturalFit.weightUsed}`);
-        console.log(`    Dealbreaker Vector:   [${job.scoringDetails.dealbreakerVectorApplied?.join(', ') || 'none'}]`);
+        console.log(`    Simulation Rationale: ${job.simulation?.verdictRationale || 'N/A'}`);
+        console.log(`    Board Placement:      ${job.simulation?.boardPlacementReason || 'N/A'}`);
+        if (job.simulation?.dimensionalBreakdown) {
+          console.log(`    Breakdown:`);
+          console.log(`      - Role Alignment:   ${job.simulation.dimensionalBreakdown.roleAlignmentPoints} pts`);
+          console.log(`      - Functional Depth: ${job.simulation.dimensionalBreakdown.functionalDepthPoints} pts`);
+          console.log(`      - Location Status:  ${job.simulation.dimensionalBreakdown.locationStatus}`);
+          console.log(`      - Comp Status:      ${job.simulation.dimensionalBreakdown.compensationStatus}`);
+        }
       });
 
       // Export JSON to local file for direct inspection

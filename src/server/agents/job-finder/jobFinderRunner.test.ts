@@ -10,6 +10,31 @@ import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider
 vi.mock('../../lib/llm', () => ({
   callLLM: vi.fn().mockResolvedValue(
     JSON.stringify({
+      boardPlacementReason:
+        'Put on your board because your verified track record and technical depth directly match this role.',
+      atsScreenDiagnosis: {
+        isVulnerable: false,
+        missingKeywords: [],
+        analogousBridges: [],
+        guidance:
+          'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+      },
+      tailoringPunchlist: [
+        {
+          id: 'step-1',
+          stepNumber: 1,
+          title: 'Align top CV summary with role title',
+          description: 'Lead with verified engineering delivery at TechCorp.',
+          suggestedContent: 'Senior Engineer at TechCorp delivering TypeScript and Node.js systems.',
+        },
+        {
+          id: 'step-2',
+          stepNumber: 2,
+          title: 'Highlight core stack overlap',
+          description: 'Surface TypeScript, React, and Node.js in top experience bullets.',
+          suggestedContent: 'Built distributed web applications using TypeScript, React, and Node.js at TechCorp.',
+        },
+      ],
       evaluations: Array.from({ length: 10 }, (_, i) => ({
         listingIndex: i,
         compositeScore: 85,
@@ -120,7 +145,7 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(docSnap.exists).toBe(true);
       const data = docSnap.data();
       expect(data.presentationStatus).toBe('PENDING_PRESENTATION');
-      expect(data.scoringDetails.compositeScore).toBeGreaterThanOrEqual(70);
+      expect(data.simulation.substantiveScore).toBeGreaterThanOrEqual(70);
     }
 
     // Verify ExecutionRecord written
@@ -209,8 +234,12 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     // Ensure none of the persisted listings are from Stripe
     for (const listing of result.persistedListings) {
       expect(listing.company).not.toBe('Stripe');
-      expect(listing.scoringDetails.dealbreakerVectorApplied).toContain('targetCompanies.exclusions: Stripe');
     }
+
+    expect(result.diagnostics?.dealbreakerCountApplied).toBeGreaterThan(0);
+    const execRecord = await getExecutionRecord(dealbreakerCandidateId, today);
+    expect(execRecord).toBeDefined();
+    expect(execRecord?.attempts[0].diagnostics?.dealbreakerCountApplied).toBeGreaterThan(0);
   });
 
   describe('Drift Pin 6: Cross-Lifecycle Deduplication Pin (T055 / AGY-156)', () => {
@@ -482,12 +511,10 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
         onboardingCompleted: true,
         searchBrief: {
           targetJobs: {
-            targetRole: { text: 'Infrastructure Engineer', provenance: 'user' },
             exampleRoleTitles: [{ text: 'Infrastructure Engineer', provenance: 'user' }],
           },
-          locations: {
+          location: {
             mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }],
-            arrangement: { value: 'remote', provenance: 'user' },
           },
         },
       });
@@ -627,4 +654,352 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(executeSearchGroundingDiscovery).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('Phase 3 US1: Multi-Channel Farming, Freshness, Deduplication & Zero-LLM Dealbreakers (T012 / AGY-250)', () => {
+    const us1CandidateId = 'cand-us1-phase3-909';
+
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${us1CandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${us1CandidateId}/executions/${today}`).delete();
+      const existingListings = await adminDb
+        .collection(`user_profiles/${us1CandidateId}/job_listings`)
+        .get();
+      const cleanBatch = adminDb.batch();
+      existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+      await cleanBatch.commit();
+    });
+
+    it('enforces DEFAULT_MAX_QUERIES budget across Direct ATS adapters and gracefully falls back to Search-Grounded discovery when ATS feeds return zero requisitions', async () => {
+      const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+      const { fetchLeverJobs } = await import('./adapters/leverAdapter');
+      const { fetchAshbyJobs } = await import('./adapters/ashbyAdapter');
+
+      vi.mocked(fetchGreenhouseJobs).mockClear();
+      vi.mocked(fetchLeverJobs).mockClear();
+      vi.mocked(fetchAshbyJobs).mockClear();
+      vi.mocked(executeSearchGroundingDiscovery).mockClear();
+
+      // Configure 8 target companies (which would be 8 * 3 = 24 ATS queries if unbounded)
+      await adminDb.doc(`user_profiles/${us1CandidateId}`).set({
+        uid: us1CandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [{ text: 'Senior Platform Engineer', provenance: 'user' }],
+          },
+          targetCompanies: {
+            wouldLike: [
+              { text: 'CompanyA', provenance: 'user' },
+              { text: 'CompanyB', provenance: 'user' },
+              { text: 'CompanyC', provenance: 'user' },
+              { text: 'CompanyD', provenance: 'user' },
+              { text: 'CompanyE', provenance: 'user' },
+              { text: 'CompanyF', provenance: 'user' },
+              { text: 'CompanyG', provenance: 'user' },
+              { text: 'CompanyH', provenance: 'user' },
+            ],
+          },
+          location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+        },
+      });
+
+      // All direct ATS feeds return 0 requisitions; search grounding returns 1 live requisition
+      vi.mocked(fetchGreenhouseJobs).mockResolvedValue([]);
+      vi.mocked(fetchLeverJobs).mockResolvedValue([]);
+      vi.mocked(fetchAshbyJobs).mockResolvedValue([]);
+      vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([
+        {
+          company: 'FallbackCloud',
+          title: 'Senior Platform Engineer',
+          normalizedTitle: 'senior platform engineer',
+          level: 'senior',
+          url: 'https://boards.greenhouse.io/fallbackcloud/jobs/424242',
+          canonicalUrl: 'https://boards.greenhouse.io/fallbackcloud/jobs/424242',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText: 'Building cloud platform with Kubernetes and TypeScript.',
+          publishedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date().toISOString(),
+          source: { type: 'SEARCH_GROUNDED', sourcePlatform: 'google_search' },
+        },
+      ]);
+
+      const result = await runJobDiscovery(us1CandidateId, {
+        forceRun: true,
+        maxQueries: 10,
+        maxIterations: 1,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      // Must strictly respect maxQueries (10) across all channels combined AND reserve budget for search-grounded fallback
+      expect(result.diagnostics?.totalQueriesExecuted).toBeLessThanOrEqual(10);
+      expect(executeSearchGroundingDiscovery).toHaveBeenCalledTimes(1);
+      expect(result.persistedListings.some((l) => l.company === 'FallbackCloud')).toBe(true);
+    });
+
+    it('filters out stale (>30d) postings and zero-LLM dealbreakers (minimum compensation floor, work arrangement, company blacklist) before LLM scoring', async () => {
+      const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+      const { callLLM } = await import('../../lib/llm');
+
+      await adminDb.doc(`user_profiles/${us1CandidateId}`).set({
+        uid: us1CandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [{ text: 'Senior Backend Engineer', provenance: 'user' }],
+          },
+          targetCompanies: {
+            wouldLike: [{ text: 'AcmeTech', provenance: 'user' }],
+            exclusions: [{ text: 'BlacklistedCorp', provenance: 'user' }],
+          },
+          location: {
+            mustHave: [{ text: 'Remote', provenance: 'user' }],
+          },
+          compensation: {
+            minimum: { value: '$180,000', provenance: 'user' },
+          },
+        },
+      });
+
+      const now = Date.now();
+      vi.mocked(fetchGreenhouseJobs).mockResolvedValueOnce([
+        // 1. Stale listing (45 days old) -> dropped by 30-day freshness filter
+        {
+          company: 'AcmeTech',
+          title: 'Senior Backend Engineer (Stale)',
+          url: 'https://boards.greenhouse.io/acmetech/jobs/1001',
+          canonicalUrl: 'https://boards.greenhouse.io/acmetech/jobs/1001',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText: 'Distributed systems role.',
+          publishedAt: new Date(now - 45 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        // 2. Onsite-only role against a Remote-only candidate -> dropped by zero-LLM work arrangement filter
+        {
+          company: 'AcmeTech',
+          title: 'Senior Backend Engineer (Onsite)',
+          url: 'https://boards.greenhouse.io/acmetech/jobs/1002',
+          canonicalUrl: 'https://boards.greenhouse.io/acmetech/jobs/1002',
+          location: { isRemote: false, arrangement: 'onsite' },
+          descriptionText: 'Backend role based in our San Francisco office, five days a week.',
+          publishedAt: new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        // 3. Minimum compensation floor violation ($130k-$150k < $180k floor) -> dropped by zero-LLM dealbreaker filter
+        {
+          company: 'AcmeTech',
+          title: 'Senior Backend Engineer (Low Comp)',
+          url: 'https://boards.greenhouse.io/acmetech/jobs/1003',
+          canonicalUrl: 'https://boards.greenhouse.io/acmetech/jobs/1003',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText: 'Backend role with Go and PostgreSQL.',
+          publishedSalary: {
+            raw: '$130,000 - $150,000',
+            min: 130000,
+            max: 150000,
+            currency: 'USD',
+            period: 'year',
+          },
+          publishedAt: new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        // 4. Compliant listing -> survives to LLM scoring and persistence
+        {
+          company: 'AcmeTech',
+          title: 'Senior Backend Engineer (Compliant)',
+          url: 'https://boards.greenhouse.io/acmetech/jobs/1004',
+          canonicalUrl: 'https://boards.greenhouse.io/acmetech/jobs/1004',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText: 'Distributed systems with TypeScript and Node.js.',
+          publishedSalary: {
+            raw: '$190,000 - $220,000',
+            min: 190000,
+            max: 220000,
+            currency: 'USD',
+            period: 'year',
+          },
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+      ]);
+
+      vi.mocked(callLLM).mockClear();
+
+      const result = await runJobDiscovery(us1CandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        enableMockFallback: false,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.persistedListings).toHaveLength(1);
+      expect(result.persistedListings[0].title).toBe('Senior Backend Engineer (Compliant)');
+    });
+  });
+
+  describe('Phase 4 US2: Shift-Left Application Simulation & Mismatch Yield Accounting (T021 / AGY-259)', () => {
+    const us2CandidateId = 'cand-us2-phase4-1010';
+
+    beforeEach(async () => {
+      await adminDb.doc(`user_profiles/${us2CandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${us2CandidateId}/executions/${today}`).delete();
+      const existingListings = await adminDb
+        .collection(`user_profiles/${us2CandidateId}/job_listings`)
+        .get();
+      const cleanBatch = adminDb.batch();
+      existingListings.docs.forEach((doc: any) => cleanBatch.delete(doc.ref));
+      await cleanBatch.commit();
+
+      await adminDb.doc(`user_profiles/${us2CandidateId}`).set({
+        uid: us2CandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [
+              { text: 'Staff Technical Program Manager', provenance: 'user' },
+              { text: 'Nurse Manager', provenance: 'user' },
+            ],
+          },
+          targetCompanies: {
+            wouldLike: [{ text: 'Crusoe', provenance: 'user' }],
+          },
+          location: {
+            mustHave: [{ text: 'Remote', provenance: 'user' }],
+          },
+        },
+        careerMemories: [
+          {
+            id: 'mem-us2-1',
+            memory: 'Led cross-functional infrastructure delivery at CloudSync reducing lead time by 38%.',
+            sentiment: 'positive',
+            confidence: 0.95,
+          },
+        ],
+        resume: {
+          role: 'Staff Technical Program Manager',
+          company: 'CloudSync',
+          period: '2021 - 2026',
+          bullets: [
+            'Directed distributed compute cluster deployments across 6 engineering teams.',
+            'Reduced infrastructure provisioning time by 38% at CloudSync.',
+          ],
+        },
+      });
+    });
+
+    it('persists pre-computed simulation and simulationProgress on 100% of discovered jobs, validates SC-005 golden fixtures, and excludes mismatch from maxYield', async () => {
+      const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+      const now = Date.now();
+
+      // Return all 4 SC-005 golden calibration roles in a single discovery sweep with maxYield = 2
+      vi.mocked(fetchGreenhouseJobs).mockResolvedValueOnce([
+        {
+          company: 'Metro Health',
+          title: 'Nurse Manager, Critical Care / ICU',
+          url: 'https://boards.greenhouse.io/metrohealth/jobs/2001',
+          canonicalUrl: 'https://boards.greenhouse.io/metrohealth/jobs/2001',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Metro Health seeks a Nurse Manager for Critical Care ICU operations, clinical staffing, and patient safety.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        {
+          company: 'Pacific Power',
+          title: 'Lead Industrial Instrumentation & Controls Technician',
+          url: 'https://boards.greenhouse.io/pacificpower/jobs/2002',
+          canonicalUrl: 'https://boards.greenhouse.io/pacificpower/jobs/2002',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Pacific Power is hiring a Lead Industrial Instrumentation & Controls Technician for SCADA and PLC systems.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        {
+          company: 'Crusoe',
+          title: 'Staff Technical Program Manager (AI Data Center Infrastructure)',
+          url: 'https://boards.greenhouse.io/crusoe/jobs/2003',
+          canonicalUrl: 'https://boards.greenhouse.io/crusoe/jobs/2003',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Crusoe is hiring a Staff Technical Program Manager for AI Data Center Infrastructure and GPU cluster delivery.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+        {
+          company: 'Quant Trading Firm',
+          title: 'Principal FPGA Kernel Engineer',
+          url: 'https://boards.greenhouse.io/quantfirm/jobs/2004',
+          canonicalUrl: 'https://boards.greenhouse.io/quantfirm/jobs/2004',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Quant Trading Firm requires a Principal FPGA Kernel Engineer with Verilog and ultra-low-latency hardware synthesis.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+      ]);
+
+      // Set maxYield: 2 -> caps qualifying listings at 2 (direct_match 100 + adjacent_match 73),
+      // while the 1 mismatch listing (0 pts) is ALSO persisted alongside them without consuming maxYield!
+      const result = await runJobDiscovery(us2CandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        maxYield: 2,
+        enableMockFallback: false,
+        linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+      });
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.jobsQualifyingCount).toBe(2);
+      // 2 qualifying + 1 mismatch = 3 persisted in Firestore
+      expect(result.jobsPersistedCount).toBe(3);
+      expect(result.persistedListings).toHaveLength(3);
+
+      for (const listing of result.persistedListings) {
+        expect(listing.simulation).toBeDefined();
+        expect(listing.simulationProgress).toEqual({
+          completedPunchlistIds: [],
+          updatedAt: expect.any(String),
+        });
+
+        const snap = await adminDb
+          .doc(`user_profiles/${us2CandidateId}/job_listings/${listing.identityHash}`)
+          .get();
+        expect(snap.exists).toBe(true);
+        expect(snap.data()?.simulation).toBeDefined();
+        expect(snap.data()?.simulationProgress).toEqual({
+          completedPunchlistIds: [],
+          updatedAt: expect.any(String),
+        });
+      }
+
+      const directListing = result.persistedListings.find((l) => l.company === 'Metro Health')!;
+      expect(directListing.simulation?.verdict).toBe('direct_match');
+      expect(directListing.simulation?.substantiveScore).toBe(100);
+      expect(directListing.simulation?.tailoringPunchlist.length).toBeGreaterThanOrEqual(2);
+
+      const adjacentListing = result.persistedListings.find((l) => l.company === 'Pacific Power')!;
+      expect(adjacentListing.simulation?.verdict).toBe('adjacent_match');
+      expect(adjacentListing.simulation?.substantiveScore).toBe(73);
+
+      const mismatchListing = result.persistedListings.find((l) => l.company === 'Quant Trading Firm')!;
+      expect(mismatchListing.simulation?.verdict).toBe('mismatch');
+      expect(mismatchListing.simulation?.substantiveScore).toBe(0);
+      expect(mismatchListing.simulation?.tailoringPunchlist).toEqual([]);
+    });
+  });
 });
+
+

@@ -11,7 +11,12 @@ import {
   Archive,
   Clock,
 } from 'lucide-react';
-import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
+import {
+  TrackedJobApplication,
+  PipelineStage,
+  PIPELINE_STAGES,
+  getVerdictBadgeConfig,
+} from '../../types/jobs';
 
 export interface KanbanCardProps {
   job: TrackedJobApplication;
@@ -28,14 +33,6 @@ export const KanbanCard = React.memo(function KanbanCard({
   onDiscussWithAtlas,
   onArchiveJob,
 }: KanbanCardProps) {
-  const score = job.scoringDetails.compositeScore;
-  const scoreColor =
-    score >= 90
-      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
-      : score >= 80
-      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
-      : 'bg-gray-100 text-gray-700 dark:bg-brand-surface-high dark:text-brand-on-surface border-gray-200 dark:border-brand-outline-variant';
-
   // Company avatar monogram color
   const colors = ['bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-teal-600', 'bg-emerald-600', 'bg-amber-600'];
   const colorIndex = (job.company.charCodeAt(0) + (job.company.charCodeAt(1) || 0)) % colors.length;
@@ -45,19 +42,53 @@ export const KanbanCard = React.memo(function KanbanCard({
   const agingDate = job.stage === 'inbox' ? job.retrievedAt : (job.appliedDate || job.lastUpdated || job.retrievedAt);
   const agingLabel = formatAging(agingDate);
 
+  // Verdict pill configuration
+  const isProvisional =
+    job.needsResimulation === true ||
+    job.simulation?.needsResimulation === true ||
+    job.simulation === undefined ||
+    job.simulation?.evaluationMode === 'provisional_no_resume' ||
+    job.simulation?.evaluationMode === 'heuristic_fallback';
+  const baseVerdictConfig = job.simulation?.verdict ? getVerdictBadgeConfig(job.simulation.verdict) : null;
+  const verdictConfig = baseVerdictConfig
+    ? isProvisional
+      ? {
+          ...baseVerdictConfig,
+          label: `${baseVerdictConfig.label} (Provisional)`,
+          badgeClassName: `${baseVerdictConfig.badgeBg} ${baseVerdictConfig.badgeText} border border-dashed ${baseVerdictConfig.badgeBorder}`,
+        }
+      : baseVerdictConfig
+    : null;
+  const score = job.simulation?.substantiveScore;
+
+  // Metadata triad formatting
+  const levelText = job.level ? job.level.charAt(0).toUpperCase() + job.level.slice(1) : 'Mid';
+  const locationText = job.location.isRemote
+    ? 'Remote'
+    : job.location.city
+    ? `${job.location.city}${job.location.state ? `, ${job.location.state}` : ''}`
+    : job.location.arrangement === 'onsite'
+    ? 'Onsite'
+    : job.location.arrangement === 'hybrid'
+    ? 'Hybrid'
+    : 'Unlisted';
+  const compText = job.publishedSalary?.raw?.trim() || null;
+
   return (
     <div
       onClick={() => onClick(job)}
-      className="group relative bg-white dark:bg-brand-surface-lowest p-4 rounded-xl border border-gray-200 dark:border-brand-outline-variant shadow-sm hover:shadow-md hover:border-brand-primary/50 dark:hover:border-brand-primary/50 transition-all cursor-pointer flex flex-col justify-between gap-3"
+      data-testid={`kanban-card-${job.identityHash}`}
+      className="group relative bg-white dark:bg-brand-surface-lowest p-4 rounded-xl border border-gray-200 dark:border-brand-outline-variant shadow-sm hover:shadow-md hover:border-brand-primary/50 dark:hover:border-brand-primary/50 transition-all cursor-pointer flex flex-col justify-between gap-3 font-sans"
     >
-      {/* Header: Company Avatar + Title + Match Score */}
+      {/* Header: Company Avatar + Title + Verdict Pill */}
       <div>
         <div className="flex items-start justify-between gap-2 mb-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div
+              data-testid="company-avatar"
               className={`w-7 h-7 rounded-lg ${avatarBg} text-white font-bold text-[12px] flex items-center justify-center shrink-0 uppercase shadow-sm`}
             >
-              {job.company.slice(0, 2)}
+              {job.company.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex items-center gap-1.5">
               <span className="text-[12px] font-semibold text-brand-on-surface-variant block truncate">
@@ -73,12 +104,27 @@ export const KanbanCard = React.memo(function KanbanCard({
             </div>
           </div>
 
-          <div
-            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 flex items-center gap-1 ${scoreColor}`}
-          >
-            <Sparkles size={11} />
-            {score}%
-          </div>
+          {verdictConfig ? (
+            <span
+              data-testid="verdict-pill"
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${verdictConfig.badgeClassName}`}
+            >
+              {verdictConfig.label}
+            </span>
+          ) : score !== undefined ? (
+            <div
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 flex items-center gap-1 ${
+                score >= 90
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
+                  : score >= 80
+                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
+                  : 'bg-gray-100 text-gray-700 dark:bg-brand-surface-high dark:text-brand-on-surface border-gray-200 dark:border-brand-outline-variant'
+              }`}
+            >
+              <Sparkles size={11} />
+              {score}%
+            </div>
+          ) : null}
         </div>
 
         <h4 className="text-[14px] font-bold text-brand-on-surface leading-snug line-clamp-2 group-hover:text-brand-primary transition-colors">
@@ -86,38 +132,56 @@ export const KanbanCard = React.memo(function KanbanCard({
         </h4>
       </div>
 
-      {/* Meta tags: Level, Location, Salary, Aging */}
+      {/* Level · Location · Comp Triad */}
       <div className="space-y-1.5 text-[12px] text-brand-on-surface-variant">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant">
-            {job.level}
-          </span>
-          <span className="flex items-center gap-1">
-            <MapPin size={12} className="text-brand-outline" />
-            {job.location.isRemote ? 'Remote' : job.location.city || 'Onsite'}
-          </span>
-          {job.publishedSalary?.raw ? (
-            <span className="flex items-center gap-0.5 font-medium text-emerald-700 dark:text-emerald-400">
-              <DollarSign size={11} />
-              {job.publishedSalary.raw.split('+')[0].trim()}
-            </span>
+        <div
+          data-testid="card-metadata-triad"
+          className="flex items-center gap-1.5 text-[11px] font-medium text-brand-on-surface-variant flex-wrap"
+        >
+          <span className="font-semibold">{levelText}</span>
+          <span className="text-brand-outline">·</span>
+          <span>{locationText}</span>
+          <span className="text-brand-outline">·</span>
+          {compText ? (
+            <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{compText}</span>
           ) : (
-            <span className="flex items-center gap-0.5 font-normal text-brand-outline italic text-[11px]">
-              <DollarSign size={11} />
-              Competitive / Not Published
+            <span data-testid="comp-triad-item" className="text-brand-outline italic">
+              Unlisted
             </span>
           )}
           {agingLabel && (
-            <span
-              data-testid="aging-indicator"
-              className="flex items-center gap-1 text-[11px] text-brand-outline"
-              title={`Updated ${agingLabel}`}
-            >
-              <Clock size={11} />
-              {agingLabel}
-            </span>
+            <>
+              <span className="text-brand-outline">·</span>
+              <span
+                data-testid="aging-indicator"
+                className="flex items-center gap-0.5 text-brand-outline"
+                title={`Updated ${agingLabel}`}
+              >
+                <Clock size={10} />
+                {agingLabel}
+              </span>
+            </>
           )}
         </div>
+
+        {/* Board Placement Reason / Fit Reason */}
+        {job.simulation?.boardPlacementReason ? (
+          <div
+            data-testid="board-placement-reason"
+            className="bg-brand-surface-low/50 dark:bg-brand-surface-high/30 p-2 rounded-lg text-[11px] text-brand-on-surface-variant border border-brand-outline-variant/50 line-clamp-2 italic"
+          >
+            <span className="font-semibold not-italic text-brand-primary mr-1">Fit Reason:</span>
+            {job.simulation.boardPlacementReason}
+          </div>
+        ) : job.advisorTake && job.advisorTake.length > 0 ? (
+          <div
+            data-testid="advisor-take-preview"
+            className="bg-brand-surface-low/50 dark:bg-brand-surface-high/30 p-2 rounded-lg text-[11px] text-brand-on-surface-variant border border-brand-outline-variant/50 line-clamp-2 italic"
+          >
+            <span className="font-semibold not-italic text-brand-primary mr-1">Advisor Take:</span>
+            {job.advisorTake[0]}
+          </div>
+        ) : null}
 
         {/* Market Context Badges (Category & Funding Stage) */}
         {job.companyMarketContext && (job.companyMarketContext.category || job.companyMarketContext.fundingContext) && (
@@ -138,17 +202,6 @@ export const KanbanCard = React.memo(function KanbanCard({
                 {job.companyMarketContext.fundingContext}
               </span>
             )}
-          </div>
-        )}
-
-        {/* Advisor Take Lead Bullet Preview */}
-        {job.advisorTake && job.advisorTake.length > 0 && (
-          <div
-            data-testid="advisor-take-preview"
-            className="bg-brand-surface-low/50 dark:bg-brand-surface-high/30 p-2 rounded-lg text-[11px] text-brand-on-surface-variant border border-brand-outline-variant/50 line-clamp-2 italic"
-          >
-            <span className="font-semibold not-italic text-brand-primary mr-1">Advisor Take:</span>
-            {job.advisorTake[0]}
           </div>
         )}
 
@@ -233,4 +286,3 @@ function formatAging(dateStr?: string | null): string {
   if (diffDays === 1) return '1d ago';
   return `${diffDays}d ago`;
 }
-

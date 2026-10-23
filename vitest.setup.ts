@@ -20,6 +20,8 @@ import { beforeAll, afterEach, afterAll, vi } from 'vitest';
 import { server } from './src/client/mocks/server';
 import { clearMockStore } from './src/server/api/lib/firestore-mock';
 
+let mswFetch: typeof globalThis.fetch;
+
 beforeAll(() => {
   // Mock localStorage for jsdom with backing store
   const store: Record<string, string> = {};
@@ -41,15 +43,25 @@ beforeAll(() => {
     onUnhandledRequest: (request: any, print: any) => {
       // Ignore supertest localhost requests
       const url = new URL(request.url);
-      if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
+      if (
+        url.hostname === '127.0.0.1' ||
+        url.hostname === 'localhost' ||
+        url.hostname === '::1' ||
+        url.hostname === '[::1]'
+      ) {
         return;
       }
       print.error();
     },
   });
 
+  mswFetch = globalThis.fetch;
 });
+
 afterEach(() => {
+  if (mswFetch) {
+    globalThis.fetch = mswFetch;
+  }
   server.resetHandlers();
   clearMockStore();
 });

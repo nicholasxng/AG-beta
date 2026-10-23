@@ -5,6 +5,10 @@ export function isMockEnv(): boolean {
   return process.env.NODE_ENV === 'test' || process.env.E2E_MOCK_FIRESTORE === 'true';
 }
 
+export const DEFAULT_JEV_MODEL = 'jev-latest';
+export const DEFAULT_JEV_TIMEOUT_MS = 1500;
+export const DEFAULT_LINK_CHECKER_TIMEOUT_MS = 3000;
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required in production/development'),
@@ -30,6 +34,11 @@ const envSchema = z.object({
   PHEME_MONTHLY_CADENCE_HOURS: z.coerce.number().min(1).default(720),
   PHEME_MAX_SIGNALS_PER_SWEEP: z.coerce.number().min(1).max(20).default(5),
   PHEME_MAX_DOSSIER_AGE_DAYS: z.coerce.number().min(1).default(30),
+  // TypeSafe AI Jev Settings
+  TYPESAFE_API_KEY: z.string().optional(),
+  JEV_MODEL: z.string().default(DEFAULT_JEV_MODEL),
+  JEV_TIMEOUT_MS: z.coerce.number().min(100).default(DEFAULT_JEV_TIMEOUT_MS),
+  LINK_CHECKER_TIMEOUT_MS: z.coerce.number().min(100).default(DEFAULT_LINK_CHECKER_TIMEOUT_MS),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -95,5 +104,35 @@ export function getPhemeConfig() {
   };
 }
 
+const jevConfigSchema = envSchema.pick({
+  TYPESAFE_API_KEY: true,
+  JEV_MODEL: true,
+  JEV_TIMEOUT_MS: true,
+});
+
+export function getJevConfig() {
+  const parsed = jevConfigSchema.safeParse(process.env);
+  if (parsed.success) {
+    return {
+      apiKey: parsed.data.TYPESAFE_API_KEY,
+      model: parsed.data.JEV_MODEL || DEFAULT_JEV_MODEL,
+      timeoutMs: parsed.data.JEV_TIMEOUT_MS,
+    };
+  }
+  return {
+    apiKey: process.env.TYPESAFE_API_KEY,
+    model: process.env.JEV_MODEL || DEFAULT_JEV_MODEL,
+    timeoutMs: DEFAULT_JEV_TIMEOUT_MS,
+  };
+}
+
+export function getLinkCheckerTimeoutMs(): number {
+  const raw = process.env.LINK_CHECKER_TIMEOUT_MS;
+  if (!raw) return DEFAULT_LINK_CHECKER_TIMEOUT_MS;
+  const parsed = parseInt(raw, 10);
+  return isNaN(parsed) || parsed < 10 ? DEFAULT_LINK_CHECKER_TIMEOUT_MS : parsed;
+}
+
 // Automatically validate on module import in non-test envs
 validateEnv();
+

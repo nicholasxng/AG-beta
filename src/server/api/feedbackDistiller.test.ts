@@ -48,24 +48,9 @@ describe('feedbackDistiller (US4 / T020)', () => {
     descriptionText: 'Building defense analytics pipelines in Java and C++.',
     stage: 'inbox',
     presentationStatus: 'PRESENTED',
-    scoringDetails: {
-      compositeScore: 78,
-      rawSumScore: 78,
-      rawSumWeight: 100,
-      dimensions: {
-        roleAlignment: { score: 18, weightUsed: 20, rationale: 'Good architecture background', evidenceFieldRefs: [] },
-        technicalCompetencies: { score: 14, weightUsed: 20, rationale: 'Missing C++', evidenceFieldRefs: [] },
-        locationArrangement: { score: 10, weightUsed: 20, rationale: 'Requires onsite presence', evidenceFieldRefs: [] },
-        compensationFit: { score: 18, weightUsed: 20, rationale: 'Market rate', evidenceFieldRefs: [] },
-        culturalFit: { score: 18, weightUsed: 20, rationale: 'High intensity', evidenceFieldRefs: [] },
-      },
-      dealbreakerVectorApplied: [],
-      isQualified: true,
-      renormalizationLog: [],
-      backgroundFit: {
-        strengths: ['Enterprise distributed systems'],
-        gaps: ['C++', 'Defense clearance'],
-      },
+    backgroundFit: {
+      strengths: ['Enterprise distributed systems'],
+      gaps: ['C++', 'Defense clearance'],
     },
     publishedSalary: {
       raw: '$170,000 - $210,000',
@@ -231,6 +216,61 @@ describe('feedbackDistiller (US4 / T020)', () => {
       }),
       { merge: true },
     );
+  });
+
+  it('does NOT write ATS missingKeywords to skillsAndTools.exclusions when tech chip is selected', async () => {
+    const jobWithAts: TrackedJobApplication = {
+      ...baseJob,
+      backgroundFit: undefined,
+      simulation: {
+        simulationId: 'sim-1',
+        candidateId: mockUserId,
+        jobIdentityHash: baseJob.identityHash,
+        targetRoleTitle: baseJob.title,
+        targetCompany: baseJob.company,
+        simulatedAt: '2026-08-01T00:00:00Z',
+        overallMatchScore: 65,
+        qualificationTier: 'stretch',
+        evaluationMode: 'full_jev',
+        needsResimulation: false,
+        atsScreenDiagnosis: {
+          isVulnerable: true,
+          missingKeywords: ['Kafka', 'Redis'],
+          analogousBridges: [],
+          guidance: 'Add Kafka to CV',
+        },
+      } as any,
+    };
+
+    const feedback: ArchiveFeedback = {
+      reasonChips: ['tech'],
+      updateMemory: true,
+      permanentDelete: false,
+    };
+
+    const result = await distillFeedback(mockUserId, jobWithAts, feedback);
+
+    expect(result.exclusionsAppended).not.toContain('Kafka');
+    expect(result.exclusionsAppended).not.toContain('Redis');
+  });
+
+  it('falls back to keyRequirements (first three) when backgroundFit gaps are absent and tech chip is selected', async () => {
+    const jobWithRequirements = {
+      ...baseJob,
+      backgroundFit: undefined,
+      keyRequirements: ['Rust', 'Erlang', 'Haskell', 'OCaml'],
+    } as any;
+
+    const feedback: ArchiveFeedback = {
+      reasonChips: ['tech'],
+      updateMemory: true,
+      permanentDelete: false,
+    };
+
+    const result = await distillFeedback(mockUserId, jobWithRequirements, feedback);
+
+    expect(result.exclusionsAppended).toEqual(['Rust', 'Erlang', 'Haskell']);
+    expect(result.exclusionsAppended).not.toContain('OCaml');
   });
 
   it('routes closed chip to dismissal status only without mutating SearchBrief or Mem0', async () => {

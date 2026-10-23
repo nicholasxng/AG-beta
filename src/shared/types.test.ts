@@ -6,6 +6,12 @@ import {
   JobContextPayloadSchema,
   CompanyMarketContextSchema,
   DiscoveredJobListingSchema,
+  SimulationVerdictSchema,
+  SimulationEvaluationModeSchema,
+  TailoringPunchlistItemSchema,
+  ApplicationSimulationSchema,
+  SimulationProgressSchema,
+  TrackedJobApplicationPatchSchema,
 } from './types';
 
 // Tests: Coverage for types.ts Zod schemas and transformations
@@ -144,21 +150,6 @@ describe('types.ts schemas', () => {
           'Strong Series D funding provides stable runway.',
           'Focus on distributed systems in the technical round.',
         ],
-        scoringDetails: {
-          compositeScore: 92,
-          rawSumScore: 92,
-          rawSumWeight: 100,
-          dimensions: {
-            roleAlignment: { score: 19, weightUsed: 20, rationale: 'Great fit', evidenceFieldRefs: [] },
-            technicalCompetencies: { score: 18, weightUsed: 20, rationale: 'Deep tech skills', evidenceFieldRefs: [] },
-            locationArrangement: { score: 20, weightUsed: 20, rationale: 'Remote', evidenceFieldRefs: [] },
-            compensationFit: { score: 17, weightUsed: 20, rationale: 'Competitive', evidenceFieldRefs: [] },
-            culturalFit: { score: 18, weightUsed: 20, rationale: 'Strong alignment', evidenceFieldRefs: [] },
-          },
-          dealbreakerVectorApplied: [],
-          isQualified: true,
-          renormalizationLog: [],
-        },
         presentationStatus: 'PENDING_PRESENTATION' as const,
       };
 
@@ -168,5 +159,159 @@ describe('types.ts schemas', () => {
       expect(result.source.type).toBe('NEURAL_SEARCH');
     });
   });
+
+  describe('Shift-Left Application Simulation Schemas (T004 / T005 / AGY-242 / AGY-243)', () => {
+    const validSimulation = {
+      jobId: 'crusoe-staff-tpm',
+      verdict: 'stretch' as const,
+      evaluationMode: 'full_jev' as const,
+      needsResimulation: false,
+      substantiveScore: 58,
+      functionalDepthLevel: 3 as const,
+      verdictRationale:
+        'Moderate stretch: strong technical program delivery, but data center hardware construction is an adjacent domain.',
+      boardPlacementReason:
+        'Put on your board because your profile fits, but your current CV does not make a strong case for this role',
+      dimensionalBreakdown: {
+        roleAlignmentPoints: 20,
+        functionalDepthPoints: 38,
+        locationStatus: 'pass' as const,
+        compensationStatus: 'neutral' as const,
+      },
+      atsScreenDiagnosis: {
+        isVulnerable: true,
+        missingKeywords: ['Data Center Construction', 'MEP Commissioning'],
+        analogousBridges: ['Cloud Cluster Provisioning -> AI Data Center Infrastructure'],
+        guidance:
+          'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+      },
+      tailoringPunchlist: [
+        {
+          id: 'punch-1',
+          stepNumber: 1,
+          title: 'Bridge Cloud Infrastructure to Physical Data Center Scale',
+          description: 'Highlight multi-region cluster rollout ownership from Anthropic and Stripe.',
+          suggestedContent:
+            'Led cross-functional infrastructure provisioning across 4 regions, managing capacity planning and hardware readiness schedules.',
+        },
+        {
+          id: 'punch-2',
+          stepNumber: 2,
+          title: 'Surface Exact Capacity & Vendor Governance Keywords',
+          description: 'Name vendor SLA management and critical path scheduling where truthful.',
+        },
+      ],
+      cvVersionHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      simulatedAt: '2026-10-16T18:00:00.000Z',
+      simulationVersion: '1.0.0',
+    };
+
+    it('validates SimulationVerdictSchema and SimulationEvaluationModeSchema', () => {
+      expect(SimulationVerdictSchema.parse('direct_match')).toBe('direct_match');
+      expect(SimulationVerdictSchema.parse('adjacent_match')).toBe('adjacent_match');
+      expect(SimulationVerdictSchema.parse('stretch')).toBe('stretch');
+      expect(SimulationVerdictSchema.parse('mismatch')).toBe('mismatch');
+      expect(() => SimulationVerdictSchema.parse('unknown_verdict')).toThrow();
+
+      expect(SimulationEvaluationModeSchema.parse('full_jev')).toBe('full_jev');
+      expect(SimulationEvaluationModeSchema.parse('partial_thin_jd')).toBe('partial_thin_jd');
+      expect(SimulationEvaluationModeSchema.parse('provisional_no_resume')).toBe('provisional_no_resume');
+      expect(SimulationEvaluationModeSchema.parse('heuristic_fallback')).toBe('heuristic_fallback');
+    });
+
+    it('validates TailoringPunchlistItemSchema and ApplicationSimulationSchema', () => {
+      const item = TailoringPunchlistItemSchema.parse(validSimulation.tailoringPunchlist[0]);
+      expect(item.stepNumber).toBe(1);
+      expect(item.suggestedContent).toContain('Led cross-functional');
+
+      const parsedSim = ApplicationSimulationSchema.parse(validSimulation);
+      expect(parsedSim.verdict).toBe('stretch');
+      expect(parsedSim.substantiveScore).toBe(58);
+      expect(parsedSim.functionalDepthLevel).toBe(3);
+      expect(parsedSim.atsScreenDiagnosis.isVulnerable).toBe(true);
+      expect(parsedSim.tailoringPunchlist).toHaveLength(2);
+    });
+
+    it('rejects out-of-range substantiveScore or invalid functionalDepthLevel in ApplicationSimulationSchema', () => {
+      expect(() =>
+        ApplicationSimulationSchema.parse({
+          ...validSimulation,
+          substantiveScore: 105,
+        }),
+      ).toThrow();
+
+      expect(() =>
+        ApplicationSimulationSchema.parse({
+          ...validSimulation,
+          functionalDepthLevel: 5,
+        }),
+      ).toThrow();
+    });
+
+    it('validates SimulationProgressSchema and TrackedJobApplicationPatchSchema', () => {
+      const progress = SimulationProgressSchema.parse({
+        completedPunchlistIds: ['punch-1'],
+        updatedAt: '2026-10-16T18:05:00.000Z',
+      });
+      expect(progress.completedPunchlistIds).toEqual(['punch-1']);
+
+      const patch = TrackedJobApplicationPatchSchema.parse({
+        stage: 'saved',
+        simulationProgress: progress,
+      });
+      expect(patch.simulationProgress?.completedPunchlistIds).toEqual(['punch-1']);
+    });
+
+    it('validates DiscoveredJobListingSchema with canonical simulation and simulationProgress (without legacy scoringDetails)', () => {
+      const simulatedListing = {
+        identityHash: 'crusoe-staff-tpm',
+        candidateId: 'cand-123',
+        title: 'Staff Technical Program Manager',
+        normalizedTitle: 'Staff Technical Program Manager',
+        company: 'Crusoe',
+        location: { city: 'San Francisco', state: 'CA', country: 'USA', isRemote: false, arrangement: 'hybrid' as const },
+        level: 'staff' as const,
+        applicationUrl: 'https://boards.greenhouse.io/crusoe/jobs/123',
+        source: {
+          type: 'EXA' as const,
+        },
+        publishedAt: null,
+        retrievedAt: '2026-10-16T18:00:00.000Z',
+        verifiedAt: '2026-10-16T18:00:00.000Z',
+        descriptionText: 'Lead AI data center deployment and cluster commissioning.',
+        presentationStatus: 'PENDING_PRESENTATION' as const,
+        simulation: validSimulation,
+        simulationProgress: {
+          completedPunchlistIds: [],
+          updatedAt: '2026-10-16T18:00:00.000Z',
+        },
+      };
+
+      const parsed = DiscoveredJobListingSchema.parse(simulatedListing);
+      expect(parsed.simulation?.verdict).toBe('stretch');
+      expect(parsed.simulation?.substantiveScore).toBe(58);
+      expect(parsed.simulationProgress?.completedPunchlistIds).toEqual([]);
+      expect(parsed.source.type).toBe('EXA');
+    });
+
+    it('validates JobContextPayloadSchema with embedded simulation payload', () => {
+      const payload = JobContextPayloadSchema.parse({
+        identityHash: 'crusoe-staff-tpm',
+        title: 'Staff Technical Program Manager',
+        company: 'Crusoe',
+        location: 'San Francisco, CA (hybrid)',
+        salaryBand: 'Unlisted',
+        descriptionSnippet: 'Lead AI data center deployment.',
+        simulation: validSimulation,
+        evaluationMode: 'full_jev',
+        needsResimulation: false,
+      });
+      expect(payload.simulation?.verdict).toBe('stretch');
+      expect(payload.simulation?.atsScreenDiagnosis.missingKeywords).toContain('MEP Commissioning');
+      expect(payload.evaluationMode).toBe('full_jev');
+      expect(payload.needsResimulation).toBe(false);
+    });
+  });
 });
+
 

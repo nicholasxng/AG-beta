@@ -28,7 +28,7 @@ export interface ListingCandidate {
     period?: 'year' | 'month' | 'hour';
   };
   source: {
-    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'NEURAL_SEARCH';
+    type: 'DIRECT_ATS' | 'SEARCH_GROUNDED' | 'EXA' | 'NEURAL_SEARCH';
     atsProvider?: 'greenhouse' | 'lever' | 'ashby';
     sourcePlatform: string;
   };
@@ -77,11 +77,15 @@ export interface LoopTraceStep {
   terminationReason?: 'TARGET_YIELD_REACHED' | 'MAX_ITERATIONS_REACHED' | 'QUERY_BUDGET_EXHAUSTED' | 'CONSECUTIVE_ZERO_YIELD';
 }
 
+import type { JevEvaluator } from '../../lib/jev/typesafeClient';
+
 export interface JobDiscoveryOptions {
   forceRun?: boolean;
   maxIterations?: number;
   maxYield?: number;
   maxQueries?: number;
+  enableMockFallback?: boolean;
+  jevEvaluator?: JevEvaluator;
 }
 
 export interface JobDiscoveryResult {

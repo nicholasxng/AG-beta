@@ -40,10 +40,96 @@ export const MEMORY_STOPWORDS = new Set([
   'much', 'only', 'also', 'into', 'over', 'such', 'some', 'good', 'well',
 ]);
 
+export const HOURS_PER_WORK_YEAR = 2080;
+export const MONTHS_PER_YEAR = 12;
+export const MIN_PLAUSIBLE_ANNUAL_COMPENSATION = 15_000;
+
+/**
+ * Converts a salary figure in a given period ('year' | 'month' | 'hour') into an annualized amount.
+ */
+export function annualizeCompensation(
+  amount: number,
+  period: 'year' | 'month' | 'hour' = 'year'
+): number {
+  if (period === 'hour') return amount * HOURS_PER_WORK_YEAR;
+  if (period === 'month') return amount * MONTHS_PER_YEAR;
+  return amount;
+}
+
+/**
+ * Parses a candidate's minimum compensation string or number (e.g. "$180,000", "$180k", "$90/hr", 180000)
+ * into a numeric annual compensation floor.
+ * Rejects non-compensation numeric phrases (e.g. "2 years experience", "10% bonus") and implausible annual floors (< $15,000).
+ */
+export function parseMinimumCompensationFloor(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    if (Number.isFinite(raw) && raw >= MIN_PLAUSIBLE_ANNUAL_COMPENSATION) {
+      return raw;
+    }
+    return null;
+  }
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  // Match candidate numbers along with optional leading currency and trailing k / rate period / unit
+  const tokenRegex =
+    /(?:(\$|usd|eur|gbp|cad|aud|nzd)\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k)?(?:\s*(?:\/\s*(hr|hour|yr|year|mo|month|annum)|per\s+(hour|hr|year|yr|month|mo|annum)|\b(hourly|annually|annual|monthly|years?|yrs?|months?|weeks?|days?|%|percent)\b))?/gi;
+
+  let match: RegExpExecArray | null;
+  while ((match = tokenRegex.exec(trimmed)) !== null) {
+    const [, , numStr, kSuffix, slashUnit, perUnit, wordUnit] = match;
+    const rawUnit = (slashUnit || perUnit || wordUnit || '').toLowerCase();
+
+    // Skip numbers that quantify non-compensation units (e.g., "2 years experience", "15% equity")
+    if (
+      rawUnit === 'year' ||
+      rawUnit === 'years' ||
+      rawUnit === 'yr' ||
+      rawUnit === 'yrs' ||
+      rawUnit === 'month' ||
+      rawUnit === 'months' ||
+      rawUnit === 'week' ||
+      rawUnit === 'weeks' ||
+      rawUnit === 'day' ||
+      rawUnit === 'days' ||
+      rawUnit === '%' ||
+      rawUnit === 'percent'
+    ) {
+      // Only treat 'year'/'yr'/'month'/'mo' as a salary period when preceded by '/' or 'per '
+      const isExplicitRate = Boolean(slashUnit || perUnit);
+      if (!isExplicitRate) {
+        continue;
+      }
+    }
+
+    const baseNum = parseFloat(numStr.replace(/,/g, ''));
+    if (isNaN(baseNum) || baseNum <= 0) continue;
+
+    const scaledNum = kSuffix?.toLowerCase() === 'k' ? baseNum * 1000 : baseNum;
+
+    let period: 'year' | 'month' | 'hour' = 'year';
+    if (rawUnit === 'hr' || rawUnit === 'hour' || rawUnit === 'hourly') {
+      period = 'hour';
+    } else if (rawUnit === 'mo' || rawUnit === 'month' || rawUnit === 'monthly') {
+      period = 'month';
+    }
+
+    const annualized = annualizeCompensation(scaledNum, period);
+    if (annualized >= MIN_PLAUSIBLE_ANNUAL_COMPENSATION) {
+      return annualized;
+    }
+  }
+
+  return null;
+}
+
 /**
  * Deterministically evaluates a prospective job listing candidate against candidate
- * search brief exclusions and high-confidence negative career memories with ZERO LLM cost.
- * Note: Salary is a soft signal evaluated in scoringEngine (compensationFit), not a hard dealbreaker.
+ * search brief exclusions, logistical dealbreakers (location, work arrangement, minimum compensation
+ * floor, company blacklists), and high-confidence negative career memories
+ * with ZERO LLM cost.
+ * Note: Unlisted salary is treated as a neutral indicator (never binary rejected).
  */
 export function evaluateDealbreakers(
   candidate: ListingCandidate,
@@ -57,7 +143,7 @@ export function evaluateDealbreakers(
   const titleLower = candidate.title.trim().toLowerCase();
   const descLower = (candidate.descriptionText || '').toLowerCase();
 
-  // 1. Company Exclusions
+  // 1. Company Exclusions (Company Blacklists)
   const companyExclusions = searchBrief?.targetCompanies?.exclusions || [];
   for (const excl of companyExclusions) {
     if (!excl.text) continue;
@@ -79,8 +165,9 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 3. Location & Arrangement Dealbreakers
+  // 3. Location & Work Arrangement Dealbreakers (Typed SearchBriefSchema v2)
   const locExclusions = searchBrief?.location?.exclusions || [];
+
   for (const excl of locExclusions) {
     if (!excl.text) continue;
     const rule = excl.text.trim().toLowerCase();
@@ -105,7 +192,6 @@ export function evaluateDealbreakers(
     }
   }
 
-
   // If candidate strictly requires Remote and listing is Onsite
   const locMustHaves = searchBrief?.location?.mustHave || [];
   const remoteOnly =
@@ -119,7 +205,26 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 4. Skills & Tools Exclusions
+  // 4. Minimum Compensation Floor Dealbreaker (unlisted salary remains neutral)
+  const rawMinComp = searchBrief?.compensation?.minimum?.value;
+  const minCompFloor = parseMinimumCompensationFloor(rawMinComp);
+  if (minCompFloor !== null) {
+    dealbreakerVectorApplied.push(`compensation.minimum: ${rawMinComp}`);
+    if (candidate.publishedSalary) {
+      const period = candidate.publishedSalary.period || 'year';
+      const salaryCeiling = candidate.publishedSalary.max ?? candidate.publishedSalary.min;
+      if (typeof salaryCeiling === 'number' && salaryCeiling > 0) {
+        const annualizedCeiling = annualizeCompensation(salaryCeiling, period);
+        if (annualizedCeiling < minCompFloor) {
+          violations.push(
+            `Listing maximum published compensation (${candidate.publishedSalary.raw || salaryCeiling}) is below candidate minimum compensation floor (${rawMinComp})`
+          );
+        }
+      }
+    }
+  }
+
+  // 5. Skills & Tools Exclusions
   const skillExclusions = searchBrief?.skillsAndTools?.exclusions || [];
   for (const excl of skillExclusions) {
     if (!excl.text) continue;
@@ -130,7 +235,7 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 5. Fit Calibration Not A Fit Signals
+  // 6. Fit Calibration Not A Fit Signals
   const notAFitSignals = searchBrief?.fitCalibration?.notAFit || [];
   for (const naf of notAFitSignals) {
     if (!naf.text) continue;
@@ -141,7 +246,7 @@ export function evaluateDealbreakers(
     }
   }
 
-  // 6. Mem0 Negative Dealbreaker Memories (Decision A8)
+  // 7. Mem0 Negative Dealbreaker Memories (Decision A8)
   const memories = snapshot.careerMemories || [];
   for (const mem of memories) {
     if (
@@ -180,3 +285,4 @@ export function evaluateDealbreakers(
     dealbreakerVectorApplied,
   };
 }
+

@@ -15,10 +15,15 @@ interface CandidateBackgroundFitCardProps {
 }
 
 export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBackgroundFitCardProps) {
+  if (!backgroundFit && !job.simulation) {
+    return null;
+  }
+
+  const compositeScore = job.simulation?.substantiveScore ?? 0;
   const alignmentSummary =
-    job.scoringDetails.compositeScore >= 80
-      ? `High compatibility (${job.scoringDetails.compositeScore}%) based on candidate background, role seniority (${job.level}), and technical competencies.`
-      : `Moderate alignment (${job.scoringDetails.compositeScore}%). Review specific dimension rationales above for growth areas or experience deltas.`;
+    compositeScore >= 80
+      ? `High compatibility (${compositeScore}%) based on candidate background, role seniority (${job.level}), and technical competencies.`
+      : `Moderate alignment (${compositeScore}%). Review specific dimension rationales above for growth areas or experience deltas.`;
 
   return (
     <div className="p-4 rounded-xl border border-brand-outline-variant bg-brand-surface-low space-y-3">
@@ -75,8 +80,8 @@ export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBack
               <span>Key Profile Overlaps</span>
             </div>
             <ul className="space-y-1 pl-4 list-disc text-[12px] text-brand-on-surface-variant leading-relaxed">
-              <li>{job.scoringDetails.dimensions.roleAlignment.rationale}</li>
-              <li>{job.scoringDetails.dimensions.technicalCompetencies.rationale}</li>
+              <li>{job.simulation?.verdictRationale}</li>
+              <li>{job.simulation?.boardPlacementReason}</li>
             </ul>
           </div>
           <div className="space-y-1 pt-2 border-t border-brand-outline-variant/60">

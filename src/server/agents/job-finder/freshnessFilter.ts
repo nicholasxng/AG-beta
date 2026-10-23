@@ -12,9 +12,18 @@ export function isListingFresh(
   maxAgeDays = DEFAULT_MAX_AGE_DAYS,
   referenceNow = Date.now()
 ): boolean {
+  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+
   if (!candidate.publishedAt) {
     // Undated postings (e.g. Greenhouse API returning updated_at only) are permitted
-    // through the freshness gate; their vitality is verified via link validation per A4 / FR-008.
+    // through the freshness gate unless sourceModifiedAt explicitly exceeds maxAgeDays;
+    // their vitality is verified via link validation per A4 / FR-008.
+    if (candidate.sourceModifiedAt) {
+      const modifiedTime = new Date(candidate.sourceModifiedAt).getTime();
+      if (!isNaN(modifiedTime)) {
+        return referenceNow - modifiedTime <= maxAgeMs;
+      }
+    }
     return true;
   }
 
@@ -23,7 +32,6 @@ export function isListingFresh(
     return true;
   }
 
-  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
   const age = referenceNow - publishedTime;
 
   return age <= maxAgeMs;

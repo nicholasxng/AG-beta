@@ -1202,6 +1202,32 @@ ${JSON.stringify(secObj)}`;
         ? `\n- Scoring Rationales:\n${jc.keyRationales.map((r) => `  * ${r}`).join('\n')}`
         : '';
 
+      const evalMode = jc.evaluationMode || jc.simulation?.evaluationMode || 'full_jev';
+      const needsResim = jc.needsResimulation ?? jc.simulation?.needsResimulation ?? false;
+      const isProvisionalNoResume = evalMode === 'provisional_no_resume';
+      const isHeuristicFallback = evalMode === 'heuristic_fallback';
+
+      const simulationStr = jc.simulation
+        ? `\n- Application Simulator Pre-computed Diagnostics:
+  * Calibrated Hiring Verdict: ${jc.simulation.verdict.toUpperCase().replace('_', ' ')}${isProvisionalNoResume ? ' (PROVISIONAL - NO RESUME)' : ''}
+  * Evaluation Mode: ${evalMode}
+  * Needs Re-simulation: ${needsResim ? 'YES' : 'NO'}
+  * Substantive Match Score: ${jc.simulation.substantiveScore}/100
+  * Functional Competency Depth: Level ${jc.simulation.functionalDepthLevel}/4
+  * Board Placement Rationale: "${jc.simulation.boardPlacementReason}"
+  * ATS Missing Keywords: ${isProvisionalNoResume ? 'Unverified (No CV uploaded)' : jc.simulation.atsScreenDiagnosis.missingKeywords.length ? jc.simulation.atsScreenDiagnosis.missingKeywords.join(', ') : 'None missing'}
+${
+  !isProvisionalNoResume && jc.simulation.atsScreenDiagnosis.analogousBridges?.length
+    ? `  * Analogous Experience Bridges:\n${jc.simulation.atsScreenDiagnosis.analogousBridges.map((b) => `    • ${b}`).join('\n')}`
+    : ''
+}
+${
+  jc.simulation.tailoringPunchlist.length
+    ? `  * Tailoring Punchlist Action Items:\n${jc.simulation.tailoringPunchlist.map((p) => `    [Step ${p.stepNumber}] ${p.title}: ${p.description}${p.suggestedContent ? ` (Suggested: "${p.suggestedContent}")` : ''}`).join('\n')}`
+    : ''
+}`
+        : '';
+
       jobContextStr = `\n\n<ACTIVE_JOB_CONTEXT>
 The candidate is actively consulting with you about a specific job posting:
 - Role Title: ${jc.title}
@@ -1211,6 +1237,7 @@ ${jc.salaryBand ? `- Salary Band: ${jc.salaryBand}` : ''}
 ${jc.compositeScore !== undefined ? `- Artemis Fit Score: ${jc.compositeScore}/100` : ''}
 ${reqsStr}
 ${rationalesStr}
+${simulationStr}
 ${strengthsStr}
 ${gapsStr}
 ${jc.descriptionSnippet ? `- Role Description Snippet:\n  "${jc.descriptionSnippet}"` : ''}
@@ -1219,7 +1246,15 @@ INSTRUCTIONS FOR CONSULTING ON ACTIVE JOB:
 1. Directly acknowledge and reference this specific role, company, and candidate match profile.
 2. Ground your advice in the role requirements, strengths, and potential growth areas.
 3. Be proactive: offer strategic interview advice, resume tailoring suggestions, or positioning talking points.
-</ACTIVE_JOB_CONTEXT>\n`;
+${
+  jc.simulation
+    ? isProvisionalNoResume
+      ? '4. PROVISIONAL RESUME NOTICE: The candidate has NOT uploaded a CV yet. This match is provisional based on their search brief only. Do NOT claim their CV is missing keywords; instead encourage them to upload or share their CV to get genuine ATS keyword screening and verified punchlists.\n'
+      : isHeuristicFallback
+      ? '4. HEURISTIC SCREENING NOTICE: This simulation was generated via heuristic fallback. If referencing punchlists, remind the candidate that full Jev simulation is pending or timed out.\n'
+      : '4. If Application Simulator diagnostics or tailoring punchlists are provided above, reference the specific analogous bridges, missing keywords, or recommended CV punchlist rewrites to give high-leverage tailoring guidance.\n'
+    : ''
+}</ACTIVE_JOB_CONTEXT>\n`;
     }
 
     let marketContextStr = '';

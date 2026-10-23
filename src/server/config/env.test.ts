@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { isMockEnv, validateEnv, getPhemeConfig } from './env';
+import {
+  isMockEnv,
+  validateEnv,
+  getPhemeConfig,
+  getJevConfig,
+  DEFAULT_JEV_MODEL,
+  DEFAULT_JEV_TIMEOUT_MS,
+  DEFAULT_LINK_CHECKER_TIMEOUT_MS,
+} from './env';
 
 describe('Environment Validator', () => {
   afterEach(() => {
@@ -60,6 +68,36 @@ describe('Environment Validator', () => {
       expect(config.monthlyCadenceHours).toBe(100);
       expect(config.maxSignalsPerSweep).toBe(10);
       expect(config.maxDossierAgeDays).toBe(14);
+    });
+  });
+
+  describe('getJevConfig (T001 / AGY-239)', () => {
+    it('exports expected default constants', () => {
+      expect(DEFAULT_JEV_MODEL).toBe('jev-latest');
+      expect(DEFAULT_JEV_TIMEOUT_MS).toBe(1500);
+      expect(DEFAULT_LINK_CHECKER_TIMEOUT_MS).toBe(3000);
+    });
+
+    it('returns default Jev settings when env vars are unset', () => {
+      delete (process.env as any).TYPESAFE_API_KEY;
+      delete (process.env as any).JEV_MODEL;
+      delete (process.env as any).JEV_TIMEOUT_MS;
+
+      const config = getJevConfig();
+      expect(config.apiKey).toBeUndefined();
+      expect(config.model).toBe('jev-latest');
+      expect(config.timeoutMs).toBe(1500);
+    });
+
+    it('respects environment overrides for Jev', () => {
+      vi.stubEnv('TYPESAFE_API_KEY', 'ts-test-secret-key');
+      vi.stubEnv('JEV_MODEL', 'jev-fast');
+      vi.stubEnv('JEV_TIMEOUT_MS', '2000');
+
+      const config = getJevConfig();
+      expect(config.apiKey).toBe('ts-test-secret-key');
+      expect(config.model).toBe('jev-fast');
+      expect(config.timeoutMs).toBe(2000);
     });
   });
 });

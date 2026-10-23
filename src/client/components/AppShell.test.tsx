@@ -69,11 +69,7 @@ vi.mock('./views/JobsView', () => ({
               raw: '$220,000 - $260,000',
             },
             descriptionText: 'Build the core payment infrastructure that powers internet commerce globally...',
-            scoringDetails: {
-              dimensions: {
-                roleAlignment: { score: 18, weightUsed: 20, rationale: 'Deep distributed systems background', evidenceFieldRefs: [] },
-              },
-            },
+            keyRationales: ['Deep distributed systems background'],
           })
         }
       >

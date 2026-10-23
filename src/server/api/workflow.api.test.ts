@@ -1,4 +1,5 @@
 // @vitest-environment node
+import http from 'http';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 // Ensure the current environment is explicitly set to test before imports
@@ -8,17 +9,25 @@ import express from 'express';
 
 describe('Workflow Express API Integration', () => {
   let app: express.Express;
+  let server: http.Server;
 
   beforeAll(async () => {
     app = await createApp();
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
   });
 
-  afterAll(() => {
-    // cleanup
+  afterAll(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
   });
 
   it('GET /api/health should return ok', async () => {
-    const res = await request(app).get('/api/health');
+    const res = await request(server).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
   });
@@ -28,12 +37,12 @@ describe('Workflow Express API Integration', () => {
       background: 'I am a skilled software engineer.',
       jobs: [{ title: 'Frontend Developer', company: 'TestCorp', link: '' }],
       llmConfig: {
-        fallbackModel: 'gemini-2.0-flash',
+        fallbackModel: 'gemini-3.7-flash',
       },
       thread_id: 'test-thread-id-123',
     };
 
-    const res = await request(app)
+    const res = await request(server)
       .post('/api/workflow/start?stream=true')
       .send(payload)
       .set('Accept', 'text/event-stream');

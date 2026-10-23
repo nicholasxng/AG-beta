@@ -190,6 +190,38 @@ describe('Firestore Cross-Lifecycle Deduplication Integration Suite (T023 / US2 
     expect(unreturned[0].candidate.company).toBe('OpenAI');
     expect(unreturned[0].candidate.title).toBe('Senior Technical Program Manager - Security');
   });
+
+  it('preserves distinct job requisitions on the same URL path that differ by query parameter (?id=111 vs ?id=222)', async () => {
+    const req111: ListingCandidate = {
+      company: 'Acme Corp',
+      title: 'Senior Software Engineer',
+      url: 'https://careers.acme.com/job?id=111',
+      location: { isRemote: true, arrangement: 'remote' },
+      publishedAt: '2026-08-20',
+      retrievedAt: new Date().toISOString(),
+      descriptionText: 'Team A requisition 111',
+      source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+    };
+
+    const req222: ListingCandidate = {
+      company: 'Acme Corp',
+      title: 'Senior Software Engineer',
+      url: 'https://careers.acme.com/job?id=222',
+      location: { isRemote: true, arrangement: 'remote' },
+      publishedAt: '2026-08-20',
+      retrievedAt: new Date().toISOString(),
+      descriptionText: 'Team B requisition 222',
+      source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+    };
+
+    const unreturned = await filterUnreturnedCandidates(candidateId, [req111, req222]);
+    expect(unreturned).toHaveLength(2);
+    expect(unreturned[0].identityHash).not.toBe(unreturned[1].identityHash);
+    expect(unreturned.map((u) => u.candidate.url)).toEqual([
+      'https://careers.acme.com/job?id=111',
+      'https://careers.acme.com/job?id=222',
+    ]);
+  });
 });
 
 describe('Firestore Cross-Lifecycle Deduplication Edge Cases (Coverage)', () => {

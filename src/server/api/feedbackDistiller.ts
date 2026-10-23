@@ -151,10 +151,7 @@ export async function distillFeedback(
 
   // 5. Deterministic Mapping: Tech Stack Exclusion
   if (chips.includes('tech')) {
-    const gaps =
-      job.scoringDetails?.backgroundFit?.gaps ||
-      (job as any).backgroundFit?.gaps ||
-      [];
+    const gaps = job.backgroundFit?.gaps || [];
     if (gaps.length > 0) {
       for (const gap of gaps) {
         const trimmed = gap.trim();

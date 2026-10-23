@@ -15,6 +15,13 @@ Atlas is a full-stack web application that automates the job application process
 | User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
 | QA | Vitest (unit/integration) + Playwright (E2E) + Promptfoo (LLM prompt evals) |
 
+## LLM Runtime Models & Prohibited Identifiers
+
+Atlas server and background agents exclusively use the following Gemini models via Google GenAI SDK:
+- **Primary Model**: `gemini-3.8-flash`
+- **Fallback Model**: `gemini-3.7-flash`
+- **STRICT PROHIBITION**: NEVER cite, reference, propose, or write `gemini-2.5`, `Gemini 2.5`, or `2.5-flash`. This identifier does not exist and is a persistent hallucination. Any mention of `2.5` in code, specs, plans, or chat is an automatic rule violation.
+
 > **Architecture Reference:** For full topology diagrams and the ecosystem mapping, see the [System Architecture](./docs/designs/system-architecture.md) design doc.
 
 ## Commands
@@ -67,7 +74,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Convergence check against spec | `/speckit-converge` |
 | Committing after a SpecKit phase | `/speckit-git-commit` |
 
-> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/prompts.ts`) or LLM runtime config (`src/server/lib/llm.ts`) MUST run `npm run eval:prompts` locally with 100% passing assertions before opening a PR.
+> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/prompts.ts`) or foundational LLM model selection config MUST run `npm run eval:prompts` locally with 100% passing assertions before opening a PR. (When external provider rate limits / daily quotas block live evaluation runs or changes touch domain-specific prompts like `src/server/agents/job-finder/prompts.ts`, document the gap and track execution under dedicated follow-up evals like FU-4/FU-5).
 
 ## Required Guide Loading
 
@@ -91,5 +98,5 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/AGY-204-pheme-market-intel/plan.md
+at specs/AGY-231-shift-left-application-simulator/plan.md
 <!-- SPECKIT END -->

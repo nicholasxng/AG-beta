@@ -395,8 +395,87 @@ export function normalizeLocation(
   return norm;
 }
 
+const TRACKING_QUERY_PARAMS = new Set([
+  'ref',
+  'referer',
+  'referrer',
+  'source',
+  'src',
+  'gh_src',
+  'lever-source',
+  'lever-origin',
+  'fbclid',
+  'gclid',
+  'msclkid',
+  'mc_cid',
+  'mc_eid',
+  '_ga',
+  '_gl',
+  'campaign',
+  'channel',
+  'trk',
+  'trackingid',
+  'tracking_id',
+]);
+
+const REQUISITION_QUERY_PARAM_KEYS = new Set([
+  'id',
+  'jobid',
+  'job_id',
+  'gh_jid',
+  'ashby_jid',
+  'reqid',
+  'req_id',
+  'requisitionid',
+  'requisition_id',
+  'jid',
+  'postingid',
+  'posting_id',
+  'positionid',
+  'position_id',
+  'openingid',
+  'roleid',
+  'vacancyid',
+  'token',
+]);
+
+function isTrackingQueryParam(key: string): boolean {
+  const lower = key.toLowerCase();
+  return lower.startsWith('utm_') || TRACKING_QUERY_PARAMS.has(lower);
+}
+
 /**
- * Normalizes requisition IDs or URLs by removing query parameters, hash fragments, and trailing slashes.
+ * Extracts an explicit requisition identifier from either `reqId` or requisition-identifying
+ * query parameters on `url` (e.g., `?id=111`, `?gh_jid=222`, `?jobId=333`).
+ */
+export function extractExplicitReqId(reqId?: string, url?: string): string | null {
+  if (reqId && reqId.trim()) {
+    return reqId.trim().toLowerCase();
+  }
+  if (!url || !url.trim()) return null;
+  try {
+    const parsed = new URL(url.trim());
+    const pairs: string[] = [];
+    for (const [k, v] of parsed.searchParams.entries()) {
+      const lowerKey = k.toLowerCase();
+      if (REQUISITION_QUERY_PARAM_KEYS.has(lowerKey) && v.trim()) {
+        pairs.push(`${lowerKey}=${v.trim().toLowerCase()}`);
+      }
+    }
+    if (pairs.length > 0) {
+      pairs.sort();
+      return pairs.join('&');
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return null;
+}
+
+/**
+ * Normalizes requisition IDs or URLs by stripping tracking/marketing query parameters,
+ * hash fragments, and trailing slashes while preserving requisition-identifying query parameters
+ * (such as `?id=111`, `?gh_jid=222`, `?jobId=333`) sorted deterministically.
  */
 export function normalizeReqOrUrl(reqId?: string, url?: string): string {
   if (reqId && reqId.trim()) {
@@ -408,7 +487,18 @@ export function normalizeReqOrUrl(reqId?: string, url?: string): string {
       const parsed = new URL(url.trim());
       // Strip hash and trailing slash from pathname
       const cleanPath = parsed.pathname.replace(/\/+$/, '');
-      return `${parsed.origin}${cleanPath}`.toLowerCase();
+      const keptParams: Array<[string, string]> = [];
+      for (const [key, value] of parsed.searchParams.entries()) {
+        if (!isTrackingQueryParam(key) && value.trim() !== '') {
+          keptParams.push([key.toLowerCase(), value.trim().toLowerCase()]);
+        }
+      }
+      keptParams.sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])));
+      const querySuffix =
+        keptParams.length > 0
+          ? `?${keptParams.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}`
+          : '';
+      return `${parsed.origin}${cleanPath}${querySuffix}`.toLowerCase();
     } catch {
       // Fallback for malformed URLs
       return url

@@ -222,6 +222,152 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(promptText).not.toContain('<ACTIVE_JOB_CONTEXT>');
   });
 
+  it('injects Application Simulator pre-computed diagnostics and tailoring punchlists into <ACTIVE_JOB_CONTEXT> when simulation is present (US5 / T037)', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    const jobContextWithSim: JobContextPayload = {
+      identityHash: 'cloudscale-101',
+      title: 'Staff Distributed Systems Engineer',
+      company: 'CloudScale AI',
+      compositeScore: 88,
+      simulation: {
+        jobId: 'cloudscale-sim-1',
+        verdict: 'direct_match',
+        substantiveScore: 88,
+        boardPlacementReason: 'Strong overlap in distributed streaming and consensus protocols.',
+        verdictRationale: 'Exceptional direct match in distributed systems.',
+        functionalDepthLevel: 3,
+        dimensionalBreakdown: {
+          roleAlignmentPoints: 50,
+          functionalDepthPoints: 38,
+          locationStatus: 'pass',
+          compensationStatus: 'pass',
+        },
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: ['Flink'],
+          analogousBridges: [
+            'Architected high-throughput Go streaming pipelines analogous to Apache Flink.',
+          ],
+          guidance: 'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+        },
+        tailoringPunchlist: [
+          {
+            id: 'punch-1',
+            stepNumber: 1,
+            title: 'Highlight stream processing',
+            description: 'Highlight stream processing directly in headline.',
+            suggestedContent: 'Staff Platform Engineer specialized in high-throughput stateful stream processing pipelines.',
+          },
+        ],
+        evaluationMode: 'full_jev',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        cvVersionHash: 'cv-hash-1',
+        needsResimulation: false,
+      },
+    };
+
+    const state = {
+      mode: 'chat',
+      profile: {
+        name: 'Alice Developer',
+        status: 'COMPLETE' as const,
+      },
+      messages: [new HumanMessage("Let's discuss how to tailor my CV for CloudScale AI!")],
+      job_context: jobContextWithSim,
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'test-thread-jc-sim-1' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'test-thread-jc-sim-1' } });
+
+    expect(mockLlmInvoke).toHaveBeenCalled();
+    const callArgs = mockLlmInvoke.mock.calls[0][0];
+    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
+    expect(systemPromptMsg).toBeDefined();
+
+    const promptText = systemPromptMsg.content as string;
+    expect(promptText).toContain('<ACTIVE_JOB_CONTEXT>');
+    expect(promptText).toContain('Calibrated Hiring Verdict: DIRECT MATCH');
+    expect(promptText).toContain('Substantive Match Score: 88/100');
+    expect(promptText).toContain('Level 3/4');
+    expect(promptText).toContain('Strong overlap in distributed streaming and consensus protocols.');
+    expect(promptText).toContain('Flink');
+    expect(promptText).toContain('Architected high-throughput Go streaming pipelines analogous to Apache Flink.');
+    expect(promptText).toContain('Staff Platform Engineer specialized in high-throughput stateful stream processing pipelines.');
+    expect(promptText).toContain('</ACTIVE_JOB_CONTEXT>');
+  });
+
+  it('injects provisional resume notice and masks missing keywords when evaluationMode is provisional_no_resume', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    const jobContextProvisional: JobContextPayload = {
+      identityHash: 'prov-job-1',
+      title: 'Senior Software Engineer',
+      company: 'DataTech',
+      evaluationMode: 'provisional_no_resume',
+      needsResimulation: true,
+      simulation: {
+        jobId: 'prov-job-sim-1',
+        verdict: 'direct_match',
+        substantiveScore: 82,
+        boardPlacementReason: 'Estimated match from search brief.',
+        verdictRationale: 'Estimated match from search brief.',
+        functionalDepthLevel: 3,
+        dimensionalBreakdown: {
+          roleAlignmentPoints: 45,
+          functionalDepthPoints: 37,
+          locationStatus: 'pass',
+          compensationStatus: 'pass',
+        },
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: ['Rust'],
+          analogousBridges: ['C++ Systems Programming -> Rust'],
+          guidance: 'Guidance notice',
+        },
+        tailoringPunchlist: [
+          {
+            id: 'punch-1',
+            stepNumber: 1,
+            title: 'Highlight systems programming',
+            description: 'Focus on low latency memory management.',
+          },
+        ],
+        evaluationMode: 'provisional_no_resume',
+        simulatedAt: '2026-03-30T12:00:00.000Z',
+        simulationVersion: '1.0.0',
+        needsResimulation: true,
+      },
+    };
+
+    const state = {
+      mode: 'chat',
+      profile: {
+        name: 'Bob Candidate',
+        status: 'COMPLETE' as const,
+      },
+      messages: [new HumanMessage("What do you think of this role at DataTech?")],
+      job_context: jobContextProvisional,
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'test-thread-jc-prov-1' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'test-thread-jc-prov-1' } });
+
+    expect(mockLlmInvoke).toHaveBeenCalled();
+    const callArgs = mockLlmInvoke.mock.calls[0][0];
+    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
+    expect(systemPromptMsg).toBeDefined();
+
+    const promptText = systemPromptMsg.content as string;
+    expect(promptText).toContain('Calibrated Hiring Verdict: DIRECT MATCH (PROVISIONAL - NO RESUME)');
+    expect(promptText).toContain('Evaluation Mode: provisional_no_resume');
+    expect(promptText).toContain('Needs Re-simulation: YES');
+    expect(promptText).toContain('ATS Missing Keywords: Unverified (No CV uploaded)');
+    expect(promptText).toContain('PROVISIONAL RESUME NOTICE: The candidate has NOT uploaded a CV yet');
+    expect(promptText).toContain('Do NOT claim their CV is missing keywords');
+  });
+
   it('injects <ACTIVE_MARKET_PULSE> block when market_context is present (T019)', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import http from 'http';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import routes from './routes';
@@ -45,17 +46,32 @@ vi.mock('./auth', async (importOriginal) => {
 
 describe('Market Intel REST Routes (T014 & T018)', () => {
   let app: express.Express;
+  let server: http.Server;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  beforeAll(async () => {
     app = express();
     app.use(express.json());
     app.use('/api', routes);
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+  });
+
+  afterAll(async () => {
+    if (server) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
   describe('GET /api/market-intel/briefing', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app).get('/api/market-intel/briefing');
+      const res = await request(server).get('/api/market-intel/briefing');
       expect(res.status).toBe(401);
     });
 
@@ -124,7 +140,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
         return { get: vi.fn().mockResolvedValue({ exists: false }) };
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .get('/api/market-intel/briefing')
         .set('Authorization', 'Bearer mock-token');
 
@@ -143,7 +159,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
 
   describe('POST /api/market-intel/signals/:signalId/dismiss', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/signals/sig-1/dismiss')
         .send({ reason: 'irrelevant' });
       expect(res.status).toBe(401);
@@ -160,7 +176,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
 
       (adminDb.doc as any).mockReturnValue(mockSignalRef);
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/signals/sig-1/dismiss')
         .set('Authorization', 'Bearer mock-token')
         .send({ reason: 'irrelevant', notes: 'Not applicable to my role' });
@@ -184,7 +200,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
 
   describe('POST /api/market-intel/signals/:signalId/save-to-prep', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/signals/sig-1/save-to-prep');
       expect(res.status).toBe(401);
     });
@@ -200,7 +216,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
 
       (adminDb.doc as any).mockReturnValue(mockSignalRef);
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/signals/sig-1/save-to-prep')
         .set('Authorization', 'Bearer mock-token');
 
@@ -232,7 +248,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
     });
 
     it('rejects with 401 when x-scheduler-secret header is missing or incorrect', async () => {
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/sweep')
         .send({ cadence: 'weekly' });
 
@@ -249,7 +265,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
         signals: [],
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/sweep')
         .set('x-scheduler-secret', 'test-scheduler-secret')
         .send({ cadence: 'weekly', candidateId: 'mock-candidate-123' });
@@ -270,7 +286,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
         signals: [],
       });
 
-      const res = await request(app)
+      const res = await request(server)
         .post('/api/market-intel/sweep')
         .set('Authorization', 'Bearer mock-user-token')
         .send({ cadence: 'weekly' });

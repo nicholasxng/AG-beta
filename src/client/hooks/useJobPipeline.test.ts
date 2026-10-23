@@ -418,4 +418,131 @@ describe('useJobPipeline hook', () => {
     expect(threw).toBe(true);
     expect(result.current.error).toBe('discovery boom');
   });
+
+  describe('Phase 7 US5: togglePunchlistItem (T034 / AGY-272)', () => {
+    it('optimistically adds punchlistId and calls apiClient.toggleJobPunchlistApi', async () => {
+      vi.mocked(apiClient.toggleJobPunchlistApi).mockResolvedValueOnce({
+        identityHash: 'job-1',
+        simulationProgress: {
+          completedPunchlistIds: ['punch-1'],
+          updatedAt: '2026-10-18T10:00:00.000Z',
+        },
+      });
+
+      const { result } = renderHook(() => useJobPipeline());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.togglePunchlistItem('job-1', 'punch-1', true);
+      });
+
+      expect(apiClient.toggleJobPunchlistApi).toHaveBeenCalledWith('job-1', 'punch-1', true);
+      const updated = result.current.jobs.find((j) => j.identityHash === 'job-1');
+      expect(updated?.simulationProgress?.completedPunchlistIds).toContain('punch-1');
+    });
+
+    it('rolls back on toggle error and sets error state', async () => {
+      vi.mocked(apiClient.toggleJobPunchlistApi).mockRejectedValueOnce(
+        new Error('Toggle punchlist network failure'),
+      );
+
+      const { result } = renderHook(() => useJobPipeline());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      let threw = false;
+      await act(async () => {
+        try {
+          await result.current.togglePunchlistItem('job-1', 'punch-1', true);
+        } catch {
+          threw = true;
+        }
+      });
+
+      expect(threw).toBe(true);
+      expect(result.current.error).toContain('Failed to toggle punchlist item');
+      const target = result.current.jobs.find((j) => j.identityHash === 'job-1');
+      expect(target?.simulationProgress?.completedPunchlistIds).toEqual(
+        mockJob1.simulationProgress?.completedPunchlistIds || [],
+      );
+    });
+  });
+
+  describe('Phase 7 US5: resimulateJob (T034 / AGY-272)', () => {
+    it('calls apiClient.resimulateTrackedJobApi and commits updated simulation', async () => {
+      const updatedSimulation = {
+        jobId: 'job-1',
+        verdict: 'direct_match' as const,
+        evaluationMode: 'full_jev' as const,
+        needsResimulation: false,
+        substantiveScore: 92,
+        functionalDepthLevel: 4 as const,
+        verdictRationale: 'Direct match after resume refresh',
+        boardPlacementReason: 'Strong match',
+        dimensionalBreakdown: {
+          roleAlignmentPoints: 50,
+          functionalDepthPoints: 42,
+          locationStatus: 'pass' as const,
+          compensationStatus: 'pass' as const,
+        },
+        atsScreenDiagnosis: {
+          isVulnerable: false,
+          missingKeywords: [],
+          guidance: 'Guidance',
+        },
+        tailoringPunchlist: [],
+        simulatedAt: '2026-10-18T10:00:00.000Z',
+        simulationVersion: 'jev-1.0.0',
+      };
+
+      vi.mocked(apiClient.resimulateTrackedJobApi).mockResolvedValueOnce({
+        identityHash: 'job-1',
+        simulation: updatedSimulation,
+        simulationProgress: {
+          completedPunchlistIds: [],
+          updatedAt: '2026-10-18T10:00:00.000Z',
+        },
+      });
+
+      const { result } = renderHook(() => useJobPipeline());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.resimulateJob('job-1');
+      });
+
+      expect(apiClient.resimulateTrackedJobApi).toHaveBeenCalledWith('job-1');
+      const updated = result.current.jobs.find((j) => j.identityHash === 'job-1');
+      expect(updated?.simulation).toEqual(updatedSimulation);
+      expect(updated?.simulationProgress?.completedPunchlistIds).toEqual([]);
+      expect(updated?.needsResimulation).toBe(false);
+    });
+  });
+
+  describe('Phase 7 US5: verdict & mismatch filtering (T034 / AGY-272)', () => {
+    it('refetches when verdictFilter or includeMismatches changes', async () => {
+      const { result } = renderHook(() => useJobPipeline());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      act(() => {
+        result.current.setVerdictFilter('direct_match');
+      });
+
+      await waitFor(() => {
+        expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledWith(
+          expect.objectContaining({ verdict: 'direct_match', includeMismatches: true }),
+        );
+      });
+
+      act(() => {
+        result.current.setIncludeMismatches(false);
+      });
+
+      await waitFor(() => {
+        expect(apiClient.fetchTrackedJobsApi).toHaveBeenCalledWith(
+          expect.objectContaining({ includeMismatches: false }),
+        );
+      });
+    });
+  });
 });
+

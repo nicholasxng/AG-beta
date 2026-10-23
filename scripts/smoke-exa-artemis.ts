@@ -167,15 +167,16 @@ async function main() {
   console.log(`🏆 ARTEMIS DISCOVERY RESULTS (${scoredListings.length} Curated Opportunities)`);
   console.log(`====================================================\n`);
 
-  // Sort by composite match score desc
-  const sorted = scoredListings.sort((a, b) => b.scoringDetails.compositeScore - a.scoringDetails.compositeScore);
+  // Sort by substantive simulation score desc
+  const sorted = scoredListings.sort((a, b) => (b.simulation?.substantiveScore ?? 0) - (a.simulation?.substantiveScore ?? 0));
 
   sorted.forEach((job, idx) => {
-    const dims = job.scoringDetails.dimensions;
+    const sim = job.simulation;
+    const dims = sim?.dimensionalBreakdown;
     const locStr = `${job.location?.city || ''}${job.location?.state ? ', ' + job.location.state : ''}${job.location?.isRemote ? ' (Remote)' : ''}`;
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
     console.log(`#${idx + 1} | [${job.company}] ${job.title}`);
-    console.log(`⭐ Composite Match Score: ${job.scoringDetails.compositeScore}/100 | Qualified: ${job.scoringDetails.isQualified ? 'YES' : 'NO'}`);
+    console.log(`⭐ Substantive Score: ${sim?.substantiveScore ?? 'N/A'}/100 | Verdict: ${sim?.verdict ?? 'N/A'}`);
     console.log(`📍 Location: ${locStr || 'San Francisco/Remote'} | Level: ${job.level || 'unspecified'}`);
     console.log(`🔗 Link: ${job.applicationUrl}`);
 
@@ -193,14 +194,14 @@ async function main() {
       });
     }
 
-    console.log(`\n📊 5-Dimension Fit Breakdown:`);
-    console.log(`   • Role Alignment:         ${dims.roleAlignment.score}/20 (Weight: ${dims.roleAlignment.weightUsed}) — ${dims.roleAlignment.rationale}`);
-    console.log(`   • Technical Competencies:  ${dims.technicalCompetencies.score}/20 (Weight: ${dims.technicalCompetencies.weightUsed}) — ${dims.technicalCompetencies.rationale}`);
-    console.log(`   • Location & Arrangement:  ${dims.locationArrangement.score}/20 (Weight: ${dims.locationArrangement.weightUsed}) — ${dims.locationArrangement.rationale}`);
-    console.log(`   • Compensation Fit:        ${dims.compensationFit.score}/20 (Weight: ${dims.compensationFit.weightUsed}) — ${dims.compensationFit.rationale}`);
-    console.log(`   • Cultural & Trajectory:   ${dims.culturalFit.score}/20 (Weight: ${dims.culturalFit.weightUsed}) — ${dims.culturalFit.rationale}`);
-    if (job.scoringDetails.renormalizationLog?.length > 0) {
-      console.log(`   ⚙️ Renormalization: ${job.scoringDetails.renormalizationLog.map(r => `${r.dimension} (${r.reason})`).join(', ')}`);
+    console.log(`\n📊 Simulation Fit Breakdown:`);
+    console.log(`   • Verdict Rationale:       ${sim?.verdictRationale || 'N/A'}`);
+    console.log(`   • Board Placement Reason:  ${sim?.boardPlacementReason || 'N/A'}`);
+    if (dims) {
+      console.log(`   • Role Alignment Points:   ${dims.roleAlignmentPoints}/50`);
+      console.log(`   • Functional Depth Points: ${dims.functionalDepthPoints}/50`);
+      console.log(`   • Location Status:         ${dims.locationStatus}`);
+      console.log(`   • Compensation Status:     ${dims.compensationStatus}`);
     }
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
   });

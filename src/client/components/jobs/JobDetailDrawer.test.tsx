@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JobDetailDrawer } from './JobDetailDrawer';
 import { TrackedJobApplication } from '../../types/jobs';
+import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
 
 const mockJob: TrackedJobApplication = {
   identityHash: 'temporal-principal-1',
@@ -35,45 +36,30 @@ const mockJob: TrackedJobApplication = {
     currency: 'USD',
     period: 'year',
   },
-  scoringDetails: {
-    compositeScore: 94,
-    rawSumScore: 94,
-    rawSumWeight: 100,
-    dimensions: {
-      roleAlignment: {
-        score: 19,
-        weightUsed: 20,
-        rationale: 'Strong staff-level systems background matching core requirements.',
-        evidenceFieldRefs: ['descriptionText'],
-      },
-      technicalCompetencies: {
-        score: 20,
-        weightUsed: 20,
-        rationale: 'Extensive distributed consensus, Raft, and Go experience.',
-        evidenceFieldRefs: ['descriptionText'],
-      },
-      locationArrangement: {
-        score: 20,
-        weightUsed: 20,
-        rationale: 'Fully remote matches candidate preference.',
-        evidenceFieldRefs: ['location.isRemote'],
-      },
-      compensationFit: {
-        score: 18,
-        weightUsed: 20,
-        rationale: 'Target band aligns within top quartile.',
-        evidenceFieldRefs: ['publishedSalary'],
-      },
-      culturalFit: {
-        score: 17,
-        weightUsed: 20,
-        rationale: 'Developer tools and open-source infrastructure alignment.',
-        evidenceFieldRefs: ['descriptionText'],
-      },
+  simulation: {
+    jobId: 'temporal-principal-1',
+    verdict: 'direct_match',
+    evaluationMode: 'full_jev',
+    needsResimulation: false,
+    substantiveScore: 94,
+    functionalDepthLevel: 4,
+    verdictRationale: 'Strong staff-level systems background matching core requirements.',
+    boardPlacementReason: 'Extensive distributed consensus, Raft, and Go experience.',
+    dimensionalBreakdown: {
+      roleAlignmentPoints: 50,
+      functionalDepthPoints: 44,
+      locationStatus: 'pass',
+      compensationStatus: 'pass',
     },
-    dealbreakerVectorApplied: [],
-    isQualified: true,
-    renormalizationLog: [],
+    atsScreenDiagnosis: {
+      isVulnerable: false,
+      missingKeywords: [],
+      analogousBridges: [],
+      guidance: 'All screening requirements met.',
+    },
+    tailoringPunchlist: [],
+    simulatedAt: '2026-08-28T09:00:00Z',
+    simulationVersion: '1.0.0',
   },
   presentationStatus: 'PENDING_PRESENTATION',
   stage: 'inbox',
@@ -207,7 +193,7 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     );
   });
 
-  it('renders Artemis Fit tab with 5 dimension gauges, exact scores, weights, and rationales', () => {
+  it('renders Artemis Fit tab with simulation substantive score', () => {
     render(
       <JobDetailDrawer
         job={mockJob}
@@ -220,19 +206,42 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
 
     expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
     expect(screen.getByText('94')).toBeInTheDocument();
+    expect(screen.getByText('Shift-left application simulation score')).toBeInTheDocument();
+  });
 
-    // Verify all 5 dimensions
-    expect(screen.getByText('Role Alignment')).toBeInTheDocument();
-    expect(screen.getByText('19 / 20')).toBeInTheDocument();
-    expect(screen.getByText(/Strong staff-level systems background/i)).toBeInTheDocument();
+  it('renders a simulation listing without crashing', () => {
+    const simulationOnlyJob: TrackedJobApplication = { ...MOCK_TRACKED_JOBS[0] };
+    expect(simulationOnlyJob.simulation).toBeDefined();
 
-    expect(screen.getByText('Technical Competencies')).toBeInTheDocument();
-    expect(screen.getAllByText('20 / 20').length).toBe(2);
-    expect(screen.getByText(/Extensive distributed consensus, Raft, and Go experience/i)).toBeInTheDocument();
+    render(
+      <JobDetailDrawer
+        job={simulationOnlyJob}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
 
-    expect(screen.getByText('Location & Arrangement')).toBeInTheDocument();
-    expect(screen.getByText('Compensation Fit')).toBeInTheDocument();
-    expect(screen.getByText('Culture & Environment')).toBeInTheDocument();
+    expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('drawer-composite-score'),
+    ).toHaveTextContent(String(simulationOnlyJob.simulation!.substantiveScore));
+  });
+
+  it('renders an explicit no-score state when simulation does not exist', () => {
+    const { simulation: _sim, ...rest } = mockJob;
+    render(
+      <JobDetailDrawer
+        job={rest as TrackedJobApplication}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
+
+    expect(screen.getByTestId('drawer-composite-score')).toHaveTextContent('—');
   });
 
   it('renders Candidate Background vs Role Fit comparison section per FR-005', () => {
@@ -284,22 +293,16 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     ).toBeGreaterThanOrEqual(1);
   });
 
-  it('supports backgroundFit nested inside scoringDetails (data-model compatibility)', () => {
-    const jobWithNestedFit: TrackedJobApplication = {
+  it('does NOT render Candidate Background vs Role Fit card when neither backgroundFit nor simulation exists', () => {
+    const jobWithoutFitOrSim: TrackedJobApplication = {
       ...mockJob,
       backgroundFit: undefined,
-      scoringDetails: {
-        ...mockJob.scoringDetails,
-        backgroundFit: {
-          strengths: ['Nested scoring strength: deep consensus algorithms expertise'],
-          gaps: ['Nested scoring gap: none'],
-        },
-      } as any,
+      simulation: undefined,
     };
 
     render(
       <JobDetailDrawer
-        job={jobWithNestedFit}
+        job={jobWithoutFitOrSim}
         isOpen={true}
         onClose={mockOnClose}
         onUpdateJob={mockOnUpdateJob}
@@ -307,9 +310,8 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
       />,
     );
 
-    expect(
-      screen.getByText(/Nested scoring strength: deep consensus algorithms expertise/i),
-    ).toBeInTheDocument();
+    expect(screen.queryByText('Candidate Background vs. Role Fit')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Moderate alignment \(0%\)/i)).not.toBeInTheDocument();
   });
 
   describe('Application Tracker Tab (FR-006, FR-007, FR-008)', () => {
