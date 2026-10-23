@@ -9,6 +9,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-10-23
+
+### Added
+- **Shift-Left Application Simulator (AGY-231, AGY-234, AGY-237)**:
+  - Pre-persistence screening pipeline executing before Firestore persistence during discovery runs, ensuring 100% of newly farmed listings carry calibrated verdicts (`direct_match`, `adjacent_match`, `stretch`, `mismatch`) and substantive 0–100 scores.
+  - Sub-150ms TypeSafe AI Jev (System 1) evaluation evaluating hiring manager defensibility (0–50 pts) and functional depth level (0–50 pts) across 4 universal screening rubrics.
+  - Concurrently bounded Gemini 3.8 Flash (System 2, `maxConcurrency = 5`) evaluating qualifying roles (`direct_match`, `adjacent_match`, `stretch`) to synthesize empathetic board placement rationales and actionable tailoring punchlists.
+  - Instant-open (`<100ms`) `ApplicationSimulatorDrawer.tsx` featuring a 4-step progress stepper (`1. Hygiene & Dealbreakers`, `2. Role & Depth Scoring`, `3. ATS Keyword Screen`, `4. Tailoring Punchlist`), verdict banner with empathy popover, and interactive application tracking tabs (`Simulation & Fit`, `Application Tracker`, `Job Posting`).
+  - On-demand CV re-simulation endpoint (`POST /api/jobs/:identityHash/resimulate`) with live stepper animation and automatic punchlist progress reset.
+  - Seamless "✨ Discuss with Atlas" LangGraph chat handoff propagating typed `jobContext` (including `simulation`, `evaluationMode`, and `needsResimulation`).
+- **Autonomous Top-of-Funnel Job Farming & Hygiene Gate (AGY-233)**:
+  - Direct employer ATS adapters (`greenhouseAdapter`, `leverAdapter`, `ashbyAdapter`) harvesting requisitions at zero API cost, with automatic fallback to PII-stripped Google Search Grounding and Exa discovery (`DEFAULT_MAX_QUERIES = 20`).
+  - Pre-scoring link reachability and soft-404 guard (`<3000ms` per-link timeout via `checkLinkDisposition`), discarding HTTP 404/410 endpoints and generic career portal redirects before simulator invocation.
+  - 30-day freshness enforcement (`isListingFresh`) and cross-lifecycle canonical deduplication (`normalizeReqOrUrl`, `computeCanonicalIdentityHash`) across `PENDING_PRESENTATION`, `PRESENTED`, `DISMISSED`, and `APPLIED` states.
+  - Deterministic zero-LLM dealbreaker pre-filtering (`dealbreakerFilter.ts`) validating location, work arrangement, annualized minimum compensation floors (`$15,000/yr` sanity threshold), and company blacklists against `SearchBriefSchema` v2.
+- **ATS Keyword Screen & Vulnerability Diagnosis (AGY-235)**:
+  - Quantitative screening risk assessment using Jev's `ats_keyword_vulnerability` (`noul`), extracting exact `missingKeywords` and candidate-grounded `analogousBridges`.
+  - Verbatim ATS Truth Guardrail notice rendered across all UI and agent paths: *"Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word."*
+- **Interactive Tailoring Punchlist & Atomic Persistence (AGY-236)**:
+  - Generates $\ge 2$ actionable punchlist cards with pre-drafted headline/summary rewrites grounded strictly in verified candidate facts (`verifiedSkills`, `verifiedExperience`).
+  - Partial Firestore persistence via atomic transaction (`PATCH /api/jobs/:identityHash/punchlist`), mutating `simulationProgress.completedPunchlistIds` without mutating immutable `simulation` payloads.
+  - Read-time normalization (`normalizeJobListing`) returning `simulation: undefined` and `needsResimulation: true` for legacy unsimulated records.
+- **Quota Exhaustion Fast-Fail & Silent Badge Sync (AGY-279, AGY-280, AGY-281)**:
+  - Upstream 429 quota exhaustion fast-fail in `llm.ts`: immediately switches to configured fallback models or throws `Gemini API Quota Exhausted` on `retryDelay > 15s` without burning 5 redundant retries.
+  - Silent background badge synchronization (`UpdateJobOptions { silent?: boolean }`) in `useJobPipeline.ts` and `JobsView.tsx`, suppressing disruptive error toasts during automatic unread badge clear (`{ isUnread: false }`) while preserving user-initiated note/stage alerts.
+- **Playwright E2E Simulator Test Suite (AGY-238)**:
+  - Comprehensive end-to-end suite (`e2e/artemisSimulator.spec.ts`) validating Kanban verdict pills, `<100ms` drawer expansion, stepper progress, punchlist checkbox persistence across page reload, and chat handoff.
+
+### Changed
+- **Kanban Board Presentation & Honesty Layer (AGY-237)**:
+  - Redesigned `KanbanCard.tsx` using Azure Minimalist tokens, calibrated verdict pills (`Direct Match` emerald, `Adjacent` blue, `Stretch` amber, `Mismatch` slate), `Level · Location · Comp` triads, and one-line placement previews.
+  - Honest presentation badges: provisional roles render `(Provisional)` with dashed borders and `pending-resimulation-banner` alerts when unsimulated or lacking a CV.
+  - Gated candidate background fit cards in `JobDetailDrawer` and `CandidateBackgroundFitCard` to return `null` rather than displaying unearned "Moderate alignment (0%)" on unsimulated listings.
+- **Express Test Harness Socket Stabilization**:
+  - Bound persistent `http.Server` instances in `beforeAll` across all 7 route test suites to eliminate ephemeral OS port recycling in `TIME_WAIT` state, achieving 10/10 consecutive full suite runs with zero flakes.
+- **E2E Test Determinism & Headless Execution**:
+  - Configured `playwright.config.ts` with non-interactive HTML reporter to prevent CLI hangs waiting on `Ctrl+C`.
+  - Added `E2E_MOCK_FIRESTORE` environment guards in `AccountPartner.ts` and `distillationService.ts` to prevent live Gemini LLM calls during E2E runs.
+- Bumped project version to `1.2.0` in `package.json`.
+
+### Removed
+- **Complete Deprecation of Legacy `scoringDetails` (AGY-238, T039)**:
+  - Purged deprecated `scoringDetails` across `src/shared/types.ts` and all 19 legacy callers (`feedbackDistiller.ts`, `jobTrackerService.ts`, `scoringEngine.ts`, `JobDetailDrawer.tsx`, `CandidateBackgroundFitCard.tsx`, and associated tests).
+
+### Fixed
+- **Yield Accounting on Mismatch Listings**:
+  - Fixed discovery yield accounting so `mismatch` listings do not consume the candidate's `maxYield` quota, allowing high-quality matching roles to fill the board.
+- **Tech Stack Gaps vs. Exclusion Provenance**:
+  - Isolated missing ATS keywords from candidate exclusion writing in `feedbackDistiller.ts`, ensuring missing keywords on external JDs never overwrite candidate preferences with false `provenance: 'user'` exclusions.
+- **Compensation Floor Parsing**:
+  - Hardened compensation parser to reject non-salary units (`"2 years experience"`), annualize hourly/monthly rates, and apply a `$15,000/yr` plausible baseline.
+
+---
+
 ## [1.1.0] - 2026-09-18
 
 ### Added
