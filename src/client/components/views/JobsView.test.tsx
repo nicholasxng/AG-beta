@@ -344,6 +344,35 @@ describe('JobsView', () => {
     });
   });
 
+  it('suppresses error banner on background unread-sync failure when a card is opened', async () => {
+    vi.mocked(apiClient.updateTrackedJobApi).mockRejectedValueOnce(
+      new Error('Background unread sync timeout'),
+    );
+
+    const unreadJob = createMockTrackedJob({
+      identityHash: 'job-unread-silent',
+      title: 'Staff Security Engineer',
+      company: 'Datadog',
+      stage: 'inbox',
+      isUnread: true,
+    });
+
+    render(<JobsView initialJobs={[unreadJob]} />);
+
+    const card = screen.getByText('Staff Security Engineer');
+    fireEvent.click(card);
+
+    await waitFor(() => {
+      expect(apiClient.updateTrackedJobApi).toHaveBeenCalledWith('job-unread-silent', {
+        isUnread: false,
+      });
+    });
+
+    // The silent flag must ensure NO error banner is rendered in the UI
+    expect(screen.queryByText(/Background unread sync timeout/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Failed to update job/i)).not.toBeInTheDocument();
+  });
+
   it('surfaces pipelineError banner and dismisses when clicked', async () => {
     vi.mocked(apiClient.fetchTrackedJobsApi).mockRejectedValueOnce(
       new Error('Firestore connection timeout'),
