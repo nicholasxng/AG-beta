@@ -509,3 +509,12 @@ Task T032: "Write component tests for ApplicationSimulatorDrawer in src/client/c
 2. **Add US3 (P2)**: Enrich simulation with ATS keyword vulnerability (`noul`), missing terms, analogous bridges, and the verbatim truth guardrail.
 3. **Add US4 (P3)**: Add verified-fact tailoring punchlists and `PATCH /api/jobs/:identityHash/punchlist` partial persistence.
 4. **Add US5 (P4) + Polish**: Deliver redesigned Artemis Kanban cards, `<100ms` Application Simulator Drawer, on-demand CV re-simulation, LangGraph chat handoff, and Playwright E2E verification.
+
+
+---
+
+## Phase 10: Convergence
+
+- [X] T043 [P] Evaluate prompt suite `npm run eval:prompts` status — formally deferred/waived per AGENTS.md daily quota exemption rule (tracking FU-4 and FU-5; core prompts in `src/server/agents/prompts.ts` were unmodified).
+- [X] T044 [P] Execute full application-wide regression suite (`npm test` across all 117 test files [1,203 passed, 1 skipped] and `npm run test:e2e` across all 16 user journeys [16 passed in 14.7s]) to verify zero regressions on commit `c80823e` per Constitution Principle V.
+- [X] T045 Document the 6 Phase 8 review-derived architectural invariants (`INV-001` through `INV-006`) into `specs/AGY-231-shift-left-application-simulator/spec.md` per FU-6 and Constitution Principle IX.

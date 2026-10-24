@@ -173,6 +173,15 @@ As a candidate reviewing jobs in Artemis, I want redesigned Kanban cards display
 - **FR-017**: System MUST provide a seamless 1-click transition from the Application Simulator Drawer into the Atlas LangGraph human-in-the-loop chat workflow ("✨ Discuss with Atlas in Chat").
 - **FR-018**: System MUST adhere to all design tokens and accessibility guidelines in `DESIGN.md` (Epilogue typography, high-contrast white surfaces, semantic status colors).
 
+### Architectural Invariants (Review-Derived)
+
+- **INV-001 (Heuristic Fallback Honesty)**: Listings evaluated through heuristic paths (`scoringEngine.ts`) MUST emit `evaluationMode: 'heuristic_fallback'`, `needsResimulation: true`, and an explicit heuristic ATS advisory. Unscreened or batch-scored listings MUST NOT present unearned `full_jev` verification or false `isVulnerable: false` claims.
+- **INV-002 (Tech Stack Gap Isolation)**: Missing ATS keywords (`atsScreenDiagnosis.missingKeywords`) represent CV omissions for a specific job ad, NOT candidate preferences. Archive feedback distillation MUST NOT persist external ATS gaps as permanent user exclusions (`provenance: 'user'`). Exclusions are drawn exclusively from verified candidate statements or explicit candidate feedback (`job.backgroundFit?.gaps`).
+- **INV-003 (Unsimulated Presentation Honesty)**: Job cards or detail drawers lacking both `backgroundFit` and `simulation` data MUST NOT render zero-percent or placeholder alignment badges ("Moderate alignment (0%)"). The component MUST render `null` or an explicit unsimulated state.
+- **INV-004 (Heuristic Functional Depth Omission)**: In heuristic evaluation mode, `functionalDepthLevel` MUST remain `undefined` rather than fabricating an arbitrary depth level (e.g. Level 2). The UI renders points (`{pts} / 50 pts`) and omits the functional depth level badge.
+- **INV-005 (Dealbreaker Provenance & Diagnostics)**: Dealbreaker evaluation is an upfront zero-LLM pre-filter gate that drops violating listings before ranking and simulation. Discovery diagnostics and execution records MUST record `dealbreakerCountApplied` for full audit traceability.
+- **INV-006 (Rate-Limit Backoff Cap & Quota Fast-Fail)**: Standard LLM rate limits (`delaySec <= 15s`) MUST buffer by 1s and cap backoff at 10s max. When upstream requests `retryDelay > 15s` and no untried fallback model remains, the system MUST immediately fast-fail with `Gemini API Quota Exhausted` on attempt 1 without sleeping or retrying.
+
 ---
 
 ### Key Entities & Data Schema
