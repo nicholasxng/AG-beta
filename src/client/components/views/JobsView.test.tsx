@@ -85,16 +85,15 @@ describe('JobsView', () => {
     expect(screen.queryByText('Figma')).not.toBeInTheDocument();
   });
 
-  it('filters jobs when clicking quick filter chips', () => {
+  it('renders only the Jev verdict filter chips in the toolbar', () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
-    const remoteChip = screen.getByRole('button', { name: 'Remote' });
-    fireEvent.click(remoteChip);
-
-    // Roblox is onsite, should be filtered out
-    expect(screen.queryByText('Roblox')).not.toBeInTheDocument();
-    // Headway is remote, should remain
-    expect(screen.getByText('Headway')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-chip-all')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-chip-direct')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-chip-adjacent')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-chip-stretch')).toBeInTheDocument();
+    expect(screen.getByTestId('filter-chip-mismatch')).toBeInTheDocument();
+    expect(screen.queryByTestId('filter-chip-remote')).not.toBeInTheDocument();
   });
 
   it('invokes onToggleMaximize when clicking focus mode button', () => {
@@ -439,18 +438,12 @@ describe('JobsView', () => {
     expect(screen.queryByTestId('dossier-drawer')).not.toBeInTheDocument();
   });
 
-  it('does not render legacy tech-specific chips (Staff / Lead, 90%+ Match) and filters by Remote chip', () => {
+  it('does not render legacy hardcoded filter chips (Staff / Lead, 90%+ Match, Remote)', () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
     expect(screen.queryByRole('button', { name: /Staff \/ Lead/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /90%\+ Match/i })).not.toBeInTheDocument();
-
-    // Verify Remote quick filter chip works
-    fireEvent.click(screen.getByRole('button', { name: /Remote/i }));
-    expect(screen.getByText('Headway')).toBeInTheDocument();
-    expect(screen.getByText('Stripe')).toBeInTheDocument();
-    expect(screen.queryByText('Anthropic')).not.toBeInTheDocument();
-    expect(screen.queryByText('Figma')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remote$/i })).not.toBeInTheDocument();
   });
 
   it('shows "Dock Panel" and "Dock to panel" title when Focus Mode is maximized', () => {

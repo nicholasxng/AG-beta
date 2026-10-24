@@ -50,7 +50,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const [archivingJob, setArchivingJob] = useState<TrackedJobApplication | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<
-    'all' | 'remote' | 'direct_match' | 'adjacent_match' | 'stretch' | 'mismatch'
+    'all' | 'direct_match' | 'adjacent_match' | 'stretch' | 'mismatch'
   >('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
@@ -187,7 +187,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
       }
 
       // Filter chips
-      if (filterType === 'remote') return job.location.isRemote;
       if (filterType === 'direct_match') return job.simulation?.verdict === 'direct_match';
       if (filterType === 'adjacent_match') return job.simulation?.verdict === 'adjacent_match';
       if (filterType === 'stretch') return job.simulation?.verdict === 'stretch';
@@ -386,17 +385,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               }`}
             >
               Stretch
-            </button>
-            <button
-              data-testid="filter-chip-remote"
-              onClick={() => setFilterType(filterType === 'remote' ? 'all' : 'remote')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
-                filterType === 'remote'
-                  ? 'bg-brand-primary text-white'
-                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
-              }`}
-            >
-              Remote
             </button>
             <button
               data-testid="filter-chip-mismatch"
