@@ -50,7 +50,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
   const [archivingJob, setArchivingJob] = useState<TrackedJobApplication | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<
-    'all' | 'remote' | 'high_match' | 'staff' | 'direct_match' | 'adjacent_match' | 'stretch' | 'mismatch'
+    'all' | 'remote' | 'direct_match' | 'adjacent_match' | 'stretch' | 'mismatch'
   >('all');
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryNotification, setDiscoveryNotification] = useState<string | null>(null);
@@ -188,8 +188,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
 
       // Filter chips
       if (filterType === 'remote') return job.location.isRemote;
-      if (filterType === 'high_match') return (job.simulation?.substantiveScore ?? 0) >= 90;
-      if (filterType === 'staff') return ['staff', 'principal', 'lead'].includes(job.level);
       if (filterType === 'direct_match') return job.simulation?.verdict === 'direct_match';
       if (filterType === 'adjacent_match') return job.simulation?.verdict === 'adjacent_match';
       if (filterType === 'stretch') return job.simulation?.verdict === 'stretch';
@@ -399,28 +397,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
               }`}
             >
               Remote
-            </button>
-            <button
-              data-testid="filter-chip-high-match"
-              onClick={() => setFilterType(filterType === 'high_match' ? 'all' : 'high_match')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
-                filterType === 'high_match'
-                  ? 'bg-brand-primary text-white'
-                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
-              }`}
-            >
-              ✨ 90%+ Match
-            </button>
-            <button
-              data-testid="filter-chip-staff"
-              onClick={() => setFilterType(filterType === 'staff' ? 'all' : 'staff')}
-              className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors ${
-                filterType === 'staff'
-                  ? 'bg-brand-primary text-white'
-                  : 'bg-gray-100 dark:bg-brand-surface-high text-brand-on-surface-variant hover:bg-gray-200'
-              }`}
-            >
-              Staff / Lead
             </button>
             <button
               data-testid="filter-chip-mismatch"

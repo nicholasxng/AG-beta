@@ -439,19 +439,17 @@ describe('JobsView', () => {
     expect(screen.queryByTestId('dossier-drawer')).not.toBeInTheDocument();
   });
 
-  it('filters jobs by the ✨ 90%+ Match and Staff / Lead quick filter chips', () => {
+  it('does not render legacy tech-specific chips (Staff / Lead, 90%+ Match) and filters by Remote chip', () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
-    // high_match: substantiveScore >= 90 keeps Headway(100)/Anthropic(100)/Stripe(100), drops Figma(88)/Roblox(73)
-    fireEvent.click(screen.getByRole('button', { name: /90%\+ Match/i }));
-    expect(screen.getByText('Anthropic')).toBeInTheDocument();
-    expect(screen.getByText('Headway')).toBeInTheDocument();
-    expect(screen.queryByText('Figma')).not.toBeInTheDocument();
-    expect(screen.queryByText('Roblox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Staff \/ Lead/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /90%\+ Match/i })).not.toBeInTheDocument();
 
-    // staff: level in staff/principal/lead drops senior Figma
-    fireEvent.click(screen.getByRole('button', { name: /Staff \/ Lead/i }));
+    // Verify Remote quick filter chip works
+    fireEvent.click(screen.getByRole('button', { name: /Remote/i }));
     expect(screen.getByText('Headway')).toBeInTheDocument();
+    expect(screen.getByText('Stripe')).toBeInTheDocument();
+    expect(screen.queryByText('Anthropic')).not.toBeInTheDocument();
     expect(screen.queryByText('Figma')).not.toBeInTheDocument();
   });
 
