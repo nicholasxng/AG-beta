@@ -217,7 +217,7 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
  *
  * NOTE (Architecture & Route Boundary — See docs/adr/003-chat-route-dichotomy-and-headless-multiagent-boundary.md):
  * - This endpoint invokes `SupervisorWorkflow` (`src/server/agents/account-partner/AccountPartner.ts`),
- *   which runs the multi-agent supervisor (Researcher, Evaluator, HITL HumanReview, etc.).
+ *   which runs the unified AccountPartnerWorkflow state machine.
  * - It is designed and maintained for headless CLI scripts, agentic tool invocations, and E2E specs
  *   (e.g., `e2e/quickstart.spec.ts`, `specs/AGY-113-agent-registry-router`).
  * - In contrast, the interactive React web application (`AppShell` -> `ChatInterface` -> `useChatManager`)
@@ -280,7 +280,7 @@ router.post('/chat', async (req, res) => {
       config,
     );
 
-    // Auto-resume if parked before casualChat (and not parked at HumanReview)
+    // Auto-resume if parked before casualChat
     const snapshot = await SupervisorWorkflow.getState(config);
     if (snapshot?.next?.includes('casualChat')) {
       state = await SupervisorWorkflow.invoke(null, config);

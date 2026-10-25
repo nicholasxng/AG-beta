@@ -109,33 +109,12 @@ Our LangGraph implementations follow two distinct patterns with explicit Human-i
                 /                              \
                ▼                                ▼
        ┌───────────────┐                  ┌────────────┐
-       │ ingestResume  │                  │ casualChat │ ◄───────┐
-       └───────┬───────┘                  └──────┬─────┘         │
-               │                                 │               │
-               │                      [HITL: interruptBefore]    │
-               │                                 │               │
-               │                       (routeAfterCasualChat)    │
-               │                       /                    \    │
-               │                 [needs_review]       [casualChat]
-               │                      /                      │   │
-               │                     ▼                       ▼   │
-               │             ┌─────────────┐             [continue loop]
-               │             │ HumanReview │                     │
-               │             └──────┬──────┘                     │
-               │                    │                            │
-               │           [HITL: interruptBefore]               │
-               │                    │                            │
-               │                    └────────────────────────────┘
-               ▼ 
-    ┌────────────────────┐ 
-    │  generateQuestion  │ 
-    └──────────┬─────────┘ 
-               │
-      [HITL: interruptBefore] 
-               │
-               ▼ 
-     ╔══════════════════╗ 
- ┌───╢   semanticGate   ╟◄───────┐
+       │ ingestResume  │                  │ casualChat │ ◄──┐
+       └───────┬───────┘                  └──────┬─────┘    │
+               │                                 │          │
+               ▼                      [HITL: interruptBefore]
+     ╔══════════════════╗                        │          │
+ ┌───╢   semanticGate   ╟◄───────┐               └──────────┘
  │   ╚═════════╦════════╝        │
  │             │                 │
  │      (routeEvaluation)        │
@@ -163,7 +142,7 @@ Our LangGraph implementations follow two distinct patterns with explicit Human-i
  │          └───────┬───────┘
  │                  │
  │                  ▼
- │           [casualChat] (enters chat loop)
+ │           [casualChat] (enters conversational chat loop)
  │
  └──────────────► [END]
 ```

@@ -11,7 +11,7 @@
 The AI-AG backend currently maintains two distinct conversational entrypoints:
 1. `POST /api/chat` (alongside `POST /api/chat/resume` and `POST /api/chat/partner`):
    - Backed by `SupervisorWorkflow` (`src/server/agents/account-partner/AccountPartner.ts`).
-   - Implements multi-agent routing (Supervisor, Researcher, Evaluator, HumanReview HITL interruption).
+   - Runs the unified `AccountPartnerWorkflow` state machine (Onboarding interview, Search Brief synthesis, and casualChat with tool invocation).
    - Returns a single JSON payload containing final state snapshot after workflow completion or suspension.
 2. `POST /api/onboarding/message/:threadId` and `GET /api/onboarding/stream/:threadId`:
    - Backed by the interactive conversational state graph (`casualChatNode` / Atlas career partner).
@@ -36,7 +36,7 @@ This led to a latent comprehension gap: `/api/chat` appears as the primary chat 
 ## Decision Outcome
 
 1. **Formalize Route Roles:**
-   - **`POST /api/chat`**: Designated as the **Headless Multi-Agent Supervisor** route. Used for batch multi-agent evaluation, CLI execution, and LangGraph HITL research tasks.
+   - **`POST /api/chat`**: Designated as the **Headless Workflow Runner** route. Used for batch headless evaluation, CLI execution, and LangGraph state verification.
    - **`POST /api/onboarding/message/:threadId`**: Designated as the **Interactive Web Client Chat** route. Used by the React SPA (`ChatInterface`) for real-time human-in-the-loop consultation with Atlas.
 2. **Synchronized Payload Contracts:**
    - Both routes accept and validate the typed `jobContext` payload (`JobContextPayloadSchema`) and support explicit clearing (`jobContext: null`).

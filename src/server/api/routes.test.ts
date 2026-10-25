@@ -512,7 +512,7 @@ describe('Express API Routes', () => {
   });
 
   describe('POST /api/chat/resume', () => {
-    it('should inject approve payload and resume graph as HumanReview', async () => {
+    it('should inject approve payload and resume graph', async () => {
       const res = await request(server).post('/api/chat/resume').send({
         thread_id: 't123',
         action: 'approve',
