@@ -8,6 +8,7 @@ import {
   createTypeSafeClient,
   createStubJevEvaluator,
   GOLDEN_JEV_FIXTURES,
+  TYPESAFE_BASE_URL,
   TYPESAFE_SYSTEMONE_ENDPOINT,
   JevTimeoutError,
   JevRequestError,
@@ -179,12 +180,27 @@ describe('TypeSafe AI Jev Client & Golden Fixtures (T008 / T009 / AGY-246 / AGY-
     });
   });
 
-  describe('createTypeSafeClient HTTP & 1500ms Timeout Enforcement', () => {
-    it('sends POST request to https://api.typesafe.ai/systemone with pinned jev-latest model and returns validated JevResponse', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => GOLDEN_JEV_FIXTURES['crusoe-staff-tpm'],
+  describe('createTypeSafeClient HTTP & 1500ms Timeout Enforcement (T009 / T047 / AGY-294)', () => {
+    it('exports official baseURL and /v1/systemone endpoint constants', () => {
+      expect(TYPESAFE_BASE_URL).toBe('https://api.typesafe.ai');
+      expect(TYPESAFE_SYSTEMONE_ENDPOINT).toBe('https://api.typesafe.ai/v1/systemone');
+    });
+
+    it('sends POST request to https://api.typesafe.ai/v1/systemone via @typesafe-ai/sdk and preserves model and usage metadata', async () => {
+      const responsePayload = {
+        model: 'jev-1.14.0',
+        usage: {
+          input_tokens: 1334,
+          output_tokens: 206,
+        },
+        ...GOLDEN_JEV_FIXTURES['crusoe-staff-tpm'],
+      };
+
+      const mockFetch = vi.fn().mockImplementation(async () => {
+        return new Response(JSON.stringify(responsePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       });
       vi.stubGlobal('fetch', mockFetch);
 
@@ -195,11 +211,17 @@ describe('TypeSafe AI Jev Client & Golden Fixtures (T008 / T009 / AGY-246 / AGY-
       });
 
       const result = await client.evaluate(baseInput);
+      expect(result.model).toBe('jev-1.14.0');
+      expect(result.usage).toEqual({
+        input_tokens: 1334,
+        output_tokens: 206,
+      });
       expect(result.answers.hiring_manager_defensibility.choice).toBe('moderate_stretch_hire');
       expect(result.answers.functional_depth_level.score).toBe(3);
 
       expect(mockFetch).toHaveBeenCalledTimes(1);
       const [url, init] = mockFetch.mock.calls[0];
+      expect(url).toBe('https://api.typesafe.ai/v1/systemone');
       expect(url).toBe(TYPESAFE_SYSTEMONE_ENDPOINT);
       expect(init.method).toBe('POST');
       expect(init.headers).toMatchObject({
@@ -217,7 +239,7 @@ describe('TypeSafe AI Jev Client & Golden Fixtures (T008 / T009 / AGY-246 / AGY-
       expect(parsedBody.questions.bridgeable_gap_type.type).toBe('choice');
     });
 
-    it('enforces the 1500ms hard timeout and throws JevTimeoutError when request exceeds SLA', async () => {
+    it('enforces the hard timeout and throws JevTimeoutError when request exceeds SLA', async () => {
       const mockFetch = vi.fn().mockImplementation((_url: string, init?: RequestInit) => {
         return new Promise((_resolve, reject) => {
           const signal = init?.signal;
@@ -238,18 +260,44 @@ describe('TypeSafe AI Jev Client & Golden Fixtures (T008 / T009 / AGY-246 / AGY-
 
       const client = createTypeSafeClient({
         apiKey: 'ts-live-test-key',
-        timeoutMs: 50, // Fast timeout for unit test speed while exercising AbortSignal.timeout
+        timeoutMs: 50,
       });
 
       await expect(client.evaluate(baseInput)).rejects.toThrow(JevTimeoutError);
     });
 
-    it('throws JevRequestError when API returns non-2xx HTTP status', async () => {
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: false,
-        status: 503,
-        statusText: 'Service Unavailable',
-        text: async () => 'Upstream overloaded',
+    it('throws JevRequestError with statusCode when API returns non-2xx HTTP status (401, 404, 503)', async () => {
+      for (const [status, statusText, bodyText] of [
+        [401, 'Unauthorized', 'Invalid API key'],
+        [404, 'Not Found', 'Endpoint not found'],
+        [503, 'Service Unavailable', 'Upstream overloaded'],
+      ] as const) {
+        const mockFetch = vi.fn().mockImplementation(async () => {
+          return new Response(JSON.stringify({ message: bodyText }), {
+            status,
+            statusText,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        });
+        vi.stubGlobal('fetch', mockFetch);
+
+        const client = createTypeSafeClient({
+          apiKey: 'ts-live-test-key',
+        });
+
+        await expect(client.evaluate(baseInput)).rejects.toMatchObject({
+          name: 'JevRequestError',
+          statusCode: status,
+        });
+      }
+    });
+
+    it('throws JevRequestError (422) when API returns 200 with malformed response schema', async () => {
+      const mockFetch = vi.fn().mockImplementation(async () => {
+        return new Response(JSON.stringify({ model: 'jev-1.14.0', answers: { invalid: true } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       });
       vi.stubGlobal('fetch', mockFetch);
 
@@ -257,7 +305,21 @@ describe('TypeSafe AI Jev Client & Golden Fixtures (T008 / T009 / AGY-246 / AGY-
         apiKey: 'ts-live-test-key',
       });
 
-      await expect(client.evaluate(baseInput)).rejects.toThrow(JevRequestError);
+      await expect(client.evaluate(baseInput)).rejects.toMatchObject({
+        name: 'JevRequestError',
+        statusCode: 422,
+      });
+    });
+
+    it('throws JevRequestError (401) when API key is missing', async () => {
+      delete (process.env as any).JEV_API_KEY;
+      delete (process.env as any).TYPESAFE_API_KEY;
+
+      const client = createTypeSafeClient({ apiKey: '' });
+      await expect(client.evaluate(baseInput)).rejects.toMatchObject({
+        name: 'JevRequestError',
+        statusCode: 401,
+      });
     });
   });
 });

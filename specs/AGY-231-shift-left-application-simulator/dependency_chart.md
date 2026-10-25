@@ -10,7 +10,7 @@
           │
           ├─► [X] T002 [AGY-240] [P]: Scaffold Jev library directory & barrel exports (src/server/lib/jev/index.ts)
           │
-          └─► [X] T003 [AGY-241] [P]: Document TYPESAFE_API_KEY & JEV_MODEL in .env.example
+          └─► [X] T003 [AGY-241] [P]: Document JEV_API_KEY & JEV_MODEL in .env.example
                  │
                  ▼
 [ Phase 2: Foundational (Core Schemas, Jev Rubrics & Thin Client Wrapper) — AGY-232 / AGY-242–AGY-248 ] (Completed)
@@ -24,7 +24,7 @@
           │      │
           │      └─► [X] T008 [AGY-246]: Unit tests for createTypeSafeClient, 1500ms timeout & SC-005 golden fixtures (src/server/lib/jev/typesafeClient.test.ts)
           │             │
-          │             └─► [X] T009 [AGY-247]: Implement TypeSafeClient (native Node 22 fetch to api.typesafe.ai/systemone), JevEvaluator & StubJevEvaluator with SC-005 golden fixtures (src/server/lib/jev/typesafeClient.ts)
+          │             └─► [X] T009 [AGY-247]: Implement TypeSafeClient (@typesafe-ai/sdk to https://api.typesafe.ai/v1/systemone), JevEvaluator & StubJevEvaluator with SC-005 golden fixtures (src/server/lib/jev/typesafeClient.ts)
           │
           └─► [X] T010 [AGY-248] [P]: Update mock tracked job fixtures with canonical simulation & simulationProgress payloads (src/client/mocks/jobMocks.ts)
                  │
@@ -119,9 +119,19 @@
    [X] T042 [AGY-281] [P]: Port useJobPipeline silent updates + JobsView:76 background badge sync consumer
             (src/client/hooks/useJobPipeline.ts + useJobPipeline.test.ts + JobsView.tsx + JobsView.test.tsx)   [Independent]
    (Deferred / Excluded: two-signal staleness engine [SPA hydration false-positive risk on Ashby/Workday/Greenhouse] + "Re-check Links" reverify flow + zero-yield messaging)
+                 │
+                 ▼
+[ Phase 11: Live Jev Service Integration & Hardening — AGY-294 ] (Completed)
+   ├─► [X] T046 [AGY-294] [P]: Primary JEV_API_KEY & apiKeySource provenance (src/server/config/env.ts + env.test.ts + .env.example)
+   ├─► [X] T047 [AGY-294] [P]: Official @typesafe-ai/sdk (^0.6.0) client to https://api.typesafe.ai/v1/systemone (src/server/lib/jev/typesafeClient.ts + typesafeClient.test.ts)
+   ├─► [X] T048 [AGY-294] [P]: Export runSystem1Screening, timeoutMs plumbing & fail-closed 4xx/auth/schema blast radius (src/server/agents/job-finder/simulator.ts + simulator.test.ts + jobFinderRunner.test.ts)
+   ├─► [X] T049 [AGY-294] [P]: Restore JEV_API_KEY in cloudbuild.yaml, terraform/cloudrun.tf & terraform/secrets.tf
+   ├─► [X] T050 [AGY-294] [P]: Live smoke script scripts/smoke-jev.ts (npm run smoke:jev) & recurring .github/workflows/smoke-jev.yml
+   ├─► [X] T051 [AGY-294] [P]: Synchronize spec, contract, plan, research, quickstart & dependency chart artifacts
+   └─► [X] T052 [AGY-294]: Full verification gate (npm run lint, npm run build, npm test across all 117 files, npm run smoke:jev)
 
 =======================================================================================================================
-                                     ▼ READY FOR EXECUTION (MVP: PHASES 1–4) ▼
+                                     ▼ ALL PHASES COMPLETE (PHASES 1–11) ▼
 =======================================================================================================================
 ```
 

@@ -16,7 +16,7 @@ This feature combines multi-channel Top-of-Funnel Job Farming (Direct ATS harves
 **Language/Version**: TypeScript 5.6, Node 22 (ESM)  
 **Primary Dependencies**:
 - Frontend: React 19, Vite 6, Tailwind CSS v4, Framer Motion, Lucide icons
-- Backend: Express, Google GenAI SDK (`@google/genai`), LangGraph (`@langchain/langgraph`), TypeSafe AI Jev HTTP client (`https://api.typesafe.ai/systemone` via Node 22 native `fetch` behind `src/server/lib/jev/typesafeClient.ts` — no external npm package required)  
+- Backend: Express, Google GenAI SDK (`@google/genai`), LangGraph (`@langchain/langgraph`), TypeSafe AI Jev SDK (`@typesafe-ai/sdk` `^0.6.0` targeting `https://api.typesafe.ai/v1/systemone` via `JEV_API_KEY` behind `src/server/lib/jev/typesafeClient.ts`)  
 **Storage**: Google Cloud Firestore (`user_profiles/{uid}/job_listings/{identityHash}`), Firebase Storage (resume PDFs)  
 **Testing**: Vitest (unit/integration with stubbed Jev and LLM clients + golden calibration fixtures), Playwright (E2E covering Kanban board and Application Simulator Drawer)  
 **Target Platform**: Node.js 22 server (Google Cloud Run) + Modern Browser SPA  
@@ -140,7 +140,7 @@ e2e/
 
 ### 1. `src/server/lib/jev/typesafeClient.ts` & `rubrics.ts` (Thin Jev Interface & Rubrics)
 - Defines `TypeSafeClient` and `JevEvaluator` interfaces and the 4 Jev screening rubrics (`hiring_manager_defensibility`, `functional_depth_level`, `ats_keyword_vulnerability`, `bridgeable_gap_type`) in `rubrics.ts`.
-- Exposes `createTypeSafeClient(apiKey?: string, model?: string): JevEvaluator` calling `https://api.typesafe.ai/systemone` via Node 22 native `fetch` with `AbortSignal.timeout(1500)` (pinned to `jev-latest` by default; no external npm dependency required).
+- Exposes `createTypeSafeClient(optionsOrApiKey?: TypeSafeClientOptions | string, model?: string, timeoutMs?: number): JevEvaluator` backed by `@typesafe-ai/sdk` (`^0.6.0`, `baseURL: 'https://api.typesafe.ai'`, endpoint `https://api.typesafe.ai/v1/systemone`, `JEV_API_KEY` primary secret, pinned to `jev-latest` by default with `1500ms` default SLA and `dangerouslyAllowBrowser: process.env.NODE_ENV === 'test'`).
 - Exposes `createStubJevEvaluator(fixtures?: Map<string, JevResponse>): JevEvaluator` pre-seeded with the `SC-005` golden calibration fixtures (`crusoe-staff-tpm`, `nurse-manager-icu`, `industrial-trades-lead`, `unrelated-mismatch`) for deterministic Vitest execution without network or live API keys.
 - Enforces `<150ms p50 / <300ms p95` latency target and a strict `1500ms` `AbortSignal.timeout` per listing.
 

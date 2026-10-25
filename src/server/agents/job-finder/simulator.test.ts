@@ -866,6 +866,84 @@ describe('Shift-Left Application Simulator (T017 / US2 / AGY-255)', () => {
       }
     });
   });
+
+  describe('Phase 11: Fail-Closed Blast Radius for Auth & Contract Errors (T048 / AGY-294)', () => {
+    const mockLlm = vi.fn().mockResolvedValue('{}');
+
+    it('rethrows JevRequestError (401 / 404 / 422) from simulateApplication instead of silently degrading to heuristic_fallback', async () => {
+      const candidate = createTestCandidate({
+        identityHash: 'crusoe-staff-tpm',
+        company: 'Crusoe',
+        title: 'Staff Technical Program Manager',
+      });
+
+      for (const statusCode of [400, 401, 403, 404, 422]) {
+        const failingJev: JevEvaluator = {
+          evaluate: vi
+            .fn()
+            .mockRejectedValue(
+              new JevRequestError(`TypeSafe AI Jev HTTP ${statusCode}`, statusCode),
+            ),
+        };
+
+        await expect(
+          simulateApplication(candidate, createTestContext(), {
+            jevEvaluator: failingJev,
+            llmCaller: mockLlm,
+          }),
+        ).rejects.toMatchObject({
+          name: 'JevRequestError',
+          statusCode,
+        });
+      }
+    });
+
+    it('aborts remaining workers and rethrows JevRequestError (401 / 404 / 422) from simulateListingsBatch', async () => {
+      const candidates = [
+        createTestCandidate({ identityHash: 'job-1', company: 'Co1', title: 'Staff TPM 1' }),
+        createTestCandidate({ identityHash: 'job-2', company: 'Co2', title: 'Staff TPM 2' }),
+      ];
+
+      const authErrorJev: JevEvaluator = {
+        evaluate: vi
+          .fn()
+          .mockRejectedValue(
+            new JevRequestError('TypeSafe AI Jev HTTP 401: Invalid API key', 401),
+          ),
+      };
+
+      await expect(
+        simulateListingsBatch(candidates, createTestContext(), {
+          jevEvaluator: authErrorJev,
+          llmCaller: mockLlm,
+        }),
+      ).rejects.toMatchObject({
+        name: 'JevRequestError',
+        statusCode: 401,
+      });
+    });
+
+    it('continues to isolate transient JevTimeoutError and HTTP 503 into heuristic_fallback in simulateListingsBatch', async () => {
+      const candidates = [
+        createTestCandidate({ identityHash: 'job-timeout', company: 'CoTimeout', title: 'Staff TPM' }),
+      ];
+
+      const transientErrorJev: JevEvaluator = {
+        evaluate: vi
+          .fn()
+          .mockRejectedValue(new JevRequestError('TypeSafe AI Jev HTTP 503: Overloaded', 503)),
+      };
+
+      const listings = await simulateListingsBatch(candidates, createTestContext(), {
+        jevEvaluator: transientErrorJev,
+        llmCaller: mockLlm,
+      });
+
+      expect(listings).toHaveLength(1);
+      expect(listings[0].simulation?.evaluationMode).toBe('heuristic_fallback');
+      expect(listings[0].simulation?.needsResimulation).toBe(true);
+    });
+  });
 });
 
 

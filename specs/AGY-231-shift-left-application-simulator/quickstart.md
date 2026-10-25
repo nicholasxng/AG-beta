@@ -15,7 +15,7 @@ Verify environment variables in `.env.local` or test environment:
 
 ```bash
 # TypeSafe AI Jev API configuration
-export TYPESAFE_API_KEY="test-typesafe-key"
+export JEV_API_KEY="test-jev-key"
 export JEV_MODEL="jev-latest"
 
 # Google Gemini API configuration (Strictly gemini-3.8-flash for System 2 tailoring)
@@ -84,10 +84,10 @@ npx playwright test e2e/artemisSimulator.spec.ts
 
 ## 4. Full Quality Gate Verification
 
-Ensure all static analysis, prompt evaluation, and build gates pass before concluding:
+Ensure all static analysis, live Jev smoke, prompt evaluation, and build gates pass before concluding:
 ```bash
 npm run lint
-npm test
-npm run eval:prompts
 npm run build
+npm test
+npm run smoke:jev
 ```

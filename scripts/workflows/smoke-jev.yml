@@ -1,0 +1,33 @@
+name: Live Jev System 1 Smoke Test
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Runs every Monday at 15:00 UTC to verify live JEV_API_KEY and /v1/systemone contract
+    - cron: '0 15 * * 1'
+
+jobs:
+  smoke-jev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Run live Jev System 1 smoke test
+        env:
+          JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
+          JEV_SMOKE_TIMEOUT_MS: '10000'
+          GEMINI_API_KEY: 'smoke-placeholder'
+          GEMINI_PRIMARY_MODEL: 'gemini-3.8-flash'
+          GEMINI_FALLBACK_MODEL: 'gemini-3.7-flash'
+        run: npm run smoke:jev
