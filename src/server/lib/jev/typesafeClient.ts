@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import {
+  TypeSafeClient as SDKTypeSafeClient,
+  APIError,
+  APITimeoutError,
+  APIConnectionError,
+} from '@typesafe-ai/sdk';
+import {
   DEFAULT_JEV_MODEL,
   DEFAULT_JEV_TIMEOUT_MS,
   getJevConfig,
@@ -11,7 +17,8 @@ import {
   type UniversalJevScreeningQuestions,
 } from './rubrics';
 
-export const TYPESAFE_SYSTEMONE_ENDPOINT = 'https://api.typesafe.ai/systemone';
+export const TYPESAFE_BASE_URL = 'https://api.typesafe.ai';
+export const TYPESAFE_SYSTEMONE_ENDPOINT = `${TYPESAFE_BASE_URL}/v1/systemone`;
 
 export interface JevCandidateState {
   targetDiscipline: string;
@@ -59,6 +66,14 @@ export interface JevEvaluationInput {
 }
 
 export const JevResponseSchema = z.object({
+  model: z.string().optional(),
+  usage: z
+    .object({
+      input_tokens: z.number().optional(),
+      output_tokens: z.number().optional(),
+    })
+    .passthrough()
+    .optional(),
   answers: z.object({
     hiring_manager_defensibility: z.object({
       type: z.literal('choice'),
@@ -235,12 +250,12 @@ export interface TypeSafeClientOptions {
   apiKey?: string;
   model?: string;
   timeoutMs?: number;
-  endpoint?: string;
+  baseURL?: string;
 }
 
 /**
- * Creates a live TypeSafe AI Jev client calling https://api.typesafe.ai/systemone
- * via Node 22 native fetch with AbortSignal.timeout(1500).
+ * Creates a live TypeSafe AI Jev client backed by @typesafe-ai/sdk
+ * targeting https://api.typesafe.ai/v1/systemone with strict timeout bounds.
  */
 export function createTypeSafeClient(
   optionsOrApiKey?: TypeSafeClientOptions | string,
@@ -253,64 +268,78 @@ export function createTypeSafeClient(
       ? { apiKey: optionsOrApiKey, model: modelArg, timeoutMs: timeoutMsArg }
       : optionsOrApiKey || {};
 
-  const apiKey = opts.apiKey ?? envConfig.apiKey ?? '';
+  const apiKey = (opts.apiKey ?? envConfig.apiKey ?? '').trim();
   const model = opts.model || envConfig.model || DEFAULT_JEV_MODEL;
   const timeoutMs = opts.timeoutMs ?? envConfig.timeoutMs ?? DEFAULT_JEV_TIMEOUT_MS;
-  const endpoint = opts.endpoint || TYPESAFE_SYSTEMONE_ENDPOINT;
+  const baseURL = opts.baseURL || TYPESAFE_BASE_URL;
 
   return {
     async evaluate(input: JevEvaluationInput): Promise<JevResponse> {
-      const questions = input.questions ?? UNIVERSAL_JEV_SCREENING_RUBRICS;
-      const signal = AbortSignal.timeout(timeoutMs);
-
-      let response: Response;
-      try {
-        response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-          },
-          body: JSON.stringify({
-            model,
-            state: input.state,
-            questions,
-          }),
-          signal,
-        });
-      } catch (err: unknown) {
-        const errName = (err as { name?: string })?.name ?? '';
-        const errMessage = (err as { message?: string })?.message ?? String(err);
-        if (
-          signal.aborted ||
-          errName === 'TimeoutError' ||
-          errName === 'AbortError' ||
-          errMessage.toLowerCase().includes('timeout') ||
-          errMessage.toLowerCase().includes('aborted')
-        ) {
-          throw new JevTimeoutError(timeoutMs);
-        }
-        throw new JevRequestError(`TypeSafe AI Jev network failure: ${errMessage}`);
-      }
-
-      if (!response.ok) {
-        let errorText = '';
-        try {
-          errorText = await response.text();
-        } catch {
-          // ignore body read error
-        }
+      if (!apiKey) {
         throw new JevRequestError(
-          `TypeSafe AI Jev HTTP ${response.status} (${response.statusText || 'Error'}): ${errorText}`,
-          response.status,
+          'JEV_API_KEY is required for TypeSafe AI Jev evaluation',
+          401,
         );
       }
 
-      const rawJson = await response.json();
-      const parsed = JevResponseSchema.safeParse(rawJson);
+      const questions = input.questions ?? UNIVERSAL_JEV_SCREENING_RUBRICS;
+      const sdkClient = new SDKTypeSafeClient({
+        apiKey,
+        baseURL,
+        defaultModel: model,
+        timeout: timeoutMs,
+        retry: { maxRetries: 0 },
+        logLevel: 'off',
+        dangerouslyAllowBrowser: process.env.NODE_ENV === 'test',
+      });
+
+      let rawResult: unknown;
+      try {
+        rawResult = await sdkClient.systemOne({
+          model,
+          state: input.state as unknown as Record<string, any>,
+          questions: questions as any,
+        });
+      } catch (err: unknown) {
+        if (
+          err instanceof APITimeoutError ||
+          (err as { name?: string })?.name === 'APITimeoutError'
+        ) {
+          throw new JevTimeoutError(timeoutMs);
+        }
+
+        if (
+          err instanceof APIError ||
+          typeof (err as { status?: unknown })?.status === 'number'
+        ) {
+          const status = (err as APIError).status;
+          const message = (err as Error).message || `HTTP ${status}`;
+          throw new JevRequestError(`TypeSafe AI Jev HTTP ${status}: ${message}`, status);
+        }
+
+        const errName = (err as { name?: string })?.name ?? '';
+        const errMessage = (err as { message?: string })?.message ?? String(err);
+        if (
+          errName === 'TimeoutError' ||
+          errName === 'AbortError' ||
+          errMessage.toLowerCase().includes('timed out') ||
+          errMessage.toLowerCase().includes('timeout')
+        ) {
+          throw new JevTimeoutError(timeoutMs);
+        }
+
+        if (err instanceof APIConnectionError) {
+          throw new JevRequestError(`TypeSafe AI Jev network failure: ${errMessage}`);
+        }
+
+        throw new JevRequestError(`TypeSafe AI Jev network failure: ${errMessage}`);
+      }
+
+      const parsed = JevResponseSchema.safeParse(rawResult);
       if (!parsed.success) {
         throw new JevRequestError(
           `Invalid TypeSafe AI Jev response schema: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`,
+          422,
         );
       }
 

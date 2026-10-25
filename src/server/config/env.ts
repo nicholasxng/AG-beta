@@ -35,6 +35,7 @@ const envSchema = z.object({
   PHEME_MAX_SIGNALS_PER_SWEEP: z.coerce.number().min(1).max(20).default(5),
   PHEME_MAX_DOSSIER_AGE_DAYS: z.coerce.number().min(1).default(30),
   // TypeSafe AI Jev Settings
+  JEV_API_KEY: z.string().optional(),
   TYPESAFE_API_KEY: z.string().optional(),
   JEV_MODEL: z.string().default(DEFAULT_JEV_MODEL),
   JEV_TIMEOUT_MS: z.coerce.number().min(100).default(DEFAULT_JEV_TIMEOUT_MS),
@@ -105,22 +106,36 @@ export function getPhemeConfig() {
 }
 
 const jevConfigSchema = envSchema.pick({
+  JEV_API_KEY: true,
   TYPESAFE_API_KEY: true,
   JEV_MODEL: true,
   JEV_TIMEOUT_MS: true,
 });
 
+export type JevApiKeySource = 'JEV_API_KEY' | 'TYPESAFE_API_KEY' | 'none';
+
 export function getJevConfig() {
+  const primaryKey = process.env.JEV_API_KEY?.trim();
+  const fallbackKey = process.env.TYPESAFE_API_KEY?.trim();
+  const apiKeySource: JevApiKeySource = primaryKey
+    ? 'JEV_API_KEY'
+    : fallbackKey
+      ? 'TYPESAFE_API_KEY'
+      : 'none';
+  const resolvedKey = primaryKey || fallbackKey || undefined;
+
   const parsed = jevConfigSchema.safeParse(process.env);
   if (parsed.success) {
     return {
-      apiKey: parsed.data.TYPESAFE_API_KEY,
+      apiKey: resolvedKey,
+      apiKeySource,
       model: parsed.data.JEV_MODEL || DEFAULT_JEV_MODEL,
       timeoutMs: parsed.data.JEV_TIMEOUT_MS,
     };
   }
   return {
-    apiKey: process.env.TYPESAFE_API_KEY,
+    apiKey: resolvedKey,
+    apiKeySource,
     model: process.env.JEV_MODEL || DEFAULT_JEV_MODEL,
     timeoutMs: DEFAULT_JEV_TIMEOUT_MS,
   };

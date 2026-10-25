@@ -12,6 +12,7 @@ import {
 import {
   createStubJevEvaluator,
   createTypeSafeClient,
+  JevRequestError,
   JevStubFixtureMissingError,
   type JevEvaluationInput,
   type JevEvaluator,
@@ -44,6 +45,27 @@ export interface SimulatorOptions {
   jevEvaluator?: JevEvaluator;
   llmCaller?: (prompt: string | any[], config: any) => Promise<string>;
   maxConcurrency?: number;
+  timeoutMs?: number;
+  strictLiveJev?: boolean;
+}
+
+const NON_RETRYABLE_JEV_STATUS_CODES = new Set([400, 401, 403, 404, 422]);
+
+export function isNonRetryableJevConfigOrContractError(err: unknown): boolean {
+  if (
+    err instanceof JevRequestError ||
+    (err as { name?: string })?.name === 'JevRequestError'
+  ) {
+    const statusCode = (err as JevRequestError).statusCode;
+    if (typeof statusCode === 'number' && NON_RETRYABLE_JEV_STATUS_CODES.has(statusCode)) {
+      return true;
+    }
+    const msg = (err as Error).message || '';
+    if (msg.includes('Invalid TypeSafe AI Jev response schema')) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -479,7 +501,7 @@ function countDescriptionWords(descriptionText?: string): number {
   return descriptionText.trim().split(/\s+/).filter(Boolean).length;
 }
 
-interface System1ScreeningOutcome {
+export interface System1ScreeningOutcome {
   jobId: string;
   candidate: ListingCandidate;
   jevResponse: JevResponse;
@@ -550,7 +572,7 @@ function buildScreeningOutcomeFromJevResponse(
   };
 }
 
-async function runSystem1Screening(
+export async function runSystem1Screening(
   candidate: ListingCandidate,
   context: CandidateContextSnapshot,
   options?: SimulatorOptions,
@@ -584,8 +606,13 @@ async function runSystem1Screening(
     try {
       jevResponse = await options.jevEvaluator.evaluate(jevInput);
     } catch (err: unknown) {
-      // Fail-closed: never swallow JevStubFixtureMissingError when an explicit stub is under test
-      if (err instanceof JevStubFixtureMissingError || (err as { name?: string })?.name === 'JevStubFixtureMissingError') {
+      // Fail-closed: never swallow JevStubFixtureMissingError or non-retryable Jev config/contract errors
+      if (
+        err instanceof JevStubFixtureMissingError ||
+        (err as { name?: string })?.name === 'JevStubFixtureMissingError' ||
+        options?.strictLiveJev ||
+        isNonRetryableJevConfigOrContractError(err)
+      ) {
         throw err;
       }
       logger.warn('[Simulator] Jev System 1 evaluation failed or timed out; falling back to heuristic_fallback', {
@@ -599,11 +626,20 @@ async function runSystem1Screening(
     }
   } else {
     const jevConfig = getJevConfig();
-    if (jevConfig.apiKey && process.env.NODE_ENV !== 'test') {
-      const liveClient = createTypeSafeClient(jevConfig);
+    if (options?.strictLiveJev && !jevConfig.apiKey) {
+      throw new JevRequestError('JEV_API_KEY is not configured for live Jev screening', 401);
+    }
+    if (jevConfig.apiKey && (process.env.NODE_ENV !== 'test' || options?.strictLiveJev)) {
+      const liveClient = createTypeSafeClient({
+        ...jevConfig,
+        timeoutMs: options?.timeoutMs ?? jevConfig.timeoutMs,
+      });
       try {
         jevResponse = await liveClient.evaluate(jevInput);
       } catch (err: unknown) {
+        if (options?.strictLiveJev || isNonRetryableJevConfigOrContractError(err)) {
+          throw err;
+        }
         logger.warn('[Simulator] Live Jev System 1 evaluation failed or timed out; falling back to heuristic_fallback', {
           jobId,
           company: candidate.company,
@@ -614,7 +650,7 @@ async function runSystem1Screening(
         jevResponse = buildHeuristicJevResponse(candidate, context);
       }
     } else {
-      // In local / test environments without TYPESAFE_API_KEY, check golden fixtures first,
+      // In local / test environments without JEV_API_KEY, check golden fixtures first,
       // then fall back to heuristic screening (marked as heuristic_fallback) for unmatched candidates.
       const defaultStub = createStubJevEvaluator();
       try {
@@ -761,7 +797,7 @@ export async function simulateListingsBatch(
   // Stage 1: Bounded-concurrency, fault-isolated System 1 Jev Screening
   const s1Outcomes: System1ScreeningOutcome[] = new Array(candidates.length);
   let s1Cursor = 0;
-  let fatalStubError: unknown = null;
+  let fatalError: unknown = null;
   const s1WorkerCount = Math.min(maxConcurrency, candidates.length);
 
   const s1Workers = Array.from({ length: s1WorkerCount }, async () => {
@@ -778,9 +814,12 @@ export async function simulateListingsBatch(
         const reason = outcome.reason;
         if (
           reason instanceof JevStubFixtureMissingError ||
-          (reason as { name?: string })?.name === 'JevStubFixtureMissingError'
+          (reason as { name?: string })?.name === 'JevStubFixtureMissingError' ||
+          options?.strictLiveJev ||
+          isNonRetryableJevConfigOrContractError(reason)
         ) {
-          fatalStubError = reason;
+          fatalError = reason;
+          s1Cursor = candidates.length;
           return;
         }
         logger.warn('[Simulator] Stage 1 screening worker rejected; isolating to heuristic_fallback', {
@@ -794,8 +833,8 @@ export async function simulateListingsBatch(
   });
 
   await Promise.allSettled(s1Workers);
-  if (fatalStubError) {
-    throw fatalStubError;
+  if (fatalError) {
+    throw fatalError;
   }
 
   // Stage 2: Bounded-concurrency System 2 Tailoring (skips mismatch internally)

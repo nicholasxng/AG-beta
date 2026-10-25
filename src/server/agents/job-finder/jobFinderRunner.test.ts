@@ -999,6 +999,88 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(mismatchListing.simulation?.substantiveScore).toBe(0);
       expect(mismatchListing.simulation?.tailoringPunchlist).toEqual([]);
     });
+
+    it('fails closed when Jev System 1 throws non-retryable HTTP 401 JevRequestError: rejects run, records FAILED attempt in Firestore, persists 0 listings, and releases lease lock (T048 / AGY-294)', async () => {
+      const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+      const { JevRequestError } = await import('../../lib/jev/typesafeClient');
+      const failClosedCandidateId = 'cand-us2-failclosed-401';
+      const now = Date.now();
+
+      await adminDb.doc(`user_profiles/${failClosedCandidateId}/runs/lock`).delete();
+      await adminDb.doc(`user_profiles/${failClosedCandidateId}/executions/${today}`).delete();
+      await adminDb.doc(`user_profiles/${failClosedCandidateId}`).set({
+        uid: failClosedCandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [
+              { text: 'Staff Technical Program Manager', provenance: 'user' },
+            ],
+          },
+          targetCompanies: {
+            wouldLike: [{ text: 'Crusoe', provenance: 'user' }],
+          },
+          location: {
+            mustHave: [{ text: 'Remote', provenance: 'user' }],
+          },
+        },
+        resume: {
+          role: 'Staff Technical Program Manager',
+          company: 'CloudSync',
+          period: '2021 - 2026',
+          bullets: [
+            'Directed distributed compute cluster deployments across 6 engineering teams.',
+          ],
+        },
+      });
+
+      vi.mocked(fetchGreenhouseJobs).mockResolvedValueOnce([
+        {
+          company: 'Crusoe',
+          title: 'Staff Technical Program Manager (AI Data Center Infrastructure)',
+          url: 'https://boards.greenhouse.io/crusoe/jobs/2099',
+          canonicalUrl: 'https://boards.greenhouse.io/crusoe/jobs/2099',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText:
+            'Crusoe is hiring a Staff Technical Program Manager for AI Data Center Infrastructure and GPU cluster delivery.',
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+      ]);
+
+      await expect(
+        runJobDiscovery(failClosedCandidateId, {
+          forceRun: true,
+          maxIterations: 1,
+          enableMockFallback: false,
+          linkChecker: async () => ({ active: true, disposition: 'ALIVE' as const }),
+          jevEvaluator: {
+            evaluate: async () => {
+              throw new JevRequestError('TypeSafe AI Jev HTTP 401: Unauthorized key', 401);
+            },
+          },
+        }),
+      ).rejects.toThrow(/TypeSafe AI Jev HTTP 401/);
+
+      // 1. Execution record marked FAILED with stageFailureReasons
+      const execRecord = await getExecutionRecord(failClosedCandidateId, today);
+      expect(execRecord).toBeDefined();
+      expect(execRecord?.status).toBe('FAILED');
+      expect(execRecord?.attempts[0]?.diagnostics?.error).toContain('TypeSafe AI Jev HTTP 401');
+
+      // 2. Zero fake fallback listings persisted
+      const listingsSnap = await adminDb
+        .collection(`user_profiles/${failClosedCandidateId}/job_listings`)
+        .get();
+      const persistedDocs = listingsSnap.docs.filter((d: any) => d.data()?.exists);
+      expect(persistedDocs).toHaveLength(0);
+
+      // 3. Lease lock released cleanly
+      const reacquire = await acquireLeaseLock(failClosedCandidateId, 'job-finder');
+      expect(reacquire.acquired).toBe(true);
+    });
   });
 });
 

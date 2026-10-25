@@ -22,9 +22,9 @@
 
 **Purpose**: Environment configuration and module scaffolding for TypeSafe AI Jev System 1 and Gemini 3.8 Flash System 2 orchestration.
 
-- [X] T001 [AGY-239] Configure TypeSafe AI Jev environment defaults (`TYPESAFE_API_KEY`, `JEV_MODEL = 'jev-latest'`, timeout constants) and export config helpers in `src/server/config/env.ts`
+- [X] T001 [AGY-239] Configure TypeSafe AI Jev environment defaults (`JEV_API_KEY` primary with `TYPESAFE_API_KEY` fallback, `JEV_MODEL = 'jev-latest'`, timeout constants) and export config helpers in `src/server/config/env.ts`
 - [X] T002 [AGY-240] [P] Scaffold the Jev library directory and barrel exports in `src/server/lib/jev/index.ts`
-- [X] T003 [AGY-241] [P] Document `TYPESAFE_API_KEY` and `JEV_MODEL` environment variables in `.env.example`
+- [X] T003 [AGY-241] [P] Document `JEV_API_KEY` and `JEV_MODEL` environment variables in `.env.example`
 
 ### Phase 1 Retrospective
 
@@ -46,7 +46,7 @@
 - [X] T006 [AGY-244] [P] Re-export simulation types (`ApplicationSimulation`, `SimulationVerdict`, `SimulationEvaluationMode`, `TailoringPunchlistItem`, `SimulationProgress`) and define Azure Minimalist verdict badge token metadata in `src/client/types/jobs.ts`
 - [X] T007 [AGY-245] [P] Implement the 4 universal Jev System 1 screening rubric definitions (`hiring_manager_defensibility`, `functional_depth_level`, `ats_keyword_vulnerability`, `bridgeable_gap_type`) per `contracts/jev-rubrics.contract.md` in `src/server/lib/jev/rubrics.ts`
 - [X] T008 [AGY-246] Write unit tests for `createTypeSafeClient`, `createStubJevEvaluator`, 1500ms timeout enforcement, and `SC-005` golden calibration fixtures (`crusoe-staff-tpm`, `nurse-manager-icu`, `industrial-trades-lead`, `unrelated-mismatch`) in `src/server/lib/jev/typesafeClient.test.ts`
-- [X] T009 [AGY-247] Implement `TypeSafeClient`, `JevEvaluator`, `createTypeSafeClient` (calling `https://api.typesafe.ai/systemone` via Node 22 native `fetch` with `AbortSignal.timeout(1500)` — no external npm package required), and `createStubJevEvaluator` pre-seeded with `SC-005` golden fixtures in `src/server/lib/jev/typesafeClient.ts`
+- [X] T009 [AGY-247] Implement `TypeSafeClient`, `JevEvaluator`, `createTypeSafeClient` (backed by `@typesafe-ai/sdk` `^0.6.0` targeting `https://api.typesafe.ai/v1/systemone` with `1500ms` default timeout), and `createStubJevEvaluator` pre-seeded with `SC-005` golden fixtures in `src/server/lib/jev/typesafeClient.ts`
 - [X] T010 [AGY-248] [P] Update mock tracked job fixtures to include canonical `simulation: ApplicationSimulation` and `simulationProgress` payloads in `src/client/mocks/jobMocks.ts`
 
 **Checkpoint**: Foundation ready — shared schemas, Jev rubrics, and deterministic Jev evaluator stub are in place.
@@ -518,3 +518,31 @@ Task T032: "Write component tests for ApplicationSimulatorDrawer in src/client/c
 - [X] T043 [P] Execute prompt evaluation suite `npm run eval:prompts` against live Gemini model (Deferred/Waived per AGENTS.md Pre-PR QA Gate quota exemption and FU-4/FU-5 documentation; tests only untouched `src/server/agents/prompts.ts`) (partial)
 - [X] T044 [P] Execute full application-wide regression suite (`npm test` across all 117 test files [1,203 passed] and `npm run test:e2e` across all 16 user journeys [16 passed in 16.0s]) to verify zero regressions on commit `c80823e` per Constitution Principle V (partial)
 - [X] T045 Document the 6 Phase 8 review-derived architectural invariants into `specs/AGY-231-shift-left-application-simulator/spec.md` per FU-6 and Constitution Principle IX (partial)
+
+
+---
+
+## Phase 11: Live Jev Service Integration & Hardening (AGY-294)
+
+**Purpose**: Fix the 4 compounding faults that prevented live TypeSafe AI Jev System 1 screening from executing, adopt `@typesafe-ai/sdk` (`^0.6.0`), align environment and GCP infrastructure secrets to `JEV_API_KEY`, implement fail-closed error handling for auth/contract failures, and add recurring live smoke verification.
+
+- [X] T046 [AGY-294] [P] Configure `JEV_API_KEY` as primary in `src/server/config/env.ts` (with `TYPESAFE_API_KEY` as deprecated fallback), return `apiKeySource: 'JEV_API_KEY' | 'TYPESAFE_API_KEY' | 'none'`, update `.env.example`, and add unit tests in `src/server/config/env.test.ts`
+- [X] T047 [AGY-294] [P] Adopt `@typesafe-ai/sdk` (`^0.6.0`) in `package.json` and `src/server/lib/jev/typesafeClient.ts` with `baseURL: 'https://api.typesafe.ai'` (deriving `TYPESAFE_SYSTEMONE_ENDPOINT = 'https://api.typesafe.ai/v1/systemone'`), gate `dangerouslyAllowBrowser: process.env.NODE_ENV === 'test'`, extend `JevResponseSchema` with `model` and `usage`, and update `src/server/lib/jev/typesafeClient.test.ts`
+- [X] T048 [AGY-294] [P] Export `runSystem1Screening` and `System1ScreeningOutcome` in `src/server/agents/job-finder/simulator.ts`, add `timeoutMs?: number` and `strictLiveJev?: boolean` to `SimulatorOptions`, implement fail-closed rethrow on 4xx/auth/schema errors (`400`, `401`, `403`, `404`, `422`) in `runSystem1Screening` and `simulateListingsBatch`, and add unit tests in `src/server/agents/job-finder/simulator.test.ts` and `src/server/agents/job-finder/jobFinderRunner.test.ts`
+- [X] T049 [AGY-294] [P] Restore `JEV_API_KEY` in `cloudbuild.yaml` (Step 0 test env + Step 4 Cloud Run `--set-secrets`), `terraform/cloudrun.tf`, and `terraform/secrets.tf`
+- [X] T050 [AGY-294] [P] Implement live smoke script `scripts/smoke-jev.ts` (`npm run smoke:jev`), asserting `JEV_API_KEY` key source, reading dedicated `JEV_SMOKE_TIMEOUT_MS` (default 10000), executing cold SDK call + warm `runSystem1Screening` call, and provide recurring workflow template `scripts/workflows/smoke-jev.yml`
+- [X] T051 [AGY-294] [P] Synchronize spec and contract artifacts (`contracts/jev-rubrics.contract.md`, `plan.md`, `research.md`, `quickstart.md`, `dependency_chart.md`) to reference `https://api.typesafe.ai/v1/systemone`, `@typesafe-ai/sdk`, and `JEV_API_KEY`
+- [X] T052 [AGY-294] Execute full verification: `npm run lint`, `npm run build`, full `npm test` (all 117 test files — 1,212 passed), and live `npm run smoke:jev` (282ms cold / 94ms warm `full_jev`)
+
+### Phase 11 Retrospective: How 1,203 Tests Passed Without a Working Live Service
+
+- **Root Cause Analysis (4 Compounding Faults)**:
+  1. **Variable Name Divergence (`JEV_API_KEY` vs. `TYPESAFE_API_KEY`)**: The user's `.env` and GCP Secret Manager stored the secret under `JEV_API_KEY`, but `env.ts` was implemented to read `TYPESAFE_API_KEY`, leaving `getJevConfig().apiKey` permanently `undefined` in both local and production environments.
+  2. **Endpoint Path Hallucination (`/systemone` vs. `/v1/systemone`)**: A hand-rolled `fetch` client was written targeting `https://api.typesafe.ai/systemone`, missing the `/v1` route prefix required by the official TypeSafe AI service. Even with a valid key, all live requests would have failed with HTTP 404.
+  3. **100% Mocked Test Isolation**: `typesafeClient.test.ts` stubbed global `fetch` with the wrong endpoint and hardcoded fixtures, while `simulator.test.ts` and `jobFinderRunner.test.ts` used `createStubJevEvaluator()` or were bypassed via `NODE_ENV === 'test'`. No test ever asserted against a live or contract-validated network response.
+  4. **Silent Fail-Open (`heuristic_fallback`)**: In `simulator.ts`, any missing key, HTTP 401, 404, or network error was caught and silently converted into a `heuristic_fallback` simulation object (`needsResimulation: true`). This masked all integration defects, allowing both the UI and background workers to appear functional without actually calling the external service.
+- **Key Takeaways & Permanent Guardrails**:
+  - **No Hand-Rolled Fetch Replacements for Official SDKs**: The official `@typesafe-ai/sdk` (`^0.6.0`) must be used for endpoint routing, request formatting, and timeout management.
+  - **Fail-Closed on Auth and Contract Errors**: Non-retryable HTTP status codes (`400`, `401`, `403`, `404`, `422`) and schema parse failures must rethrow immediately and abort batch processing, failing the discovery attempt in Firestore instead of fabricating heuristic listings.
+  - **Assert Key Provenance**: Smoke scripts must explicitly assert that `apiKeySource === 'JEV_API_KEY'` to prevent silent fallback to deprecated variable names.
+  - **Mandatory Live Smoke Test**: External AI services must have a dedicated, unmocked smoke test script (`npm run smoke:jev`) and recurring CI workflow to continuously verify credentials and API contracts against live endpoints.

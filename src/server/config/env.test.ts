@@ -71,7 +71,7 @@ describe('Environment Validator', () => {
     });
   });
 
-  describe('getJevConfig (T001 / AGY-239)', () => {
+  describe('getJevConfig (T001 / AGY-239 & T046 / AGY-294)', () => {
     it('exports expected default constants', () => {
       expect(DEFAULT_JEV_MODEL).toBe('jev-latest');
       expect(DEFAULT_JEV_TIMEOUT_MS).toBe(1500);
@@ -79,25 +79,47 @@ describe('Environment Validator', () => {
     });
 
     it('returns default Jev settings when env vars are unset', () => {
+      delete (process.env as any).JEV_API_KEY;
       delete (process.env as any).TYPESAFE_API_KEY;
       delete (process.env as any).JEV_MODEL;
       delete (process.env as any).JEV_TIMEOUT_MS;
 
       const config = getJevConfig();
       expect(config.apiKey).toBeUndefined();
+      expect(config.apiKeySource).toBe('none');
       expect(config.model).toBe('jev-latest');
       expect(config.timeoutMs).toBe(1500);
     });
 
-    it('respects environment overrides for Jev', () => {
-      vi.stubEnv('TYPESAFE_API_KEY', 'ts-test-secret-key');
+    it('reads primary JEV_API_KEY and sets apiKeySource to JEV_API_KEY', () => {
+      delete (process.env as any).TYPESAFE_API_KEY;
+      vi.stubEnv('JEV_API_KEY', 'jev-primary-secret-key');
       vi.stubEnv('JEV_MODEL', 'jev-fast');
       vi.stubEnv('JEV_TIMEOUT_MS', '2000');
 
       const config = getJevConfig();
-      expect(config.apiKey).toBe('ts-test-secret-key');
+      expect(config.apiKey).toBe('jev-primary-secret-key');
+      expect(config.apiKeySource).toBe('JEV_API_KEY');
       expect(config.model).toBe('jev-fast');
       expect(config.timeoutMs).toBe(2000);
+    });
+
+    it('falls back to deprecated TYPESAFE_API_KEY when JEV_API_KEY is unset', () => {
+      delete (process.env as any).JEV_API_KEY;
+      vi.stubEnv('TYPESAFE_API_KEY', 'ts-fallback-secret-key');
+
+      const config = getJevConfig();
+      expect(config.apiKey).toBe('ts-fallback-secret-key');
+      expect(config.apiKeySource).toBe('TYPESAFE_API_KEY');
+    });
+
+    it('prefers JEV_API_KEY when both JEV_API_KEY and TYPESAFE_API_KEY are set', () => {
+      vi.stubEnv('JEV_API_KEY', 'jev-primary-winner');
+      vi.stubEnv('TYPESAFE_API_KEY', 'ts-fallback-loser');
+
+      const config = getJevConfig();
+      expect(config.apiKey).toBe('jev-primary-winner');
+      expect(config.apiKeySource).toBe('JEV_API_KEY');
     });
   });
 });

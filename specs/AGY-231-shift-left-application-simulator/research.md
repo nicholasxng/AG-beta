@@ -74,12 +74,12 @@ To optimize speed, cost, and narrative quality:
 
 ## 2. Research Decisions & Alternatives Considered
 
-### Decision 1: Thin Client Interface for TypeSafe AI Jev (`api.typesafe.ai/systemone`)
-- **Decision**: Implement a self-contained typed client (`TypeSafeClient`, `JevEvaluator`) in `src/server/lib/jev/typesafeClient.ts` targeting `https://api.typesafe.ai/systemone` via Node 22 native `fetch` and `AbortSignal.timeout(1500)`, paired with `createStubJevEvaluator` for offline testing.
-- **Rationale**: Avoids dependency on an unpublished external npm package while encapsulating auth headers, `AbortSignal.timeout(1500)`, and response validation behind a clean local interface (`JevEvaluator`). Unit and integration tests use `StubJevEvaluator` pre-seeded with `SC-005` golden fixtures without requiring live API credentials or network access.
+### Decision 1: Thin Client Interface for TypeSafe AI Jev (`https://api.typesafe.ai/v1/systemone` via `@typesafe-ai/sdk`)
+- **Decision**: Implement a typed client wrapper (`TypeSafeClient`, `JevEvaluator`) in `src/server/lib/jev/typesafeClient.ts` backed by `@typesafe-ai/sdk` (`^0.6.0`, `baseURL: 'https://api.typesafe.ai'`, endpoint `https://api.typesafe.ai/v1/systemone`, authenticated via `JEV_API_KEY` primary secret with `1500ms` default timeout), paired with `createStubJevEvaluator` for offline testing and `npm run smoke:jev` for live verification.
+- **Rationale**: Uses the official `@typesafe-ai/sdk` for `/v1/systemone` routing, header management, and timeout handling while encapsulating response validation and fail-closed error classification (`400`/`401`/`403`/`404`/`422`) behind `JevEvaluator`. Unit and integration tests use `StubJevEvaluator` pre-seeded with `SC-005` golden fixtures, while `scripts/smoke-jev.ts` verifies live calls against `https://api.typesafe.ai/v1/systemone`.
 - **Alternatives Considered**:
-  - *Installing an external `@typesafe-ai/sdk` npm package*: Not published on the public npm registry; would break `npm install`.
-  - *Inlining raw `fetch` calls inside `jobFinderRunner.ts`*: Tight coupling makes offline unit testing and mocking brittle.
+  - *Hand-rolled raw `fetch` to `/systemone`*: Missed the `/v1` prefix (`404`) and caused drift from the official SDK contract (fixed in `AGY-294`).
+  - *Inlining raw SDK calls inside `jobFinderRunner.ts`*: Tight coupling makes offline unit testing and mocking brittle.
 
 ### Decision 2: Standardized Latency SLAs & System 2 Concurrency Budgets
 - **Decision**: Standardize System 1 Jev screening latency to `<150ms p50 / <300ms p95 (<1500ms hard timeout)` per listing. System 2 tailoring (Gemini 3.8 Flash) executes with bounded concurrency (`maxConcurrency = 5` via `Promise.allSettled`) and completes within `<3000ms p95` per batch.

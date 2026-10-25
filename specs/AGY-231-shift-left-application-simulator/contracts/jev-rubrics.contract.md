@@ -1,6 +1,7 @@
 # Contract: TypeSafe AI Jev Screening Rubrics
 
-**Target**: `api.typesafe.ai/systemone`  
+**Target**: `https://api.typesafe.ai/v1/systemone` (via `@typesafe-ai/sdk` `^0.6.0`, `baseURL: 'https://api.typesafe.ai'`)  
+**Auth Secret**: `JEV_API_KEY` (primary; `TYPESAFE_API_KEY` deprecated fallback)  
 **Client Interface**: `src/server/lib/jev/typesafeClient.ts` (`TypeSafeClient`, `JevEvaluator`)  
 **Pinned Model**: `jev-latest`  
 **SLA**: < 150ms p50 / < 300ms p95 (< 1500ms hard timeout per listing)
