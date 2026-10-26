@@ -73,10 +73,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added synthetic candidate regression suite (`evals/candidate_eval.yaml`) testing profile data against Target Fit, Stretch Directorship, and Negative IT Coordinator filter.
   - Added npm scripts: `npm run eval:prompts`, `npm run eval:candidate`, and `npm run eval:view` (local browser viewer on `:15500`).
   - Added comprehensive developer guide in `evals/README.md`.
-- **Infrastructure & Quality Gates (AGY-228)**:
+- **Infrastructure & Quality Gates**:
   - Fortified GitHub Actions CI/CD with production build checks, health probe validation, Gitleaks secret scanning, and 80% test coverage enforcement.
-  - Added Pheme weekly market intel sweep Cloud Scheduler resource and runbook documentation.
-- **UI & UX Enhancements (AGY-229, AGY-230)**:
+  - Added weekly market intelligence sweep Cloud Scheduler resource and runbook documentation.
+- **UI & UX Enhancements**:
   - Re-ordered sidebar navigation flow to Option A and marked Partner as "Soon".
   - Added floating hover tooltips for navigation icons in collapsed sidebar mode.
   - Extracted modular components: `ProfileFitCalibration` from `ProfileView`, `PreInterviewPromptStation` and `DossierEmptyState` from `MarketIntelView`.
@@ -102,15 +102,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - 2026-09-06
 
 ### Added
-- **Pheme Autonomous Market Intelligence Workspace (AGY-204, AGY-215)**:
-  - Dedicated top-level navigation view (`MarketIntelView.tsx`) acting as an executive market war room, cleanly decoupled from the job pipeline (ADR-08).
-  - **Three In-Place Autonomous Tiers (AGY-230)**:
+- **Autonomous Market Intelligence Workspace**:
+  - Dedicated top-level navigation view (`MarketIntelView.tsx`) acting as an executive market war room, cleanly decoupled from the job pipeline (ADR-008).
+  - **Three In-Place Autonomous Tiers**:
     - *Section 1 (Ambient Signals)*: Displays verified employer and industry developments strictly anchored to target companies (weekly) and curated topics (monthly) in a responsive 3-column card grid (`≤5` items) with in-canvas pulsing sweep progress.
     - *Section 2 (Custom Deep-Dive Investigation)*: On-demand search input with archetype quick-launch pills, synthesizing structured 4-part interview playbooks rendered directly in-place (`section2-investigation-result`).
     - *Section 3 (Pre-Interview Tactical Cheat Sheets)*: Contextual dossier shelf featuring an inline prompt station ("Who is your next call with?") with company target quick-select pills.
-  - **4-Part Structured Interview Playbooks**: Every compiled dossier structures findings into *Industry Standard*, *Modern Edge*, *Dated Habits / Traps*, and an actionable *Candidate Positioning Playbook* with source citations and SC-006 5-star rating telemetry.
-  - **In-Chat Link & Article Distillation (AGY-208)**: Single-pass full-document ingestion via Gemini 1M+ context (`distillationService.ts`), stripping HTML noise and isolating content within `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` tags to extract 2–5 candidate takeaways with 422 paywall fallbacks.
-  - **Pheme FTUE Hero Banner (AGY-227)**: Ambient 3-pillar interactive guide (Signals, Missions, Playbooks) with sample prompts, persistent `localStorage` dismissal, and unobtrusive restore toggle.
+  - **4-Part Structured Interview Playbooks**: Every compiled dossier structures findings into *Industry Standard*, *Modern Edge*, *Dated Habits / Traps*, and an actionable *Candidate Positioning Playbook* with source citations and 5-star rating telemetry.
+  - **In-Chat Link & Article Distillation**: Single-pass full-document ingestion via Gemini 1M+ context (`distillationService.ts`), stripping HTML noise and isolating content within `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` tags to extract 2–5 candidate takeaways with 422 paywall fallbacks.
+  - **Market Intelligence First-Time Hero Banner**: Ambient 3-pillar interactive guide (Signals, Missions, Playbooks) with sample prompts, persistent `localStorage` dismissal, and unobtrusive restore toggle.
   - **Focus Mode**: Executive header toggle (`Maximize2` / `Minimize2`) collapsing the chat sidebar for full-width deep reading across both `MarketIntelView` and `JobsView`.
   - **ADR 008**: Recorded architectural decision decoupling `MarketBriefingCard` from `JobsView` to eliminate cognitive load and restore 100% of vertical height to the Kanban board.
 
@@ -127,7 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Mutual Launching Lock**: Installed mutual in-flight disabled locks across all Section 2/3 CTAs, pipeline prep chips, and suggested topic chips to prevent abandoning active polling intervals.
 - **Dynamic Retry Origin**: Dynamically resolved failed mission origin on retry rather than hardcoding Section 3.
 - **Dev Mock Auth Gating**: Enforced strict `process.env.NODE_ENV === 'development'` for server mock token acceptance and gated client mock token injection behind `import.meta.env.DEV`.
-- **Telemetry Document Path**: Fixed Firestore 4-segment DocumentReference path for SC-006 feedback writes (`user_profiles/{uid}/market_telemetry/dossier_{dossierId}`).
+- **Telemetry Document Path**: Fixed Firestore 4-segment DocumentReference path for telemetry feedback writes (`user_profiles/{uid}/market_telemetry/dossier_{dossierId}`).
 
 ### Security
 - **Untrusted Web Content Sanitization**: Hardened web extraction via Readability/Cheerio with tag stripping, structural delimiter isolation, and strict Zod schema parsing.
@@ -138,12 +138,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.9.0] - 2026-08-29
 
 ### Added
-- **Visual Kanban Job Tracker (AGY-160)**: Interactive 5-stage career pipeline (`inbox`, `saved`, `applied`, `interviewing`, `offer`, `archived`) in `JobsView.tsx` with <50ms optimistic state updates and automatic rollback on network failure.
-- **Multi-Candidate Autonomous Sweep (AGY-184)**: Nightly cloud scheduler sweep scanning across all active candidate accounts, executing bounded Gemini 2.5/3.7 discovery scans with cross-candidate deduplication.
-- **Artemis Fit Inspection Drawer (AGY-161, AGY-182)**: Multi-tab slide-out drawer featuring circular overall match gauges, 5-dimension scoring breakdown with Gemini rationales, editable checklist items, interview round trackers, private notes, and ATS job description markdown formatting.
-- **Atlas Copilot Consultation (AGY-162, AGY-181)**: Direct *"Discuss with Atlas"* action from cards or drawer, docking focus mode and priming a live chat consultation with typed `jobContext` (title, company, match score, rationales, salary, requirements).
-- **Closed-Loop Dealbreaker Training (AGY-163)**: 7 preset reason chips and nuance notes on role dismissal/archival, writing negative constraints directly into the candidate's `SearchBrief` and syncing semantic memories with Mem0 SaaS.
-- **Collapsible Navigation Sidebar (AGY-183)**: Accessible toggle to collapse the navigation sidebar from 260px to a 64px icon rail with hover tooltips and dot notification badges, reclaiming ~196px of horizontal real estate.
+- **Visual Kanban Job Tracker**: Interactive 5-stage career pipeline (`inbox`, `saved`, `applied`, `interviewing`, `offer`, `archived`) in `JobsView.tsx` with <50ms optimistic state updates and automatic rollback on network failure.
+- **Multi-Candidate Autonomous Sweep**: Nightly cloud scheduler sweep scanning across all active candidate accounts, executing bounded Gemini 3.8/3.7 discovery scans with cross-candidate deduplication.
+- **Job Fit Inspection Drawer**: Multi-tab slide-out drawer featuring circular overall match gauges, 5-dimension scoring breakdown with Gemini rationales, editable checklist items, interview round trackers, private notes, and ATS job description markdown formatting.
+- **Chat Copilot Consultation**: Direct *"Discuss with Atlas"* action from cards or drawer, docking focus mode and priming a live chat consultation with typed `jobContext` (title, company, match score, rationales, salary, requirements).
+- **Closed-Loop Dealbreaker Training**: 7 preset reason chips and nuance notes on role dismissal/archival, writing negative constraints directly into the candidate's `SearchBrief` and syncing semantic memories with Mem0 SaaS.
+- **Collapsible Navigation Sidebar**: Accessible toggle to collapse the navigation sidebar from 260px to a 64px icon rail with hover tooltips and dot notification badges, reclaiming ~196px of horizontal real estate.
 - **ADR 003**: Formal architectural decision record defining the route boundary between the Headless Supervisor (`POST /api/chat`) and the Interactive Web Client Streaming pipeline (`POST /api/onboarding/*`).
 - **Disaster Recovery Infrastructure**: Terraform GCP blueprint and runbook documentation for production deployment.
 
@@ -167,8 +167,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-08-26
 
 ### Added
-- **Autonomous Job Discovery Engine (Artemis / Feature 008)**: Daily scheduled background job finder agent and on-demand discovery endpoint (`POST /api/jobs/discover`).
-- **Dual-Channel Discovery**: Unauthenticated ATS adapters (Greenhouse, Lever, Ashby) with Google Search Grounding fallback (`gemini-2.5-flash`).
+- **Autonomous Job Discovery Engine**: Daily scheduled background job finder agent and on-demand discovery endpoint (`POST /api/jobs/discover`).
+- **Dual-Channel Discovery**: Unauthenticated ATS adapters (Greenhouse, Lever, Ashby) with Google Search Grounding fallback.
 - **Strict Link Verification**: Rejection of aggregators, generic landing pages, and dead endpoints (404/410).
 - **Identity Hashing & Deduplication**: Canonical SHA-256 identity hashing with title normalization, abbreviation expansion, and location inversion parsing.
 - **5-Dimensional Scoring Engine**: Multi-axis scoring (Role, Technical, Location, Compensation, Culture) with proportional renormalization.
@@ -189,7 +189,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2026-08-18
 
 ### Added
-- **Search Brief 1:1 Narrative Refactor**: Human-grade prose generation with stored narratives and bounded single-section regeneration on chat deltas.
+- **Search Brief 1:1 Narrative Engine**: Human-grade prose generation with stored narratives and bounded single-section regeneration on chat deltas.
 - **Fit Calibration Bullets**: Structured calibration rules with strict source-hash degradation guards.
 - **Azure Minimalist UI**: System styling alignment and markdown serialization updates.
 - **Streaming Recovery**: Auto-resume stream on unfinished turns and synthesis fallback handling.
