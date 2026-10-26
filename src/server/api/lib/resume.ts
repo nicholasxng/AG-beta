@@ -4,6 +4,7 @@
  */
 import logger from '../../lib/logger';
 import { callLLM } from '../../lib/llm';
+import { getLlmModels } from '../../config/env';
 
 // Supported MIME types for multimodal document ingestion (FR-003)
 export const SUPPORTED_MIME_TYPES: Record<string, string> = {
@@ -50,10 +51,11 @@ export async function extractResumeWithGemini(fileBuffer: Buffer, mimeType: stri
     },
   ];
 
+  const { primary, fallback } = getLlmModels();
   const extractedText = await callLLM(parts, {
     geminiApiKey: apiKey,
-    primaryModel: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.7-flash',
+    primaryModel: primary,
+    fallbackModel: fallback,
   });
 
   logger.info('[Gemini Multimodal] Document extraction complete', {

@@ -8,6 +8,40 @@ export function isMockEnv(): boolean {
 export const DEFAULT_JEV_MODEL = 'jev-latest';
 export const DEFAULT_JEV_TIMEOUT_MS = 1500;
 export const DEFAULT_LINK_CHECKER_TIMEOUT_MS = 3000;
+export const DEFAULT_GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
+export const DEFAULT_GEMINI_GROUNDING_MODEL = DEFAULT_GEMINI_PRIMARY_MODEL;
+
+export interface LlmModelConfig {
+  primary: string;
+  fallback: string;
+  grounding: string;
+}
+
+/**
+ * Single source of truth for LLM model selection.
+ *
+ * Env vars remain authoritative — `validateEnv()` still requires them in
+ * production/development, so this never masks a misconfigured deploy. The
+ * defaults are a dev/test safety net so callers never resolve to `undefined`.
+ *
+ * Precedence:
+ * - primary/fallback: explicit override -> env -> default
+ * - grounding:        explicit override -> GEMINI_GROUNDING_MODEL -> GEMINI_PRIMARY_MODEL -> default
+ */
+export function getLlmModels(overrides: Partial<LlmModelConfig> = {}): LlmModelConfig {
+  const primary =
+    overrides.primary || process.env.GEMINI_PRIMARY_MODEL || DEFAULT_GEMINI_PRIMARY_MODEL;
+  const fallback =
+    overrides.fallback || process.env.GEMINI_FALLBACK_MODEL || DEFAULT_GEMINI_FALLBACK_MODEL;
+  const grounding =
+    overrides.grounding ||
+    process.env.GEMINI_GROUNDING_MODEL ||
+    process.env.GEMINI_PRIMARY_MODEL ||
+    DEFAULT_GEMINI_GROUNDING_MODEL;
+
+  return { primary, fallback, grounding };
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

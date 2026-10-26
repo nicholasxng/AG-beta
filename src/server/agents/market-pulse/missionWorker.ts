@@ -8,6 +8,7 @@ import {
   ProviderCircuitBreaker,
 } from '../../lib/search';
 import { callLLMWithResponse } from '../../lib/llm';
+import { getLlmModels } from '../../config/env';
 import { buildDossierSynthesisPrompt } from './prompts';
 import { assertPhemeQueryNoPII } from './piiAssertion';
 import {
@@ -255,12 +256,13 @@ export async function executeResearchMission(
       searchPassages: searchPassages.slice(0, 8),
     });
 
+    const models = getLlmModels();
     const llmResponse = await callLLMWithResponse(synthesisPrompt, {
       temperature: 0.2,
       thinkingBudget: 0,
       geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
-      primaryModel: process.env.GEMINI_PRIMARY_MODEL,
-      fallbackModel: process.env.GEMINI_FALLBACK_MODEL,
+      primaryModel: models.primary,
+      fallbackModel: models.fallback,
     });
 
     let rawText = llmResponse.text || '';

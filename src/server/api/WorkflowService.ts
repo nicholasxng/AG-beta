@@ -2,15 +2,17 @@ import { createWorkflow } from '../agents/workflow';
 import { isLinkTrulyActive } from '../lib/link_checker';
 import type { Job } from '../types';
 import type { LLMConfig } from '../lib/llm';
+import { getLlmModels } from '../config/env';
 import logger from '../lib/logger';
 
 type ChunkHandler = (chunk: string) => void;
 
 export class WorkflowService {
   static buildLLMConfig(llmConfig?: any, onChunk?: ChunkHandler): LLMConfig {
+    const models = getLlmModels();
     return {
-      primaryModel: process.env.GEMINI_PRIMARY_MODEL as string,
-      fallbackModel: process.env.GEMINI_FALLBACK_MODEL as string,
+      primaryModel: models.primary,
+      fallbackModel: models.fallback,
       geminiApiKey: process.env.GEMINI_API_KEY,
       ...llmConfig,
       ...(onChunk ? { onChunk } : {}),

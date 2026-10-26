@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { adminDb } from '../../api/lib/firestore-admin';
 import { fetchWithRedirectGuard, validateExternalUrl } from '../../lib/link_checker';
 import { callLLMWithResponse } from '../../lib/llm';
+import { getLlmModels } from '../../config/env';
 import logger from '../../lib/logger';
 import { PhemeContextSource } from './contextSource';
 import { buildDistillationPrompt } from './prompts';
@@ -313,12 +314,13 @@ export async function distillContent(
       confidence: 'high',
     });
   } else {
+    const models = getLlmModels();
     const llmResponse = await callLLMWithResponse(prompt, {
       temperature: 0.2,
       thinkingBudget: 0,
       geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
-      primaryModel: process.env.GEMINI_PRIMARY_MODEL,
-      fallbackModel: process.env.GEMINI_FALLBACK_MODEL,
+      primaryModel: models.primary,
+      fallbackModel: models.fallback,
     });
     responseText = llmResponse.text.trim();
   }

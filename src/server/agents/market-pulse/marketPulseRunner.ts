@@ -8,6 +8,7 @@ import { executeSearchWithFallback } from './helpers/searchExecution';
 import { assertPhemeQueryNoPII } from './piiAssertion';
 import { buildRelevanceGatePrompt, type RelevanceGateResult } from './prompts';
 import { callLLMWithResponse } from '../../lib/llm';
+import { getLlmModels } from '../../config/env';
 import logger from '../../lib/logger';
 import {
   MarketSignalSchema,
@@ -168,11 +169,12 @@ export async function evaluateRelevanceGate(
   });
 
   try {
+    const models = getLlmModels();
     const response = await callLLMWithResponse(prompt, {
       temperature: 0,
       geminiApiKey: process.env.GEMINI_API_KEY || 'mock-key',
-      primaryModel: process.env.GEMINI_PRIMARY_MODEL,
-      fallbackModel: process.env.GEMINI_FALLBACK_MODEL,
+      primaryModel: models.primary,
+      fallbackModel: models.fallback,
       thinkingBudget: 0,
     });
 

@@ -9,6 +9,7 @@ import onboardingRoutes from './onboarding';
 import { sessionEventEmitter, emitSessionEnded } from './events';
 import { MemoryService } from './memoryService';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth';
+import { getLlmModels } from '../config/env';
 import logger from '../lib/logger';
 
 import jobsRoutes from './routes.jobs';
@@ -43,10 +44,11 @@ router.get('/models', requireAuth, async (req, res) => {
         });
       }
     }
+    const models = getLlmModels();
     res.json({
       models: availableModels,
-      primaryModel: process.env.GEMINI_PRIMARY_MODEL || '',
-      fallbackModel: process.env.GEMINI_FALLBACK_MODEL || '',
+      primaryModel: models.primary,
+      fallbackModel: models.fallback,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -155,7 +157,7 @@ Return a JSON object with:
 Return ONLY valid JSON. Do not use markdown blocks.`;
 
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_PRIMARY_MODEL as string,
+      model: getLlmModels().primary,
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
@@ -185,7 +187,7 @@ router.post('/chat/partner', requireAuth, async (req, res) => {
       messages.map((m: any) => `${m.sender.toUpperCase()}: ${m.text}`).join('\\n');
 
     const response = await ai.models.generateContent({
-      model: process.env.GEMINI_PRIMARY_MODEL as string,
+      model: getLlmModels().primary,
       contents: prompt,
     });
 

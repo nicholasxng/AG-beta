@@ -17,23 +17,19 @@ import {
 } from '../../types';
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
-import { isMockEnv } from '../../config/env';
+import { isMockEnv, getLlmModels } from '../../config/env';
 import { JobContextPayload } from '@/shared/types';
 import { formatAtlasMarketPulseBlock } from '../market-pulse/prompts';
 import { phemeService } from '../market-pulse/phemeService';
 import type { AtlasMarketContext } from '../market-pulse/types';
 
-// AGY-28: Model Configuration
+// AGY-28: Model Configuration (centralized in config/env.ts)
 export const MODEL_CONFIG = {
   get primary() {
-    if (!process.env.GEMINI_PRIMARY_MODEL)
-      throw new Error('Missing required environment variable: GEMINI_PRIMARY_MODEL');
-    return process.env.GEMINI_PRIMARY_MODEL;
+    return getLlmModels().primary;
   },
   get fallback() {
-    if (!process.env.GEMINI_FALLBACK_MODEL)
-      throw new Error('Missing required environment variable: GEMINI_FALLBACK_MODEL');
-    return process.env.GEMINI_FALLBACK_MODEL;
+    return getLlmModels().fallback;
   },
 };
 
