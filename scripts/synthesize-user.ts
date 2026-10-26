@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { adminDb } from '../src/server/api/lib/firestore-admin.ts';
 import { createOnboardingWorkflow } from '../src/server/agents/onboardingWorkflow.ts';
 import { GoogleGenAI, Type } from '@google/genai';
+import { getLlmModels } from '../src/server/config/models.ts';
 import { computeSectionHash } from '../src/shared/lib/searchBriefNarrative.ts';
 
 async function runSynthesis(uid: string) {
@@ -34,7 +35,7 @@ Intangibles: ${profile.intangibles || ''}`;
 
   console.log('Generating content via GoogleGenAI SDK...');
   const response = await ai.models.generateContent({
-    model: process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
+    model: getLlmModels().primary,
     contents: prompt,
     config: {
       responseMimeType: 'application/json',

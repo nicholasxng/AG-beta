@@ -1,5 +1,5 @@
 import { callLLM } from '../../lib/llm';
-import { getJobDiscoveryConfig } from '../../config/env';
+import { getJobDiscoveryConfig, getLlmModels } from '../../config/env';
 import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema, ListingEvaluation } from './prompts';
 import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity';
 import { CandidateContextSnapshot, ListingCandidate } from './types';
@@ -23,7 +23,7 @@ export async function evaluateListingCandidatesBatched(
   }
 
   const apiKey = process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key';
-  const model = process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
+  const model = getLlmModels().grounding;
   const CHUNK_SIZE = 5;
   const evaluationsMap = new Map<number, ListingEvaluation>();
 

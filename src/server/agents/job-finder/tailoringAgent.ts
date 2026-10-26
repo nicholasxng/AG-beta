@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { callLLM } from '../../lib/llm';
+import { getLlmModels } from '../../config/env';
 import logger from '../../lib/logger';
 import {
   TailoringPunchlistItemSchema,
@@ -32,8 +33,6 @@ export {
 export const buildSystem2Prompt = buildSystem2TailoringPrompt;
 
 export const DEFAULT_TAILORING_MAX_CONCURRENCY = 5;
-export const SYSTEM2_PRIMARY_MODEL = 'gemini-3.8-flash';
-export const SYSTEM2_FALLBACK_MODEL = 'gemini-3.7-flash';
 
 export interface TailoringInput extends System2TailoringPromptInput {}
 
@@ -261,10 +260,10 @@ export async function synthesizeJobTailoring(
   }
 
   const llmCaller = options?.llmCaller ?? callLLM;
-  const primaryModel =
-    options?.primaryModel || process.env.GEMINI_PRIMARY_MODEL || SYSTEM2_PRIMARY_MODEL;
-  const fallbackModel =
-    options?.fallbackModel || process.env.GEMINI_FALLBACK_MODEL || SYSTEM2_FALLBACK_MODEL;
+  const { primary: primaryModel, fallback: fallbackModel } = getLlmModels({
+    primary: options?.primaryModel,
+    fallback: options?.fallbackModel,
+  });
   const apiKey =
     process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'mock-api-key';
 

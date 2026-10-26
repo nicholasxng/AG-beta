@@ -1,4 +1,5 @@
 import { callLLMWithResponse, type LLMConfig, type LLMResponseResult } from '../llm';
+import { getLlmModels } from '../../config/env';
 import logger from '../logger';
 import type { GoogleSearchOptions, GroundingChunk, GroundingSearchResult } from './types';
 
@@ -19,7 +20,7 @@ export async function searchWithGoogleGrounding(
 
   const config: LLMConfig = {
     geminiApiKey: process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key',
-    primaryModel: options.model || process.env.GEMINI_GROUNDING_MODEL || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash',
+    primaryModel: options.model || getLlmModels().grounding,
     temperature: options.temperature ?? 0,
     tools: [{ googleSearch: {} }],
   };

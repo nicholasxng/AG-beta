@@ -1,5 +1,9 @@
 import 'dotenv/config';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
+import {
+  DEFAULT_GEMINI_PRIMARY_MODEL,
+  DEFAULT_GEMINI_FALLBACK_MODEL,
+} from '../src/server/config/models';
 
 async function runFallbacksSmokeTest(): Promise<void> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8,8 +12,8 @@ async function runFallbacksSmokeTest(): Promise<void> {
     process.exit(1);
   }
 
-  const primaryModelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || 'gemini-3.8-flash';
-  const fallbackModelName = process.env.GEMINI_FALLBACK_MODEL || process.env.FALLBACK_MODEL || 'gemini-3.7-flash';
+  const primaryModelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || DEFAULT_GEMINI_PRIMARY_MODEL;
+  const fallbackModelName = process.env.GEMINI_FALLBACK_MODEL || process.env.FALLBACK_MODEL || DEFAULT_GEMINI_FALLBACK_MODEL;
 
   console.log(`🛡️  Setting up LLM Fallback Chain: [${primaryModelName}] -> [${fallbackModelName}]`);
 

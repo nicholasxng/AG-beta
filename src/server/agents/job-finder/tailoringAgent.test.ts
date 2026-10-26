@@ -171,7 +171,7 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
     expect(delayedLlmCaller).toHaveBeenCalledTimes(12);
   });
 
-  it('generates empathetic boardPlacementReason and configures gemini-3.8-flash primary with gemini-3.7-flash fallback', async () => {
+  it('forwards explicit primary and fallback model options to the LLM caller', async () => {
     const llmSpy = vi.fn().mockResolvedValue(
       JSON.stringify({
         boardPlacementReason:
@@ -202,7 +202,11 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
     );
 
     const input = createTailoringInput(1, 'stretch');
-    const output = await synthesizeJobTailoring(input, { llmCaller: llmSpy });
+    const output = await synthesizeJobTailoring(input, {
+      llmCaller: llmSpy,
+      primaryModel: 'gemini-test-primary',
+      fallbackModel: 'gemini-test-fallback',
+    });
 
     expect(output.skippedSystem2).toBe(false);
     expect(output.boardPlacementReason).toContain(
@@ -213,8 +217,8 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
 
     expect(llmSpy).toHaveBeenCalledTimes(1);
     const [, llmConfig] = llmSpy.mock.calls[0];
-    expect(llmConfig.primaryModel).toBe('gemini-3.8-flash');
-    expect(llmConfig.fallbackModel).toBe('gemini-3.7-flash');
+    expect(llmConfig.primaryModel).toBe('gemini-test-primary');
+    expect(llmConfig.fallbackModel).toBe('gemini-test-fallback');
   });
 
   it('bypasses System 2 LLM completely for mismatch verdicts and returns tailoringPunchlist: []', async () => {

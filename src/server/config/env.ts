@@ -9,6 +9,18 @@ export const DEFAULT_JEV_MODEL = 'jev-latest';
 export const DEFAULT_JEV_TIMEOUT_MS = 1500;
 export const DEFAULT_LINK_CHECKER_TIMEOUT_MS = 3000;
 
+// Model selection lives in a side-effect-free module so dev tooling (smoke
+// scripts, eval providers) can use it without triggering the validateEnv()
+// call at the bottom of this file.
+export {
+  DEFAULT_GEMINI_PRIMARY_MODEL,
+  DEFAULT_GEMINI_FALLBACK_MODEL,
+  DEFAULT_GEMINI_GROUNDING_MODEL,
+  resolveLlmModels,
+  getLlmModels,
+} from './models';
+export type { LlmModelConfig } from './models';
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required in production/development'),

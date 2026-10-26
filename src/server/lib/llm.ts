@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { getLlmModels } from '../config/env';
 
 export interface LLMConfig {
   geminiApiKey?: string;
@@ -167,7 +168,7 @@ async function executeLLMWithResponse(
   let targetModel =
     config.useFallback && config.fallbackModel && config.fallbackModel !== config.primaryModel
       ? config.fallbackModel
-      : config.primaryModel || process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
+      : getLlmModels({ primary: config.primaryModel }).primary;
   if (targetModel.startsWith('models/')) {
     targetModel = targetModel.replace('models/', '');
   }

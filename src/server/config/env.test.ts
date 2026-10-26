@@ -4,9 +4,12 @@ import {
   validateEnv,
   getPhemeConfig,
   getJevConfig,
+  getLlmModels,
   DEFAULT_JEV_MODEL,
   DEFAULT_JEV_TIMEOUT_MS,
   DEFAULT_LINK_CHECKER_TIMEOUT_MS,
+  DEFAULT_GEMINI_PRIMARY_MODEL,
+  DEFAULT_GEMINI_FALLBACK_MODEL,
 } from './env';
 
 describe('Environment Validator', () => {
@@ -120,6 +123,56 @@ describe('Environment Validator', () => {
       const config = getJevConfig();
       expect(config.apiKey).toBe('jev-primary-winner');
       expect(config.apiKeySource).toBe('JEV_API_KEY');
+    });
+  });
+
+  describe('getLlmModels (model selection single source of truth)', () => {
+    it('falls back to the centralized defaults when env vars are unset', () => {
+      vi.stubEnv('GEMINI_PRIMARY_MODEL', '');
+      vi.stubEnv('GEMINI_FALLBACK_MODEL', '');
+      vi.stubEnv('GEMINI_GROUNDING_MODEL', '');
+
+      expect(getLlmModels()).toEqual({
+        primary: DEFAULT_GEMINI_PRIMARY_MODEL,
+        fallback: DEFAULT_GEMINI_FALLBACK_MODEL,
+        grounding: DEFAULT_GEMINI_PRIMARY_MODEL,
+      });
+    });
+
+    it('reads model selection from the environment', () => {
+      vi.stubEnv('GEMINI_PRIMARY_MODEL', 'env-primary');
+      vi.stubEnv('GEMINI_FALLBACK_MODEL', 'env-fallback');
+      vi.stubEnv('GEMINI_GROUNDING_MODEL', 'env-grounding');
+
+      expect(getLlmModels()).toEqual({
+        primary: 'env-primary',
+        fallback: 'env-fallback',
+        grounding: 'env-grounding',
+      });
+    });
+
+    it('derives grounding from the primary model when GEMINI_GROUNDING_MODEL is unset', () => {
+      vi.stubEnv('GEMINI_PRIMARY_MODEL', 'env-primary');
+      vi.stubEnv('GEMINI_GROUNDING_MODEL', '');
+
+      expect(getLlmModels().grounding).toBe('env-primary');
+    });
+
+    it('prefers explicit overrides over environment values', () => {
+      vi.stubEnv('GEMINI_PRIMARY_MODEL', 'env-primary');
+      vi.stubEnv('GEMINI_FALLBACK_MODEL', 'env-fallback');
+
+      expect(
+        getLlmModels({
+          primary: 'override-primary',
+          fallback: 'override-fallback',
+          grounding: 'override-grounding',
+        }),
+      ).toEqual({
+        primary: 'override-primary',
+        fallback: 'override-fallback',
+        grounding: 'override-grounding',
+      });
     });
   });
 });
