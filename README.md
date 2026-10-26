@@ -1,161 +1,141 @@
-# Atlas — AI Account Partner
+# Atlas
 
-Atlas is a full-stack, Human-in-the-Loop (HITL) candidate intelligence platform. It acts as an elite personal recruiting agency partner—diagnostically profiling your career history, dynamically synthesizing your 1:1 Search Brief narrative, and aligning high-impact career opportunities.
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](./package.json)
+[![Tests](https://img.shields.io/badge/tests-1%2C200%2B%20passed-success.svg)](./package.json)
+[![Stack](https://img.shields.io/badge/stack-React%2019%20%7C%20LangGraph%20%7C%20TypeScript-6366f1.svg)]()
+[![License](https://img.shields.io/badge/license-Private-gray.svg)]()
+
+> **Human-in-the-Loop Candidate Intelligence Platform**  
+> Atlas acts as an elite executive recruiter—diagnostically profiling your career history, dynamically synthesizing your 1:1 Search Brief, autonomously discovering high-fit roles, and pre-flighting applications with real-time ATS simulation.
 
 ---
 
-## 🌟 Core Capabilities
+## ⚡ Quickstart
 
-```
-  📁 Resume PDF / Manual Skip
-       │
-       ▼
- 🩺 [ACCOUNT PARTNER] ────────► Diagnostic Socratic Interview (SSE Streaming)
-       │                         │
-       ▼                         ▼
- 📝 Profile Canvas     ═════════► Strategic Search Brief & Narrative Synthesis
-       │                                     │
-       ▼                                     ▼
- 🎯 Curated Match Board ◄═══════ Multi-Vector Criteria & Market Alignment
-       │                                     ▲
-       ▼                                     │ (Closed-Loop Exclusions)
- 📋 [ARTEMIS JOB TRACKER] ───────────────────┘
-    • 5-Stage Optimistic Kanban (Inbox → Saved → Applied → Interviewing → Offer)
-    • Transparent 5D Fit Breakdown & Background Overlap
-    • One-Click "Discuss with Atlas" Copilot Handoff
-    • Closed-Loop Dealbreaker Distillation (SearchBrief + Mem0)
-       │
-       ▼
- ⚡ [PHEME MARKET INTELLIGENCE]
-    • Dedicated 3-Tier Executive War Room (Ambient Signals, On-Demand Deep Dives, Pre-Call Cheat Sheets)
-    • "So What?" Relevance Gate & Source Hierarchy (Primary, Industry Press, Community)
-    • In-Chat Article & URL Single-Pass Distillation (Gemini 1M+ Context)
-    • In-Place Sectional Locality & Zero-Pollution Atlas Handoff
+### 1. Install Dependencies
+```bash
+npm install
 ```
 
-- **Diagnostic Profiling**: Conversational Socratic extraction of technical architecture decisions, performance metrics, and cultural non-negotiables.
-- **1:1 Search Brief Narrative Engine**: Real-time LLM narrative synthesis representing candidate positioning, target roles, working conditions, and compensation floors.
-- **Interactive Profile Canvas & Matrix**: Live synchronization between conversational chat, structured profile state, and Markdown brief exports.
-- **Long-Term Semantic Memory**: Integrated with Mem0 SaaS and Firestore checkpointers to retain candidate preferences across sessions.
-- **Autonomous Background Job Finder Agent (Artemis)**: Non-interactive background discovery supervised by Atlas. Combines Exa Neural ATS Search across major hiring platforms (Greenhouse, Lever, Ashby), direct ATS board adapters, and Google Search Grounding failover with strict financial cost governance (<$0.01/run).
-- **Autonomous Market Intelligence Agent (Pheme — AGY-204 / AGY-215)**: Dedicated intelligence view monitoring company hiring velocity, leadership reorganizations, and verified employer updates powered by Exa Neural Search and Google Search Grounding. Features 4-state asynchronous research missions compiling structured 4-part interview positioning playbooks, plus in-chat URL/article distillation with paywall detection and prompt injection isolation.
-- **Executive Market Intelligence & Strategic Advisor Take**: Enriches candidate job cards with real-time company funding context (Series A–D, Unicorn, Public) and 3-bullet personalized strategic advisor takes synthesized directly from candidate career memories.
-- **Evidentiary 5D Match Scoring & Deduplication**: Evaluates candidates across 5 dimensions (Role, Technical, Location, Compensation, Culture) with strict brief citations and SHA-256 canonical identity hashing (0% duplicate listings).
-- **Interactive Job Application Tracker (AGY-158)**: Live Kanban pipeline with optimistic drag-and-drop transitions, aging/unread indicators, application checklists, interview round scheduler, and private notes.
-- **Atlas Chat Copilot Handoff**: Instant split-screen consultation from any job card, drawer, or market intelligence signal with prompt-pure context automatically injected into Atlas's active prompt.
-- **Closed-Loop Dealbreaker Feedback**: Archiving rejected jobs distills dismissal reasons into `SearchBrief` exclusions and Mem0 memory, preventing duplicate bad recommendations in future Artemis discovery runs.
+### 2. Configure Environment
+Copy `.env.example` to `.env`:
+```bash
+cp .env.example .env
+```
+
+Ensure the following core variables are configured in `.env`:
+```env
+# Application Host URL
+APP_URL="http://localhost:3000"
+
+# Core AI & Semantic Memory
+GEMINI_API_KEY="your-gemini-api-key"
+MEM0_ATLAS_API_KEY="your-mem0-api-key"
+
+# ATS Simulation
+JEV_API_KEY="your-jev-api-key"
+
+# Search & Market Intelligence
+EXA_API_KEY="your-exa-api-key"
+GEMINI_GROUNDING_API_KEY="your-gemini-grounding-api-key"
+
+# Client Firebase Configuration (Required for browser Auth & Firestore)
+VITE_FIREBASE_API_KEY="your-api-key"
+VITE_FIREBASE_AUTH_DOMAIN="your-project.firebaseapp.com"
+VITE_FIREBASE_PROJECT_ID="your-project-id"
+VITE_FIREBASE_STORAGE_BUCKET="your-project.firebasestorage.app"
+VITE_FIREBASE_MESSAGING_SENDER_ID="your-sender-id"
+VITE_FIREBASE_APP_ID="your-app-id"
+```
+
+### 3. Launch Dev Server
+```bash
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) to begin the diagnostic interview.
+
+---
+
+## 🧭 Workflow
+
+```
+   [Resume PDF or Manual Input]
+                │
+                ▼
+   Diagnostic Socratic Interview
+                │
+                ▼
+   Strategic Search Brief & Profile Canvas
+                │
+        ┌───────┴───────┐
+        ▼               ▼
+   Job Discovery   Market Intelligence
+    • ATS sweeps    • Company hiring velocity
+    • 5D fit score  • Leadership updates
+    • Kanban board  • Strategic interview playbooks
+        │
+        ▼
+   Application Simulator (ATS Pre-Flight)
+    • Pre-submission screen diagnosis
+    • Missing keyword & qualification gap analysis
+    • Actionable resume tailoring punchlist
+```
+
+---
+
+## 🌟 Key Capabilities
+
+- **Diagnostic Career Profiling**: Multi-turn Socratic interview extracting technical architecture depth, performance metrics, and cultural non-negotiables via SSE streaming.
+- **Dynamic Search Brief**: Live 1:1 positioning narrative synchronized in real time with an interactive Profile Canvas and Markdown exports.
+- **Autonomous Job Discovery**: Background sweeps across Greenhouse, Lever, and Ashby using Exa Neural Search and Google Search Grounding with strict cost controls.
+- **Application Simulator & ATS Pre-Flight**: Pre-submission ATS screen emulation via Typesafe AI Jev. Surfaces qualification gaps, bridges analogous experience, and generates a resume tailoring punchlist in an interactive drawer before applying.
+- **Market Intelligence**: Real-time employer hiring velocity, leadership changes, funding updates, deep-dive interview playbooks, and in-chat article distillation.
+- **Interactive Kanban & Copilot Handoff**: Optimistic 5-stage pipeline tracking (Inbox → Saved → Applied → Interviewing → Offer) with instant split-screen consultation ("Discuss with Atlas") from any job card or market signal.
+- **Closed-Loop Feedback**: Archiving rejected jobs distills dismissal reasons into search exclusions and semantic memory, continuously refining future matches.
 
 ---
 
 ## 🛠️ Stack & Architecture
 
-The codebase enforces a strict tripartite separation of concerns:
-
-```
-src/
-├── client/          # React 19, Vite 6, Tailwind CSS v4, Framer Motion, Zustand
-├── server/          # Express API, LangGraph workflows, Job Finder Agent, FirestoreSaver
-└── shared/          # Domain models, types, and pure business algorithms
-```
-
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Zustand, Lucide icons |
-| **Backend** | Express (`server.ts`), Google GenAI SDK, LangChain |
-| **Orchestration** | LangGraph (`StateGraph` + `FirestoreSaver`) + Background Agent Kit (`_agent-kit`) |
-| **Search & Discovery** | Exa Neural Search (`exa-js`) + Google Search Grounding + Direct ATS Adapters |
-| **Persistence** | Cloud Firestore (`user_profiles/{uid}/job_listings`, `market_signals`), Firebase Admin SDK |
-| **Memory** | Cloud Firestore (thread state & checkpoints) + Mem0 SaaS (semantic memory) |
-| **Security & Privacy** | Zod schema validation, Bearer token auth, PII search assertion, redirect/SSRF guards |
-| **QA & Evals** | Vitest (unit/integration) + Playwright (E2E) + Promptfoo (LLM prompt evals) |
+| **Frontend** | React 19, Vite 6, Tailwind CSS v4, Motion (Framer Motion v12), Lucide icons |
+| **Backend & Orchestration** | Node.js, Express (`server.ts`), LangGraph (`StateGraph`), Google GenAI SDK |
+| **Search & Discovery** | Exa Neural Search (`exa-js`), Google Search Grounding |
+| **ATS Pre-Flight Simulation** | Typesafe AI Jev SDK (`@typesafe-ai/sdk`), SystemOne ATS Emulation |
+| **Database & Checkpointing** | Cloud Firestore, Firebase Admin SDK |
+| **Long-Term Memory** | Mem0 SaaS (Semantic Memory) |
+| **File Storage** | Firebase Storage (Resume PDFs) |
+| **Quality & Evaluation** | Vitest, Playwright, Promptfoo |
+| **Infrastructure & Cloud** | GCP Cloud Run, Cloud Build, Docker, Terraform |
 
-### 🧭 Feature & Tooling Ecosystem Matrix
+> **Automated Deployment:** Continuous deployment is automated via Google Cloud Build on every push to `main`, deploying containerized builds directly to GCP Cloud Run with automated health check verification.
 
-The matrix below details which external tools, AI models, search providers, and data stores power each major capability across the platform:
-
-| Feature / Subsystem | Primary Capabilities | Core Tools & Frameworks | Packages & Services | Architectural Implementation |
-| :--- | :--- | :--- | :--- | :--- |
-| **Atlas (Account Partner)** | Socratic onboarding, 1:1 Search Brief synthesis, profile matrix extraction, copilot handoff, agent dispatch | LangGraph, Google Gemini, Mem0, Firestore, SSE | `@langchain/langgraph`, `@google/genai` (`gemini-3.8-flash`), `FirestoreSaver`, `Mem0 SaaS` | Drives multi-turn conversational interview with Human-in-the-Loop (`interruptBefore`) pauses. Streams delta updates via SSE. Checkpoints thread state to Firestore and extracts long-term semantic career preferences into Mem0. Dispatches Artemis and Pheme missions via LangChain tools. |
-| **Artemis (Job Discovery Agent)** | Autonomous ATS sweeps, 5D match scoring, dealbreaker filtering, executive advisor take | Exa Neural Search, Google Search Grounding, Direct ATS, Gemini, Agent Kit | `exa-js`, `@google/genai` (Search Grounding & Gemini 3.8), `_agent-kit` (`leaseLock`, `executionRecordWriter`), Firestore, Mem0 | Queries Greenhouse, Lever, and Ashby job postings via Exa neural search (capped at 10 results, <$0.01/run) with automatic failover to Google Search Grounding. Strips candidate PII before querying. Evaluates listings across 5 fit dimensions and generates 3-bullet executive advisor takes using Gemini. Employs Firestore lease locks to prevent concurrent runs. |
-| **Artemis Job Tracker** | 5-stage Kanban board, interview round scheduler, match breakdown drawers, closed-loop dealbreaker distillation | React 19, Framer Motion, Tailwind CSS v4, FeedbackDistiller, Firestore, Mem0 | `motion`, `lucide-react`, `@/server/api/feedbackDistiller`, `Cloud Firestore`, `Mem0 SaaS` | Optimistic drag-and-drop pipeline (Inbox → Saved → Applied → Interviewing → Offer) with Azure Minimalist styling. Archiving rejected jobs distills negative feedback into `SearchBrief` exclusions in Firestore and dealbreaker memories in Mem0, permanently pruning bad future matches. |
-| **Pheme (Market Intelligence)** | Ambient market signal sweeps, 4-state asynchronous research missions, interview playbooks, in-chat URL distillation | Exa Neural Search, Google Search Grounding, Gemini 1M+, Link Checker, Agent Kit | `exa-js`, `@google/genai`, `_agent-kit` (`leaseLock`), `fetchWithRedirectGuard`, `link_checker.ts`, Firestore | Sweeps target company hiring velocity, leadership changes, and funding rounds via Exa neural search and Google Grounding. Executes background research missions compiling 4-part interview playbooks (The Standard, Modern Edge, Dated Traps, Candidate Positioning). Single-pass Gemini 1M+ context distills web articles safely inside `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` delimiters. |
-| **Profile Canvas & Narrative Engine** | Interactive candidate profile, live matrix scoring, Markdown export, visual diffing | React 19, Zustand, React Markdown, React Diff Viewer, Zod | `zustand`, `react-markdown`, `react-diff-viewer-continued`, `zod`, Firestore | Provides live bidirectional synchronization between conversational chat, structured profile state, and Markdown export. Displays visual diffs during Socratic updates, backed by strict Zod schema validation. |
-| **Shared Search & Safety Services** | Multi-provider search routing, circuit breaking, PII sanitization, URL parsing | ProviderCircuitBreaker, PiiGuard, UrlUtils, LinkChecker | `src/server/lib/search/`, `src/server/lib/link_checker.ts` | Centralized search layer shared across Artemis and Pheme. Features per-run circuit latching (trips on HTTP 429), pre-flight candidate PII sanitization, canonical ATS domain extraction, and SSRF/redirect defenses. |
-| **QA, Testing & Verification** | Unit, component, and integration tests, E2E browser journeys, prompt evals, live CLI smoke runners | Vitest, Playwright, Promptfoo, MSW, TSX | `vitest` (V8 coverage), `@playwright/test`, `promptfoo`, `msw`, `scripts/smoke-exa-artemis.ts` | Enforces 80%+ line/statement coverage across client/server/shared layers; runs Playwright browser flows; runs automated Promptfoo prompt evals for schema compliance, regression, and injection defense; provides CLI runners for live Exa discovery verification. |
-| **Cloud Deployment & DevOps** | Containerization, CI/CD presubmit, automated deploy, secret management, IaC | Docker, Cloud Run, Cloud Build, Secret Manager, Terraform | `Dockerfile`, `cloudbuild.yaml`, `gcloud secrets`, `terraform/` | Production cloud-native continuous deployment to GCP Cloud Run with automated presubmit checks, secret injection for API keys (`EXA_API_KEY`, `GEMINI_API_KEY`, etc.), automated health check probes (`GET /api/health`), and declarative Terraform blueprints. |
-
----
-
-## 🚀 Quickstart & Development
-
-### 1. Prerequisites & Dependencies
-```bash
-npm install
-```
-
-### 2. Environment Configuration
-Create a `.env` file in the root directory:
-```env
-# Core LLM Keys
-GEMINI_API_KEY="your-gemini-api-key"
-GEMINI_PRIMARY_MODEL="gemini-3.8-flash"
-GEMINI_FALLBACK_MODEL="gemini-3.7-flash"
-MEM0_ATLAS_API_KEY="your-mem0-api-key" # Used for long-term semantic memory
-
-# Exa Neural Search (Primary neural discovery engine for Artemis ATS job sweeps & Pheme Market Intelligence missions)
-EXA_API_KEY="your-exa-api-key"
-
-# Google Search Grounding (Fallback web discovery & live search grounding for Artemis & Pheme)
-GEMINI_GROUNDING_API_KEY="your-gemini-grounding-api-key"
-GEMINI_GROUNDING_MODEL="gemini-3.8-flash"
-
-# Job Discovery Configuration (Optional knobs, defaults shown)
-JOB_DISCOVERY_MAX_YIELD=10          # Max qualifying listings to persist per run (1–20, default: 10)
-JOB_DISCOVERY_SCORE_THRESHOLD=70   # Min match score to qualify (0–100, default: 70)
-JOB_DISCOVERY_DAILY_HOUR_UTC=10    # UTC hour for daily scheduled discovery
-SCHEDULER_SECRET=""                # Shared secret for Cloud Scheduler & HTTP triggers
-ADMIN_UID="default-candidate"      # Fallback UID for local dev on-boot runs (production automatically sweeps all accounts)
-ENABLE_IN_PROCESS_SCHEDULER=false # Optional: Set true to enable standalone in-process scheduler and on-boot sweep (default: false)
-```
-
-### 3. Development Server
-Start the Express server with embedded Vite middleware on `http://localhost:3000`:
-```bash
-npm run dev
-```
+*For deep architectural diagrams and data flows, see the [System Architecture Guide](./docs/designs/system-architecture.md).*
 
 ---
 
 ## 🧪 Testing & Verification
 
-| Task | Command | Description |
-|---|---|---|
-| **Unit & Integration** | `npm test` | Runs 82 Vitest test suites (707 passed tests, 1 skipped) across client, server, and shared |
-| **Coverage Gate** | `npm run test:coverage` | Runs full suite with V8 coverage enforcement ($\ge 80\%$ lines, $\ge 80\%$ statements) |
-| **Type Check** | `npm run lint` | Runs `tsc --noEmit` across the entire codebase |
-| **Production Build** | `npm run build` | Compiles Vite client assets & Node server bundle (`dist/server.cjs`) |
-| **End-to-End** | `npm run test:e2e` | Runs Playwright browser journeys (onboarding, market intel, chat flows) |
-| **Prompt Evals** | `npm run eval:prompts` | Runs Promptfoo evaluation testing JSON schema, transferable reasoning, and injection defense |
-| **Eval Dashboard** | `npm run eval:view` | Launches local browser dashboard (`http://localhost:15500`) for prompt inspection |
-| **Exa Smoke Runner** | `npm run smoke:exa` | Live CLI runner testing Exa neural discovery, link checker, dealbreakers & 5D scoring |
+Atlas maintains strict test-driven quality gates across 115+ test suites:
 
-> **Automated Quality Gates:** Every pull request runs the GitHub Actions Presubmit suite (`.github/workflows/pr-checks.yml`) testing Gitleaks secret scanning, TypeScript compilation, Vitest coverage thresholds, and production Vite/esbuild bundle generation. Production deployments to Cloud Run via Cloud Build execute an automated post-deploy health check probe (`GET /api/health`). See the [Testing Strategy](./docs/agent-guidelines/testing-strategy.md) for architectural details.
+| Command | Target | Description |
+|---|---|---|
+| `npm test` | **Unit & Integration** | Runs Vitest across client, server, and shared (1,200+ passing tests) |
+| `npm run test:coverage` | **Coverage Gate** | Enforces $\ge 80\%$ line and statement coverage |
+| `npm run lint` | **Type Check** | Runs `tsc --noEmit` across entire project |
+| `npm run test:e2e` | **End-to-End** | Playwright browser journeys (onboarding, Kanban, market intel) |
+| `npm run eval:prompts` | **Prompt Evals** | Automated Promptfoo evaluation for JSON schema & injection safety |
+| `npm run smoke:exa` | **Job Discovery Smoke** | Live CLI runner testing neural discovery and 5D scoring |
+| `npm run smoke:jev` | **ATS Simulator Smoke** | Live CLI runner testing Typesafe AI Jev ATS integration |
 
 ---
 
-## 📖 Documentation & Guides
+## 📖 Key Documentation
 
-- [Prompt Evaluation Guide (`evals/README.md`)](./evals/README.md) — Architecture, custom provider design, and authoring guidelines for Promptfoo LLM prompt evaluation suites.
-- [System Architecture (`docs/designs/system-architecture.md`)](./docs/designs/system-architecture.md) — Complete end-to-end topology, data flows, multi-channel discovery engine, and Pheme market intelligence.
-- [UI & UX Patterns Contract (`docs/designs/ui-patterns.md`)](./docs/designs/ui-patterns.md) — Azure Minimalist layout patterns, chat ergonomics, and Kanban hydration feedback gates.
-- [Architectural Decision Records (`docs/adr/`)](./docs/adr/) — ADRs 001–008 covering Search Brief Extraction, Multi-Agent Boundaries, State Scoring, Exa Neural Discovery, and Market Intel View Relocation.
-- [Pheme Market Intelligence Specification (`specs/AGY-204-pheme-market-intel/spec.md`)](./specs/AGY-204-pheme-market-intel/spec.md) — AGY-204 Feature Specification, User Stories & Acceptance Criteria.
-- [Pheme Market Intelligence Implementation Plan (`specs/AGY-204-pheme-market-intel/plan.md`)](./specs/AGY-204-pheme-market-intel/plan.md) — Complete component phasing and work breakdown.
-- [Pheme Quickstart & Testing Guide (`specs/AGY-204-pheme-market-intel/quickstart.md`)](./specs/AGY-204-pheme-market-intel/quickstart.md) — Manual sweep triggering, mission curls, and test suites.
-- [Artemis Job Tracker Pipeline (`specs/AGY-158-artemis-jobs-tracker/spec.md`)](./specs/AGY-158-artemis-jobs-tracker/spec.md) — AGY-158 Feature Specification & Verification.
-- [Background Job Finder Agent (`specs/AGY-132-job-search-agent/spec.md`)](./specs/AGY-132-job-search-agent/spec.md) — AGY-132 Feature Specification and Architecture.
-- [Job Finder Quickstart & Testing (`specs/AGY-132-job-search-agent/quickstart.md`)](./specs/AGY-132-job-search-agent/quickstart.md) — Smoke runner, environment knobs, and drift pins.
-- [Design System (`DESIGN.md`)](./DESIGN.md) — Azure Minimalist UI specifications and typography rules.
-- [Agent Guidelines (`AGENTS.md`)](./AGENTS.md) — Engineering principles, test strategy, and skill maps.
-- [GCP Cloud Run Deployment (`docs/deployment/gcp-cloud-run.md`)](./docs/deployment/gcp-cloud-run.md) — Container build, Cloud Build pipeline, and production operations runbook.
-- [GCP Infrastructure as Code / Terraform Blueprint (`terraform/README.md`)](./terraform/README.md) — Declarative Terraform blueprint for disaster recovery and cloud resource recreation.
+- [Release Notes v1.2.0](./docs/releases/v1.2.0.md) — Application Simulator and live Jev service integration.
+- [System Architecture](./docs/designs/system-architecture.md) — End-to-end topology, data contracts, and agent boundaries.
+- [Design System (`DESIGN.md`)](./DESIGN.md) — Azure Minimalist UI specifications.
+- [Application Simulator Specification](./specs/AGY-231-shift-left-application-simulator/spec.md) — ATS simulation engine & acceptance criteria.
+- [Market Intelligence Specification](./specs/AGY-204-pheme-market-intel/spec.md) — Market intelligence agent specification.
+- [Prompt Evaluation Guide](./evals/README.md) — Promptfoo eval architecture and authoring.
