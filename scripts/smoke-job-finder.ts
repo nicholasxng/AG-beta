@@ -1,12 +1,18 @@
 import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
+import {
+  DEFAULT_GEMINI_PRIMARY_MODEL,
+  DEFAULT_GEMINI_FALLBACK_MODEL,
+} from '../src/server/config/models';
 
 // Provide mock environment defaults if running with --mock
 if (process.argv.includes('--mock') || !process.env.GEMINI_API_KEY) {
   process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'mock-api-key';
-  process.env.GEMINI_PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || 'gemini-3.8-flash';
-  process.env.GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.7-flash';
+  process.env.GEMINI_PRIMARY_MODEL =
+    process.env.GEMINI_PRIMARY_MODEL || DEFAULT_GEMINI_PRIMARY_MODEL;
+  process.env.GEMINI_FALLBACK_MODEL =
+    process.env.GEMINI_FALLBACK_MODEL || DEFAULT_GEMINI_FALLBACK_MODEL;
   process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 }
 

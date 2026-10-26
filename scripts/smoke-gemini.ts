@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { SystemMessage, HumanMessage } from '@langchain/core/messages';
+import { DEFAULT_GEMINI_PRIMARY_MODEL } from '../src/server/config/models';
 
 async function runGeminiSmokeTest(): Promise<void> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -9,7 +10,7 @@ async function runGeminiSmokeTest(): Promise<void> {
     process.exit(1);
   }
 
-  const modelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || 'gemini-3.8-flash';
+  const modelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || DEFAULT_GEMINI_PRIMARY_MODEL;
   console.log(`📡 Connecting to Gemini API model: ${modelName}...`);
 
   const llm = new ChatGoogleGenerativeAI({

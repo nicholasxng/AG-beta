@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { callLLM } from '../../lib/llm';
-import {
-  getLlmModels,
-  DEFAULT_GEMINI_PRIMARY_MODEL,
-  DEFAULT_GEMINI_FALLBACK_MODEL,
-} from '../../config/env';
+import { getLlmModels } from '../../config/env';
 import logger from '../../lib/logger';
 import {
   TailoringPunchlistItemSchema,
@@ -37,8 +33,6 @@ export {
 export const buildSystem2Prompt = buildSystem2TailoringPrompt;
 
 export const DEFAULT_TAILORING_MAX_CONCURRENCY = 5;
-export const SYSTEM2_PRIMARY_MODEL = DEFAULT_GEMINI_PRIMARY_MODEL;
-export const SYSTEM2_FALLBACK_MODEL = DEFAULT_GEMINI_FALLBACK_MODEL;
 
 export interface TailoringInput extends System2TailoringPromptInput {}
 
