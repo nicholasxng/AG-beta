@@ -133,7 +133,7 @@ Atlas maintains strict test-driven quality gates across 115+ test suites:
 
 ## 📖 Key Documentation
 
-- [Release Notes v1.2.0](./docs/releases/v1.2.0.md) — Application Simulator and live Jev service integration.
+- [Changelog](./CHANGELOG.md) — Version release notes and change history across all releases.
 - [System Architecture](./docs/designs/system-architecture.md) — End-to-end topology, data contracts, and agent boundaries.
 - [Design System (`DESIGN.md`)](./DESIGN.md) — Azure Minimalist UI specifications.
 - [Application Simulator Specification](./specs/AGY-231-shift-left-application-simulator/spec.md) — ATS simulation engine & acceptance criteria.

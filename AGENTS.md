@@ -85,6 +85,13 @@ Before starting work, any agent MUST read the relevant guide(s):
 - [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — mandatory before any `/speckit-*` command.
 - [Model Selection Rubric](./docs/agent-guidelines/model-selection.md) — mandatory when selecting a model or subagent.
 
+## Releases & Changelog Invariant
+
+- `CHANGELOG.md` at the project root is the **SOLE canonical location** for version releases, strictly following [Keep a Changelog](https://keepachangelog.com/) format (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`).
+- **NEVER** create individual release files in `docs/releases/` or elsewhere.
+- **Inspect Preceding Releases**: Before adding any release or changelog entry, agents MUST inspect the preceding 2 releases in `CHANGELOG.md` to match formatting, category headers, and tone.
+- **No Ticket Noise**: Keep entries user- and developer-focused; do not pollute entries with internal JIRA keys (`AGY-*`) or task codes.
+
 ## Project Scale & Deployment Model
 
 Personal tool for a single user, built and continuously deployed to GCP per commit to `main`.
