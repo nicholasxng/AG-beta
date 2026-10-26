@@ -104,6 +104,6 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/AGY-231-shift-left-application-simulator/plan.md
+shell commands, and other important information, read the current spec and plan
+at specs/015-opencode-go-llm-provider/spec.md and specs/015-opencode-go-llm-provider/plan.md
 <!-- SPECKIT END -->
