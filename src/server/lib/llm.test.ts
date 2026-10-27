@@ -467,7 +467,12 @@ describe('OpenCode Go provider routing', () => {
   test('logs AllowanceUsageRecord telemetry without secret keys (FR-007)', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(
-        openAiText('hi', { prompt_tokens: 10, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 8 } }),
+        openAiText('hi', {
+          prompt_tokens: 10,
+          completion_tokens: 2,
+          prompt_tokens_details: { cached_tokens: 8 },
+          opencode: { billing_source: 'go', list_cost: 0.001, allowance: 0.0005, tokens: { input: 10, output: 2 } },
+        }),
       ),
     );
 
@@ -482,11 +487,55 @@ describe('OpenCode Go provider routing', () => {
         promptTokens: 10,
         cachedTokens: 8,
         completionTokens: 2,
+        opencodeAllowance: expect.objectContaining({ billing_source: 'go', allowance: 0.0005 }),
         allowanceHeaders: expect.objectContaining({ 'x-opencode-allowance': '80%' }),
       }),
     );
     const record = (logger.info as any).mock.calls.at(-1)[1];
     expect(JSON.stringify(record)).not.toContain('oc-test-key');
+  });
+
+  test('LangChain ChatOpenAI tiers emit [LLM Telemetry] with allowance metrics (FR-007)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        id: 'chatcmpl-1',
+        object: 'chat.completion',
+        created: 0,
+        model: 'oc-primary',
+        choices: [
+          { index: 0, message: { role: 'assistant', content: 'hello from tier' }, finish_reason: 'stop' },
+        ],
+        usage: {
+          prompt_tokens: 12,
+          completion_tokens: 4,
+          prompt_tokens_details: { cached_tokens: 9 },
+          opencode: { billing_source: 'go', list_cost: 0.002, allowance: 0.001 },
+        },
+      }),
+    );
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    const result: any = await models.llm.invoke('test prompt');
+
+    expect(String(result?.content ?? result)).toContain('hello from tier');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/chat/completions');
+    const sentHeaders = new Headers(init.headers);
+    expect(sentHeaders.get('x-opencode-session')).toBe('ses_atlas_default');
+    expect(sentHeaders.get('User-Agent')).toBe('atlas-agent/1.2.0');
+
+    // Telemetry resolves via cloned-response parsing after the call returns
+    await new Promise((r) => setTimeout(r, 10));
+    expect(logger.info).toHaveBeenCalledWith(
+      '[LLM Telemetry]',
+      expect.objectContaining({
+        provider: 'opencode',
+        model: 'oc-primary',
+        opencodeAllowance: expect.objectContaining({ billing_source: 'go', allowance: 0.001 }),
+      }),
+    );
   });
 
   test('sanitizeJsonOutput strips markdown fences and passes plain JSON through', () => {

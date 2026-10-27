@@ -219,7 +219,7 @@ export function createOnboardingWorkflow() {
   // rebuilding the graph. OpenCode Go primary/fallback with Gemini backup tiers.
   const models = (threadId?: string) => createPartnerChatModels({ sessionId: threadId });
 
-  const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     if (!state.resumeText || state.resumeText.trim().length === 0) {
       logger.warn('ingestResumeNode: empty resumeText — returning PENDING profile for manual entry fallback');
       return { profile: EMPTY_PROFILE };
@@ -229,7 +229,7 @@ export function createOnboardingWorkflow() {
       resumeLength: state.resumeText.length,
     });
 
-    const structuredLlm = models().createStructuredLlm(profileSchema);
+    const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(profileSchema);
 
     const prompt = `You are an expert technical recruiter and account partner.
 Extract a comprehensive professional profile from the following resume text.
@@ -290,6 +290,7 @@ ${state.resumeText}
   const synthesizeProfileUpdates = async (
     profile: UserProfile,
     messages: BaseMessage[],
+    threadId?: string,
   ): Promise<{ profile: UserProfile; pendingOverrides: any[]; synthesisFailed: boolean }> => {
     let currentProfile = { ...profile };
     let pendingOverridesOut: any[] = [];
@@ -300,7 +301,7 @@ ${state.resumeText}
     const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
     if (userMessages.length > 0) {
-      const structuredLlm = models().createStructuredLlm(profileSchema);
+      const structuredLlm = models(threadId).createStructuredLlm(profileSchema);
 
       const updatePrompt = `You are a background profile synthesizer.
 Review the conversation history and extract any NEW information the user has provided about their:
@@ -477,7 +478,7 @@ ${profileSummary}
     };
   };
 
-  const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('semanticGateNode started', { active_vector: state.active_vector });
 
     if (
@@ -529,7 +530,7 @@ ${profileSummary}
         .describe('If incomplete and not deferred, what specific info is missing.'),
     });
 
-    const structuredLlm = models().createStructuredLlm(gateSchema);
+    const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(gateSchema);
 
     const prompt = `You are a strict data completeness evaluator.
 Evaluate the conversation history against the criteria for the current active vector.
@@ -579,7 +580,7 @@ Constraints:
     }
   };
 
-  const clarifyNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const clarifyNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('clarifyNode started');
     const evaluation = state._gate_evaluation;
     const activeVectorData = state.vectors[state.active_vector!];
@@ -646,7 +647,7 @@ ${profileSummary}`;
     ) {
       responseMessage = new AIMessage(`Mock clarification for ${state.active_vector}`);
     } else {
-      const response = await models().llm.invoke(inputMessages);
+      const response = await models(config?.configurable?.thread_id).llm.invoke(inputMessages);
       responseMessage = response;
     }
 
@@ -710,7 +711,7 @@ ${profileSummary}`;
     return state.interviewComplete ? 'finalizeProfile' : 'generateQuestion';
   };
 
-  const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('finalizeProfileNode started');
 
     const isMock =
@@ -919,7 +920,7 @@ Intangibles: ${finalProfile.intangibles || ''}
 
 Please generate the structured overview, section narratives, and fit calibration based on the snapshot above.`;
 
-          const structuredLlm = models().createStructuredLlm(finalizeSchema, { includeRaw: true });
+          const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(finalizeSchema, { includeRaw: true });
 
           overviewRes = await structuredLlm.invoke(
             [
@@ -1013,7 +1014,7 @@ Let them know you are saving their profile and that you will start matching them
 Keep it concise and warm. End the conversation naturally by letting them know what to expect next. Do NOT output a large markdown summary, just a conversational read-back. Do NOT repeat your previous messages verbatim.`;
 
     try {
-      const response = await models().llm.invoke([
+      const response = await models(config?.configurable?.thread_id).llm.invoke([
         { role: 'system', content: prompt },
         ...state.messages,
         new HumanMessage('I confirm my profile is complete and accurate.'),
@@ -1038,12 +1039,12 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
     }
   };
 
-  const runProfileSynthesis = async (state: typeof OnboardingStateAnnotation.State) => {
+  const runProfileSynthesis = async (state: typeof OnboardingStateAnnotation.State, threadId?: string) => {
     const {
       profile: updatedProfile,
       pendingOverrides,
       synthesisFailed,
-    } = await synthesizeProfileUpdates(state.profile, state.messages);
+    } = await synthesizeProfileUpdates(state.profile, state.messages, threadId);
 
     const addedSignals: any[] = [];
     const modifiedScalars: any[] = [];
@@ -1131,7 +1132,7 @@ Next Role: ${updatedProfile.nextRole || ''}
 Current Section (${secKey}) Content:
 ${JSON.stringify(secObj)}`;
 
-          const regenLlm = models().createStructuredLlm(sectionRegenSchema, { includeRaw: true });
+          const regenLlm = models(threadId).createStructuredLlm(sectionRegenSchema, { includeRaw: true });
 
           const regenRes = await regenLlm.invoke(
             [
@@ -1329,7 +1330,10 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
       logger.info('casualChatNode completed, running post-response synthesis');
 
       // Apply profile synthesis + narrative regen after the reply so they never block the stream.
-      const { updatedProfile, pendingOverrides, synthesisFailed, topicToAsk } = await runProfileSynthesis(state);
+      const { updatedProfile, pendingOverrides, synthesisFailed, topicToAsk } = await runProfileSynthesis(
+        state,
+        config?.configurable?.thread_id,
+      );
 
       return {
         profile: updatedProfile,

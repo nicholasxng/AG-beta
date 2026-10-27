@@ -529,10 +529,19 @@ function buildOpenAIMessages(prompt: string | any[], config: LLMConfig): any[] {
   return messages;
 }
 
+function extractAllowanceHeaders(headers: Headers): Record<string, string> {
+  const allowanceHeaders: Record<string, string> = {};
+  headers.forEach((value, key) => {
+    const k = key.toLowerCase();
+    if (k.startsWith('x-ratelimit-') || k.startsWith('x-opencode-')) allowanceHeaders[k] = value;
+  });
+  return allowanceHeaders;
+}
+
 /**
  * Shared outbound interceptor (research.md §4): injects auth/session/client
  * headers, measures latency, and logs an AllowanceUsageRecord (FR-003/FR-007).
- * Never logs secret values — only model/session/tokens/allowance headers.
+ * Never logs secret values — only model/session/tokens/allowance metrics.
  */
 async function openCodeFetch(
   providerConfig: LlmProviderConfig,
@@ -555,11 +564,7 @@ async function openCodeFetch(
     body: JSON.stringify(body),
   });
 
-  const allowanceHeaders: Record<string, string> = {};
-  response.headers.forEach((value, key) => {
-    const k = key.toLowerCase();
-    if (k.startsWith('x-ratelimit-') || k.startsWith('x-opencode-')) allowanceHeaders[k] = value;
-  });
+  const allowanceHeaders = extractAllowanceHeaders(response.headers);
 
   const finishTelemetry = (usage?: any) => {
     logTelemetry({
@@ -571,6 +576,8 @@ async function openCodeFetch(
       promptTokens: usage?.prompt_tokens,
       cachedTokens: usage?.prompt_tokens_details?.cached_tokens,
       completionTokens: usage?.completion_tokens,
+      // OpenCode Go subscription allowance metrics returned in usage.opencode
+      opencodeAllowance: usage?.opencode,
       allowanceHeaders: Object.keys(allowanceHeaders).length > 0 ? allowanceHeaders : undefined,
     });
   };
@@ -747,6 +754,51 @@ export interface PartnerChatModels {
 
 type TierKind = 'opencode' | 'gemini';
 
+/**
+ * Custom fetch for ChatOpenAI tiers so LangGraph/chat-model invocations emit the
+ * same [LLM Telemetry] AllowanceUsageRecord as the callLLM path (FR-007: "any AI
+ * request completing through OpenCode Go"). Body usage (incl. `usage.opencode`
+ * allowance metrics) is read from a cloned response; streaming responses log
+ * header/latency telemetry only, since usage arrives in the final SSE frame.
+ */
+function createOpenCodeTelemetryFetch(sessionId: string, modelName: string, userAgent: string) {
+  return async (url: any, init?: any): Promise<Response> => {
+    const startedAt = Date.now();
+    // Enforce identity headers at the wire (FR-003): the openai client overrides
+    // User-Agent with its own, so defaultHeaders alone are not sufficient.
+    const headers = new Headers(init?.headers);
+    headers.set('User-Agent', userAgent);
+    headers.set('x-opencode-session', sessionId);
+    const response = await fetch(url, { ...(init || {}), headers });
+    const allowanceHeaders = extractAllowanceHeaders(response.headers);
+    const contentType = response.headers.get('content-type') || '';
+    const isEventStream = contentType.includes('text/event-stream');
+    const finish = (usage?: any) => {
+      logTelemetry({
+        provider: 'opencode',
+        model: modelName,
+        sessionId,
+        latencyMs: Date.now() - startedAt,
+        promptTokens: usage?.prompt_tokens,
+        cachedTokens: usage?.prompt_tokens_details?.cached_tokens,
+        completionTokens: usage?.completion_tokens,
+        opencodeAllowance: usage?.opencode,
+        allowanceHeaders: Object.keys(allowanceHeaders).length > 0 ? allowanceHeaders : undefined,
+      });
+    };
+    if (response.ok && !isEventStream) {
+      response
+        .clone()
+        .json()
+        .then((data: any) => finish(data?.usage))
+        .catch(() => finish(undefined));
+    } else {
+      finish(undefined);
+    }
+    return response;
+  };
+}
+
 function buildTierModel(
   modelName: string,
   kind: TierKind,
@@ -763,6 +815,7 @@ function buildTierModel(
       disableStreaming,
       configuration: {
         baseURL: cfg.openCodeBaseUrl,
+        fetch: createOpenCodeTelemetryFetch(sessionId, modelName, cfg.openCodeUserAgent),
         defaultHeaders: {
           'User-Agent': cfg.openCodeUserAgent,
           'x-opencode-session': sessionId,

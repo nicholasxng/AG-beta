@@ -482,8 +482,13 @@ steps:
   - name: 'node:22-alpine'
     entrypoint: 'sh'
     env:
-      - 'GEMINI_PRIMARY_MODEL=gemini-3.7-flash'
-      - 'GEMINI_FALLBACK_MODEL=gemini-3.6-flash'
+      - 'GEMINI_PRIMARY_MODEL=gemini-3.8-flash'
+      - 'GEMINI_FALLBACK_MODEL=gemini-3.7-flash'
+      - 'GEMINI_GROUNDING_MODEL=gemini-3.8-flash'
+      - 'GEMINI_API_KEY=test-key'
+      - 'GEMINI_GROUNDING_API_KEY=test-key'
+      - 'GOOGLE_API_KEY=test-key'
+      - 'LLM_PROVIDER=gemini'
       - 'NODE_ENV=test'
     args:
       - '-c'
@@ -534,8 +539,8 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--set-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.7-flash,GEMINI_FALLBACK_MODEL=gemini-3.6-flash,GEMINI_GROUNDING_MODEL=gemini-3.7-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--set-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest'
+      - '--update-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.8-flash,GEMINI_FALLBACK_MODEL=gemini-3.7-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest'
 
   # Step 5: Post-deployment health verification probe
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
