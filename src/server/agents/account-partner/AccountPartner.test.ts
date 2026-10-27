@@ -26,9 +26,7 @@ const { mockLlmInvoke, mockStructuredInvoke, mockPhemeService } = vi.hoisted(() 
     content: "I'd be glad to discuss the Principal Distributed Systems Engineer position at Temporal with you.",
     _getType: () => 'ai',
   }),
-  mockStructuredInvoke: vi.fn().mockResolvedValue({
-    parsed: null,
-  }),
+  mockStructuredInvoke: vi.fn().mockResolvedValue({}),
   mockPhemeService: {
     detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
     getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
@@ -44,12 +42,27 @@ vi.mock('@langchain/google-genai', () => {
   function MockChatGoogleGenerativeAI() {}
   MockChatGoogleGenerativeAI.prototype.invoke = mockLlmInvoke;
   MockChatGoogleGenerativeAI.prototype.withStructuredOutput = function () {
-    return {
-      invoke: mockStructuredInvoke,
+    // Mirrors the real includeRaw chain envelope: { raw, parsed }. Plain values
+    // are wrapped; already-enveloped { raw, parsed } results pass through.
+    const chain: any = {
+      invoke: async (input: any, opts: any) => {
+        const res = await mockStructuredInvoke(input, opts);
+        return res && typeof res === 'object' && 'parsed' in res ? res : { raw: { content: '' }, parsed: res };
+      },
       withFallbacks: function () {
         return this;
       },
+      pipe: function (fn: any) {
+        return {
+          invoke: async (input: any, o: any) => fn(await chain.invoke(input, o)),
+          withFallbacks: function () {
+            return this;
+          },
+          pipe: (next: any) => chain.pipe(async (r: any) => next(await fn(r))),
+        };
+      },
     };
+    return chain;
   };
   MockChatGoogleGenerativeAI.prototype.bindTools = function () {
     return this;

@@ -771,6 +771,24 @@ function createOpenCodeTelemetryFetch(sessionId: string, modelName: string, user
     headers.set('x-opencode-session', sessionId);
     const response = await fetch(url, { ...(init || {}), headers });
     const allowanceHeaders = extractAllowanceHeaders(response.headers);
+
+    if (response.status === 403) {
+      // Spec Edge Case 2: surface the actionable region/privacy remediation hint
+      // on the ChatOpenAI path too (previously only the callLLM path logged it).
+      void response
+        .clone()
+        .text()
+        .then((body) => {
+          if (/region|privacy|restrict|not allowed|unavailable/i.test(body)) {
+            logger.warn(
+              'OpenCode Go region/privacy restriction (403) — enable the Global region in OpenCode Console Settings > Privacy',
+              { model: modelName, sessionId },
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
     const contentType = response.headers.get('content-type') || '';
     const isEventStream = contentType.includes('text/event-stream');
     const finish = (usage?: any) => {
@@ -786,7 +804,41 @@ function createOpenCodeTelemetryFetch(sessionId: string, modelName: string, user
         allowanceHeaders: Object.keys(allowanceHeaders).length > 0 ? allowanceHeaders : undefined,
       });
     };
-    if (response.ok && !isEventStream) {
+    if (response.ok && isEventStream) {
+      // Streamed turns carry usage in the final SSE frame (stream_options.include_usage).
+      // Consume a CLONED stream asynchronously so the caller's stream is untouched.
+      const clone = response.clone();
+      void (async () => {
+        let usage: any;
+        try {
+          const reader = clone.body!.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const payload = trimmed.slice(5).trim();
+              if (!payload || payload === '[DONE]') continue;
+              try {
+                const parsed = JSON.parse(payload);
+                if (parsed?.usage) usage = parsed.usage;
+              } catch {
+                // ignore non-JSON SSE frames
+              }
+            }
+          }
+        } catch {
+          // stream already consumed upstream — log without usage
+        }
+        finish(usage);
+      })();
+    } else if (response.ok) {
       response
         .clone()
         .json()
@@ -813,6 +865,8 @@ function buildTierModel(
       temperature: 0,
       maxRetries: 2,
       disableStreaming,
+      // Ask for the final SSE usage frame so streamed turns get telemetry too.
+      streamUsage: true,
       configuration: {
         baseURL: cfg.openCodeBaseUrl,
         fetch: createOpenCodeTelemetryFetch(sessionId, modelName, cfg.openCodeUserAgent),
@@ -865,47 +919,78 @@ export function createPartnerChatModels(options?: { sessionId?: string }): Partn
 
   const llm = chainWith(false, (m) => m);
 
-  const createStructuredLlm = (schema: any, opts?: { includeRaw?: boolean }): any => {
-    const structuredChain = chainWith(true, (m, kind) => {
-      const structuredOptions: any = opts?.includeRaw ? { includeRaw: true } : {};
-      if (kind === 'opencode') {
-        // method: 'functionCalling' avoids @langchain/openai@1.4.7's raw Zod v4
-        // AST serialization bug in method: 'jsonSchema' (research.md §3).
-        structuredOptions.method = 'functionCalling';
-      }
-      return m.withStructuredOutput(schema, structuredOptions);
-    });
-
-    // Content-JSON fallback: open-weight models occasionally emit JSON in
-    // message.content (often markdown-fenced) instead of tool_calls.
-    const rawChain = chainWith(false, (m) => m);
-    return {
-      invoke: async (input: any, callOptions?: any) => {
-        const invokeOptions = { tags: ['synthesis_structured_output'], ...(callOptions || {}) };
-        try {
-          return await structuredChain.invoke(input, invokeOptions);
-        } catch (err: any) {
-          logger.warn('createStructuredLlm: structured output failed — attempting content JSON fallback', {
-            error: err?.message,
-          });
-          const raw = await rawChain.invoke(input, invokeOptions);
-          const content =
-            typeof raw?.content === 'string'
-              ? raw.content
-              : Array.isArray(raw?.content)
-                ? raw.content
-                    .map((c: any) => (typeof c === 'string' ? c : (c?.text ?? '')))
-                    .join('')
-                : String(raw?.content ?? '');
-          const parsed = schema.parse(JSON.parse(sanitizeJsonOutput(content)));
-          return opts?.includeRaw ? { raw, parsed } : parsed;
-        }
-      },
-    };
-  };
+  const createStructuredLlm = (schema: any, opts?: { includeRaw?: boolean }): any =>
+    buildStructuredLlmFactory(chainWith, schema, opts);
 
   const createToolBoundLlm = (tools: any[]): any =>
     chainWith(false, (m) => (typeof m.bindTools === 'function' ? m.bindTools(tools) : m));
 
   return { llm, createStructuredLlm, createToolBoundLlm };
+}
+
+/** Extracts text content from an AIMessage-like result. */
+function extractMessageText(raw: any): string {
+  if (typeof raw?.content === 'string') return raw.content;
+  if (Array.isArray(raw?.content)) {
+    return raw.content.map((c: any) => (typeof c === 'string' ? c : (c?.text ?? ''))).join('');
+  }
+  return String(raw?.content ?? '');
+}
+
+/** Parses a (possibly markdown-fenced) JSON content string against a schema. */
+function parseContentJson(schema: any, raw: any): any {
+  return schema.parse(JSON.parse(sanitizeJsonOutput(extractMessageText(raw))));
+}
+
+function buildStructuredLlmFactory(
+  chainWith: (disableStreaming: boolean, wrap: (model: any, kind: TierKind) => any) => any,
+  schema: any,
+  opts?: { includeRaw?: boolean },
+): any {
+  // Per-tier validator (PR review fix): @langchain parsers RESOLVE `undefined`
+  // (no tool_calls) or `{ parsed: null }` (Zod rejection with includeRaw) instead
+  // of throwing — which previously made both the content-JSON fallback and the
+  // multi-tier failover unreachable. All tiers bind `includeRaw: true` internally
+  // so the raw message is always available; semantic failure is re-thrown HERE,
+  // and a throw is what makes `withFallbacks` advance to the next tier.
+  const validateTier = (res: any) => {
+    if (res?.parsed != null) return opts?.includeRaw ? res : res.parsed;
+    try {
+      const raw = res?.raw ?? res;
+      const parsed = parseContentJson(schema, raw);
+      return opts?.includeRaw ? { raw, parsed } : parsed;
+    } catch (err: any) {
+      throw new Error(
+        `createStructuredLlm: no usable structured output (tool_calls absent and content-JSON fallback failed: ${err?.message})`,
+      );
+    }
+  };
+
+  const structuredChain = chainWith(true, (m, kind) => {
+    const structuredOptions: any = { includeRaw: true };
+    if (kind === 'opencode') {
+      // method: 'functionCalling' avoids @langchain/openai@1.4.7's raw Zod v4
+      // AST serialization bug in method: 'jsonSchema' (research.md §3).
+      structuredOptions.method = 'functionCalling';
+    }
+    return m.withStructuredOutput(schema, structuredOptions).pipe(validateTier);
+  });
+
+  // Final safety net: if EVERY tier failed, try one plain completion + content parse.
+  const rawChain = chainWith(false, (m: any) => m);
+  return {
+    invoke: async (input: any, callOptions?: any) => {
+      const invokeOptions = { tags: ['synthesis_structured_output'], ...(callOptions || {}) };
+      try {
+        return await structuredChain.invoke(input, invokeOptions);
+      } catch (err: any) {
+        logger.warn('createStructuredLlm: all structured tiers failed — attempting content JSON fallback', {
+          error: err?.message,
+        });
+        const raw = await rawChain.invoke(input, invokeOptions);
+        const parsed = parseContentJson(schema, raw);
+        return opts?.includeRaw ? { raw, parsed } : parsed;
+      }
+    },
+  };
 }

@@ -63,12 +63,27 @@ vi.mock('@langchain/google-genai', () => {
     // no-op constructor
   }
   MockChatGoogleGenerativeAI.prototype.withStructuredOutput = function () {
-    return {
-      invoke: mockStructuredInvoke,
+    // Mirrors the real includeRaw chain envelope: { raw, parsed }. Plain values
+    // are wrapped; already-enveloped { raw, parsed } results pass through.
+    const chain: any = {
+      invoke: async (input: any, opts: any) => {
+        const res = await mockStructuredInvoke(input, opts);
+        return res && typeof res === 'object' && 'parsed' in res ? res : { raw: { content: '' }, parsed: res };
+      },
       withFallbacks: function () {
         return this;
       },
+      pipe: function (fn: any) {
+        return {
+          invoke: async (input: any, o: any) => fn(await chain.invoke(input, o)),
+          withFallbacks: function () {
+            return this;
+          },
+          pipe: (next: any) => chain.pipe(async (r: any) => next(await fn(r))),
+        };
+      },
     };
+    return chain;
   };
   MockChatGoogleGenerativeAI.prototype.withFallbacks = function () {
     return this; // Return self for withFallbacks mock
@@ -193,18 +208,18 @@ describe('ingestResume node', () => {
     expect(result.profile.skills).toContain('LangGraph');
   });
 
-  it('returns VERIFYING with empty defaults when Gemini returns null (Zod defaults apply)', async () => {
-    // When Gemini structured output returns null, our node normalizes via
-    // profileSchema.parse({ experience: null?.experience ?? "", ... }).
-    // Zod .default() values take over, producing a valid but empty VERIFYING profile.
-    // PENDING only occurs on empty resumeText or a thrown error.
+  it('returns PENDING (EMPTY_PROFILE) when structured output is unparseable (PR review fix)', async () => {
+    // Corrected contract (PR review blocker fix): a model response with no usable
+    // structured output must NOT silently persist an empty VERIFYING profile —
+    // the strict per-tier validator throws, every tier is exhausted, and the node
+    // degrades to EMPTY_PROFILE (status: PENDING) for manual entry.
     mockStructuredInvoke.mockResolvedValueOnce(null);
 
     const workflow = createOnboardingWorkflow();
     const config = { configurable: { thread_id: 'test-null-' + Date.now() } };
     const result = await workflow.invoke({ resumeText: 'Some valid resume text' }, config);
 
-    expect(result.profile.status).toBe('VERIFYING');
+    expect(result.profile.status).toBe('PENDING');
     expect(result.profile.skills).toEqual([]);
     expect(result.profile.experience).toBe('');
     expect(result.profile.intangibles).toBe('');

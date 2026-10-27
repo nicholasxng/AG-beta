@@ -1,4 +1,5 @@
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { z } from 'zod';
 import { callLLM, withLlmSession, getActiveSessionId, sanitizeJsonOutput } from './llm';
 import logger from './logger';
 
@@ -542,6 +543,163 @@ describe('OpenCode Go provider routing', () => {
     expect(sanitizeJsonOutput('```json\n{"a": 1}\n```')).toBe('{"a": 1}');
     expect(sanitizeJsonOutput('```\n{"a": 1}\n```')).toBe('{"a": 1}');
     expect(sanitizeJsonOutput('{"a": 1}')).toBe('{"a": 1}');
+  });
+
+  test('content-JSON responses parse via the per-tier fallback (PR review blocker fix)', async () => {
+    const contentJsonResponse = () =>
+      jsonResponse({
+        id: 'c1',
+        object: 'chat.completion',
+        created: 0,
+        model: 'oc-primary',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: '{"name":"John Doe","experience":"10y","skills":["TS"]}' },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    // Fresh Response per call — a consumed body is unusable to the client
+    fetchMock.mockImplementation(async () => contentJsonResponse());
+
+    const { createPartnerChatModels } = await import('./llm');
+    const schema = z.object({
+      name: z.string().default(''),
+      experience: z.string().default(''),
+      skills: z.array(z.string()).default([]),
+    });
+    const models = createPartnerChatModels();
+
+    const a: any = await models.createStructuredLlm(schema).invoke('test');
+    expect(a).toEqual({ name: 'John Doe', experience: '10y', skills: ['TS'] });
+
+    const b: any = await models.createStructuredLlm(schema, { includeRaw: true }).invoke('test');
+    expect(b.parsed).toEqual({ name: 'John Doe', experience: '10y', skills: ['TS'] });
+    expect(b.raw).toBeDefined();
+
+    // Per-tier parsing: one fetch per invoke (the old rawChain path cost a second call)
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('semantic structured failure advances to the next tier (PR review blocker fix)', async () => {
+    fetchMock.mockImplementation(async (_url: any, init: any) => {
+      const body = JSON.parse(init.body);
+      if (body.model === 'oc-primary') {
+        // Structured failure: no tool_calls and unparseable content
+        return jsonResponse({
+          id: 'x',
+          object: 'chat.completion',
+          created: 0,
+          model: 'm',
+          choices: [
+            { index: 0, message: { role: 'assistant', content: 'NOT JSON AT ALL' }, finish_reason: 'stop' },
+          ],
+          usage: { prompt_tokens: 1, completion_tokens: 1 },
+        });
+      }
+      // Next tier answers with a proper tool call using the bound tool name
+      const name = body.tools?.[0]?.function?.name ?? 'extract';
+      return jsonResponse({
+        id: 'y',
+        object: 'chat.completion',
+        created: 0,
+        model: 'm',
+        choices: [
+          {
+            index: 0,
+            message: {
+              role: 'assistant',
+              content: '',
+              tool_calls: [{ id: 'call_1', type: 'function', function: { name, arguments: '{"name":"Tier Two"}' } }],
+            },
+            finish_reason: 'tool_calls',
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    });
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    const result: any = await models.createStructuredLlm(z.object({ name: z.string() })).invoke('test');
+
+    expect(result).toEqual({ name: 'Tier Two' });
+    const tiersHit = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
+    expect(tiersHit).toEqual(['oc-primary', 'oc-fallback']);
+  });
+
+  test('streamed ChatOpenAI turns capture usage from the final SSE frame (PR review fix 2)', async () => {
+    const frame = (payload: object) =>
+      `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 0, model: 'm', ...payload })}\n\n`;
+    fetchMock.mockResolvedValue(
+      sseResponse([
+        frame({ choices: [{ index: 0, delta: { content: 'Hi' } }] }),
+        frame({
+          choices: [{ index: 0, delta: {} }],
+          usage: {
+            prompt_tokens: 40,
+            completion_tokens: 5,
+            prompt_tokens_details: { cached_tokens: 30 },
+            opencode: { billing_source: 'go', allowance: 0.001 },
+          },
+        }),
+        'data: [DONE]\n\n',
+      ]),
+    );
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    for await (const _ of await models.llm.stream('test')) {
+      // consume the stream
+    }
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(logger.info).toHaveBeenCalledWith(
+      '[LLM Telemetry]',
+      expect.objectContaining({
+        provider: 'opencode',
+        promptTokens: 40,
+        cachedTokens: 30,
+        completionTokens: 5,
+        opencodeAllowance: expect.objectContaining({ billing_source: 'go' }),
+      }),
+    );
+  });
+
+  test('403 region restriction on the ChatOpenAI path logs the actionable hint (PR review fix 3)', async () => {
+    fetchMock.mockImplementation(async (_url: any, init: any) => {
+      const body = JSON.parse(init.body);
+      if (body.model === 'oc-primary') {
+        return new Response(JSON.stringify({ error: 'model not available in workspace region' }), {
+          status: 403,
+          statusText: 'Forbidden',
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return jsonResponse({
+        id: 'z',
+        object: 'chat.completion',
+        created: 0,
+        model: 'm',
+        choices: [
+          { index: 0, message: { role: 'assistant', content: '{"name":"Recovered"}' }, finish_reason: 'stop' },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    });
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    const result: any = await models.createStructuredLlm(z.object({ name: z.string().default('') })).invoke('test');
+
+    expect(result).toEqual({ name: 'Recovered' });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Settings > Privacy'),
+      expect.objectContaining({ model: 'oc-primary' }),
+    );
   });
 
   test('regional privacy restriction fails over with an actionable hint (Edge Case 2)', async () => {
