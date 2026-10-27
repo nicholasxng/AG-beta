@@ -16,10 +16,15 @@ export {
   DEFAULT_GEMINI_PRIMARY_MODEL,
   DEFAULT_GEMINI_FALLBACK_MODEL,
   DEFAULT_GEMINI_GROUNDING_MODEL,
+  DEFAULT_OPENCODE_BASE_URL,
+  DEFAULT_OPENCODE_USER_AGENT,
+  DEFAULT_RESUME_OCR_MIN_CHARS,
   resolveLlmModels,
   getLlmModels,
+  resolveLlmProviderConfig,
+  getLlmProviderConfig,
 } from './models';
-export type { LlmModelConfig } from './models';
+export type { LlmModelConfig, LlmProviderConfig, LlmProviderName, LlmProviderOverrides } from './models';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -27,6 +32,14 @@ const envSchema = z.object({
   GEMINI_PRIMARY_MODEL: z.string().min(1, 'GEMINI_PRIMARY_MODEL is required'),
   GEMINI_FALLBACK_MODEL: z.string().min(1, 'GEMINI_FALLBACK_MODEL is required'),
   GOOGLE_API_KEY: z.string().optional(),
+  // OpenCode Go subscription provider (optional — degrades to Gemini when unset; FR-002)
+  LLM_PROVIDER: z.enum(['opencode', 'gemini']).optional(),
+  OPENCODE_API_KEY: z.string().optional(),
+  OPENCODE_BASE_URL: z.string().optional(),
+  OPENCODE_PRIMARY_MODEL: z.string().optional(),
+  OPENCODE_FALLBACK_MODEL: z.string().optional(),
+  OPENCODE_USER_AGENT: z.string().optional(),
+  RESUME_OCR_MIN_CHARS: z.coerce.number().min(1).optional(),
   MEM0_ATLAS_API_KEY: z.string().optional(),
   PORT: z.string().optional().default('3000'),
   HOST: z.string().optional().default('0.0.0.0'),

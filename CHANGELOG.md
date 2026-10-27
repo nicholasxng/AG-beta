@@ -9,6 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **OpenCode Go Hybrid LLM Provider**:
+  - Primary workloads (onboarding coaching, structured extraction, job scoring, tailoring, Application Simulator critiques, and Market Pulse synthesis) now execute through the subscription-backed OpenCode Go OpenAI-compatible gateway, eliminating Google free-tier daily quota exhaustion (`429 GenerateRequestsPerDay`) during multi-turn interviews and batch sweeps.
+  - Four-tier automatic failover chain (`OPENCODE_PRIMARY_MODEL` $\rightarrow$ `OPENCODE_FALLBACK_MODEL` $\rightarrow$ Gemini backup primary $\rightarrow$ Gemini backup fallback) with 200ms reset backoff, plus graceful cross-provider degradation when OpenCode Go is unreachable.
+  - Session correlation via `x-opencode-session` (`ses_<threadId>` / `ses_bg_<candidateId>`) and custom `User-Agent` on every OpenCode Go request, preserving multi-turn prompt-cache affinity; conversational streaming (SSE) and structured JSON output are both supported, with markdown code fences stripped from structured responses before parsing.
+  - `[LLM Telemetry]` allowance-usage logging (provider, model, session, latency, cached vs. uncached tokens, rate-limit headers) with an explicit audit guarantee that secret keys are never logged.
+  - Resilient structured-output factory for LangGraph nodes using function-calling schema binding with a content-JSON fallback parser for open-weight models that return JSON outside `tool_calls`.
+- **Local-First PDF Resume Extraction with OCR Safety Net**:
+  - Deterministic in-memory PDF text extraction (`pdf-parse`) completing in $<$1s with zero LLM calls, replacing slow raw-PDF multimodal transcription (upload end-to-end drops from 4–8 minutes to $<$15s).
+  - Gemini multimodal OCR fallback (thinking disabled for minimal latency) only when local extraction yields fewer than `RESUME_OCR_MIN_CHARS` readable characters (default 150) or fails; unreadable documents degrade gracefully to a `PENDING` manual-entry profile instead of failing the upload.
+
+### Changed
+- **Environment-Driven Model Configuration**:
+  - All provider credentials, endpoints, model identifiers, and the OCR threshold resolve from environment variables (`LLM_PROVIDER`, `OPENCODE_*`, `RESUME_OCR_MIN_CHARS`) — swapping models now requires zero code changes and takes effect on restart (`.env.example` and Cloud Run deployment guide updated).
+  - Cloud Build deploys now use `--update-env-vars` so operator-configured provider variables survive continuous deployment.
+- **PDF-Only Resume Uploads**: `.docx` support removed across server validation and client file pickers (spec assumption: PDF-scoped uploads); plain-text fixtures retained for tests.
+- **Governance Alignment**: `AGENTS.md` LLM runtime section now documents the hybrid OpenCode Go + Gemini grounding/OCR/backup architecture, replacing the legacy exclusive single-provider constraint.
+
+### Fixed
+- **Transient LLM Failure Failover**: transient errors (`500`/`502`/`504`) now fail over to the next model tier within 200ms as specified, instead of blindly retrying the exhausted primary; tool-execution errors still retry the same tier.
+
+### Security
+- **Telemetry Secret Hygiene**: LLM allowance telemetry and resume-extraction logs record only model names, session identifiers, token counts, and filtered rate-limit headers — never API keys.
+
 ## [1.2.0] - 2026-10-23
 
 ### Added

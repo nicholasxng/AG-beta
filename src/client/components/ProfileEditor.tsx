@@ -188,7 +188,7 @@ export function ProfileEditor({
             )}
             <input
               type="file"
-              accept=".pdf,.doc,.docx"
+              accept=".pdf,application/pdf"
               ref={fileInputRef}
               onChange={handleFileChange}
               className="hidden"

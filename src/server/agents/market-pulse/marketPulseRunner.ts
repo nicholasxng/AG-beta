@@ -1,5 +1,6 @@
 import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
+import { withLlmSession } from '../../lib/llm';
 import { recordExecutionAttempt } from '../_agent-kit/executionRecordWriter';
 import { PhemeContextSource } from './contextSource';
 import { ProviderCircuitBreaker } from '../../lib/search';
@@ -237,6 +238,18 @@ export async function evaluateRelevanceGate(
  * Executes an ambient background intelligence sweep for a candidate (T015 & T016).
  */
 export async function runMarketPulseSweep(
+  candidateId: string,
+  options: MarketPulseSweepOptions = {},
+  customContextSource?: PhemeContextSource
+): Promise<MarketPulseSweepResult> {
+  // Consistent per-run session id (spec Edge Case: Background Scheduled Runs)
+  // so every OpenCode Go request in this sweep shares prompt-cache affinity.
+  return withLlmSession(`bg_${candidateId}`, () =>
+    runMarketPulseSweepInner(candidateId, options, customContextSource),
+  );
+}
+
+async function runMarketPulseSweepInner(
   candidateId: string,
   options: MarketPulseSweepOptions = {},
   customContextSource?: PhemeContextSource

@@ -9,7 +9,8 @@ import onboardingRoutes from './onboarding';
 import { sessionEventEmitter, emitSessionEnded } from './events';
 import { MemoryService } from './memoryService';
 import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth';
-import { getLlmModels } from '../config/env';
+import { getLlmModels, getLlmProviderConfig } from '../config/env';
+import { callLLM, llmSessionMiddleware } from '../lib/llm';
 import logger from '../lib/logger';
 
 import jobsRoutes from './routes.jobs';
@@ -45,10 +46,13 @@ router.get('/models', requireAuth, async (req, res) => {
       }
     }
     const models = getLlmModels();
+    const providerConfig = getLlmProviderConfig();
     res.json({
       models: availableModels,
       primaryModel: models.primary,
       fallbackModel: models.fallback,
+      provider: providerConfig.provider,
+      groundingModel: providerConfig.grounding,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -56,7 +60,7 @@ router.get('/models', requireAuth, async (req, res) => {
 });
 
 // Run Workflow Step: Start Assessment (Recruiter)
-router.post('/workflow/start', requireAuth, async (req, res) => {
+router.post('/workflow/start', requireAuth, llmSessionMiddleware(), async (req, res) => {
   const { background, jobs, llmConfig, thread_id } = req.body;
 
   if (req.query.stream === 'true') {
@@ -89,7 +93,7 @@ router.post('/workflow/start', requireAuth, async (req, res) => {
 });
 
 // Run Workflow Step: Resume Graph
-router.post('/workflow/resume', requireAuth, async (req, res) => {
+router.post('/workflow/resume', requireAuth, llmSessionMiddleware(), async (req, res) => {
   const { thread_id, stateUpdates, llmConfig } = req.body;
 
   if (req.query.stream === 'true') {
@@ -127,8 +131,6 @@ router.post('/tailor/resume', requireAuth, async (req, res) => {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
     const prompt = `You are an expert resume writer. The user wants to tailor their resume for a "${jobTitle}" role.
 Original Resume:
 Role: ${originalResume.role}
@@ -156,16 +158,11 @@ Return a JSON object with:
 }
 Return ONLY valid JSON. Do not use markdown blocks.`;
 
-    const response = await ai.models.generateContent({
-      model: getLlmModels().primary,
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-      },
+    const text = await callLLM(prompt, {
+      responseMimeType: 'application/json',
     });
 
-    const text = response.text || '{}';
-    res.json(JSON.parse(text));
+    res.json(JSON.parse(text || '{}'));
   } catch (error: any) {
     console.error('Tailor Error:', error);
     res.status(500).json({ error: error.message });
@@ -173,25 +170,20 @@ Return ONLY valid JSON. Do not use markdown blocks.`;
 });
 
 // Chatbot endpoint
-router.post('/chat/partner', requireAuth, async (req, res) => {
+router.post('/chat/partner', requireAuth, llmSessionMiddleware(), async (req, res) => {
   const { messages } = req.body;
   if (!messages) {
     return res.status(400).json({ error: 'messages array is required' });
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
     const prompt =
       "You are an expert account partner. Respond helpfully to the user's questions based on their chat history.\\n\\n" +
       messages.map((m: any) => `${m.sender.toUpperCase()}: ${m.text}`).join('\\n');
 
-    const response = await ai.models.generateContent({
-      model: getLlmModels().primary,
-      contents: prompt,
-    });
+    const reply = await callLLM(prompt, {});
 
-    res.json({ reply: response.text });
+    res.json({ reply });
   } catch (error: any) {
     console.error('Chat Error:', error);
     res.status(500).json({ error: error.message });
@@ -229,7 +221,7 @@ if (process.env.E2E_MOCK_FIRESTORE === 'true') {
  *   the web SPA does not call `/api/chat`. Any client-side testing of job consultation or chat flows
  *   must exercise the `/api/onboarding/message/:threadId` route.
  */
-router.post('/chat', async (req, res) => {
+router.post('/chat', llmSessionMiddleware(), async (req, res) => {
   const { thread_id, message, jobContext } = req.body;
   if (!thread_id || !message) {
     return res.status(400).json({ error: 'thread_id and message are required' });
@@ -305,7 +297,7 @@ router.post('/chat', async (req, res) => {
 });
 
 // Resume HITL Graph for Supervisor
-router.post('/chat/resume', async (req, res) => {
+router.post('/chat/resume', llmSessionMiddleware(), async (req, res) => {
   const { thread_id, action, payload } = req.body;
   if (!thread_id || !action) {
     return res.status(400).json({ error: 'thread_id and action are required' });

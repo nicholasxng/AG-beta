@@ -74,7 +74,23 @@ describe('useOnboardingUpload hook', () => {
         await result.current.handleFileChange(event);
       });
 
-      expect(result.current.error).toBe('Invalid file type. Please upload a PDF or DOCX file.');
+      expect(result.current.error).toBe('Invalid file type. Please upload a PDF file.');
+      expect(uploadResumeToStorage).not.toHaveBeenCalled();
+    });
+
+    it('should reject .docx files (PDF-only uploads per spec Assumption #3)', async () => {
+      const { result } = renderHook(() => useOnboardingUpload(defaultProps));
+
+      const docxFile = new File(['dummy'], 'resume.docx', {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+      const event = { target: { files: [docxFile] } } as unknown as React.ChangeEvent<HTMLInputElement>;
+
+      await act(async () => {
+        await result.current.handleFileChange(event);
+      });
+
+      expect(result.current.error).toBe('Invalid file type. Please upload a PDF file.');
       expect(uploadResumeToStorage).not.toHaveBeenCalled();
     });
 

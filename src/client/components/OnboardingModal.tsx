@@ -116,7 +116,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
               className="border-2 border-dashed border-gray-300 dark:border-brand-outline hover:border-blue-500 dark:hover:border-brand-primary hover:bg-brand-primary-container rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors mb-6"
             >
               <Upload className="w-8 h-8 text-brand-outline mb-3" />
-              <span className="text-[15px] font-medium text-gray-700 dark:text-brand-on-surface">Choose or drag PDF / DOCX file</span>
+              <span className="text-[15px] font-medium text-gray-700 dark:text-brand-on-surface">Choose or drag PDF file</span>
             </div>
 
             {error && (
@@ -243,7 +243,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept=".pdf,application/pdf"
         className="hidden"
       />
 

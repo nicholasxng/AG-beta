@@ -55,6 +55,7 @@ vi.mock('../../lib/link_checker', () => {
 // Mock LLM
 vi.mock('../../lib/llm', () => {
   return {
+    withLlmSession: (_id: string, fn: () => Promise<any>) => fn(),
     callLLMWithResponse: vi.fn(),
   };
 });

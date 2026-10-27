@@ -702,3 +702,35 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(toolMsg.content).toContain('msn-anthropic-1');
   });
 });
+
+describe('createPartnerChatModels structured-output synthesis tag guard (FR-006)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('attaches synthesis_structured_output tags to every structured invoke so JSON never leaks into SSE streams', async () => {
+    const { createPartnerChatModels } = await import('../../lib/llm');
+    const models = createPartnerChatModels();
+    const structured = models.createStructuredLlm({ fake: 'schema' });
+    mockStructuredInvoke.mockResolvedValueOnce({ name: 'parsed' });
+
+    const result = await structured.invoke('some prompt');
+
+    expect(result).toEqual({ name: 'parsed' });
+    expect(mockStructuredInvoke).toHaveBeenCalledWith(
+      'some prompt',
+      expect.objectContaining({ tags: ['synthesis_structured_output'] }),
+    );
+  });
+
+  it('returns { raw, parsed } shape untouched when includeRaw is requested (finalizeProfileNode contract)', async () => {
+    const { createPartnerChatModels } = await import('../../lib/llm');
+    const models = createPartnerChatModels();
+    const structured = models.createStructuredLlm({ fake: 'schema' }, { includeRaw: true });
+    mockStructuredInvoke.mockResolvedValueOnce({ raw: { content: '{}' }, parsed: { ok: true } });
+
+    const result = await structured.invoke('some prompt');
+
+    expect(result).toEqual({ raw: { content: '{}' }, parsed: { ok: true } });
+  });
+});

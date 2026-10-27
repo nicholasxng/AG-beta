@@ -94,16 +94,20 @@ Store private API keys securely in Secret Manager so they are never exposed in c
 ```bash
 # 1. Create secret containers
 gcloud secrets create GEMINI_API_KEY --replication-policy="automatic"
+gcloud secrets create OPENCODE_API_KEY --replication-policy="automatic"
 gcloud secrets create MEM0_ATLAS_API_KEY --replication-policy="automatic"
 gcloud secrets create GEMINI_GROUNDING_API_KEY --replication-policy="automatic"
 gcloud secrets create EXA_API_KEY --replication-policy="automatic"
 
 # 2. Add secret values (replace placeholders with your real keys)
 echo -n "<YOUR_GEMINI_API_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
+echo -n "<YOUR_OPENCODE_GO_API_KEY>" | gcloud secrets versions add OPENCODE_API_KEY --data-file=-
 echo -n "<YOUR_MEM0_ATLAS_API_KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-
 echo -n "<YOUR_GEMINI_GROUNDING_API_KEY>" | gcloud secrets versions add GEMINI_GROUNDING_API_KEY --data-file=-
 echo -n "<YOUR_EXA_API_KEY>" | gcloud secrets versions add EXA_API_KEY --data-file=-
 ```
+
+> **Hybrid provider note**: `OPENCODE_API_KEY` activates the OpenCode Go subscription provider (primary text/structured workloads). `GEMINI_API_KEY` remains required for Google Search Grounding, scanned-PDF OCR fallback, and last-resort failover. When `OPENCODE_API_KEY` / `OPENCODE_PRIMARY_MODEL` are unset, the app logs a configuration notice and degrades gracefully to Gemini.
 
 ---
 
@@ -324,25 +328,39 @@ When testing authenticated write operations on the live URL:
 * **Chat & Onboarding Turns**: Uses `adminDb` $\rightarrow$ persists chat history and merges search briefs in Firestore via `roles/datastore.user`.
 * **Semantic Long-Term Memory**: Communicates with Mem0 SaaS Atlas project via `MEM0_ATLAS_API_KEY`.
 
-### 4. Changing Gemini AI Models
+### 4. Changing AI Models (Hybrid Provider)
 
 #### A. Instant Production Update (No Code Rebuild Required)
 Update the active models on your live Cloud Run service in seconds via CLI:
 ```bash
+# OpenCode Go primary workloads (environment-driven, SC-003)
+gcloud run services update ag-beta-service \
+    --region=$REGION \
+    --update-env-vars=LLM_PROVIDER="opencode",OPENCODE_PRIMARY_MODEL="<primary-model-id>",OPENCODE_FALLBACK_MODEL="<fallback-model-id>"
+
+# Gemini grounding / OCR backup models
 gcloud run services update ag-beta-service \
     --region=$REGION \
     --update-env-vars=GEMINI_PRIMARY_MODEL="gemini-3.8-flash",GEMINI_FALLBACK_MODEL="gemini-3.7-flash",GEMINI_GROUNDING_MODEL="gemini-3.8-flash"
 ```
 *(Or in GCP Console $\rightarrow$ Cloud Run $\rightarrow$ `ag-beta-service` $\rightarrow$ **Edit & Deploy New Revision** $\rightarrow$ **Variables & Secrets** tab $\rightarrow$ edit environment variables).*
 
+> **Note**: deployments use `--update-env-vars` (not `--set-env-vars`) so operator-configured `OPENCODE_*` / `LLM_PROVIDER` variables are preserved across continuous deploys. Bind the `OPENCODE_API_KEY` secret with `--update-secrets=OPENCODE_API_KEY=OPENCODE_API_KEY:latest` (see Step 2).
+
 #### B. Permanent CI/CD Default (Git)
 To make model updates permanent for future automated builds, update `cloudbuild.yaml`:
 * **Step 0 `env` block** (CI tests): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
-* **Step 4 `--set-env-vars`** (Cloud Run deploy): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
+* **Step 4 `--update-env-vars`** (Cloud Run deploy): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
 
 #### C. Local Development
 For local testing (`npm run dev`), update your local `.env` file:
 ```env
+LLM_PROVIDER=opencode
+OPENCODE_API_KEY=<your-opencode-go-api-key>
+OPENCODE_PRIMARY_MODEL=<primary-model-id>
+OPENCODE_FALLBACK_MODEL=<fallback-model-id>
+RESUME_OCR_MIN_CHARS=150
+
 GEMINI_PRIMARY_MODEL=gemini-3.8-flash
 GEMINI_FALLBACK_MODEL=gemini-3.7-flash
 GEMINI_GROUNDING_MODEL=gemini-3.8-flash

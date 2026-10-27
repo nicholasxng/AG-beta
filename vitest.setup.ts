@@ -14,6 +14,11 @@ process.env.VITE_FIREBASE_STORAGE_BUCKET = process.env.VITE_FIREBASE_STORAGE_BUC
 process.env.VITE_FIREBASE_MESSAGING_SENDER_ID = process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '123456';
 process.env.VITE_FIREBASE_APP_ID = process.env.VITE_FIREBASE_APP_ID || 'mock-app-id';
 process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID = process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '(default)';
+// LLM provider isolation (research.md §2): a developer's local .env must never
+// alter Gemini-mocked unit tests or trigger MSW unhandled OpenCode requests.
+// OpenCode Go unit tests opt in explicitly via vi.stubEnv.
+process.env.LLM_PROVIDER = 'gemini';
+process.env.OPENCODE_API_KEY = '';
 
 import '@testing-library/jest-dom';
 import { beforeAll, afterEach, afterAll, vi } from 'vitest';

@@ -1,8 +1,14 @@
-import { expect, test, describe, vi } from 'vitest';
-import { callLLM } from './llm';
+import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { callLLM, withLlmSession, getActiveSessionId, sanitizeJsonOutput } from './llm';
+import logger from './logger';
 
-// Mock the global process
-vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key' } });
+// Structured telemetry + config notices go through the winston logger (FR-007)
+vi.mock('./logger', () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+// Mock the global process (LLM_PROVIDER=gemini keeps legacy Gemini routing for these tests)
+vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key', LLM_PROVIDER: 'gemini' } });
 
 let toolCallAttempt = 0;
 let lastGenerateConfig: any = null;
@@ -93,7 +99,20 @@ describe('LLM Fallback Logic', () => {
   });
 });
 
-test('Retries on transient error and switches to fallback if primary fails', async () => {
+test('Transient error on primary fails over to fallback immediately (US1 scenario 3 / SC-004)', async () => {
+  const result = await callLLM('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'busy-model',
+    fallbackModel: 'gemma-4-26b-a4b-it',
+    useFallback: false,
+  });
+
+  // Spec-mandated behavior: transient failures fail over to the next tier
+  // instead of surfacing an error (previously the primary was retried blindly).
+  expect(result).toBe('Success from gemma-4-26b-a4b-it');
+});
+
+test('Transient error with no fallback configured retries then surfaces the original error', async () => {
   vi.useFakeTimers();
 
   // Using a try-catch pattern to prevent unhandled rejections in vitest due to the async nature of the retry loop combined with fake timers.
@@ -101,7 +120,7 @@ test('Retries on transient error and switches to fallback if primary fails', asy
   const promise = callLLM('test prompt', {
     geminiApiKey: 'test-key',
     primaryModel: 'busy-model',
-    fallbackModel: 'gemma-4-26b-a4b-it',
+    fallbackModel: undefined,
     useFallback: false,
   }).catch((e) => (caughtError = e));
 
@@ -273,5 +292,207 @@ test('Standard rate limit (retryDelay <= 15s) uses backoff buffer up to 10s cap 
 
   setTimeoutSpy.mockRestore();
   vi.useRealTimers();
+});
+
+// ---------------------------------------------------------------------------
+// OpenCode Go provider routing (FR-001 / FR-003 / FR-005 / FR-006 / FR-007)
+// ---------------------------------------------------------------------------
+
+const jsonResponse = (body: any, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-ratelimit-remaining-requests': '42',
+      'x-opencode-allowance': '80%',
+    },
+  });
+
+const openAiText = (content: string, usage?: any) => ({
+  choices: [{ message: { content }, finish_reason: 'STOP' }],
+  ...(usage ? { usage } : {}),
+});
+
+const sseResponse = (frames: string[]) =>
+  new Response(
+    new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        for (const frame of frames) controller.enqueue(encoder.encode(frame));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+  );
+
+describe('OpenCode Go provider routing', () => {
+  const geminiEnv = { GEMINI_API_KEY: 'test-key', LLM_PROVIDER: 'gemini' };
+  const opencodeEnv = {
+    GEMINI_API_KEY: 'test-key',
+    LLM_PROVIDER: 'opencode',
+    OPENCODE_API_KEY: 'oc-test-key',
+    OPENCODE_PRIMARY_MODEL: 'oc-primary',
+    OPENCODE_FALLBACK_MODEL: 'oc-fallback',
+    OPENCODE_BASE_URL: 'https://opencode.test/inference/go/openai/v1',
+    OPENCODE_USER_AGENT: 'atlas-agent/1.2.0',
+  };
+
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('process', { env: { ...opencodeEnv } });
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.warn).mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal('process', { env: { ...geminiEnv } });
+  });
+
+  test('routes standard text calls to OpenCode Go with session & client headers (FR-001/FR-003)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('Hello from oc-primary')));
+
+    const result = await callLLM('test prompt', {});
+
+    expect(result).toBe('Hello from oc-primary');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://opencode.test/inference/go/openai/v1/chat/completions');
+    expect(init.headers['Authorization']).toBe('Bearer oc-test-key');
+    expect(init.headers['User-Agent']).toBe('atlas-agent/1.2.0');
+    expect(init.headers['x-opencode-session']).toBe('ses_atlas_default');
+    const body = JSON.parse(init.body);
+    expect(body.model).toBe('oc-primary');
+    expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'test prompt' });
+  });
+
+  test('session continuity: withLlmSession context flows into x-opencode-session (SC-005)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('ok')));
+
+    await withLlmSession('thread-123', async () => callLLM('test prompt', {}));
+
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.headers['x-opencode-session']).toBe('ses_thread-123');
+    expect(getActiveSessionId()).toBe('ses_atlas_default');
+  });
+
+  test('structured JSON output sets response_format, caps tokens, embeds schema, and strips fences (FR-006)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('```json\n{"a": 1}\n```')));
+
+    const result = await callLLM('test prompt', {
+      responseMimeType: 'application/json',
+      responseSchema: { type: 'object', properties: { a: { type: 'number' } } },
+    });
+
+    expect(result).toBe('{"a": 1}');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect(body.max_tokens).toBe(4096);
+    expect(body.messages[0].role).toBe('system');
+    expect(body.messages[0].content).toContain('JSON Schema');
+  });
+
+  test('streaming dispatches onChunk callbacks from SSE frames (FR-006)', async () => {
+    fetchMock.mockResolvedValue(
+      sseResponse([
+        'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+    );
+
+    const chunks: string[] = [];
+    const result = await callLLM('test prompt', { onChunk: (c) => chunks.push(c) });
+
+    expect(chunks).toEqual(['Hel', 'lo']);
+    expect(result).toBe('Hello');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.stream).toBe(true);
+  });
+
+  test('forces Gemini for googleSearch grounding tools even with OpenCode configured (FR-005)', async () => {
+    const result = await callLLM('test prompt', { tools: [{ googleSearch: {} }] });
+
+    expect(result).toBe('Success from gemini-3.8-flash');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('forces Gemini for multimodal inlineData prompts (FR-005)', async () => {
+    const result = await callLLM(
+      [{ role: 'user', parts: [{ inlineData: { mimeType: 'application/pdf', data: 'x' } }] }],
+      {},
+    );
+
+    expect(result).toBe('Success from gemini-3.8-flash');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('fails over from OpenCode primary to fallback within 200ms on 503 (SC-004)', async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: 'overloaded' }, 503))
+      .mockResolvedValueOnce(jsonResponse(openAiText('Success from oc-fallback')));
+
+    const promise = callLLM('test prompt', {});
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await promise;
+
+    expect(result).toBe('Success from oc-fallback');
+    const models = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
+    expect(models).toEqual(['oc-primary', 'oc-fallback']);
+    vi.useRealTimers();
+  });
+
+  test('degrades to Gemini backup when both OpenCode tiers fail (FR-005)', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue(jsonResponse({ error: 'down' }, 503));
+
+    let caught;
+    const promise = callLLM('test prompt', {}).catch((e) => (caught = e));
+    for (let i = 0; i < 6; i++) {
+      await vi.runAllTimersAsync();
+    }
+    const result = await promise;
+
+    expect(caught).toBeUndefined();
+    expect(result).toBe('Success from gemini-3.8-flash');
+    const models = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
+    expect(models).toEqual(['oc-primary', 'oc-fallback']);
+    vi.useRealTimers();
+  });
+
+  test('logs AllowanceUsageRecord telemetry without secret keys (FR-007)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        openAiText('hi', { prompt_tokens: 10, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 8 } }),
+      ),
+    );
+
+    await callLLM('test prompt', {});
+
+    expect(logger.info).toHaveBeenCalledWith(
+      '[LLM Telemetry]',
+      expect.objectContaining({
+        provider: 'opencode',
+        model: 'oc-primary',
+        sessionId: 'ses_atlas_default',
+        promptTokens: 10,
+        cachedTokens: 8,
+        completionTokens: 2,
+        allowanceHeaders: expect.objectContaining({ 'x-opencode-allowance': '80%' }),
+      }),
+    );
+    const record = (logger.info as any).mock.calls.at(-1)[1];
+    expect(JSON.stringify(record)).not.toContain('oc-test-key');
+  });
+
+  test('sanitizeJsonOutput strips markdown fences and passes plain JSON through', () => {
+    expect(sanitizeJsonOutput('```json\n{"a": 1}\n```')).toBe('{"a": 1}');
+    expect(sanitizeJsonOutput('```\n{"a": 1}\n```')).toBe('{"a": 1}');
+    expect(sanitizeJsonOutput('{"a": 1}')).toBe('{"a": 1}');
+  });
 });
 

@@ -9,7 +9,8 @@ import { sessionEventEmitter, emitSessionEnded } from './events';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
-import { SUPPORTED_MIME_TYPES, extractResumeWithGemini } from './lib/resume';
+import { SUPPORTED_MIME_TYPES, extractResumeText } from './lib/resume';
+import { llmSessionMiddleware } from '../lib/llm';
 import { JobContextPayloadSchema, JobContextPayload } from '@/shared/types';
 
 export function formatProfileForClient(profile: any) {
@@ -108,7 +109,7 @@ export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
 const router = express.Router();
 
 // AGY-5 / AGY-62 / AGY-67: Resume upload — Gemini multimodal extraction using Firebase Storage URL (Option A)
-router.post('/upload', express.json(), async (req, res) => {
+router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) => {
   const { resumeStorageUrl, mimeType, intent, threadId: providedThreadId } = req.body;
 
   if (!resumeStorageUrl) {
@@ -142,12 +143,12 @@ router.post('/upload', express.json(), async (req, res) => {
       const arrayBuffer = await fileResponse.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      // AGY-62: Use Gemini multimodal API to extract text natively (FR-003)
-      resumeText = await extractResumeWithGemini(buffer, mimeType);
+      // FR-004: Local-first PDF text extraction with Gemini OCR safety net
+      resumeText = await extractResumeText(buffer, mimeType);
     }
 
     if (!resumeText || resumeText.trim().length === 0) {
-      logger.warn('[Upload] Gemini returned empty text extraction');
+      logger.warn('[Upload] Resume extraction returned no readable text');
       // Return empty profile canvas per FR-003.1 — frontend handles fallback UX
       return res.status(200).json({
         thread_id: null,
@@ -156,7 +157,7 @@ router.post('/upload', express.json(), async (req, res) => {
       });
     }
 
-    logger.debug('[Upload] Extracted resume text via Gemini multimodal', {
+    logger.debug('[Upload] Extracted resume text', {
       textLength: resumeText.length,
     });
 
@@ -214,7 +215,7 @@ router.post('/upload', express.json(), async (req, res) => {
   }
 });
 
-router.post('/init', express.json(), async (req, res) => {
+router.post('/init', express.json(), llmSessionMiddleware(), async (req, res) => {
   try {
     const { intent, threadId: providedThreadId } = req.body;
     const workflow = AccountPartnerWorkflow;
@@ -255,7 +256,7 @@ router.post('/init', express.json(), async (req, res) => {
 });
 
 // AGY-69: Resume Replacement Flow (Smart Merge)
-router.post('/replace-resume', express.json(), async (req, res) => {
+router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (req, res) => {
   const { threadId, resumeStorageUrl, mimeType } = req.body;
 
   if (!threadId || !resumeStorageUrl) {
@@ -285,7 +286,7 @@ router.post('/replace-resume', express.json(), async (req, res) => {
       }
       const arrayBuffer = await fileResponse.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
-      newResumeText = await extractResumeWithGemini(buffer, mimeType);
+      newResumeText = await extractResumeText(buffer, mimeType);
     }
     if (!newResumeText || newResumeText.trim().length === 0) {
       throw new Error('EXTRACTION_FAILED');
@@ -341,7 +342,7 @@ router.post('/replace-resume', express.json(), async (req, res) => {
 });
 
 // AGY-6 & AGY-15: SSE streaming endpoint for meetAndGreet tokens
-router.get('/stream/:threadId', async (req, res) => {
+router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
   const { threadId } = req.params;
 
   try {

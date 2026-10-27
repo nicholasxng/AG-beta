@@ -315,9 +315,13 @@ test.describe('Shift-Left Application Simulator E2E Journeys (AGY-237)', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           models: [
-            { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
-            { id: 'gemini-3.7-flash', name: 'Gemini 3.7 Flash' },
+            { name: 'gemini-3.8-flash', displayName: 'Gemini 3.8 Flash' },
+            { name: 'gemini-3.7-flash', displayName: 'Gemini 3.7 Flash' },
           ],
+          primaryModel: 'gemini-3.8-flash',
+          fallbackModel: 'gemini-3.7-flash',
+          provider: 'gemini',
+          groundingModel: 'gemini-3.8-flash',
         }),
       });
     });
