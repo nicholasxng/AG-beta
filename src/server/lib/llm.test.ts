@@ -543,5 +543,29 @@ describe('OpenCode Go provider routing', () => {
     expect(sanitizeJsonOutput('```\n{"a": 1}\n```')).toBe('{"a": 1}');
     expect(sanitizeJsonOutput('{"a": 1}')).toBe('{"a": 1}');
   });
+
+  test('regional privacy restriction fails over with an actionable hint (Edge Case 2)', async () => {
+    vi.useFakeTimers();
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'model not available in workspace region' }), {
+          status: 403,
+          statusText: 'Forbidden',
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(openAiText('Success from oc-fallback')));
+
+    const promise = callLLM('test prompt', {});
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await promise;
+
+    // Failover to the fallback model, with an actionable privacy-settings hint
+    expect(result).toBe('Success from oc-fallback');
+    expect(consoleSpy.mock.calls.flat().join(' ')).toContain('Settings > Privacy');
+
+    consoleSpy.mockRestore();
+    vi.useRealTimers();
+  });
 });
 

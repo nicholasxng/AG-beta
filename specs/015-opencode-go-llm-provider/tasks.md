@@ -164,6 +164,11 @@
 - [X] T041 Run the full verification matrix in order — `npm run lint`, `npm test`, `npm run test:e2e`, `npm run eval:prompts` — and present a clear test report to the human before any commit (SC-006, quickstart.md §2). Note: `npm run eval:prompts` executes Promptfoo through the real `callLLM` pipeline (evals/README.md) and therefore requires `OPENCODE_API_KEY` and model IDs in the gate environment; if external provider limits block live runs, document the gap and track follow-up evals per the AGENTS.md FU-4/FU-5 precedent
 - [X] T042 Capture Phase Retrospective notes in the phase blocks above and push them as comments to the relevant JIRA tickets via the Atlassian integration (Constitution IX)
 
+## Phase 8: Convergence
+
+- [X] T043 Replace the legacy single-provider constraint wording ("Atlas runtime exclusively uses…") in docs/agent-guidelines/model-selection.md with the hybrid OpenCode Go + Gemini grounding/OCR/backup architecture, preserving the `gemini-2.5` prohibited-identifier rule, per FR-008 (contradicts)
+- [X] T044 Add unit test covering the 403 region/privacy-restriction failover and the actionable Settings > Privacy hint in src/server/lib/llm.test.ts per spec.md Edge Case 2 / Constitution V (partial)
+
 ---
 
 ## Dependencies & Execution Order
