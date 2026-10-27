@@ -490,11 +490,16 @@ async function executeGeminiLLM(
     }
   };
 
+  let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error(`LLM request timed out after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
+    timeoutTimer = setTimeout(() => reject(new Error(`LLM request timed out after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
   });
 
-  return await Promise.race([execute(), timeoutPromise]);
+  try {
+    return await Promise.race([execute(), timeoutPromise]);
+  } finally {
+    clearTimeout(timeoutTimer);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -550,11 +555,13 @@ async function openCodeFetch(
   model: string,
   body: any,
   attempt: number,
+  signal?: AbortSignal,
 ): Promise<{ response: Response; finishTelemetry: (usage?: any) => void }> {
   const url = `${providerConfig.openCodeBaseUrl}/chat/completions`;
   const startedAt = Date.now();
   const response = await fetch(url, {
     method: 'POST',
+    signal,
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
@@ -643,7 +650,7 @@ async function executeOpenCodeLLM(
     `[LLM] Attempt ${attempt} | Provider: opencode | Model: ${target.model} | ${tierIndex > 0 ? `(TIER ${tierIndex})` : '(PRIMARY)'} | Structured: ${isStructuredOutput} | Streaming: ${useStreaming} | Session: ${sessionId}`,
   );
 
-  const execute = async (): Promise<LLMResponseResult> => {
+  const execute = async (signal?: AbortSignal): Promise<LLMResponseResult> => {
     const { response, finishTelemetry } = await openCodeFetch(
       providerConfig,
       apiKey!,
@@ -651,6 +658,7 @@ async function executeOpenCodeLLM(
       target.model,
       body,
       attempt,
+      signal,
     );
 
     if (useStreaming) {
@@ -733,11 +741,22 @@ async function executeOpenCodeLLM(
     };
   };
 
+  const controller = new AbortController();
+  let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error(`LLM request timed out after ${TIMEOUT_MS / 1000}s`)), TIMEOUT_MS);
+    timeoutTimer = setTimeout(() => {
+      // Abort the in-flight request so timed-out calls cannot complete/bill in
+      // the background after failover (PR review follow-up).
+      controller.abort();
+      reject(new Error(`LLM request timed out after ${TIMEOUT_MS / 1000}s`));
+    }, TIMEOUT_MS);
   });
 
-  return await Promise.race([execute(), timeoutPromise]);
+  try {
+    return await Promise.race([execute(controller.signal), timeoutPromise]);
+  } finally {
+    clearTimeout(timeoutTimer);
+  }
 }
 
 // ---------------------------------------------------------------------------

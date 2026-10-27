@@ -69,7 +69,7 @@ steps:
       - '--max-instances=3'
       - '--timeout=900'
       - '--update-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.8-flash,GEMINI_FALLBACK_MODEL=gemini-3.7-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest'
+      - '--update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest,OPENCODE_API_KEY=OPENCODE_API_KEY:latest'
 
   # Step 5: Post-deployment health verification probe
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'

@@ -702,6 +702,35 @@ describe('OpenCode Go provider routing', () => {
     );
   });
 
+  test('request timeout aborts the in-flight fetch before failing over (PR review follow-up)', async () => {
+    vi.useFakeTimers();
+    const signals: any[] = [];
+    fetchMock.mockImplementation(
+      (_url: any, init: any) =>
+        new Promise((resolve, reject) => {
+          signals.push(init.signal);
+          const body = JSON.parse(init.body);
+          init.signal?.addEventListener('abort', () => reject(new Error('The operation was aborted')));
+          if (body.model === 'oc-fallback') {
+            resolve(jsonResponse(openAiText('Success from oc-fallback')));
+          }
+          // oc-primary hangs until the timeout aborts it
+        }),
+    );
+
+    const promise = callLLM('test prompt', {});
+    await vi.advanceTimersByTimeAsync(160_000);
+    const result = await promise;
+
+    // Timed-out request is aborted (cannot complete/bill in the background),
+    // then the chain fails over to the next tier — and no timers are leaked.
+    expect(result).toBe('Success from oc-fallback');
+    expect(signals[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+
+    vi.useRealTimers();
+  });
+
   test('regional privacy restriction fails over with an actionable hint (Edge Case 2)', async () => {
     vi.useFakeTimers();
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
