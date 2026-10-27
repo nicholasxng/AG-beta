@@ -22,9 +22,9 @@ When tracking remaining work across phases, output a `dependency_chart.md` artif
 
 ```text
 [ Phase X: Name ] (Status)
-   AGY-XX: Task Description [Model]
+   AGY-XX: Task Description
       │
-      └─► AGY-YY: Dependent Task [Model]
+      └─► AGY-YY: Dependent Task
              │
              ├─► AGY-ZZ: Parallel Dependent Task
              └─► AGY-AA: Parallel Dependent Task

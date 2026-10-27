@@ -30,9 +30,9 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
       return;
     }
 
-    const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    if (!validTypes.includes(file.type) && !file.name.endsWith('.docx') && !file.name.endsWith('.pdf')) {
-      setError('Invalid file type. Please upload a PDF or DOCX file.');
+    const validTypes = ['application/pdf'];
+    if (!validTypes.includes(file.type) && !file.name.endsWith('.pdf')) {
+      setError('Invalid file type. Please upload a PDF file.');
       return;
     }
 

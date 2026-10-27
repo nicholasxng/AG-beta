@@ -8,6 +8,7 @@ import { executeExaDiscovery } from './adapters/exaAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 
 vi.mock('../../lib/llm', () => ({
+  withLlmSession: (_id: string, fn: () => Promise<any>) => fn(),
   callLLM: vi.fn().mockResolvedValue(
     JSON.stringify({
       boardPlacementReason:

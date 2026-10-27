@@ -204,6 +204,24 @@ describe('Express API Routes', () => {
       }
     });
 
+    it('should expose the configured OpenCode Go provider models (FR-002 / SC-003)', async () => {
+      vi.stubEnv('LLM_PROVIDER', 'opencode');
+      vi.stubEnv('OPENCODE_API_KEY', 'oc-test-key');
+      vi.stubEnv('OPENCODE_PRIMARY_MODEL', 'deepseek-v4.1-flash');
+      vi.stubEnv('OPENCODE_FALLBACK_MODEL', 'glm-5.3-flash');
+      try {
+        const res = await request(server).get('/api/models');
+        expect(res.status).toBe(200);
+        expect(res.body.provider).toBe('opencode');
+        expect(res.body.primaryModel).toBe('deepseek-v4.1-flash');
+        expect(res.body.fallbackModel).toBe('glm-5.3-flash');
+        // Grounding stays on Gemini regardless of the active provider (FR-005)
+        expect(res.body.groundingModel).toContain('gemini');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('should handle errors', async () => {
       mockList.mockRejectedValueOnce(new Error('Model error'));
       const res = await request(server).get('/api/models');

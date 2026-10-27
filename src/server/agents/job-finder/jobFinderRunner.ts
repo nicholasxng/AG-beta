@@ -1,5 +1,6 @@
 import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
+import { withLlmSession } from '../../lib/llm';
 import {
   getExecutionRecord,
   getTodayDateStringUTC,
@@ -412,6 +413,15 @@ export function rankCandidatesForScoring(
  * Core discovery bounded agentic loop runner (FR-001, FR-021 / Plan A2).
  */
 export async function runJobDiscovery(
+  candidateId: string,
+  options?: JobDiscoveryOptions & { linkChecker?: typeof checkLinkDisposition }
+): Promise<JobDiscoveryResult> {
+  // Consistent per-run session id (spec Edge Case: Background Scheduled Runs)
+  // so every OpenCode Go request in this sweep shares prompt-cache affinity.
+  return withLlmSession(`bg_${candidateId}`, () => runJobDiscoveryInner(candidateId, options));
+}
+
+async function runJobDiscoveryInner(
   candidateId: string,
   options?: JobDiscoveryOptions & { linkChecker?: typeof checkLinkDisposition }
 ): Promise<JobDiscoveryResult> {

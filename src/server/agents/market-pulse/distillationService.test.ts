@@ -26,6 +26,7 @@ vi.mock('../../api/lib/firestore-admin', () => {
 });
 
 vi.mock('../../lib/llm', () => ({
+  withLlmSession: (_id: string, fn: () => Promise<any>) => fn(),
   callLLMWithResponse: vi.fn(),
 }));
 

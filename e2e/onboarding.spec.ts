@@ -3,7 +3,7 @@ import path from 'path';
 
 test.describe('Onboarding Flow (User Story 1)', () => {
   test('User can upload a resume and see their profile canvas', async ({ page }) => {
-    test.setTimeout(120000); // 120s timeout for this test to account for LLM processing on two uploads
+    test.setTimeout(90000); // 90s budget: local-first PDF extraction is <15s end-to-end (SC-001) across two uploads + chat turns
     // 1. Bypass authentication using the built-in mock flag
     await page.addInitScript(() => {
       window.localStorage.setItem('E2E_MOCK_USER', 'true');
@@ -78,6 +78,10 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // 5. Upload Step
     await expect(page.getByText('Got a resume to hand?')).toBeVisible();
 
+    // PDF-only upload contract (spec Assumption #3 / FR-004)
+    await expect(page.getByText('Choose or drag PDF file')).toBeVisible();
+    await expect(page.locator('input[type="file"][accept=".pdf,application/pdf"]').first()).toBeAttached();
+
     // Upload the real PDF file
     const fileChooserPromise = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'Upload CV' }).click();
@@ -89,8 +93,8 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // 6. Assert that the loading state appears
     await expect(page.getByText('Getting everything ready...')).toBeVisible();
 
-    // 7. Voicemail Step (wait up to 60s for Gemini extraction + 1s UX delay)
-    await expect(page.getByText('You have a new voicemail from Atlas!')).toBeVisible({ timeout: 60000 });
+    // 7. Voicemail Step (wait up to 30s: local-first extraction + 1s UX delay per SC-001)
+    await expect(page.getByText('You have a new voicemail from Atlas!')).toBeVisible({ timeout: 30000 });
     await page.getByRole('button', { name: /or continue in chat/i }).click();
 
     // 8. Assert that the UI navigates to the "Account Partner" tab and chat starts
@@ -116,7 +120,7 @@ test.describe('Onboarding Flow (User Story 1)', () => {
 
     // Wait for the upload to complete
     await expect(page.getByRole('button', { name: 'Uploading...' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Upload New Resume' })).toBeVisible({ timeout: 45000 }); // Wait for it to revert from Uploading...
+    await expect(page.getByRole('button', { name: 'Upload New Resume' })).toBeVisible({ timeout: 30000 }); // Wait for it to revert from Uploading...
 
     // 12. Go back to Partner tab to verify system message
     await page.getByText('Partner', { exact: true }).click();

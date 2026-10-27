@@ -1,8 +1,15 @@
-import { expect, test, describe, vi } from 'vitest';
-import { callLLM } from './llm';
+import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { z } from 'zod';
+import { callLLM, withLlmSession, getActiveSessionId, sanitizeJsonOutput } from './llm';
+import logger from './logger';
 
-// Mock the global process
-vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key' } });
+// Structured telemetry + config notices go through the winston logger (FR-007)
+vi.mock('./logger', () => ({
+  default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+// Mock the global process (LLM_PROVIDER=gemini keeps legacy Gemini routing for these tests)
+vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key', LLM_PROVIDER: 'gemini' } });
 
 let toolCallAttempt = 0;
 let lastGenerateConfig: any = null;
@@ -93,7 +100,20 @@ describe('LLM Fallback Logic', () => {
   });
 });
 
-test('Retries on transient error and switches to fallback if primary fails', async () => {
+test('Transient error on primary fails over to fallback immediately (US1 scenario 3 / SC-004)', async () => {
+  const result = await callLLM('test prompt', {
+    geminiApiKey: 'test-key',
+    primaryModel: 'busy-model',
+    fallbackModel: 'gemma-4-26b-a4b-it',
+    useFallback: false,
+  });
+
+  // Spec-mandated behavior: transient failures fail over to the next tier
+  // instead of surfacing an error (previously the primary was retried blindly).
+  expect(result).toBe('Success from gemma-4-26b-a4b-it');
+});
+
+test('Transient error with no fallback configured retries then surfaces the original error', async () => {
   vi.useFakeTimers();
 
   // Using a try-catch pattern to prevent unhandled rejections in vitest due to the async nature of the retry loop combined with fake timers.
@@ -101,7 +121,7 @@ test('Retries on transient error and switches to fallback if primary fails', asy
   const promise = callLLM('test prompt', {
     geminiApiKey: 'test-key',
     primaryModel: 'busy-model',
-    fallbackModel: 'gemma-4-26b-a4b-it',
+    fallbackModel: undefined,
     useFallback: false,
   }).catch((e) => (caughtError = e));
 
@@ -273,5 +293,466 @@ test('Standard rate limit (retryDelay <= 15s) uses backoff buffer up to 10s cap 
 
   setTimeoutSpy.mockRestore();
   vi.useRealTimers();
+});
+
+// ---------------------------------------------------------------------------
+// OpenCode Go provider routing (FR-001 / FR-003 / FR-005 / FR-006 / FR-007)
+// ---------------------------------------------------------------------------
+
+const jsonResponse = (body: any, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-ratelimit-remaining-requests': '42',
+      'x-opencode-allowance': '80%',
+    },
+  });
+
+const openAiText = (content: string, usage?: any) => ({
+  choices: [{ message: { content }, finish_reason: 'STOP' }],
+  ...(usage ? { usage } : {}),
+});
+
+const sseResponse = (frames: string[]) =>
+  new Response(
+    new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        for (const frame of frames) controller.enqueue(encoder.encode(frame));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+  );
+
+describe('OpenCode Go provider routing', () => {
+  const geminiEnv = { GEMINI_API_KEY: 'test-key', LLM_PROVIDER: 'gemini' };
+  const opencodeEnv = {
+    GEMINI_API_KEY: 'test-key',
+    LLM_PROVIDER: 'opencode',
+    OPENCODE_API_KEY: 'oc-test-key',
+    OPENCODE_PRIMARY_MODEL: 'oc-primary',
+    OPENCODE_FALLBACK_MODEL: 'oc-fallback',
+    OPENCODE_BASE_URL: 'https://opencode.test/inference/go/openai/v1',
+    OPENCODE_USER_AGENT: 'atlas-agent/1.2.0',
+  };
+
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('process', { env: { ...opencodeEnv } });
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.warn).mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal('process', { env: { ...geminiEnv } });
+  });
+
+  test('routes standard text calls to OpenCode Go with session & client headers (FR-001/FR-003)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('Hello from oc-primary')));
+
+    const result = await callLLM('test prompt', {});
+
+    expect(result).toBe('Hello from oc-primary');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://opencode.test/inference/go/openai/v1/chat/completions');
+    expect(init.headers['Authorization']).toBe('Bearer oc-test-key');
+    expect(init.headers['User-Agent']).toBe('atlas-agent/1.2.0');
+    expect(init.headers['x-opencode-session']).toBe('ses_atlas_default');
+    const body = JSON.parse(init.body);
+    expect(body.model).toBe('oc-primary');
+    expect(body.messages.at(-1)).toEqual({ role: 'user', content: 'test prompt' });
+  });
+
+  test('session continuity: withLlmSession context flows into x-opencode-session (SC-005)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('ok')));
+
+    await withLlmSession('thread-123', async () => callLLM('test prompt', {}));
+
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.headers['x-opencode-session']).toBe('ses_thread-123');
+    expect(getActiveSessionId()).toBe('ses_atlas_default');
+  });
+
+  test('structured JSON output sets response_format, caps tokens, embeds schema, and strips fences (FR-006)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('```json\n{"a": 1}\n```')));
+
+    const result = await callLLM('test prompt', {
+      responseMimeType: 'application/json',
+      responseSchema: { type: 'object', properties: { a: { type: 'number' } } },
+    });
+
+    expect(result).toBe('{"a": 1}');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect(body.max_tokens).toBe(4096);
+    expect(body.messages[0].role).toBe('system');
+    expect(body.messages[0].content).toContain('JSON Schema');
+  });
+
+  test('streaming dispatches onChunk callbacks from SSE frames (FR-006)', async () => {
+    fetchMock.mockResolvedValue(
+      sseResponse([
+        'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ]),
+    );
+
+    const chunks: string[] = [];
+    const result = await callLLM('test prompt', { onChunk: (c) => chunks.push(c) });
+
+    expect(chunks).toEqual(['Hel', 'lo']);
+    expect(result).toBe('Hello');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.stream).toBe(true);
+  });
+
+  test('forces Gemini for googleSearch grounding tools even with OpenCode configured (FR-005)', async () => {
+    const result = await callLLM('test prompt', { tools: [{ googleSearch: {} }] });
+
+    expect(result).toBe('Success from gemini-3.8-flash');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('forces Gemini for multimodal inlineData prompts (FR-005)', async () => {
+    const result = await callLLM(
+      [{ role: 'user', parts: [{ inlineData: { mimeType: 'application/pdf', data: 'x' } }] }],
+      {},
+    );
+
+    expect(result).toBe('Success from gemini-3.8-flash');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('fails over from OpenCode primary to fallback within 200ms on 503 (SC-004)', async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: 'overloaded' }, 503))
+      .mockResolvedValueOnce(jsonResponse(openAiText('Success from oc-fallback')));
+
+    const promise = callLLM('test prompt', {});
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await promise;
+
+    expect(result).toBe('Success from oc-fallback');
+    const models = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
+    expect(models).toEqual(['oc-primary', 'oc-fallback']);
+    vi.useRealTimers();
+  });
+
+  test('degrades to Gemini backup when both OpenCode tiers fail (FR-005)', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue(jsonResponse({ error: 'down' }, 503));
+
+    let caught;
+    const promise = callLLM('test prompt', {}).catch((e) => (caught = e));
+    for (let i = 0; i < 6; i++) {
+      await vi.runAllTimersAsync();
+    }
+    const result = await promise;
+
+    expect(caught).toBeUndefined();
+    expect(result).toBe('Success from gemini-3.8-flash');
+    const models = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
+    expect(models).toEqual(['oc-primary', 'oc-fallback']);
+    vi.useRealTimers();
+  });
+
+  test('logs AllowanceUsageRecord telemetry without secret keys (FR-007)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        openAiText('hi', {
+          prompt_tokens: 10,
+          completion_tokens: 2,
+          prompt_tokens_details: { cached_tokens: 8 },
+          opencode: { billing_source: 'go', list_cost: 0.001, allowance: 0.0005, tokens: { input: 10, output: 2 } },
+        }),
+      ),
+    );
+
+    await callLLM('test prompt', {});
+
+    expect(logger.info).toHaveBeenCalledWith(
+      '[LLM Telemetry]',
+      expect.objectContaining({
+        provider: 'opencode',
+        model: 'oc-primary',
+        sessionId: 'ses_atlas_default',
+        promptTokens: 10,
+        cachedTokens: 8,
+        completionTokens: 2,
+        opencodeAllowance: expect.objectContaining({ billing_source: 'go', allowance: 0.0005 }),
+        allowanceHeaders: expect.objectContaining({ 'x-opencode-allowance': '80%' }),
+      }),
+    );
+    const record = (logger.info as any).mock.calls.at(-1)[1];
+    expect(JSON.stringify(record)).not.toContain('oc-test-key');
+  });
+
+  test('LangChain ChatOpenAI tiers emit [LLM Telemetry] with allowance metrics (FR-007)', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        id: 'chatcmpl-1',
+        object: 'chat.completion',
+        created: 0,
+        model: 'oc-primary',
+        choices: [
+          { index: 0, message: { role: 'assistant', content: 'hello from tier' }, finish_reason: 'stop' },
+        ],
+        usage: {
+          prompt_tokens: 12,
+          completion_tokens: 4,
+          prompt_tokens_details: { cached_tokens: 9 },
+          opencode: { billing_source: 'go', list_cost: 0.002, allowance: 0.001 },
+        },
+      }),
+    );
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    const result: any = await models.llm.invoke('test prompt');
+
+    expect(String(result?.content ?? result)).toContain('hello from tier');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/chat/completions');
+    const sentHeaders = new Headers(init.headers);
+    expect(sentHeaders.get('x-opencode-session')).toBe('ses_atlas_default');
+    expect(sentHeaders.get('User-Agent')).toBe('atlas-agent/1.2.0');
+
+    // Telemetry resolves via cloned-response parsing after the call returns
+    await new Promise((r) => setTimeout(r, 10));
+    expect(logger.info).toHaveBeenCalledWith(
+      '[LLM Telemetry]',
+      expect.objectContaining({
+        provider: 'opencode',
+        model: 'oc-primary',
+        opencodeAllowance: expect.objectContaining({ billing_source: 'go', allowance: 0.001 }),
+      }),
+    );
+  });
+
+  test('sanitizeJsonOutput strips markdown fences and passes plain JSON through', () => {
+    expect(sanitizeJsonOutput('```json\n{"a": 1}\n```')).toBe('{"a": 1}');
+    expect(sanitizeJsonOutput('```\n{"a": 1}\n```')).toBe('{"a": 1}');
+    expect(sanitizeJsonOutput('{"a": 1}')).toBe('{"a": 1}');
+  });
+
+  test('content-JSON responses parse via the per-tier fallback (PR review blocker fix)', async () => {
+    const contentJsonResponse = () =>
+      jsonResponse({
+        id: 'c1',
+        object: 'chat.completion',
+        created: 0,
+        model: 'oc-primary',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: '{"name":"John Doe","experience":"10y","skills":["TS"]}' },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    // Fresh Response per call — a consumed body is unusable to the client
+    fetchMock.mockImplementation(async () => contentJsonResponse());
+
+    const { createPartnerChatModels } = await import('./llm');
+    const schema = z.object({
+      name: z.string().default(''),
+      experience: z.string().default(''),
+      skills: z.array(z.string()).default([]),
+    });
+    const models = createPartnerChatModels();
+
+    const a: any = await models.createStructuredLlm(schema).invoke('test');
+    expect(a).toEqual({ name: 'John Doe', experience: '10y', skills: ['TS'] });
+
+    const b: any = await models.createStructuredLlm(schema, { includeRaw: true }).invoke('test');
+    expect(b.parsed).toEqual({ name: 'John Doe', experience: '10y', skills: ['TS'] });
+    expect(b.raw).toBeDefined();
+
+    // Per-tier parsing: one fetch per invoke (the old rawChain path cost a second call)
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('semantic structured failure advances to the next tier (PR review blocker fix)', async () => {
+    fetchMock.mockImplementation(async (_url: any, init: any) => {
+      const body = JSON.parse(init.body);
+      if (body.model === 'oc-primary') {
+        // Structured failure: no tool_calls and unparseable content
+        return jsonResponse({
+          id: 'x',
+          object: 'chat.completion',
+          created: 0,
+          model: 'm',
+          choices: [
+            { index: 0, message: { role: 'assistant', content: 'NOT JSON AT ALL' }, finish_reason: 'stop' },
+          ],
+          usage: { prompt_tokens: 1, completion_tokens: 1 },
+        });
+      }
+      // Next tier answers with a proper tool call using the bound tool name
+      const name = body.tools?.[0]?.function?.name ?? 'extract';
+      return jsonResponse({
+        id: 'y',
+        object: 'chat.completion',
+        created: 0,
+        model: 'm',
+        choices: [
+          {
+            index: 0,
+            message: {
+              role: 'assistant',
+              content: '',
+              tool_calls: [{ id: 'call_1', type: 'function', function: { name, arguments: '{"name":"Tier Two"}' } }],
+            },
+            finish_reason: 'tool_calls',
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    });
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    const result: any = await models.createStructuredLlm(z.object({ name: z.string() })).invoke('test');
+
+    expect(result).toEqual({ name: 'Tier Two' });
+    const tiersHit = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
+    expect(tiersHit).toEqual(['oc-primary', 'oc-fallback']);
+  });
+
+  test('streamed ChatOpenAI turns capture usage from the final SSE frame (PR review fix 2)', async () => {
+    const frame = (payload: object) =>
+      `data: ${JSON.stringify({ id: 'c', object: 'chat.completion.chunk', created: 0, model: 'm', ...payload })}\n\n`;
+    fetchMock.mockResolvedValue(
+      sseResponse([
+        frame({ choices: [{ index: 0, delta: { content: 'Hi' } }] }),
+        frame({
+          choices: [{ index: 0, delta: {} }],
+          usage: {
+            prompt_tokens: 40,
+            completion_tokens: 5,
+            prompt_tokens_details: { cached_tokens: 30 },
+            opencode: { billing_source: 'go', allowance: 0.001 },
+          },
+        }),
+        'data: [DONE]\n\n',
+      ]),
+    );
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    for await (const _ of await models.llm.stream('test')) {
+      // consume the stream
+    }
+    await new Promise((r) => setTimeout(r, 20));
+
+    expect(logger.info).toHaveBeenCalledWith(
+      '[LLM Telemetry]',
+      expect.objectContaining({
+        provider: 'opencode',
+        promptTokens: 40,
+        cachedTokens: 30,
+        completionTokens: 5,
+        opencodeAllowance: expect.objectContaining({ billing_source: 'go' }),
+      }),
+    );
+  });
+
+  test('403 region restriction on the ChatOpenAI path logs the actionable hint (PR review fix 3)', async () => {
+    fetchMock.mockImplementation(async (_url: any, init: any) => {
+      const body = JSON.parse(init.body);
+      if (body.model === 'oc-primary') {
+        return new Response(JSON.stringify({ error: 'model not available in workspace region' }), {
+          status: 403,
+          statusText: 'Forbidden',
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return jsonResponse({
+        id: 'z',
+        object: 'chat.completion',
+        created: 0,
+        model: 'm',
+        choices: [
+          { index: 0, message: { role: 'assistant', content: '{"name":"Recovered"}' }, finish_reason: 'stop' },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      });
+    });
+
+    const { createPartnerChatModels } = await import('./llm');
+    const models = createPartnerChatModels();
+    const result: any = await models.createStructuredLlm(z.object({ name: z.string().default('') })).invoke('test');
+
+    expect(result).toEqual({ name: 'Recovered' });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Settings > Privacy'),
+      expect.objectContaining({ model: 'oc-primary' }),
+    );
+  });
+
+  test('request timeout aborts the in-flight fetch before failing over (PR review follow-up)', async () => {
+    vi.useFakeTimers();
+    const signals: any[] = [];
+    fetchMock.mockImplementation(
+      (_url: any, init: any) =>
+        new Promise((resolve, reject) => {
+          signals.push(init.signal);
+          const body = JSON.parse(init.body);
+          init.signal?.addEventListener('abort', () => reject(new Error('The operation was aborted')));
+          if (body.model === 'oc-fallback') {
+            resolve(jsonResponse(openAiText('Success from oc-fallback')));
+          }
+          // oc-primary hangs until the timeout aborts it
+        }),
+    );
+
+    const promise = callLLM('test prompt', {});
+    await vi.advanceTimersByTimeAsync(160_000);
+    const result = await promise;
+
+    // Timed-out request is aborted (cannot complete/bill in the background),
+    // then the chain fails over to the next tier — and no timers are leaked.
+    expect(result).toBe('Success from oc-fallback');
+    expect(signals[0]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+
+    vi.useRealTimers();
+  });
+
+  test('regional privacy restriction fails over with an actionable hint (Edge Case 2)', async () => {
+    vi.useFakeTimers();
+    const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'model not available in workspace region' }), {
+          status: 403,
+          statusText: 'Forbidden',
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(openAiText('Success from oc-fallback')));
+
+    const promise = callLLM('test prompt', {});
+    await vi.advanceTimersByTimeAsync(300);
+    const result = await promise;
+
+    // Failover to the fallback model, with an actionable privacy-settings hint
+    expect(result).toBe('Success from oc-fallback');
+    expect(consoleSpy.mock.calls.flat().join(' ')).toContain('Settings > Privacy');
+
+    consoleSpy.mockRestore();
+    vi.useRealTimers();
+  });
 });
 

@@ -5,11 +5,16 @@ import {
   getPhemeConfig,
   getJevConfig,
   getLlmModels,
+  getLlmProviderConfig,
+  resolveLlmProviderConfig,
   DEFAULT_JEV_MODEL,
   DEFAULT_JEV_TIMEOUT_MS,
   DEFAULT_LINK_CHECKER_TIMEOUT_MS,
   DEFAULT_GEMINI_PRIMARY_MODEL,
   DEFAULT_GEMINI_FALLBACK_MODEL,
+  DEFAULT_OPENCODE_BASE_URL,
+  DEFAULT_OPENCODE_USER_AGENT,
+  DEFAULT_RESUME_OCR_MIN_CHARS,
 } from './env';
 
 describe('Environment Validator', () => {
@@ -173,6 +178,121 @@ describe('Environment Validator', () => {
         fallback: 'override-fallback',
         grounding: 'override-grounding',
       });
+    });
+  });
+
+  describe('resolveLlmProviderConfig (hybrid provider resolution)', () => {
+    const openCodeEnv = {
+      LLM_PROVIDER: 'opencode',
+      OPENCODE_API_KEY: 'oc-test-key',
+      OPENCODE_PRIMARY_MODEL: 'deepseek-v4.1-flash',
+      OPENCODE_FALLBACK_MODEL: 'glm-5.3-flash',
+    };
+
+    it('defaults to the Gemini provider with OpenCode defaults when OpenCode vars are unset', () => {
+      const config = resolveLlmProviderConfig({});
+
+      expect(config.provider).toBe('gemini');
+      expect(config.openCodeApiKey).toBeUndefined();
+      expect(config.openCodeBaseUrl).toBe(DEFAULT_OPENCODE_BASE_URL);
+      expect(config.openCodeUserAgent).toBe(DEFAULT_OPENCODE_USER_AGENT);
+      expect(config.primary).toBe(DEFAULT_GEMINI_PRIMARY_MODEL);
+      expect(config.fallback).toBe(DEFAULT_GEMINI_FALLBACK_MODEL);
+      expect(config.geminiBackupPrimary).toBe(DEFAULT_GEMINI_PRIMARY_MODEL);
+      expect(config.geminiBackupFallback).toBe(DEFAULT_GEMINI_FALLBACK_MODEL);
+      expect(config.resumeOcrMinChars).toBe(DEFAULT_RESUME_OCR_MIN_CHARS);
+    });
+
+    it('activates the opencode provider with env-driven models', () => {
+      const config = resolveLlmProviderConfig(openCodeEnv);
+
+      expect(config.provider).toBe('opencode');
+      expect(config.openCodeApiKey).toBe('oc-test-key');
+      expect(config.primary).toBe('deepseek-v4.1-flash');
+      expect(config.fallback).toBe('glm-5.3-flash');
+      // Gemini backup + grounding resolution is unaffected by the active provider
+      expect(config.geminiBackupPrimary).toBe(DEFAULT_GEMINI_PRIMARY_MODEL);
+      expect(config.grounding).toBe(DEFAULT_GEMINI_PRIMARY_MODEL);
+    });
+
+    it('auto-selects opencode when LLM_PROVIDER is unset but both OpenCode vars are present', () => {
+      const config = resolveLlmProviderConfig({
+        OPENCODE_API_KEY: 'oc-test-key',
+        OPENCODE_PRIMARY_MODEL: 'deepseek-v4.1-flash',
+      });
+
+      expect(config.provider).toBe('opencode');
+    });
+
+    it('falls back to the OpenCode primary model when OPENCODE_FALLBACK_MODEL is unset', () => {
+      const config = resolveLlmProviderConfig({
+        LLM_PROVIDER: 'opencode',
+        OPENCODE_API_KEY: 'oc-test-key',
+        OPENCODE_PRIMARY_MODEL: 'deepseek-v4.1-flash',
+      });
+
+      expect(config.fallback).toBe('deepseek-v4.1-flash');
+    });
+
+    it('degrades gracefully to gemini when opencode is requested but credentials are missing', () => {
+      const config = resolveLlmProviderConfig({ LLM_PROVIDER: 'opencode' });
+
+      expect(config.provider).toBe('gemini');
+      expect(config.primary).toBe(DEFAULT_GEMINI_PRIMARY_MODEL);
+    });
+
+    it('respects LLM_PROVIDER=gemini even when OpenCode vars are configured', () => {
+      const config = resolveLlmProviderConfig({ ...openCodeEnv, LLM_PROVIDER: 'gemini' });
+
+      expect(config.provider).toBe('gemini');
+      expect(config.primary).toBe(DEFAULT_GEMINI_PRIMARY_MODEL);
+    });
+
+    it('strips trailing slashes from OPENCODE_BASE_URL and honors overrides', () => {
+      const config = resolveLlmProviderConfig({
+        ...openCodeEnv,
+        OPENCODE_BASE_URL: 'https://example.test/v1///',
+        OPENCODE_USER_AGENT: 'custom-agent/9.9.9',
+        RESUME_OCR_MIN_CHARS: '250',
+      });
+
+      expect(config.openCodeBaseUrl).toBe('https://example.test/v1');
+      expect(config.openCodeUserAgent).toBe('custom-agent/9.9.9');
+      expect(config.resumeOcrMinChars).toBe(250);
+    });
+
+    it('falls back to the default OCR threshold for invalid RESUME_OCR_MIN_CHARS values', () => {
+      expect(resolveLlmProviderConfig({ RESUME_OCR_MIN_CHARS: '0' }).resumeOcrMinChars).toBe(
+        DEFAULT_RESUME_OCR_MIN_CHARS,
+      );
+      expect(resolveLlmProviderConfig({ RESUME_OCR_MIN_CHARS: 'abc' }).resumeOcrMinChars).toBe(
+        DEFAULT_RESUME_OCR_MIN_CHARS,
+      );
+    });
+
+    it('getLlmModels returns the active provider models while grounding stays on Gemini', () => {
+      vi.stubEnv('LLM_PROVIDER', 'opencode');
+      vi.stubEnv('OPENCODE_API_KEY', 'oc-test-key');
+      vi.stubEnv('OPENCODE_PRIMARY_MODEL', 'deepseek-v4.1-flash');
+      vi.stubEnv('OPENCODE_FALLBACK_MODEL', 'glm-5.3-flash');
+      vi.stubEnv('GEMINI_GROUNDING_MODEL', 'gemini-3.8-flash');
+
+      expect(getLlmModels()).toEqual({
+        primary: 'deepseek-v4.1-flash',
+        fallback: 'glm-5.3-flash',
+        grounding: 'gemini-3.8-flash',
+      });
+    });
+
+    it('getLlmProviderConfig resolves from the live process environment', () => {
+      vi.stubEnv('LLM_PROVIDER', 'opencode');
+      vi.stubEnv('OPENCODE_API_KEY', 'oc-live-key');
+      vi.stubEnv('OPENCODE_PRIMARY_MODEL', 'oc-live-primary');
+
+      const config = getLlmProviderConfig();
+      expect(config.provider).toBe('opencode');
+      expect(config.openCodeApiKey).toBe('oc-live-key');
+      expect(config.primary).toBe('oc-live-primary');
     });
   });
 });

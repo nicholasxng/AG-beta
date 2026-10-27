@@ -273,6 +273,38 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(400);
     });
 
+    it('should return 400 for .docx uploads (PDF-only per spec Assumption #3)', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/upload')
+        .send({
+          resumeStorageUrl: 'https://firebasestorage.local/resume.docx',
+          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'Unsupported file type' });
+    });
+
+    it('should extract plain-text resumes locally without invoking Gemini OCR (FR-004 local-first)', async () => {
+      mockGenerateContent.mockClear();
+      const localText = 'Local deterministic resume text extracted without any LLM calls.';
+      const textBuffer = Buffer.from(localText);
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () =>
+          Promise.resolve(textBuffer.buffer.slice(textBuffer.byteOffset, textBuffer.byteOffset + textBuffer.length)),
+      });
+
+      const response = await request(server)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.txt', mimeType: 'text/plain' });
+
+      expect(response.status).toBe(200);
+      expect(mockWorkflow.invoke).toHaveBeenCalled();
+      // Local-first guarantee: zero multimodal OCR calls for readable documents
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
     it('should handle fetch errors', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: false,

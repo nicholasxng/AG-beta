@@ -17,9 +17,9 @@ Atlas is a full-stack web application that automates the job application process
 
 ## LLM Runtime Models & Prohibited Identifiers
 
-Atlas server and background agents exclusively use the following Gemini models via Google GenAI SDK:
-- **Primary Model**: `gemini-3.8-flash`
-- **Fallback Model**: `gemini-3.7-flash`
+Atlas uses a **hybrid, environment-driven LLM provider architecture** (FR-002 / FR-008):
+- **Primary provider**: OpenCode Go (OpenAI-compatible chat completions). Primary/fallback model identifiers resolve purely from environment variables (`OPENCODE_PRIMARY_MODEL` / `OPENCODE_FALLBACK_MODEL`) — never hardcoded in business logic (SC-003).
+- **Retained Google Gemini usage** (Google GenAI SDK): live Google Search Grounding (`GEMINI_GROUNDING_MODEL`), scanned-PDF multimodal OCR fallback, and last-resort cross-provider failover (`gemini-3.8-flash` / `gemini-3.7-flash` defaults).
 - **STRICT PROHIBITION**: NEVER cite, reference, propose, or write `gemini-2.5`, `Gemini 2.5`, or `2.5-flash`. This identifier does not exist and is a persistent hallucination. Any mention of `2.5` in code, specs, plans, or chat is an automatic rule violation.
 
 > **Architecture Reference:** For full topology diagrams and the ecosystem mapping, see the [System Architecture](./docs/designs/system-architecture.md) design doc.
@@ -83,7 +83,6 @@ Before starting work, any agent MUST read the relevant guide(s):
 - [Multi-Agent Delegation Protocol](./docs/agent-guidelines/multi-agent-protocol.md) — mandatory before planning or delegating work.
 - [Git Workflow & Phase Documentation](./docs/agent-guidelines/git-workflow.md) — mandatory before branching, committing, or opening a PR.
 - [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — mandatory before any `/speckit-*` command.
-- [Model Selection Rubric](./docs/agent-guidelines/model-selection.md) — mandatory when selecting a model or subagent.
 
 ## Releases & Changelog Invariant
 
@@ -104,6 +103,6 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/AGY-231-shift-left-application-simulator/plan.md
+shell commands, and other important information, read the current spec and plan
+at specs/015-opencode-go-llm-provider/spec.md and specs/015-opencode-go-llm-provider/plan.md
 <!-- SPECKIT END -->

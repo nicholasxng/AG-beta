@@ -41,6 +41,7 @@ vi.mock('./contextSource', () => {
 
 vi.mock('../../lib/llm', () => {
   return {
+    withLlmSession: (_id: string, fn: () => Promise<any>) => fn(),
     callLLMWithResponse: vi.fn().mockResolvedValue({
       text: JSON.stringify({
         passed: true,

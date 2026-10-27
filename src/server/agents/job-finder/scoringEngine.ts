@@ -23,7 +23,7 @@ export async function evaluateListingCandidatesBatched(
   }
 
   const apiKey = process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key';
-  const model = getLlmModels().grounding;
+  const { primary, fallback } = getLlmModels();
   const CHUNK_SIZE = 5;
   const evaluationsMap = new Map<number, ListingEvaluation>();
 
@@ -35,7 +35,8 @@ export async function evaluateListingCandidatesBatched(
     try {
       const rawResponse = await llmCaller(prompt, {
         geminiApiKey: apiKey,
-        primaryModel: model,
+        primaryModel: primary,
+        fallbackModel: fallback,
         temperature: 0,
         maxOutputTokens: 16384,
         responseMimeType: 'application/json',

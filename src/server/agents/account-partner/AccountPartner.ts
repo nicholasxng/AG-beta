@@ -1,6 +1,6 @@
 import { Annotation, StateGraph } from '@langchain/langgraph';
 import { BaseMessage, HumanMessage, AIMessage, ToolMessage } from '@langchain/core/messages';
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
+import { createPartnerChatModels } from '../../lib/llm';
 import { atlasTools } from './tools';
 import { z } from 'zod';
 import logger from '../../lib/logger';
@@ -214,23 +214,12 @@ export function isProfileComplete(profile: UserProfile): boolean {
 const checkpointer = new FirestoreSaver();
 
 export function createOnboardingWorkflow() {
-  const primaryLlm = new ChatGoogleGenerativeAI({
-    model: MODEL_CONFIG.primary,
-    temperature: 0,
-    maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
-  });
+  // Provider-agnostic chat models (FR-001/FR-005): resolved per invocation via
+  // createPartnerChatModels() so env-driven model swaps (SC-003) apply without
+  // rebuilding the graph. OpenCode Go primary/fallback with Gemini backup tiers.
+  const models = (threadId?: string) => createPartnerChatModels({ sessionId: threadId });
 
-  const fallbackLlm = new ChatGoogleGenerativeAI({
-    model: MODEL_CONFIG.fallback,
-    temperature: 0,
-    maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
-  });
-
-  const llm = primaryLlm.withFallbacks({ fallbacks: [fallbackLlm] });
-
-  const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     if (!state.resumeText || state.resumeText.trim().length === 0) {
       logger.warn('ingestResumeNode: empty resumeText — returning PENDING profile for manual entry fallback');
       return { profile: EMPTY_PROFILE };
@@ -240,9 +229,7 @@ export function createOnboardingWorkflow() {
       resumeLength: state.resumeText.length,
     });
 
-    const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
-    const structuredFallbackLlm = fallbackLlm.withStructuredOutput(profileSchema);
-    const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
+    const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(profileSchema);
 
     const prompt = `You are an expert technical recruiter and account partner.
 Extract a comprehensive professional profile from the following resume text.
@@ -303,6 +290,7 @@ ${state.resumeText}
   const synthesizeProfileUpdates = async (
     profile: UserProfile,
     messages: BaseMessage[],
+    threadId?: string,
   ): Promise<{ profile: UserProfile; pendingOverrides: any[]; synthesisFailed: boolean }> => {
     let currentProfile = { ...profile };
     let pendingOverridesOut: any[] = [];
@@ -313,9 +301,7 @@ ${state.resumeText}
     const userMessages = messages.filter((m: any) => m._getType?.() === 'human' || m.role === 'user');
 
     if (userMessages.length > 0) {
-      const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
-      const structuredFallbackLlm = fallbackLlm.withStructuredOutput(profileSchema);
-      const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
+      const structuredLlm = models(threadId).createStructuredLlm(profileSchema);
 
       const updatePrompt = `You are a background profile synthesizer.
 Review the conversation history and extract any NEW information the user has provided about their:
@@ -482,7 +468,7 @@ ${profileSummary}
     ) {
       responseMessage = new AIMessage(`Mock question for ${state.active_vector}`);
     } else {
-      const response = await llm.invoke(inputMessages);
+      const response = await models(config?.configurable?.thread_id).llm.invoke(inputMessages);
       responseMessage = response;
     }
 
@@ -492,7 +478,7 @@ ${profileSummary}
     };
   };
 
-  const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('semanticGateNode started', { active_vector: state.active_vector });
 
     if (
@@ -544,9 +530,7 @@ ${profileSummary}
         .describe('If incomplete and not deferred, what specific info is missing.'),
     });
 
-    const structuredPrimaryLlm = primaryLlm.withStructuredOutput(gateSchema);
-    const structuredFallbackLlm = fallbackLlm.withStructuredOutput(gateSchema);
-    const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
+    const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(gateSchema);
 
     const prompt = `You are a strict data completeness evaluator.
 Evaluate the conversation history against the criteria for the current active vector.
@@ -596,7 +580,7 @@ Constraints:
     }
   };
 
-  const clarifyNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const clarifyNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('clarifyNode started');
     const evaluation = state._gate_evaluation;
     const activeVectorData = state.vectors[state.active_vector!];
@@ -663,7 +647,7 @@ ${profileSummary}`;
     ) {
       responseMessage = new AIMessage(`Mock clarification for ${state.active_vector}`);
     } else {
-      const response = await llm.invoke(inputMessages);
+      const response = await models(config?.configurable?.thread_id).llm.invoke(inputMessages);
       responseMessage = response;
     }
 
@@ -727,7 +711,7 @@ ${profileSummary}`;
     return state.interviewComplete ? 'finalizeProfile' : 'generateQuestion';
   };
 
-  const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State) => {
+  const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('finalizeProfileNode started');
 
     const isMock =
@@ -936,9 +920,7 @@ Intangibles: ${finalProfile.intangibles || ''}
 
 Please generate the structured overview, section narratives, and fit calibration based on the snapshot above.`;
 
-          const structuredLlm = primaryLlm.withStructuredOutput(finalizeSchema, { includeRaw: true }).withFallbacks({
-            fallbacks: [fallbackLlm.withStructuredOutput(finalizeSchema, { includeRaw: true })],
-          });
+          const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(finalizeSchema, { includeRaw: true });
 
           overviewRes = await structuredLlm.invoke(
             [
@@ -1032,7 +1014,7 @@ Let them know you are saving their profile and that you will start matching them
 Keep it concise and warm. End the conversation naturally by letting them know what to expect next. Do NOT output a large markdown summary, just a conversational read-back. Do NOT repeat your previous messages verbatim.`;
 
     try {
-      const response = await llm.invoke([
+      const response = await models(config?.configurable?.thread_id).llm.invoke([
         { role: 'system', content: prompt },
         ...state.messages,
         new HumanMessage('I confirm my profile is complete and accurate.'),
@@ -1057,12 +1039,12 @@ Keep it concise and warm. End the conversation naturally by letting them know wh
     }
   };
 
-  const runProfileSynthesis = async (state: typeof OnboardingStateAnnotation.State) => {
+  const runProfileSynthesis = async (state: typeof OnboardingStateAnnotation.State, threadId?: string) => {
     const {
       profile: updatedProfile,
       pendingOverrides,
       synthesisFailed,
-    } = await synthesizeProfileUpdates(state.profile, state.messages);
+    } = await synthesizeProfileUpdates(state.profile, state.messages, threadId);
 
     const addedSignals: any[] = [];
     const modifiedScalars: any[] = [];
@@ -1150,14 +1132,15 @@ Next Role: ${updatedProfile.nextRole || ''}
 Current Section (${secKey}) Content:
 ${JSON.stringify(secObj)}`;
 
-          const regenLlm = primaryLlm.withStructuredOutput(sectionRegenSchema, { includeRaw: true }).withFallbacks({
-            fallbacks: [fallbackLlm.withStructuredOutput(sectionRegenSchema, { includeRaw: true })],
-          });
+          const regenLlm = models(threadId).createStructuredLlm(sectionRegenSchema, { includeRaw: true });
 
-          const regenRes = await regenLlm.invoke([
-            { role: 'system', content: regenPrompt },
-            new HumanMessage(`Please regenerate the narrative for ${secKey}.`),
-          ]);
+          const regenRes = await regenLlm.invoke(
+            [
+              { role: 'system', content: regenPrompt },
+              new HumanMessage(`Please regenerate the narrative for ${secKey}.`),
+            ],
+            { tags: ['synthesis_structured_output'] },
+          );
 
           if (regenRes?.parsed?.narrative) {
             secObj.narrative = {
@@ -1297,17 +1280,7 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
           : [{ role: 'system', content: prompt }, new HumanMessage("Hi! Let's chat about my career.")];
 
       // Bind Atlas tools for autonomous tool invocation (Pheme missions, distillation, dossier lookups, Artemis)
-      let primaryWithTools: any = primaryLlm;
-      let fallbackWithTools: any = fallbackLlm;
-      if (typeof (primaryLlm as any).bindTools === 'function') {
-        primaryWithTools = (primaryLlm as any).bindTools(atlasTools);
-      }
-      if (typeof (fallbackLlm as any).bindTools === 'function') {
-        fallbackWithTools = (fallbackLlm as any).bindTools(atlasTools);
-      }
-      const llmWithTools = primaryWithTools.withFallbacks
-        ? primaryWithTools.withFallbacks({ fallbacks: [fallbackWithTools] })
-        : primaryWithTools;
+      const llmWithTools = models(config?.configurable?.thread_id).createToolBoundLlm(atlasTools);
 
       let initialResponse: any;
       if (process.env.E2E_MOCK_FIRESTORE === 'true') {
@@ -1351,13 +1324,16 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
         }
 
         // Generate the final conversational response with tool results
-        finalResponse = await llm.invoke([...inputMessages, initialResponse, ...toolMessages]);
+        finalResponse = await models(config?.configurable?.thread_id).llm.invoke([...inputMessages, initialResponse, ...toolMessages]);
       }
 
       logger.info('casualChatNode completed, running post-response synthesis');
 
       // Apply profile synthesis + narrative regen after the reply so they never block the stream.
-      const { updatedProfile, pendingOverrides, synthesisFailed, topicToAsk } = await runProfileSynthesis(state);
+      const { updatedProfile, pendingOverrides, synthesisFailed, topicToAsk } = await runProfileSynthesis(
+        state,
+        config?.configurable?.thread_id,
+      );
 
       return {
         profile: updatedProfile,
@@ -1421,22 +1397,7 @@ export const AccountPartnerWorkflow = createOnboardingWorkflow();
 export const SupervisorWorkflow = AccountPartnerWorkflow;
 
 export async function performSmartMerge(existingProfile: UserProfile, newResumeText: string): Promise<UserProfile> {
-  const primaryLlm = new ChatGoogleGenerativeAI({
-    model: MODEL_CONFIG.primary,
-    temperature: 0,
-    maxRetries: 0,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
-  });
-  const fallbackLlm = new ChatGoogleGenerativeAI({
-    model: MODEL_CONFIG.fallback,
-    temperature: 0,
-    maxRetries: 1,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
-  });
-
-  const structuredPrimaryLlm = primaryLlm.withStructuredOutput(profileSchema);
-  const structuredFallbackLlm = fallbackLlm.withStructuredOutput(profileSchema);
-  const structuredLlm = structuredPrimaryLlm.withFallbacks({ fallbacks: [structuredFallbackLlm] });
+  const structuredLlm = createPartnerChatModels().createStructuredLlm(profileSchema);
 
   const prompt = `You are an expert Account Partner. The user has uploaded a NEW version of their resume.
 Your task is to update their existing profile by MERGING the new information, while PRESERVING their custom preferences.

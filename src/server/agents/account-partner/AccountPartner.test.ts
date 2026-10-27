@@ -26,9 +26,7 @@ const { mockLlmInvoke, mockStructuredInvoke, mockPhemeService } = vi.hoisted(() 
     content: "I'd be glad to discuss the Principal Distributed Systems Engineer position at Temporal with you.",
     _getType: () => 'ai',
   }),
-  mockStructuredInvoke: vi.fn().mockResolvedValue({
-    parsed: null,
-  }),
+  mockStructuredInvoke: vi.fn().mockResolvedValue({}),
   mockPhemeService: {
     detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
     getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
@@ -44,12 +42,27 @@ vi.mock('@langchain/google-genai', () => {
   function MockChatGoogleGenerativeAI() {}
   MockChatGoogleGenerativeAI.prototype.invoke = mockLlmInvoke;
   MockChatGoogleGenerativeAI.prototype.withStructuredOutput = function () {
-    return {
-      invoke: mockStructuredInvoke,
+    // Mirrors the real includeRaw chain envelope: { raw, parsed }. Plain values
+    // are wrapped; already-enveloped { raw, parsed } results pass through.
+    const chain: any = {
+      invoke: async (input: any, opts: any) => {
+        const res = await mockStructuredInvoke(input, opts);
+        return res && typeof res === 'object' && 'parsed' in res ? res : { raw: { content: '' }, parsed: res };
+      },
       withFallbacks: function () {
         return this;
       },
+      pipe: function (fn: any) {
+        return {
+          invoke: async (input: any, o: any) => fn(await chain.invoke(input, o)),
+          withFallbacks: function () {
+            return this;
+          },
+          pipe: (next: any) => chain.pipe(async (r: any) => next(await fn(r))),
+        };
+      },
     };
+    return chain;
   };
   MockChatGoogleGenerativeAI.prototype.bindTools = function () {
     return this;
@@ -700,5 +713,37 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     const toolMsg = secondCallArgs.find((m: any) => m.constructor.name === 'ToolMessage' || m.tool_call_id === 'call_12345');
     expect(toolMsg).toBeDefined();
     expect(toolMsg.content).toContain('msn-anthropic-1');
+  });
+});
+
+describe('createPartnerChatModels structured-output synthesis tag guard (FR-006)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('attaches synthesis_structured_output tags to every structured invoke so JSON never leaks into SSE streams', async () => {
+    const { createPartnerChatModels } = await import('../../lib/llm');
+    const models = createPartnerChatModels();
+    const structured = models.createStructuredLlm({ fake: 'schema' });
+    mockStructuredInvoke.mockResolvedValueOnce({ name: 'parsed' });
+
+    const result = await structured.invoke('some prompt');
+
+    expect(result).toEqual({ name: 'parsed' });
+    expect(mockStructuredInvoke).toHaveBeenCalledWith(
+      'some prompt',
+      expect.objectContaining({ tags: ['synthesis_structured_output'] }),
+    );
+  });
+
+  it('returns { raw, parsed } shape untouched when includeRaw is requested (finalizeProfileNode contract)', async () => {
+    const { createPartnerChatModels } = await import('../../lib/llm');
+    const models = createPartnerChatModels();
+    const structured = models.createStructuredLlm({ fake: 'schema' }, { includeRaw: true });
+    mockStructuredInvoke.mockResolvedValueOnce({ raw: { content: '{}' }, parsed: { ok: true } });
+
+    const result = await structured.invoke('some prompt');
+
+    expect(result).toEqual({ raw: { content: '{}' }, parsed: { ok: true } });
   });
 });
