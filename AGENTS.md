@@ -83,7 +83,6 @@ Before starting work, any agent MUST read the relevant guide(s):
 - [Multi-Agent Delegation Protocol](./docs/agent-guidelines/multi-agent-protocol.md) — mandatory before planning or delegating work.
 - [Git Workflow & Phase Documentation](./docs/agent-guidelines/git-workflow.md) — mandatory before branching, committing, or opening a PR.
 - [SpecKit Self-Maintenance](./docs/agent-guidelines/speckit-maintenance.md) — mandatory before any `/speckit-*` command.
-- [Model Selection Rubric](./docs/agent-guidelines/model-selection.md) — mandatory when selecting a model or subagent.
 
 ## Releases & Changelog Invariant
 

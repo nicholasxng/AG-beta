@@ -12,10 +12,7 @@ During `/speckit-specify` and `/speckit-plan`, the Primary Agent MUST proactivel
 
 Pass the draft document to these experts and ask them to aggressively critique it from their specific domain perspective to surface hidden assumptions and edge cases.
 
-Use model alignment from the [Model Selection Rubric](./model-selection.md):
-- Architectural reviewers → Claude Opus (Thinking)
-- Adversarial security reviewers → Claude Sonnet (Thinking)
-- UX researchers → Gemini 3.1 Pro (High)
+Assign each expert to the strongest review-capable model the active coding agent offers (OpenCode or Antigravity manage their own model lineups) — the per-model assignment rubric has been retired.
 
 ## Bounded QA Division (Pre-PR Gate)
 
