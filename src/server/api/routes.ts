@@ -1,6 +1,5 @@
 import express, { Response } from 'express';
 import crypto from 'crypto';
-import { GoogleGenAI } from '@google/genai';
 import { HumanMessage } from '@langchain/core/messages';
 import { WorkflowService } from './WorkflowService';
 import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner';
@@ -31,24 +30,24 @@ router.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Models configuration
+// Models configuration — derived from the active provider config (FR-005).
+// No external model-list call: Gemini is no longer a completion provider.
 router.get('/models', requireAuth, async (req, res) => {
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const availableModels = [];
-    const modelsEndpoint = await ai.models.list();
-    for await (const model of modelsEndpoint) {
-      if (model.name && (model.name.includes('gemini') || model.name.includes('gemma'))) {
-        availableModels.push({
-          name: model.name.replace('models/', ''),
-          displayName: model.displayName || model.name.replace('models/', ''),
-        });
-      }
-    }
     const models = getLlmModels();
     const providerConfig = getLlmProviderConfig();
+
+    const catalog = [
+      { name: models.primary, displayName: `${models.primary} (Primary)` },
+      { name: models.fallback, displayName: `${models.fallback} (Fallback)` },
+      { name: models.grounding, displayName: `${models.grounding} (Grounding)` },
+    ].filter(
+      (entry, index, entries) =>
+        Boolean(entry.name) && entries.findIndex((candidate) => candidate.name === entry.name) === index,
+    );
+
     res.json({
-      models: availableModels,
+      models: catalog,
       primaryModel: models.primary,
       fallbackModel: models.fallback,
       provider: providerConfig.provider,

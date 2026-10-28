@@ -27,7 +27,4 @@ jobs:
         env:
           JEV_API_KEY: ${{ secrets.JEV_API_KEY }}
           JEV_SMOKE_TIMEOUT_MS: '10000'
-          GEMINI_API_KEY: 'smoke-placeholder'
-          GEMINI_PRIMARY_MODEL: 'gemini-3.8-flash'
-          GEMINI_FALLBACK_MODEL: 'gemini-3.7-flash'
         run: npm run smoke:jev

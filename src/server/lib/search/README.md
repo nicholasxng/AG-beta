@@ -1,6 +1,8 @@
 # Shared Search Service (`src/server/lib/search`)
 
 > Unified, resilient, and cost-governed search infrastructure supporting neural semantic discovery (Exa), live web grounding (Gemini Google Search), rate-limit circuit breaking, and outbound query PII guards.
+>
+> **AGY-342**: Google Gemini is retained **only** for Google Search Grounding, the funded fallback behind Exa. Completion runs exclusively on OpenCode Go; there is no Gemini completion or OCR path.
 
 ---
 

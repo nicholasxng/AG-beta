@@ -4,7 +4,6 @@
 
 locals {
   secrets = [
-    "GEMINI_API_KEY",
     "OPENCODE_API_KEY",
     "MEM0_ATLAS_API_KEY",
     "GEMINI_GROUNDING_API_KEY",

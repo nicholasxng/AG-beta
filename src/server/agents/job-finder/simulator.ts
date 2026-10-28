@@ -723,7 +723,7 @@ function buildFallbackSystem1ScreeningOutcome(
 }
 
 /**
- * Executes the Shift-Left Application Simulator (System 1 Jev + Gated System 2 Gemini 3.8 Flash)
+ * Executes the Shift-Left Application Simulator (System 1 Jev + Gated System 2 OpenCode Go)
  * for a single job listing candidate.
  */
 export async function simulateApplication(

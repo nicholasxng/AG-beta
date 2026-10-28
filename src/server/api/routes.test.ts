@@ -99,7 +99,6 @@ describe('Express API Routes', () => {
     process.env.NODE_ENV = 'test';
     process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
     process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
-    process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'test-api-key';
 
     mockList.mockReset();
     mockList.mockResolvedValue([
@@ -180,53 +179,48 @@ describe('Express API Routes', () => {
   });
 
   describe('GET /api/models', () => {
-    it('should return filtered models', async () => {
+    it('serves the configured catalog without calling Google', async () => {
       const res = await request(server).get('/api/models');
+
       expect(res.status).toBe(200);
-      expect(res.body.models).toHaveLength(2);
-      expect(res.body.models[0].name).toBe('gemini-1.5-pro');
+      expect(res.body.models.length).toBeGreaterThan(0);
+      expect(res.body.models.map((m: any) => m.name)).toContain(res.body.primaryModel);
+      expect(mockList).not.toHaveBeenCalled();
     });
 
-    it('should return primary and fallback models from environment', async () => {
-      const prevPrimary = process.env.GEMINI_PRIMARY_MODEL;
-      const prevFallback = process.env.GEMINI_FALLBACK_MODEL;
-      try {
-        process.env.GEMINI_PRIMARY_MODEL = 'gemini-3.8-flash';
-        process.env.GEMINI_FALLBACK_MODEL = 'gemini-3.7-flash';
-
-        const res = await request(server).get('/api/models');
-        expect(res.status).toBe(200);
-        expect(res.body.primaryModel).toBe('gemini-3.8-flash');
-        expect(res.body.fallbackModel).toBe('gemini-3.7-flash');
-      } finally {
-        process.env.GEMINI_PRIMARY_MODEL = prevPrimary || 'gemini-3.8-flash';
-        process.env.GEMINI_FALLBACK_MODEL = prevFallback || 'gemini-3.7-flash';
-      }
-    });
-
-    it('should expose the configured OpenCode Go provider models (FR-002 / SC-003)', async () => {
+    it('returns the configured OpenCode provider models plus the grounding model (FR-005)', async () => {
       vi.stubEnv('LLM_PROVIDER', 'opencode');
       vi.stubEnv('OPENCODE_API_KEY', 'oc-test-key');
       vi.stubEnv('OPENCODE_PRIMARY_MODEL', 'deepseek-v4.1-flash');
       vi.stubEnv('OPENCODE_FALLBACK_MODEL', 'glm-5.3-flash');
+      vi.stubEnv('GEMINI_GROUNDING_MODEL', 'gemini-3.8-flash');
       try {
         const res = await request(server).get('/api/models');
+
         expect(res.status).toBe(200);
         expect(res.body.provider).toBe('opencode');
         expect(res.body.primaryModel).toBe('deepseek-v4.1-flash');
         expect(res.body.fallbackModel).toBe('glm-5.3-flash');
-        // Grounding stays on Gemini regardless of the active provider (FR-005)
-        expect(res.body.groundingModel).toContain('gemini');
+        expect(res.body.groundingModel).toBe('gemini-3.8-flash');
+        expect(res.body.models).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ name: 'deepseek-v4.1-flash' }),
+            expect.objectContaining({ name: 'glm-5.3-flash' }),
+            expect.objectContaining({ name: 'gemini-3.8-flash' }),
+          ])
+        );
+        expect(mockList).not.toHaveBeenCalled();
       } finally {
         vi.unstubAllEnvs();
       }
     });
 
-    it('should handle errors', async () => {
-      mockList.mockRejectedValueOnce(new Error('Model error'));
+    it('does not expose retired Gemini backup completion models', async () => {
       const res = await request(server).get('/api/models');
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('Model error');
+
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(res.body)).not.toContain('geminiBackup');
+      expect(mockList).not.toHaveBeenCalled();
     });
   });
 

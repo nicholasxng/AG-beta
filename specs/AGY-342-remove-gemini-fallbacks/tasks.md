@@ -109,16 +109,16 @@
 
 ### Tests for User Story 3
 
-- [ ] T027 [P] [US3] (AGY-370) Update `src/server/lib/search/googleSearchClient.test.ts`: configured key succeeds; missing key outside test throws `Grounding is not configured: set GEMINI_GROUNDING_API_KEY`; test mode uses the mock; grounding model independent of `OPENCODE_*`.
+- [X] T027 [P] [US3] (AGY-370) Update `src/server/lib/search/googleSearchClient.test.ts`: configured key succeeds; missing key outside test throws `Grounding is not configured: set GEMINI_GROUNDING_API_KEY`; test mode uses the mock; grounding model independent of `OPENCODE_*`.
 
 ### Implementation for User Story 3
 
-- [ ] T028 [US3] (AGY-367) In `src/server/lib/search/googleSearchClient.ts`, use `getGroundingConfig()` inside the `try`; remove `'mock-api-key'` and `GEMINI_API_KEY`/`GOOGLE_API_KEY` fallbacks; keep the `[GoogleSearchClient] Grounding query failed` log.
-- [ ] T029 [US3] (AGY-372) In `src/server/agents/job-finder/scoringEngine.ts`, delete the unused grounding/completion key resolution and `geminiApiKey` field.
-- [ ] T030 [P] [US3] (AGY-374) Update `src/server/lib/search/README.md` to state that Gemini is retained for grounding only.
-- [ ] T031 [US3] (AGY-373) Verify US3 against `quickstart.md` Scenarios G–H: funded grounding sweep, missing-key error, circuit-breaker/Exa-only behaviour.
+- [X] T028 [US3] (AGY-367) In `src/server/lib/search/googleSearchClient.ts`, use `getGroundingConfig()` inside the `try`; remove `'mock-api-key'` and `GEMINI_API_KEY`/`GOOGLE_API_KEY` fallbacks; keep the `[GoogleSearchClient] Grounding query failed` log.
+- [X] T029 [US3] (AGY-372) In `src/server/agents/job-finder/scoringEngine.ts`, delete the unused grounding/completion key resolution and `geminiApiKey` field.
+- [X] T030 [P] [US3] (AGY-374) Update `src/server/lib/search/README.md` to state that Gemini is retained for grounding only.
+- [X] T031 [US3] (AGY-373) Verify US3 against `quickstart.md` Scenarios G–H: funded grounding sweep, missing-key error, circuit-breaker/Exa-only behaviour.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: Grounding now owns its credential/model resolver; a missing key outside test mode raises before any request is signed. Live grounding sweep returned 2 citation chunks on `gemini-3.8-flash`. Gotcha: `vitest.setup.ts` loads `.env`, so unit tests must stub `GEMINI_GROUNDING_API_KEY` empty to assert the mock/error path and must not assert the literal mock key in generic tests.
 
 ---
 
@@ -130,31 +130,31 @@
 
 ### Tests for User Story 4
 
-- [ ] T032 [P] [US4] (AGY-371) Update `src/server/api/routes.test.ts`: config-derived catalog, no Google call, `provider`/`groundingModel` preserved, duplicates collapsed.
-- [ ] T033 [P] [US4] (AGY-376) Create `src/client/hooks/useModels.test.ts`: no gemini/gemma filter; configured primary reordered first; "Server Default" preserved.
+- [X] T032 [P] [US4] (AGY-371) Update `src/server/api/routes.test.ts`: config-derived catalog, no Google call, `provider`/`groundingModel` preserved, duplicates collapsed.
+- [X] T033 [P] [US4] (AGY-376) Create `src/client/hooks/useModels.test.ts`: no gemini/gemma filter; configured primary reordered first; "Server Default" preserved.
 
 ### Implementation for User Story 4
 
-- [ ] T034 [US4] (AGY-375) In `src/server/api/routes.ts`, remove `GoogleGenAI`; build `/api/models` from `getLlmProviderConfig()` + `getLlmModels()` (primary, fallback, grounding), deduplicated and labelled.
-- [ ] T035 [US4] (AGY-378) In `src/client/hooks/useModels.ts`, remove the gemini/gemma filter and map the server list as-is.
-- [ ] T036 [P] [US4] (AGY-377) Finalize `.env.example`: remove `GEMINI_API_KEY`; document the grounding key as the only Gemini credential; mark completion model vars legacy/optional; add `RESUME_MIN_TEXT_CHARS` and the alias note.
-- [ ] T037 [P] [US4] (AGY-382) Rewrite the `AGENTS.md` LLM section outside the PROTECTED block: OpenCode Go sole completion runtime; Gemini exclusively for grounding as Exa's fallback; scanned PDFs → `PENDING`.
-- [ ] T038 [P] [US4] (AGY-381) Update `docs/deployment/gcp-cloud-run.md`: six-secret inventory, unbind-before-destroy sequence, `--remove-secrets`, the `ignore_changes` ownership split, cold-start verification, live grounding sweep, and the grounding revisit note.
-- [ ] T039 [P] [US4] (AGY-379) Update `docs/designs/system-architecture.md`: remove Gemini completion/OCR labels; keep the grounding leg.
-- [ ] T040 [P] [US4] (AGY-380) Update `evals/README.md`: configured completion provider wording; remove `GEMINI_API_KEY` instructions.
-- [ ] T041 [US4] (AGY-384) Remove `GEMINI_API_KEY` from `terraform/secrets.tf` `locals.secrets`.
-- [ ] T042 [US4] (AGY-386) Remove the `GEMINI_API_KEY` env block and legacy Gemini model env blocks from `terraform/cloudrun.tf`; add `lifecycle { ignore_changes = [template] }` to prevent the destroy apply from stripping operator-managed `OPENCODE_*`.
-- [ ] T043 [P] [US4] (AGY-383) Update `terraform/README.md`: six-secret inventory and the Terraform-vs-Cloud-Build runtime ownership split.
-- [ ] T044 [US4] (AGY-385) Update `cloudbuild.yaml`: remove `GEMINI_API_KEY=test-key` and the deploy binding; add `--remove-secrets=GEMINI_API_KEY`; keep merge-style `--update-env-vars` for `OPENCODE_*`.
-- [ ] T045 [P] [US4] (AGY-388) Delete `scripts/smoke-gemini.ts` and confirm no package script references it.
-- [ ] T046 [P] [US4] (AGY-389) Rewrite `scripts/smoke-fallbacks.ts` to exercise the configured two-tier runtime instead of `ChatGoogleGenerativeAI`.
-- [ ] T047 [P] [US4] (AGY-387) Update `scripts/smoke-job-finder.ts`: gate on `OPENCODE_API_KEY`/`OPENCODE_PRIMARY_MODEL`; remove `DEFAULT_GEMINI_*` imports.
-- [ ] T048 [P] [US4] (AGY-390) Route `scripts/synthesize-user.ts` through `callLLM` instead of direct `GoogleGenAI` + `GEMINI_API_KEY`.
-- [ ] T049 [P] [US4] (AGY-393) Update `scripts/smoke-exa-artemis.ts` comments and remove retired env from `scripts/workflows/smoke-jev.yml`.
-- [ ] T050 [P] [US4] (AGY-391) Add the `CHANGELOG.md` Unreleased entry: Removed / Changed / Added / Security; follow the preceding two releases; no ticket keys.
+- [X] T034 [US4] (AGY-375) In `src/server/api/routes.ts`, remove `GoogleGenAI`; build `/api/models` from `getLlmProviderConfig()` + `getLlmModels()` (primary, fallback, grounding), deduplicated and labelled.
+- [X] T035 [US4] (AGY-378) In `src/client/hooks/useModels.ts`, remove the gemini/gemma filter and map the server list as-is.
+- [X] T036 [P] [US4] (AGY-377) Finalize `.env.example`: remove `GEMINI_API_KEY`; document the grounding key as the only Gemini credential; mark completion model vars legacy/optional; add `RESUME_MIN_TEXT_CHARS` and the alias note.
+- [X] T037 [P] [US4] (AGY-382) Rewrite the `AGENTS.md` LLM section outside the PROTECTED block: OpenCode Go sole completion runtime; Gemini exclusively for grounding as Exa's fallback; scanned PDFs → `PENDING`.
+- [X] T038 [P] [US4] (AGY-381) Update `docs/deployment/gcp-cloud-run.md`: six-secret inventory, unbind-before-destroy sequence, `--remove-secrets`, the `ignore_changes` ownership split, cold-start verification, live grounding sweep, and the grounding revisit note.
+- [X] T039 [P] [US4] (AGY-379) Update `docs/designs/system-architecture.md`: remove Gemini completion/OCR labels; keep the grounding leg.
+- [X] T040 [P] [US4] (AGY-380) Update `evals/README.md`: configured completion provider wording; remove `GEMINI_API_KEY` instructions.
+- [X] T041 [US4] (AGY-384) Remove `GEMINI_API_KEY` from `terraform/secrets.tf` `locals.secrets`.
+- [X] T042 [US4] (AGY-386) Remove the `GEMINI_API_KEY` env block and legacy Gemini model env blocks from `terraform/cloudrun.tf`; add `lifecycle { ignore_changes = [template] }` to prevent the destroy apply from stripping operator-managed `OPENCODE_*`.
+- [X] T043 [P] [US4] (AGY-383) Update `terraform/README.md`: six-secret inventory and the Terraform-vs-Cloud-Build runtime ownership split.
+- [X] T044 [US4] (AGY-385) Update `cloudbuild.yaml`: remove `GEMINI_API_KEY=test-key` and the deploy binding; add `--remove-secrets=GEMINI_API_KEY`; keep merge-style `--update-env-vars` for `OPENCODE_*`.
+- [X] T045 [P] [US4] (AGY-388) Delete `scripts/smoke-gemini.ts` and confirm no package script references it.
+- [X] T046 [P] [US4] (AGY-389) Rewrite `scripts/smoke-fallbacks.ts` to exercise the configured two-tier runtime instead of `ChatGoogleGenerativeAI`.
+- [X] T047 [P] [US4] (AGY-387) Update `scripts/smoke-job-finder.ts`: gate on `OPENCODE_API_KEY`/`OPENCODE_PRIMARY_MODEL`; remove `DEFAULT_GEMINI_*` imports.
+- [X] T048 [P] [US4] (AGY-390) Route `scripts/synthesize-user.ts` through `callLLM` instead of direct `GoogleGenAI` + `GEMINI_API_KEY`.
+- [X] T049 [P] [US4] (AGY-393) Update `scripts/smoke-exa-artemis.ts` comments and remove retired env from `scripts/workflows/smoke-jev.yml`.
+- [X] T050 [P] [US4] (AGY-391) Add the `CHANGELOG.md` Unreleased entry: Removed / Changed / Added / Security; follow the preceding two releases; no ticket keys.
 - [ ] T051 [US4] (AGY-394) Execute the Terraform-sequenced secret cutover: deploy code → unbind via Cloud Build → confirm no live reference → add `ignore_changes` → remove inventory entry → `terraform apply` (one secret + one IAM destroy, no service update) → cold start → live grounding sweep. Never delete in the console.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: T027–T050 are complete: config-derived catalog, six-secret Terraform inventory, Cloud Run `ignore_changes` guard, Cloud Build unbind, docs/scripts/CHANGELOG. T051 remains gated for batch 3 — do not run the cutover until the code is deployed and the live binding is verified removed.
 
 ---
 

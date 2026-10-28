@@ -31,7 +31,7 @@ export const ApplicationMappingZodSchema = z.object({
   education_specifics: z.string(),
 });
 
-// Gemini structured schemas using Type
+// Structured schemas using Type
 export const RecruitingResponseSchema = {
   type: Type.OBJECT,
   properties: {

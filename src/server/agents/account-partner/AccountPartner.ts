@@ -171,7 +171,7 @@ export const OnboardingStateAnnotation = Annotation.Root({
   }),
 });
 
-// AGY-30: Zod schema for validating Gemini structured output shape
+// AGY-30: Zod schema for validating structured output shape
 const profileSchema = z.object({
   name: z.string().default('').describe('Extracted candidate name from the resume.'),
   experience: z.string().default('').describe('Extracted professional history. Summarize key roles and achievements.'),

@@ -1,18 +1,18 @@
 import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
-import {
-  DEFAULT_GEMINI_PRIMARY_MODEL,
-  DEFAULT_GEMINI_FALLBACK_MODEL,
-} from '../src/server/config/models';
 
 // Provide mock environment defaults if running with --mock
-if (process.argv.includes('--mock') || !process.env.GEMINI_API_KEY) {
-  process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'mock-api-key';
-  process.env.GEMINI_PRIMARY_MODEL =
-    process.env.GEMINI_PRIMARY_MODEL || DEFAULT_GEMINI_PRIMARY_MODEL;
-  process.env.GEMINI_FALLBACK_MODEL =
-    process.env.GEMINI_FALLBACK_MODEL || DEFAULT_GEMINI_FALLBACK_MODEL;
+if (
+  process.argv.includes('--mock') ||
+  !process.env.OPENCODE_API_KEY ||
+  !process.env.OPENCODE_PRIMARY_MODEL
+) {
+  process.env.OPENCODE_API_KEY = process.env.OPENCODE_API_KEY || 'mock-opencode-key';
+  process.env.OPENCODE_PRIMARY_MODEL =
+    process.env.OPENCODE_PRIMARY_MODEL || 'mock-primary-model';
+  process.env.OPENCODE_FALLBACK_MODEL =
+    process.env.OPENCODE_FALLBACK_MODEL || 'mock-fallback-model';
   process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 }
 

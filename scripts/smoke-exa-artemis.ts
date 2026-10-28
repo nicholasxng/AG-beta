@@ -159,7 +159,7 @@ async function main() {
     return;
   }
 
-  // 5. Step 4: Batched 5-Dimension AI Scoring (Gemini 3.7 Flash)
+  // 5. Step 4: Batched 5-Dimension AI Scoring (OpenCode Go)
   console.log('🧠 [4/4] Evaluating survivors with Batched AI Scoring Engine across 5 Dimensions...');
   const scoredListings = await evaluateListingCandidatesBatched(contextSnapshot, survivors);
 

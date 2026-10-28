@@ -21,30 +21,29 @@ export function useModels() {
       try {
         const data = await fetchModelsApi();
         if (data.models && data.models.length > 0 && active) {
-          const geminiModels = data.models
-            .filter((m: any) => m.name.includes('gemini') || m.name.includes('gemma'))
+          const mappedModels = data.models
             .map((m: any) => ({
-              name: m.name.replace('models/', ''),
-              displayName: m.displayName || m.name.replace('models/', ''),
+              name: String(m.name).replace('models/', ''),
+              displayName: m.displayName || String(m.name).replace('models/', ''),
             }))
             .sort((a: any, b: any) => b.name.localeCompare(a.name));
 
           // Server default
           if (data.primaryModel) {
-            const primary = geminiModels.find((m: any) => m.name === data.primaryModel);
+            const primary = mappedModels.find((m: any) => m.name === data.primaryModel);
             if (!primary) {
-              geminiModels.unshift({ name: '', displayName: 'Server Default' });
+              mappedModels.unshift({ name: '', displayName: 'Server Default' });
             } else {
               primary.displayName = `${primary.displayName} (Server Default)`;
               // Move to top
-              geminiModels.splice(geminiModels.indexOf(primary), 1);
-              geminiModels.unshift(primary);
+              mappedModels.splice(mappedModels.indexOf(primary), 1);
+              mappedModels.unshift(primary);
             }
-          } else if (geminiModels.length > 0) {
-            geminiModels.unshift({ name: '', displayName: 'Server Default' });
+          } else if (mappedModels.length > 0) {
+            mappedModels.unshift({ name: '', displayName: 'Server Default' });
           }
 
-          setAvailableModels(geminiModels);
+          setAvailableModels(mappedModels);
         }
       } catch (err) {
         console.warn('Failed to fetch models dynamically, using defaults:', err);

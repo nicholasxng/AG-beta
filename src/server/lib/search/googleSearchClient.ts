@@ -1,5 +1,5 @@
 import { callLLMWithResponse, type LLMConfig, type LLMResponseResult } from '../llm';
-import { getLlmModels } from '../../config/env';
+import { getGroundingConfig } from '../../config/env';
 import logger from '../logger';
 import type { GoogleSearchOptions, GroundingChunk, GroundingSearchResult } from './types';
 
@@ -18,18 +18,21 @@ export async function searchWithGoogleGrounding(
 ): Promise<GroundingSearchResult> {
   const llmCaller = customLLMCaller || callLLMWithResponse;
 
-  const config: LLMConfig = {
-    geminiApiKey: process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key',
-    primaryModel: options.model || getLlmModels().grounding,
-    temperature: options.temperature ?? 0,
-    tools: [{ googleSearch: {} }],
-  };
-
   const finalPrompt = options.systemInstruction
     ? `${options.systemInstruction}\n\n${prompt}`
     : prompt;
 
   try {
+    // Grounding owns its credential and model resolution (FR-013/FR-014). A
+    // missing key outside test mode throws here, before any request is signed.
+    const grounding = getGroundingConfig({ model: options.model });
+    const config: LLMConfig = {
+      geminiApiKey: grounding.apiKey,
+      primaryModel: grounding.model,
+      temperature: options.temperature ?? 0,
+      tools: [{ googleSearch: {} }],
+    };
+
     const rawResult = await llmCaller(finalPrompt, config);
 
     let text = '';

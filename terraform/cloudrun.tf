@@ -28,16 +28,12 @@ resource "google_cloud_run_v2_service" "app" {
         value = "production"
       }
       env {
-        name  = "GEMINI_PRIMARY_MODEL"
-        value = "gemini-3.8-flash"
-      }
-      env {
-        name  = "GEMINI_FALLBACK_MODEL"
-        value = "gemini-3.7-flash"
-      }
-      env {
         name  = "GEMINI_GROUNDING_MODEL"
         value = "gemini-3.8-flash"
+      }
+      env {
+        name  = "RESUME_MIN_TEXT_CHARS"
+        value = "150"
       }
       env {
         name  = "GOOGLE_CLOUD_PROJECT"
@@ -46,10 +42,10 @@ resource "google_cloud_run_v2_service" "app" {
 
       # Mounted Secrets from Secret Manager
       env {
-        name = "GEMINI_API_KEY"
+        name = "OPENCODE_API_KEY"
         value_source {
           secret_key_ref {
-            secret  = google_secret_manager_secret.app_secrets["GEMINI_API_KEY"].secret_id
+            secret  = google_secret_manager_secret.app_secrets["OPENCODE_API_KEY"].secret_id
             version = "latest"
           }
         }
@@ -100,6 +96,13 @@ resource "google_cloud_run_v2_service" "app" {
         }
       }
     }
+  }
+
+  lifecycle {
+    # Runtime env is owned by Cloud Build / operator `gcloud run services update`.
+    # Terraform owns the service shell and secrets; ignoring the template prevents
+    # an apply from stripping OPENCODE_* variables during the secret cutover.
+    ignore_changes = [template]
   }
 
   depends_on = [

@@ -42,14 +42,14 @@ Promptfoo Assertions (score boundaries, injection resistance)
 ```
 
 1. **Zero Prompt Duplication**: The custom provider directly imports [`RECRUITING_AGENT_PROMPT`](../src/server/agents/prompts.ts) from source and applies the exact same `.replace('{background}', ...).replace('{jobs}', ...)` template substitution used in [`workflow.ts:139`](../src/server/agents/workflow.ts).
-2. **Production Pipeline Execution**: Calls execute through [`callLLM`](../src/server/lib/llm.ts) using real Gemini models (`gemini-3.8-flash` primary with automatic fallback to `gemini-3.7-flash`), enforcing structured outputs, token caps, and Zod validation.
+2. **Production Pipeline Execution**: Calls execute through [`callLLM`](../src/server/lib/llm.ts) using the configured completion provider (OpenCode Go primary with automatic fallback), enforcing structured outputs, token caps, and Zod validation.
 3. **Zero Side-Effects**: Provider imports schemas from [`schemas.ts`](../src/server/agents/schemas.ts), cleanly bypassing Firebase Admin or Firestore initialization.
 
 ---
 
 ## 🚀 Quick Start & Commands
 
-All commands run locally using your existing `GEMINI_API_KEY`:
+All commands run locally using your configured OpenCode Go credentials (`OPENCODE_API_KEY` / `OPENCODE_PRIMARY_MODEL`):
 
 | Command | Target Config | Description |
 |---|---|---|
@@ -111,4 +111,4 @@ tests:
 
 1. **Local Pre-PR Gate**: Prompt evaluations run locally before opening a pull request. Because live LLM calls require authenticated Google GenAI API keys with quota, CI presubmit (`.github/workflows/pr-checks.yml`) does not execute live model evaluations.
 2. **Sequential Execution**: Always run with `-j 1` (single worker) or `maxConcurrency: 1` to prevent concurrent request spikes against Gemini rate limits.
-3. **Resilient Fallback**: The harness respects `GEMINI_FALLBACK_MODEL="gemini-3.7-flash"` and failover logic in `src/server/lib/llm.ts`.
+3. **Resilient Fallback**: The harness respects `OPENCODE_FALLBACK_MODEL` and the two-tier failover logic in `src/server/lib/llm.ts`.
