@@ -156,4 +156,117 @@ describe('piiGuard', () => {
     const result = assertNoPII(query, context);
     expect(result.passed).toBe(true);
   });
+
+  it('detects current employer from searchBrief when resume.company is undefined', () => {
+    // Tests: searchBrief.currentEmployer fallback branch when context.resume.company is absent
+    const context: PiiCandidateContext = {
+      searchBrief: {
+        currentEmployer: 'Acme Security Corp',
+      },
+    };
+    const query = 'engineering roles at Acme Security Corp';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(false);
+    expect(result.violations.some((v) => v.includes('Acme Security Corp'))).toBe(true);
+  });
+
+  it('detects candidate name from resume.candidateName when resume.name is absent', () => {
+    // Tests: resume.candidateName branch when resume.name is absent
+    const context: PiiCandidateContext = {
+      resume: {
+        candidateName: 'Eleanor Vance',
+      },
+    };
+    const query = 'roles for Eleanor Vance';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(false);
+    expect(result.violations.some((v) => v.includes('Eleanor Vance'))).toBe(true);
+  });
+
+  it('detects candidate name from searchBrief.candidateName when resume is absent', () => {
+    // Tests: searchBrief.candidateName fallback branch when resume is absent
+    const context: PiiCandidateContext = {
+      searchBrief: {
+        candidateName: 'Benjamin Franklin',
+      },
+    };
+    const query = 'roles for Benjamin Franklin';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(false);
+    expect(result.violations.some((v) => v.includes('Benjamin Franklin'))).toBe(true);
+  });
+
+  it('detects candidate name from searchBrief.name when other name fields are absent', () => {
+    // Tests: searchBrief.name fallback branch when other candidate name fields are absent
+    const context: PiiCandidateContext = {
+      searchBrief: {
+        name: 'Charlotte Bronte',
+      },
+    };
+    const query = 'roles for Charlotte Bronte';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(false);
+    expect(result.violations.some((v) => v.includes('Charlotte Bronte'))).toBe(true);
+  });
+
+  it('passes query when query contains no candidate name or candidate name parts', () => {
+    // Tests: candidate name parts loop with zero matches branch
+    const context: PiiCandidateContext = {
+      resume: {
+        name: 'Leonardo DaVinci',
+      },
+    };
+    const query = 'Software Engineer Remote TypeScript';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(true);
+    expect(result.violations).toHaveLength(0);
+  });
+
+  it('handles context without careerMemories property without throwing', () => {
+    // Tests: context.careerMemories || [] fallback branch
+    const context: PiiCandidateContext = {
+      searchBrief: {
+        candidateName: 'Samwise Gamgee',
+      },
+    };
+    const query = 'Senior Staff Engineer Remote';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(true);
+  });
+
+  it('ignores long career memories that do not appear in the query', () => {
+    // Tests: memText.length >= 20 but query does not include memory branch
+    const context: PiiCandidateContext = {
+      careerMemories: [
+        {
+          memory: 'Confidential project Apollo launch details and private salary grievances',
+        },
+      ],
+    };
+    const query = 'Principal Systems Engineer Distributed Architecture';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(true);
+  });
+
+  it('ignores career memory objects with empty memory string', () => {
+    // Tests: !mem.memory branch with empty string
+    const context: PiiCandidateContext = {
+      careerMemories: [
+        {
+          memory: '',
+        },
+      ],
+    };
+    const query = 'Engineering Leader Frontend';
+
+    const result = assertNoPII(query, context);
+    expect(result.passed).toBe(true);
+  });
 });
