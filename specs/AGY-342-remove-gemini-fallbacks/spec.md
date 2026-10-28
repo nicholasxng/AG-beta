@@ -145,7 +145,7 @@ As the Atlas operator, I want the retired completion credential removed through 
 
 **Secrets & deployment**
 
-- **FR-018**: Removal of the retired completion credential MUST follow the Terraform-owned sequence: code merged and verified → credential removed from the Terraform secret inventory → Terraform apply performs a clean destroy → the credential is removed from the deploy secret binding list → a live grounding sweep is verified on the funded key. Console deletion MUST NOT be used, because it causes Terraform to recreate the billable secret.
+- **FR-018**: Removal of the retired completion credential MUST follow a Terraform-owned sequence that unbinds the credential from the running service before Terraform destroys it: code merged and verified → live binding removed through the deploy manifest → credential removed from the Terraform secret inventory and service definition → Terraform apply performs a clean destroy with no service-template drift → the credential is absent from the deploy secret binding list → a live grounding sweep is verified on the funded key. Console deletion MUST NOT be used, because it causes Terraform to recreate the billable secret.
 - **FR-019**: The production secret inventory MUST return to exactly six secrets, and deployment manifests MUST bind only those six.
 - **FR-020**: The final architecture MUST be reflected consistently in governance guidance, environment templates, deployment documentation, routing contracts, data model, quickstart, and changelog. No product-facing document may state that Gemini performs completion, OCR, or backup failover.
 
