@@ -1,0 +1,314 @@
+# Tasks: AGY-342 — Remove Gemini Completion Fallbacks (Retain Google Search Grounding)
+
+**Input**: Design documents from `/specs/AGY-342-remove-gemini-fallbacks/`
+
+**Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/, quickstart.md
+
+**Jira**: [AGY-342](https://nicholas-ng.atlassian.net/browse/AGY-342) (Story) + 64 subtasks `AGY-343`–`AGY-406`. Each task below carries its Jira key.
+
+**Tests**: Included — the feature specification explicitly requires the three named suites to be updated (FR-021/SC-007), the constitution mandates tests for every change (Principle V), and the user requested test updates as their own phase. Phase 7 is the dedicated test-alignment phase; story phases include their story-specific contract/integration tests.
+
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story. Task IDs are fresh (`T001`+); no IDs are reused from AGY-295.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3, US4)
+- Include exact file paths in descriptions
+- Jira key in parentheses after the task ID
+
+## Path Conventions
+
+- Single full-stack TypeScript project: `src/server/`, `src/client/` at repository root; `e2e/`, `evals/`, `terraform/`, docs and manifests at repository root.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Establish a clean baseline and guard the merged AGY-295 artifacts before any removal.
+
+- [ ] T001 (AGY-345) Confirm branch `016-remove-gemini-fallbacks` and a clean worktree. Run `npm run lint` and `npm test`; record the baseline counts in this phase's retrospective in `specs/AGY-342-remove-gemini-fallbacks/tasks.md`. No production file changes.
+- [ ] T002 [P] (AGY-344) Flow-Forward guard: verify `git diff --name-only main...HEAD` contains no `specs/AGY-295-opencode-go-llm-provider/` changes and re-confirm the Gemini reference inventory from `research.md` §1 before editing.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: The configuration shape, provider resolution, grounding resolver, and test/CI environment that every user story depends on.
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete.
+
+- [ ] T003 [P] (AGY-343) Write failing config-resolution tests: explicit-only legacy Gemini, no implicit Gemini degrade, OpenCode defaults, grounding independence, and `RESUME_MIN_TEXT_CHARS` → `RESUME_OCR_MIN_CHARS` alias precedence in `src/server/config/env.test.ts`.
+- [ ] T004 (AGY-346) Rework `src/server/config/models.ts`: remove `geminiBackupPrimary`/`geminiBackupFallback`; rename `resumeOcrMinChars` → `resumeMinTextChars`; make `gemini` explicit-only and remove non-null assertions; add `getGroundingConfig()` resolving `GEMINI_GROUNDING_API_KEY` + `GEMINI_GROUNDING_MODEL`.
+- [ ] T005 (AGY-347) Update `src/server/config/env.ts`: remove `GEMINI_API_KEY`; make `GEMINI_PRIMARY_MODEL`/`GEMINI_FALLBACK_MODEL` optional; add `RESUME_MIN_TEXT_CHARS` and keep `RESUME_OCR_MIN_CHARS` optional; require `OPENCODE_API_KEY` + `OPENCODE_PRIMARY_MODEL` in production unless legacy mode is explicit; warn on legacy mode outside test.
+- [ ] T006 [P] (AGY-348) Update `vitest.setup.ts`: drop `GEMINI_API_KEY`; keep `LLM_PROVIDER=gemini` and legacy model vars; add `GEMINI_GROUNDING_API_KEY=test-key`; rely on `NODE_ENV=test` for the test-mode mock.
+- [ ] T007 [P] (AGY-350) Update `.github/workflows/pr-checks.yml`: remove `GEMINI_API_KEY`; keep `GEMINI_GROUNDING_API_KEY=test-key` and the legacy model vars.
+- [ ] T008 (AGY-349) Run `npx vitest run src/server/config/env.test.ts` and reconcile resolver/test issues until green.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 3: User Story 1 — Predictable Completion Runtime with an Honest Failure (Priority: P1) 🎯
+
+**Goal**: Every completion workload runs only on OpenCode primary → fallback. Double failure surfaces one clear error and never reaches Gemini. A stale legacy key cannot re-enable a completion tier.
+
+**Independent Test**: Run a chat turn, structured extraction, a batched scoring sweep, and a simulator critique with only OpenCode credentials; confirm zero Google completion invocations. Force both OpenCode tiers to fail and confirm one clear error and zero Gemini attempts.
+
+### Tests for User Story 1
+
+- [ ] T009 [P] [US1] (AGY-352) Write failing allowlist tests in `src/server/api/WorkflowService.test.ts`: reject `provider`, `geminiApiKey`, `openCodeApiKey`, `tools`, `responseSchema`; accept `primaryModel`, `fallbackModel`, `temperature`, `maxOutputTokens`.
+
+### Implementation for User Story 1
+
+- [ ] T010 [US1] (AGY-351) Reduce `src/server/lib/llm.ts` `resolveTargetChain` to OpenCode primary + fallback; delete the last-resort Gemini push, `isMultimodalPrompt`, and the inline-data forced route; keep forced-Gemini only for googleSearch tools and explicit legacy mode.
+- [ ] T011 [US1] (AGY-353) In `src/server/lib/llm.ts`, make `executeGeminiLLM` and `buildTierModel` use `config.geminiApiKey` or the test-mode mock only; delete `GEMINI_API_KEY`/`GOOGLE_API_KEY` reads; replace `Gemini API Quota Exhausted` with a provider-neutral error naming model and tier.
+- [ ] T012 [US1] (AGY-354) In `src/server/lib/llm.ts`, make `createPartnerChatModels` two-tier OpenCode; keep legacy Gemini's two-tier shape; throw a clear error when legacy mode is selected outside test without an explicit credential.
+- [ ] T013 [US1] (AGY-358) Remove the `GEMINI_API_KEY`/`GOOGLE_API_KEY` resolution and `geminiApiKey` field from `src/server/agents/job-finder/tailoringAgent.ts`.
+- [ ] T014 [P] [US1] (AGY-357) Remove `geminiApiKey` from `src/server/agents/market-pulse/marketPulseRunner.ts`.
+- [ ] T015 [P] [US1] (AGY-355) Remove `geminiApiKey` from `src/server/agents/market-pulse/distillationService.ts`.
+- [ ] T016 [P] [US1] (AGY-356) Remove `geminiApiKey` from `src/server/agents/market-pulse/missionWorker.ts`.
+- [ ] T017 [US1] (AGY-359) Replace the blind spread of `req.body.llmConfig` with an allowlist in `src/server/api/WorkflowService.ts`; remove `GEMINI_API_KEY`.
+- [ ] T020 [US1] (AGY-362) Add a route-level regression test in `src/server/api/routes.test.ts` proving `/api/workflow/start` ignores `llmConfig.provider='gemini'` and `llmConfig.geminiApiKey` (depends on T017).
+- [ ] T018 [P] [US1] (AGY-361) Update the provider comment in `src/server/agents/account-partner/AccountPartner.ts` to "OpenCode Go primary/fallback".
+- [ ] T019 [US1] (AGY-360) Verify US1 against `quickstart.md` Scenarios A–C: zero Gemini completion attempts, one clear error on double failure, stale legacy keys ignored.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 4: User Story 2 — Scanned PDFs Land in PENDING Manual Entry (Priority: P1)
+
+**Goal**: Local-only PDF extraction. Scanned, below-threshold, empty, or malformed PDFs return a successful `PENDING` profile with a clear manual-entry warning. No OCR, no multimodal payload, no 5xx. Replacement uploads preserve the existing profile.
+
+**Independent Test**: Upload a digital PDF, then a scanned PDF, an empty PDF, and a corrupt PDF. Confirm the first proceeds and the latter three return 200 `PENDING` with the warning. Confirm a scanned replacement returns 200 `success:false` and leaves the profile unchanged.
+
+### Tests for User Story 2
+
+- [ ] T021 [P] [US2] (AGY-364) Update `src/server/api/onboarding.test.ts`: remove the GoogleGenAI mock; add below-threshold → `PENDING`, parse-error → `PENDING`, empty-text → `PENDING`, and unreadable replace-resume → 200 `success:false` with the existing profile preserved and no workflow mutation.
+
+### Implementation for User Story 2
+
+- [ ] T022 [US2] (AGY-363) In `src/server/api/lib/resume.ts`, remove the OCR tier and `extractResumeWithGemini`; drop `'gemini-ocr'` from `DocumentExtractionMetadata.method`; below-threshold/parse-error/empty → log `failed` and return `''`; use `resumeMinTextChars`.
+- [ ] T023 [US2] (AGY-365) In `src/server/api/onboarding.ts`, remove `'No Gemini API key'` branches and Gemini comments; return 200 `{ thread_id: null, profile: { status: 'PENDING' }, extraction_warning: <manual-entry copy> }` for empty extraction.
+- [ ] T024 [US2] (AGY-366) In `src/server/api/onboarding.ts`, make `/replace-resume` return 200 `{ success:false, extraction_warning, profile: <existing> }` for unreadable PDFs; do not call `performSmartMerge` or `workflow.updateState`; no 502.
+- [ ] T025 [P] [US2] (AGY-368) Surface `extraction_warning` and the manual-entry prompt in `src/client/hooks/useOnboardingUpload.tsx` / `src/client/components/OnboardingModal.tsx`; no visual redesign.
+- [ ] T026 [US2] (AGY-369) Verify US2 against `quickstart.md` Scenarios D–F: digital extraction, PENDING regression, replacement preservation, zero multimodal payloads.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 5: User Story 3 — Grounding Stays Funded, Fail-Loud, and Independent (Priority: P2)
+
+**Goal**: Google Search Grounding remains the funded fallback behind Exa. Its credential resolves only from `GEMINI_GROUNDING_API_KEY` (test mock allowed); a missing key is an explicit error. Grounding model/credential resolution is independent of completion.
+
+**Independent Test**: Run the grounding leg with the funded key (citations returned). Remove the key in a production-like environment and confirm the explicit error, no placeholder-signed request, and Exa-only discovery continues. Confirm test mode still mocks.
+
+### Tests for User Story 3
+
+- [ ] T027 [P] [US3] (AGY-370) Update `src/server/lib/search/googleSearchClient.test.ts`: configured key succeeds; missing key outside test throws `Grounding is not configured: set GEMINI_GROUNDING_API_KEY`; test mode uses the mock; grounding model independent of `OPENCODE_*`.
+
+### Implementation for User Story 3
+
+- [ ] T028 [US3] (AGY-367) In `src/server/lib/search/googleSearchClient.ts`, use `getGroundingConfig()` inside the `try`; remove `'mock-api-key'` and `GEMINI_API_KEY`/`GOOGLE_API_KEY` fallbacks; keep the `[GoogleSearchClient] Grounding query failed` log.
+- [ ] T029 [US3] (AGY-372) In `src/server/agents/job-finder/scoringEngine.ts`, delete the unused grounding/completion key resolution and `geminiApiKey` field.
+- [ ] T030 [P] [US3] (AGY-374) Update `src/server/lib/search/README.md` to state that Gemini is retained for grounding only.
+- [ ] T031 [US3] (AGY-373) Verify US3 against `quickstart.md` Scenarios G–H: funded grounding sweep, missing-key error, circuit-breaker/Exa-only behaviour.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 6: User Story 4 — Leaner Secret Surface and Truthful Documentation (Priority: P3)
+
+**Goal**: The model catalog is config-derived; the retired credential is removed through the safe Terraform/Cloud Build sequence; production returns to six secrets; every doc states the final architecture.
+
+**Independent Test**: `GET /api/models` returns configured models with no Google call. `terraform plan` shows one clean destroy and no service update. `gcloud run services describe` shows no reference; a cold start and live grounding sweep succeed. A repository audit finds zero stale claims.
+
+### Tests for User Story 4
+
+- [ ] T032 [P] [US4] (AGY-371) Update `src/server/api/routes.test.ts`: config-derived catalog, no Google call, `provider`/`groundingModel` preserved, duplicates collapsed.
+- [ ] T033 [P] [US4] (AGY-376) Create `src/client/hooks/useModels.test.ts`: no gemini/gemma filter; configured primary reordered first; "Server Default" preserved.
+
+### Implementation for User Story 4
+
+- [ ] T034 [US4] (AGY-375) In `src/server/api/routes.ts`, remove `GoogleGenAI`; build `/api/models` from `getLlmProviderConfig()` + `getLlmModels()` (primary, fallback, grounding), deduplicated and labelled.
+- [ ] T035 [US4] (AGY-378) In `src/client/hooks/useModels.ts`, remove the gemini/gemma filter and map the server list as-is.
+- [ ] T036 [P] [US4] (AGY-377) Finalize `.env.example`: remove `GEMINI_API_KEY`; document the grounding key as the only Gemini credential; mark completion model vars legacy/optional; add `RESUME_MIN_TEXT_CHARS` and the alias note.
+- [ ] T037 [P] [US4] (AGY-382) Rewrite the `AGENTS.md` LLM section outside the PROTECTED block: OpenCode Go sole completion runtime; Gemini exclusively for grounding as Exa's fallback; scanned PDFs → `PENDING`.
+- [ ] T038 [P] [US4] (AGY-381) Update `docs/deployment/gcp-cloud-run.md`: six-secret inventory, unbind-before-destroy sequence, `--remove-secrets`, the `ignore_changes` ownership split, cold-start verification, live grounding sweep, and the grounding revisit note.
+- [ ] T039 [P] [US4] (AGY-379) Update `docs/designs/system-architecture.md`: remove Gemini completion/OCR labels; keep the grounding leg.
+- [ ] T040 [P] [US4] (AGY-380) Update `evals/README.md`: configured completion provider wording; remove `GEMINI_API_KEY` instructions.
+- [ ] T041 [US4] (AGY-384) Remove `GEMINI_API_KEY` from `terraform/secrets.tf` `locals.secrets`.
+- [ ] T042 [US4] (AGY-386) Remove the `GEMINI_API_KEY` env block and legacy Gemini model env blocks from `terraform/cloudrun.tf`; add `lifecycle { ignore_changes = [template] }` to prevent the destroy apply from stripping operator-managed `OPENCODE_*`.
+- [ ] T043 [P] [US4] (AGY-383) Update `terraform/README.md`: six-secret inventory and the Terraform-vs-Cloud-Build runtime ownership split.
+- [ ] T044 [US4] (AGY-385) Update `cloudbuild.yaml`: remove `GEMINI_API_KEY=test-key` and the deploy binding; add `--remove-secrets=GEMINI_API_KEY`; keep merge-style `--update-env-vars` for `OPENCODE_*`.
+- [ ] T045 [P] [US4] (AGY-388) Delete `scripts/smoke-gemini.ts` and confirm no package script references it.
+- [ ] T046 [P] [US4] (AGY-389) Rewrite `scripts/smoke-fallbacks.ts` to exercise the configured two-tier runtime instead of `ChatGoogleGenerativeAI`.
+- [ ] T047 [P] [US4] (AGY-387) Update `scripts/smoke-job-finder.ts`: gate on `OPENCODE_API_KEY`/`OPENCODE_PRIMARY_MODEL`; remove `DEFAULT_GEMINI_*` imports.
+- [ ] T048 [P] [US4] (AGY-390) Route `scripts/synthesize-user.ts` through `callLLM` instead of direct `GoogleGenAI` + `GEMINI_API_KEY`.
+- [ ] T049 [P] [US4] (AGY-393) Update `scripts/smoke-exa-artemis.ts` comments and remove retired env from `scripts/workflows/smoke-jev.yml`.
+- [ ] T050 [P] [US4] (AGY-391) Add the `CHANGELOG.md` Unreleased entry: Removed / Changed / Added / Security; follow the preceding two releases; no ticket keys.
+- [ ] T051 [US4] (AGY-394) Execute the Terraform-sequenced secret cutover: deploy code → unbind via Cloud Build → confirm no live reference → add `ignore_changes` → remove inventory entry → `terraform apply` (one secret + one IAM destroy, no service update) → cold start → live grounding sweep. Never delete in the console.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 7: Test Suite Alignment (Dedicated Test Phase)
+
+**Purpose**: The authoritative regression proof for the removal. These suites are explicitly required by the spec (FR-021) and the user.
+
+- [ ] T052 [P] (AGY-392) Rewrite `src/server/lib/llm.test.ts`: two-tier chain; both fail → surfaced error (replaces "degrades to Gemini backup"); remove multimodal inline-data routing; stale `GEMINI_API_KEY`/`GOOGLE_API_KEY` ignored; provider-neutral quota error.
+- [ ] T053 [P] (AGY-398) Rewrite `src/server/api/lib/resume.test.ts`: remove the `extractResumeWithGemini` suite and OCR fallback assertions (~8 tests); add below-threshold, parse-error, and empty-text → `''`; assert zero `callLLM` calls; keep parser cleanup.
+- [ ] T054 [P] (AGY-396) Finalize `src/server/config/env.test.ts`: `GEMINI_API_KEY` not required; completion model vars optional; production OpenCode requirement; threshold alias precedence; grounding independence.
+- [ ] T055 [P] (AGY-397) Clean residual Gemini fixtures in `src/server/api/routes.test.ts`, `src/server/api/workflow.api.test.ts`, `src/server/agents/job-finder/tailoringAgent.test.ts`, `src/shared/lib/chatErrorTranslator.test.ts`.
+- [ ] T056 (AGY-395) Run `npm test`; reconcile every failure caused by the two-tier chain, removed OCR, config-derived catalog, or retired key. Do not silence failures with mocks that reintroduce Gemini completion.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns
+
+**Purpose**: Repository-wide audit, full quality gate, convergence, and audit trail.
+
+- [ ] T057 [P] (AGY-401) Run the retired-reference audit: `GEMINI_API_KEY`, `gemini-ocr`, `extractResumeWithGemini`, `geminiBackup`, `Gemini API Quota Exhausted`, `mock-api-key` → zero in product/deployment/docs; confirm `specs/AGY-295-*` untouched.
+- [ ] T058 [P] (AGY-399) Execute `quickstart.md` Scenarios A–K and record evidence for completion, double failure, stale key, digital PDF, PENDING, replacement preservation, grounding, missing grounding key, model catalog, and the secret cutover.
+- [ ] T059 (AGY-402) Run `npm run lint` until clean.
+- [ ] T060 (AGY-400) Run `npm run test:e2e` until green, including the onboarding journey and the PENDING upload contract.
+- [ ] T061 (AGY-406) Run `npm run eval:prompts` until 100% of assertions pass through the real completion provider; document any external-quota gap as a tracked follow-up.
+- [ ] T062 (AGY-403) Run `/speckit-converge`; append any remaining unbuilt work with fresh task IDs and resolve spec gaps.
+- [ ] T063 (AGY-405) Run `evidence-collector` + `reality-checker`; attach the gate evidence, grep audit, cold-start proof, and live grounding sweep to the PR/issue.
+- [ ] T064 (AGY-404) Append the Phase Retrospective to `specs/AGY-342-remove-gemini-fallbacks/tasks.md` and push the retrospective + verification matrix as comments to AGY-342 and AGY-295.
+
+> **Phase Retrospective**: _Pending implementation._
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies; can start immediately.
+- **Foundational (Phase 2)**: Depends on Setup; **blocks all user stories**.
+- **US1 (Phase 3)**: Depends on Foundational. No dependency on US2–US4.
+- **US2 (Phase 4)**: Depends on Foundational. Independent of US1, but both are P1 and should ship together because US1 removes the completion fallback while US2 removes the OCR code that still consumes it.
+- **US3 (Phase 5)**: Depends on Foundational and on US1's `llm.ts` rewrite (T010/T011) for the forced-Gemini branch. Otherwise independent.
+- **US4 (Phase 6)**: Depends on Foundational and on the final code shape from US1–US3 (docs must describe the shipped architecture). The secret cutover (T051) additionally depends on the code being merged and deployed.
+- **Test Suite Alignment (Phase 7)**: Depends on the implementation tasks it asserts (T010–T012 for llm, T022 for resume, T004–T005 for env, T034 for routes).
+- **Polish (Phase 8)**: Depends on all desired stories and Phase 7.
+
+### User Story Dependencies
+
+| Story | Depends on | Can run in parallel with | Notes |
+|---|---|---|---|
+| US1 | Foundational | US2 | Core MVP; no other story dependency |
+| US2 | Foundational | US1 | Both P1; ship together for a coherent removal |
+| US3 | Foundational, US1 (`llm.ts` forced branch) | US4 docs work | Grounding key helper is foundational; route integration touches `llm.ts` |
+| US4 | Foundational, US1–US3 code shape | — | Secret cutover is last and operationally gated |
+
+### Critical Path
+
+```text
+T001 → T003 → T004 → T005 → T008
+   → T010 → T011 → T012 → T013 → T017 → T019
+   → T022 → T023 → T024 → T026
+   → T028 → T031
+   → T034 → T042 → T044 → T051
+   → T052/T053/T054/T055 → T056
+   → T057 → T059/T060/T061 → T062 → T063 → T064
+```
+
+### Within Each User Story
+
+- Tests (where present in the story) before implementation.
+- Config/resolver before runtime.
+- Runtime before call-site cleanup.
+- Implementation before story verification.
+- Story complete before moving to the next priority, except US1/US2 which are both P1.
+
+### Parallel Opportunities
+
+- T002, T003, T006, T007 can run in parallel once their inputs exist.
+- After Foundational, US1 and US2 can be staffed in parallel; they touch different files (`llm.ts`/agents vs `resume.ts`/`onboarding.ts`).
+- Within US1: T013–T016 and T018 touch different call sites and can run in parallel.
+- Within US4: T036–T040 (docs) and T043/T045–T050 (manifests/scripts/CHANGELOG) are independent; T041/T042/T044/T051 are the ordered Terraform/Cloud Build chain.
+- Within Phase 7: T052–T055 touch different test files and can run in parallel; T056 is the serial reconciliation.
+- Within Phase 8: T057 and T058 can run in parallel; T059–T061 are independent gates.
+
+---
+
+## Parallel Example: User Story 1
+
+```text
+# After T012, launch the call-site cleanups together:
+Task: "Remove geminiApiKey from src/server/agents/market-pulse/marketPulseRunner.ts"        (T014)
+Task: "Remove geminiApiKey from src/server/agents/market-pulse/distillationService.ts"      (T015)
+Task: "Remove geminiApiKey from src/server/agents/market-pulse/missionWorker.ts"            (T016)
+Task: "Update AccountPartner provider comment"                                              (T018)
+```
+
+## Parallel Example: User Story 4
+
+```text
+# Documentation sweep (after the code shape is fixed):
+Task: ".env.example final"                    (T036)
+Task: "AGENTS.md LLM section"                 (T037)
+Task: "gcp-cloud-run.md runbook"              (T038)
+Task: "system-architecture.md"                (T039)
+Task: "evals/README.md"                       (T040)
+
+# Tooling cleanup:
+Task: "Delete scripts/smoke-gemini.ts"         (T045)
+Task: "Repoint scripts/smoke-fallbacks.ts"    (T046)
+Task: "Gate scripts/smoke-job-finder.ts"      (T047)
+Task: "Route scripts/synthesize-user.ts"      (T048)
+Task: "Clean scripts/smoke-exa-artemis.ts + smoke-jev.yml" (T049)
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (US1 + US2)
+
+US1 and US2 are both P1 and together form the coherent MVP: one completion runtime and no OCR path. Delivering US1 alone leaves the OCR code consuming the removed completion semantics; delivering US2 alone leaves Gemini completion fallbacks alive.
+
+1. Complete Phase 1 (Setup).
+2. Complete Phase 2 (Foundational).
+3. Complete Phase 3 (US1) and Phase 4 (US2).
+4. Complete Phase 7's `llm.test.ts` and `resume.test.ts` alignment for those stories.
+5. **STOP and VALIDATE**: run quickstart Scenarios A–F independently.
+6. Deploy the MVP code while the retired secret still exists; verify completion, PENDING, and grounding.
+
+### Incremental Delivery
+
+1. Setup + Foundational → foundation ready.
+2. US1 → two-tier completion → verify A–C.
+3. US2 → local-only extraction/PENDING → verify D–F.
+4. US3 → grounding hardening → verify G–H.
+5. US4 → model catalog, docs, manifests → verify I, then execute the secret cutover → verify J.
+6. Phase 7 → suite-wide regression proof.
+7. Phase 8 → full gate, convergence, evidence, retrospective.
+
+### Parallel Team Strategy
+
+- One engineer on US1 (`llm.ts` + completion call sites).
+- One engineer on US2 (`resume.ts` + `onboarding.ts` + client warning).
+- After US1's `llm.ts` changes, one engineer on US3 (grounding).
+- US4 docs/manifests can start once the code shape is agreed; the secret cutover is serial and gated.
+
+---
+
+## Notes
+
+- [P] tasks touch different files and have no dependency on each other.
+- Every user story is independently testable; US1/US2 share the P1 release but not files.
+- The secret cutover (T051) is the only irreversible operational step; do not start it before T044 and T042 are merged and deployed.
+- Never edit `specs/AGY-295-opencode-go-llm-provider/`.
+- Commit after each task or logical group; the human operator owns commits.
+- Phase retrospectives are mandatory (Constitution IX) and must be synced to Jira.
