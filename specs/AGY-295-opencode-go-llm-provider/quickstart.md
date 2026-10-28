@@ -1,4 +1,4 @@
-# Quickstart Validation Guide: Migrate Primary LLM Provider to OpenCode Go
+# Quickstart Validation Guide: AGY-295 — Migrate Primary LLM Provider to OpenCode Go
 
 **Branch**: `015-opencode-go-llm-provider` | **Date**: 2026-10-26 | **Spec**: [spec.md](./spec.md)
 

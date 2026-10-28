@@ -1,6 +1,6 @@
-# Tasks: Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
+# Tasks: AGY-295 — Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
 
-**Input**: Design documents from `/specs/015-opencode-go-llm-provider/`
+**Input**: Design documents from `/specs/AGY-295-opencode-go-llm-provider/`
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
 
@@ -70,7 +70,7 @@
 - [X] T013 [US1] Replace direct `ChatGoogleGenerativeAI` construction with `createPartnerChatModels()` across all 7 call sites (`ingestResumeNode`, `synthesizeProfileUpdates`, `semanticGateNode`, `finalizeProfileNode`, `runProfileSynthesis`, `casualChatNode`, `performSmartMerge`) and add `{ tags: ['synthesis_structured_output'] }` to the `regenLlm.invoke` call near AccountPartner.ts:1157 in src/server/agents/account-partner/AccountPartner.ts (depends on T012)
 - [X] T014 [US1] Wrap `/upload`, `/init`, `/replace-resume`, and `/stream/:threadId` handlers in `withLlmSession(threadId)` in src/server/api/onboarding.ts, passing `config?.configurable?.thread_id` as a direct session guard inside AccountPartner nodes (depends on T007)
 - [X] T015 [US1] Route `/api/chat/partner` through `callLLM` and wrap `/api/chat`, `/api/chat/resume`, `/api/workflow/start`, and `/api/workflow/resume` in `withLlmSession` in src/server/api/routes.ts (depends on T009)
-- [X] T016 [US1] Verify multi-turn streaming (`on_chat_model_stream` SSE), session continuity/caching, and <500ms primary-to-fallback failover per quickstart.md Scenario C in specs/015-opencode-go-llm-provider/quickstart.md (depends on T013, T014)
+- [X] T016 [US1] Verify multi-turn streaming (`on_chat_model_stream` SSE), session continuity/caching, and <500ms primary-to-fallback failover per quickstart.md Scenario C in specs/AGY-295-opencode-go-llm-provider/quickstart.md (depends on T013, T014)
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently (MVP)
 
@@ -100,7 +100,7 @@
 - [X] T023 [P] [US2] Update file input `accept` attribute and label from "PDF / DOCX" to PDF-only in src/client/components/OnboardingModal.tsx
 - [X] T024 [P] [US2] Update file input `accept` attribute to `.pdf` in src/client/components/ProfileEditor.tsx
 - [X] T025 [US2] Update the Playwright onboarding upload journey in e2e/onboarding.spec.ts for PDF-only validation, the `extraction_warning` / `PENDING` graceful-degradation response contract (contracts/llm-provider-and-resume-extraction.md §3), and sub-15s upload timing (adjust the 120s LLM-transcription allowance), and smoke-check the upload mocks in e2e/meetAndGreet.spec.ts (depends on T021, T022)
-- [X] T026 [US2] Verify digital-PDF <1s zero-LLM extraction and scanned-PDF OCR fallback (<10s) per quickstart.md Scenarios A & B in specs/015-opencode-go-llm-provider/quickstart.md (depends on T021)
+- [X] T026 [US2] Verify digital-PDF <1s zero-LLM extraction and scanned-PDF OCR fallback (<10s) per quickstart.md Scenarios A & B in specs/AGY-295-opencode-go-llm-provider/quickstart.md (depends on T021)
 
 **Checkpoint**: At this point, User Stories 1 AND 2 should both work independently
 
@@ -127,7 +127,7 @@
 - [X] T030 [US3] Pass both `primaryModel` and `fallbackModel` from `getLlmModels()` for batched structured JSON scoring in src/server/agents/job-finder/scoringEngine.ts (depends on T005)
 - [X] T031 [P] [US3] Wrap discovery runs in `withLlmSession(runId)` so every request carries a consistent `ses_<runId>` session identifier in src/server/agents/job-finder/jobFinderRunner.ts (depends on T007)
 - [X] T032 [P] [US3] Wrap market pulse sweeps in `withLlmSession(runId)` in src/server/agents/market-pulse/marketPulseRunner.ts (depends on T007)
-- [X] T033 [US3] Verify job scoring, simulator punchlists, tailoring rewrites, and market-pulse distillation route through OpenCode Go with fence-stripped structured JSON, while `googleSearch` queries route to Gemini per spec.md US3 scenarios in specs/015-opencode-go-llm-provider/spec.md (depends on T029, T030)
+- [X] T033 [US3] Verify job scoring, simulator punchlists, tailoring rewrites, and market-pulse distillation route through OpenCode Go with fence-stripped structured JSON, while `googleSearch` queries route to Gemini per spec.md US3 scenarios in specs/AGY-295-opencode-go-llm-provider/spec.md (depends on T029, T030)
 
 **Checkpoint**: All user stories should now be independently functional
 
@@ -147,7 +147,7 @@
 - [X] T035 [P] [US4] In cloudbuild.yaml, switch Cloud Build Step 4 `gcloud run deploy` from `--set-env-vars` to `--update-env-vars` so operator-configured `OPENCODE_*` / `LLM_PROVIDER` variables survive continuous deployment, and add `LLM_PROVIDER=gemini` to Step 0's test-container `env` block so CI test semantics are explicit (Playwright E2E runs outside `vitest.setup.ts`; the graceful missing-`OPENCODE_*` → Gemini fallback is the safety net) (research.md §2)
 - [X] T036 [P] [US4] Rewrite the "LLM Runtime Models" section to document the hybrid OpenCode Go primary + Gemini grounding/OCR/backup architecture, retiring the exclusive-Gemini constraint while preserving the `gemini-2.5` prohibited-identifier rule, in AGENTS.md (FR-008)
 - [X] T037 [P] [US4] Document OpenCode Go Secret Manager creation and Cloud Run environment variable configuration for the hybrid provider setup in docs/deployment/gcp-cloud-run.md (FR-008)
-- [X] T038 [US4] Verify SC-003 environment-driven model swap and FR-007 allowance telemetry logging per quickstart.md Scenario C in specs/015-opencode-go-llm-provider/quickstart.md (depends on T034)
+- [X] T038 [US4] Verify SC-003 environment-driven model swap and FR-007 allowance telemetry logging per quickstart.md Scenario C in specs/AGY-295-opencode-go-llm-provider/quickstart.md (depends on T034)
 
 **Checkpoint**: Configuration externalization, observability, and governance alignment complete
 

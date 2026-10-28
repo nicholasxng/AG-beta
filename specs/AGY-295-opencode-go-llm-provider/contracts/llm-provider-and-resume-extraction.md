@@ -1,4 +1,4 @@
-# Phase 1 Contracts: LLM Provider & Resume Extraction Interfaces
+# Phase 1 Contracts: AGY-295 — LLM Provider & Resume Extraction Interfaces
 
 **Branch**: `015-opencode-go-llm-provider` | **Date**: 2026-10-26 | **Spec**: [spec.md](./spec.md)
 

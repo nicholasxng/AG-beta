@@ -1,4 +1,4 @@
-# Complete Project Dependency Chart (AGY-295 — Feature 015: OpenCode Go LLM Provider)
+# Complete Project Dependency Chart (AGY-295 — OpenCode Go LLM Provider Migration)
 
 > **Retroactive artifact**: generated 2026-10-27 after implementation completion (42/42 tasks),
 > with Jira keys assigned retroactively for audit (Epic AGY-295 → Stories AGY-296–299 → Tasks AGY-300–341).
@@ -6,7 +6,7 @@
 
 ```text
 =======================================================================================================================
-       EPIC: AGY-295 — 015: Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
+       EPIC: AGY-295 — Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
 =======================================================================================================================
 
 [ Phase 1: Setup (Shared Infrastructure) — AGY-303 ] (Completed)

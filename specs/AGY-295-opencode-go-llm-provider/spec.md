@@ -1,6 +1,8 @@
-# Feature Specification: Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
+# Feature Specification: AGY-295 — Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
 
 **Feature Branch**: `015-opencode-go-llm-provider`
+
+**JIRA Epic**: [`AGY-295`](https://nicholas-ng.atlassian.net/browse/AGY-295)
 
 **Created**: 2026-10-26
 

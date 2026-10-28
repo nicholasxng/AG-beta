@@ -1,4 +1,4 @@
-# Phase 1 Data Model: Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
+# Phase 1 Data Model: AGY-295 — Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
 
 **Branch**: `015-opencode-go-llm-provider` | **Date**: 2026-10-26 | **Spec**: [spec.md](./spec.md)
 

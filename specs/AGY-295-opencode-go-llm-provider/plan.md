@@ -1,8 +1,8 @@
-# Implementation Plan: Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
+# Implementation Plan: AGY-295 — Migrate Primary LLM Provider to OpenCode Go with Environment-Driven Model Configuration
 
 **Branch**: `015-opencode-go-llm-provider` | **Date**: 2026-10-26 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/015-opencode-go-llm-provider/spec.md`
+**Input**: Feature specification from `/specs/AGY-295-opencode-go-llm-provider/spec.md`
 
 ---
 
@@ -68,7 +68,7 @@ _GATE: Passed before Phase 0 research and re-verified after Phase 1 design._
 ### Documentation (this feature)
 
 ```text
-specs/015-opencode-go-llm-provider/
+specs/AGY-295-opencode-go-llm-provider/
 ├── spec.md              # Feature specification (WHAT & WHY)
 ├── plan.md              # This implementation plan (HOW)
 ├── research.md          # Phase 0 technical decisions & empirical findings
