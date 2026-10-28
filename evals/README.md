@@ -1,6 +1,6 @@
 # Prompt Evaluation Suite (Promptfoo)
 
-Atlas uses [Promptfoo](https://github.com/promptfoo/promptfoo) to systematically benchmark, test, and regression-guard our core LLM system prompts against real Gemini models.
+Atlas uses [Promptfoo](https://github.com/promptfoo/promptfoo) to systematically benchmark, test, and regression-guard our core LLM system prompts against the configured completion runtime.
 
 This testing layer bridges the gap between **Vitest unit tests** (which mock LLM calls to test orchestration state transitions) and **manual conversational spot-checking**.
 
@@ -110,5 +110,5 @@ tests:
 ## ⚙️ CI & Rate Limiting Guidelines
 
 1. **Local Pre-PR Gate**: Prompt evaluations run locally before opening a pull request. Because live LLM calls require authenticated Google GenAI API keys with quota, CI presubmit (`.github/workflows/pr-checks.yml`) does not execute live model evaluations.
-2. **Sequential Execution**: Always run with `-j 1` (single worker) or `maxConcurrency: 1` to prevent concurrent request spikes against Gemini rate limits.
+2. **Sequential Execution**: Always run with `-j 1` (single worker) or `maxConcurrency: 1` to prevent concurrent request spikes against provider rate limits.
 3. **Resilient Fallback**: The harness respects `OPENCODE_FALLBACK_MODEL` and the two-tier failover logic in `src/server/lib/llm.ts`.

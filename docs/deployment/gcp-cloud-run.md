@@ -332,7 +332,7 @@ When testing authenticated write operations on the live URL:
 
 ### 4. Changing AI Models (OpenCode Go)
 
-#### A. Instant Production Update (No Code Rebuild Required)
+#### A. Instant Production Update (Until the Next CI Deploy)
 Update the active models on your live Cloud Run service in seconds via CLI:
 ```bash
 # OpenCode Go completion models (environment-driven)
@@ -347,12 +347,12 @@ gcloud run services update ag-beta-service \
 ```
 *(Or in GCP Console $\rightarrow$ Cloud Run $\rightarrow$ `ag-beta-service` $\rightarrow$ **Edit & Deploy New Revision** $\rightarrow$ **Variables & Secrets** tab $\rightarrow$ edit environment variables).*
 
-> **Note**: deployments use `--update-env-vars` (not `--set-env-vars`) so operator-configured `OPENCODE_*` / `LLM_PROVIDER` variables are preserved across continuous deploys. Bind the `OPENCODE_API_KEY` secret with `--update-secrets=OPENCODE_API_KEY=OPENCODE_API_KEY:latest` (see Step 2).
+> **Note**: deployments use `--update-env-vars` (merge), but Step 4 explicitly pins `LLM_PROVIDER` and the completion model IDs, so an ad-hoc `gcloud run services update` override lasts only until the next Cloud Build deploy. For a permanent change, edit `cloudbuild.yaml` and `terraform/cloudrun.tf`. Bind the `OPENCODE_API_KEY` secret with `--update-secrets=OPENCODE_API_KEY=OPENCODE_API_KEY:latest` (see Step 2).
 
 #### B. Permanent CI/CD Default (Git)
 To make model updates permanent for future automated builds, update `cloudbuild.yaml`:
 * **Step 0 `env` block** (CI tests): legacy `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL` for the test harness, plus `GEMINI_GROUNDING_MODEL`.
-* **Step 4 `--update-env-vars`** (Cloud Run deploy): `GEMINI_GROUNDING_MODEL`, `RESUME_MIN_TEXT_CHARS`, `NODE_ENV`, and `GOOGLE_CLOUD_PROJECT`. Completion models are operator-managed and preserved by merge semantics.
+* **Step 4 `--update-env-vars`** (Cloud Run deploy): `LLM_PROVIDER`, `OPENCODE_PRIMARY_MODEL`, `OPENCODE_FALLBACK_MODEL`, `GEMINI_GROUNDING_MODEL`, `RESUME_MIN_TEXT_CHARS`, `NODE_ENV`, and `GOOGLE_CLOUD_PROJECT`. The model values are the CI defaults; permanent changes require editing `cloudbuild.yaml` / `terraform/cloudrun.tf`, because the next deploy re-applies them.
 
 #### C. Local Development
 For local testing (`npm run dev`), update your local `.env` file:
@@ -386,6 +386,7 @@ GEMINI_GROUNDING_MODEL=gemini-3.8-flash
    terraform apply
    ```
 5. **Verify.** Force a cold start (scale to zero), run a live grounding sweep on the funded key, and run a completion smoke on OpenCode.
+6. **Revoke the old key at the provider.** Destroying the Secret Manager container does **not** revoke the underlying Google API key. Revoke/delete the retired key in Google AI Studio or the Google Cloud console so any residual copy — including legacy Firestore checkpoints created before this feature — is unusable. `WorkflowService.resumeWorkflow` sanitizes `provider`/`geminiApiKey` from checkpoint state on read, but revocation is the definitive control.
 
 > **Revisit note**: Google Search Grounding remains the funded fallback behind Exa. Revisit retirement when Exa demonstrates equal or better live-web coverage and citation quality across repeated discovery sweeps. The grounding key is funded by a separate Google account with roughly $20 of credit and must be topped up as needed.
 
@@ -560,7 +561,7 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--update-env-vars=NODE_ENV=production,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,RESUME_MIN_TEXT_CHARS=150,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--update-env-vars=NODE_ENV=production,LLM_PROVIDER=opencode,OPENCODE_PRIMARY_MODEL=deepseek-v4.1-flash,OPENCODE_FALLBACK_MODEL=glm-5.3-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,RESUME_MIN_TEXT_CHARS=150,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
       - '--update-secrets=MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest,OPENCODE_API_KEY=OPENCODE_API_KEY:latest'
       - '--remove-secrets=GEMINI_API_KEY'
 

@@ -28,6 +28,18 @@ resource "google_cloud_run_v2_service" "app" {
         value = "production"
       }
       env {
+        name  = "LLM_PROVIDER"
+        value = "opencode"
+      }
+      env {
+        name  = "OPENCODE_PRIMARY_MODEL"
+        value = "deepseek-v4.1-flash"
+      }
+      env {
+        name  = "OPENCODE_FALLBACK_MODEL"
+        value = "glm-5.3-flash"
+      }
+      env {
         name  = "GEMINI_GROUNDING_MODEL"
         value = "gemini-3.8-flash"
       }

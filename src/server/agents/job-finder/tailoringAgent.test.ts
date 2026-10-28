@@ -204,8 +204,8 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
     const input = createTailoringInput(1, 'stretch');
     const output = await synthesizeJobTailoring(input, {
       llmCaller: llmSpy,
-      primaryModel: 'gemini-test-primary',
-      fallbackModel: 'gemini-test-fallback',
+      primaryModel: 'oc-test-primary',
+      fallbackModel: 'oc-test-fallback',
     });
 
     expect(output.skippedSystem2).toBe(false);
@@ -217,8 +217,8 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
 
     expect(llmSpy).toHaveBeenCalledTimes(1);
     const [, llmConfig] = llmSpy.mock.calls[0];
-    expect(llmConfig.primaryModel).toBe('gemini-test-primary');
-    expect(llmConfig.fallbackModel).toBe('gemini-test-fallback');
+    expect(llmConfig.primaryModel).toBe('oc-test-primary');
+    expect(llmConfig.fallbackModel).toBe('oc-test-fallback');
   });
 
   it('bypasses System 2 LLM completely for mismatch verdicts and returns tailoringPunchlist: []', async () => {
@@ -239,7 +239,7 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
     const flakyLlmCaller = vi.fn().mockImplementation(async () => {
       callCount++;
       if (callCount === 2) {
-        throw new Error('Transient Gemini 503 error on item 2');
+        throw new Error('Transient OpenCode 503 error on item 2');
       }
       return JSON.stringify({
         boardPlacementReason:

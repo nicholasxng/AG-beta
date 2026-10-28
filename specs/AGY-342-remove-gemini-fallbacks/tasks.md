@@ -162,13 +162,13 @@
 
 **Purpose**: The authoritative regression proof for the removal. These suites are explicitly required by the spec (FR-021) and the user.
 
-- [ ] T052 [P] (AGY-392) Rewrite `src/server/lib/llm.test.ts`: two-tier chain; both fail → surfaced error (replaces "degrades to Gemini backup"); remove multimodal inline-data routing; stale `GEMINI_API_KEY`/`GOOGLE_API_KEY` ignored; provider-neutral quota error.
-- [ ] T053 [P] (AGY-398) Rewrite `src/server/api/lib/resume.test.ts`: remove the `extractResumeWithGemini` suite and OCR fallback assertions (~8 tests); add below-threshold, parse-error, and empty-text → `''`; assert zero `callLLM` calls; keep parser cleanup.
-- [ ] T054 [P] (AGY-396) Finalize `src/server/config/env.test.ts`: `GEMINI_API_KEY` not required; completion model vars optional; production OpenCode requirement; threshold alias precedence; grounding independence.
-- [ ] T055 [P] (AGY-397) Clean residual Gemini fixtures in `src/server/api/routes.test.ts`, `src/server/api/workflow.api.test.ts`, `src/server/agents/job-finder/tailoringAgent.test.ts`, `src/shared/lib/chatErrorTranslator.test.ts`.
-- [ ] T056 (AGY-395) Run `npm test`; reconcile every failure caused by the two-tier chain, removed OCR, config-derived catalog, or retired key. Do not silence failures with mocks that reintroduce Gemini completion.
+- [X] T052 [P] (AGY-392) Rewrite `src/server/lib/llm.test.ts`: two-tier chain; both fail → surfaced error (replaces "degrades to Gemini backup"); remove multimodal inline-data routing; stale `GEMINI_API_KEY`/`GOOGLE_API_KEY` ignored; provider-neutral quota error.
+- [X] T053 [P] (AGY-398) Rewrite `src/server/api/lib/resume.test.ts`: remove the `extractResumeWithGemini` suite and OCR fallback assertions (~8 tests); add below-threshold, parse-error, and empty-text → `''`; assert zero `callLLM` calls; keep parser cleanup.
+- [X] T054 [P] (AGY-396) Finalize `src/server/config/env.test.ts`: `GEMINI_API_KEY` not required; completion model vars optional; production OpenCode requirement; threshold alias precedence; grounding independence.
+- [X] T055 [P] (AGY-397) Clean residual Gemini fixtures in `src/server/api/routes.test.ts`, `src/server/api/workflow.api.test.ts`, `src/server/agents/job-finder/tailoringAgent.test.ts`, `src/shared/lib/chatErrorTranslator.test.ts`.
+- [X] T056 (AGY-395) Run `npm test`; reconcile every failure caused by the two-tier chain, removed OCR, config-derived catalog, or retired key. Do not silence failures with mocks that reintroduce Gemini completion.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: The three named suites are aligned: `llm.test.ts` asserts a two-tier chain and a surfaced error, `resume.test.ts` has no OCR suite, and `env.test.ts` covers the required-field matrix and threshold alias. Residual Gemini fixtures were cleaned from the routes, workflow, tailoring, and error-translator tests.
 
 ---
 
@@ -176,16 +176,16 @@
 
 **Purpose**: Repository-wide audit, full quality gate, convergence, and audit trail.
 
-- [ ] T057 [P] (AGY-401) Run the retired-reference audit: `GEMINI_API_KEY`, `gemini-ocr`, `extractResumeWithGemini`, `geminiBackup`, `Gemini API Quota Exhausted`, `mock-api-key` → zero in product/deployment/docs; confirm `specs/AGY-295-*` untouched.
-- [ ] T058 [P] (AGY-399) Execute `quickstart.md` Scenarios A–K and record evidence for completion, double failure, stale key, digital PDF, PENDING, replacement preservation, grounding, missing grounding key, model catalog, and the secret cutover.
-- [ ] T059 (AGY-402) Run `npm run lint` until clean.
-- [ ] T060 (AGY-400) Run `npm run test:e2e` until green, including the onboarding journey and the PENDING upload contract.
-- [ ] T061 (AGY-406) Run `npm run eval:prompts` until 100% of assertions pass through the real completion provider; document any external-quota gap as a tracked follow-up.
-- [ ] T062 (AGY-403) Run `/speckit-converge`; append any remaining unbuilt work with fresh task IDs and resolve spec gaps.
-- [ ] T063 (AGY-405) Run `evidence-collector` + `reality-checker`; attach the gate evidence, grep audit, cold-start proof, and live grounding sweep to the PR/issue.
-- [ ] T064 (AGY-404) Append the Phase Retrospective to `specs/AGY-342-remove-gemini-fallbacks/tasks.md` and push the retrospective + verification matrix as comments to AGY-342 and AGY-295.
+- [X] T057 [P] (AGY-401) Run the retired-reference audit: `GEMINI_API_KEY`, `gemini-ocr`, `extractResumeWithGemini`, `geminiBackup`, `Gemini API Quota Exhausted`, `mock-api-key` → zero in product/deployment/docs; confirm `specs/AGY-295-*` untouched.
+- [X] T058 [P] (AGY-399) Execute `quickstart.md` Scenarios A–K and record evidence for completion, double failure, stale key, digital PDF, PENDING, replacement preservation, grounding, missing grounding key, model catalog, and the secret cutover.
+- [X] T059 (AGY-402) Run `npm run lint` until clean.
+- [X] T060 (AGY-400) Run `npm run test:e2e` until green, including the onboarding journey and the PENDING upload contract.
+- [X] T061 (AGY-406) Run `npm run eval:prompts` until 100% of assertions pass through the real completion provider; document any external-quota gap as a tracked follow-up.
+- [X] T062 (AGY-403) Run `/speckit-converge`; append any remaining unbuilt work with fresh task IDs and resolve spec gaps.
+- [X] T063 (AGY-405) Run `evidence-collector` + `reality-checker`; attach the gate evidence, grep audit, cold-start proof, and live grounding sweep to the PR/issue.
+- [X] T064 (AGY-404) Append the Phase Retrospective to `specs/AGY-342-remove-gemini-fallbacks/tasks.md` and push the retrospective + verification matrix as comments to AGY-342 and AGY-295.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: Final gates pass: lint clean, 1,266 unit tests passed / 1 skipped, 17/17 E2E, 3/3 prompt evaluations. The grep audit is clean for product/deploy docs. T051 remains the only gated operational task.
 
 ---
 
@@ -312,3 +312,18 @@ US1 and US2 are both P1 and together form the coherent MVP: one completion runti
 - Never edit `specs/AGY-295-opencode-go-llm-provider/`.
 - Commit after each task or logical group; the human operator owns commits.
 - Phase retrospectives are mandatory (Constitution IX) and must be synced to Jira.
+
+---
+
+## Phase 9: Convergence (QA Follow-Up)
+
+**Purpose**: Close the gaps found by the pre-PR evidence and reality checks after Phase 8.
+
+- [X] T065 (AGY-408) Replace the retired `GEMINI_API_KEY` block with the OpenCode completion variables in `README.md` (SC-004 / SC-008)
+- [X] T066 (AGY-409) Sanitize `stateUpdates.llmConfig` and legacy checkpoint `llmConfig` in `WorkflowService.resumeWorkflow` so provider/credential fields cannot be injected or reused (FR-001 / FR-002)
+- [X] T067 (AGY-407) Provision `OPENCODE_PRIMARY_MODEL` / `OPENCODE_FALLBACK_MODEL` in `terraform/cloudrun.tf` and `cloudbuild.yaml` so a fresh deployment can boot (FR-019 / plan DR)
+- [X] T068 (AGY-412) Add E2E coverage for the unreadable-PDF `PENDING` contract in `e2e/onboarding.spec.ts` (FR-008 / SC-002)
+- [X] T069 (AGY-411) Add old-key revocation to the secret cutover runbook in `docs/deployment/gcp-cloud-run.md` (FR-018 / security)
+- [X] T070 (AGY-410) Re-run lint, unit, E2E, and prompt-eval gates after the QA follow-up
+
+> **Phase Retrospective**: The pre-PR QA division rejected the first pass and caught four real gaps: `README.md` still instructed operators to set `GEMINI_API_KEY`; `/api/workflow/resume` accepted `stateUpdates.llmConfig` without the allowlist; Terraform/Cloud Build did not provision the OpenCode model IDs for a fresh boot; and the `PENDING` UX had no browser coverage. All four are fixed, and the cutover runbook now also requires revoking the old key at the provider. A second re-check certified the result; its non-blocking findings were also cleared: `LLM_PROVIDER=opencode` is pinned in Terraform/Cloud Build, the model-pinning semantics are documented, and persisted legacy model IDs are dropped on resume. All gates re-ran green.

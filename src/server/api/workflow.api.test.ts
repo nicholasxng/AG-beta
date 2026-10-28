@@ -37,7 +37,7 @@ describe('Workflow Express API Integration', () => {
       background: 'I am a skilled software engineer.',
       jobs: [{ title: 'Frontend Developer', company: 'TestCorp', link: '' }],
       llmConfig: {
-        fallbackModel: 'gemini-3.7-flash',
+        fallbackModel: 'oc-fallback-model',
       },
       thread_id: 'test-thread-id-123',
     };

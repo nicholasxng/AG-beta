@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Provider credentials, OpenCode endpoints/models, the grounding model, and the readable-text threshold resolve from environment variables (`LLM_PROVIDER`, `OPENCODE_*`, `GEMINI_GROUNDING_*`, `RESUME_MIN_TEXT_CHARS`); swapping models requires zero code changes.
   - `RESUME_OCR_MIN_CHARS` is now a one-release alias for `RESUME_MIN_TEXT_CHARS`.
   - The model catalog exposed by `GET /api/models` is derived from server configuration instead of a live Google model-list call.
-  - Cloud Build deploys preserve operator-configured `OPENCODE_*` variables via merge-style `--update-env-vars`.
+  - Cloud Build deploys set the completion provider and model defaults via `--update-env-vars`; permanent model changes require updating the deploy manifests.
 - **PDF-Only Resume Uploads**: `.docx` support removed across server validation and client file pickers; plain-text fixtures retained for tests.
 - **Governance Alignment**: `AGENTS.md` now states that OpenCode Go is the sole completion runtime, Gemini is retained exclusively for Google Search Grounding as Exa's fallback, and scanned PDFs resolve to `PENDING`.
 

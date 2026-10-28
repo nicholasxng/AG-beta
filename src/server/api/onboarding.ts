@@ -131,7 +131,10 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
   try {
     // AGY-67: Fetch the file from Firebase Storage URL
     let resumeText = '';
-    if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
+    if (isMockEnv() && resumeStorageUrl.includes('mock-unreadable')) {
+      logger.info('[Upload] E2E test detected, simulating an unreadable PDF');
+      resumeText = '';
+    } else if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
       logger.info('[Upload] E2E test detected, skipping extraction');
       resumeText = 'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
     } else {
@@ -275,7 +278,10 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     await verifyThreadOwnership(req, threadId);
     // 1. Fetch the file & 2. Extract text locally
     let newResumeText = '';
-    if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
+    if (isMockEnv() && resumeStorageUrl.includes('mock-unreadable')) {
+      logger.info('[ReplaceResume] E2E test detected, simulating an unreadable PDF');
+      newResumeText = '';
+    } else if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
       logger.info('[ReplaceResume] E2E test detected, skipping extraction');
       newResumeText =
         'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
