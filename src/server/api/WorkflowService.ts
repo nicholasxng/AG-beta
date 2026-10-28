@@ -10,11 +10,25 @@ type ChunkHandler = (chunk: string) => void;
 export class WorkflowService {
   static buildLLMConfig(llmConfig?: any, onChunk?: ChunkHandler): LLMConfig {
     const models = getLlmModels();
+    const allowedOverrides = ['primaryModel', 'fallbackModel', 'temperature', 'maxOutputTokens'] as const;
+    const overrides: Partial<LLMConfig> = {};
+
+    if (llmConfig && typeof llmConfig === 'object') {
+      for (const key of allowedOverrides) {
+        if (llmConfig[key] !== undefined) {
+          (overrides as any)[key] = llmConfig[key];
+        }
+      }
+      // Backward-compatible model selector: the legacy UI sends `model`.
+      if (llmConfig.model !== undefined && overrides.primaryModel === undefined) {
+        overrides.primaryModel = llmConfig.model;
+      }
+    }
+
     return {
       primaryModel: models.primary,
       fallbackModel: models.fallback,
-      geminiApiKey: process.env.GEMINI_API_KEY,
-      ...llmConfig,
+      ...overrides,
       ...(onChunk ? { onChunk } : {}),
     };
   }

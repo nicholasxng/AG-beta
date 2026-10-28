@@ -18,27 +18,42 @@ export {
   DEFAULT_GEMINI_GROUNDING_MODEL,
   DEFAULT_OPENCODE_BASE_URL,
   DEFAULT_OPENCODE_USER_AGENT,
+  DEFAULT_RESUME_MIN_TEXT_CHARS,
   DEFAULT_RESUME_OCR_MIN_CHARS,
   resolveLlmModels,
   getLlmModels,
   resolveLlmProviderConfig,
   getLlmProviderConfig,
+  resolveResumeMinTextChars,
+  resolveGroundingConfig,
+  getGroundingConfig,
 } from './models';
-export type { LlmModelConfig, LlmProviderConfig, LlmProviderName, LlmProviderOverrides } from './models';
+export type {
+  LlmModelConfig,
+  LlmProviderConfig,
+  LlmProviderName,
+  LlmProviderOverrides,
+  GroundingConfig,
+  GroundingOverrides,
+} from './models';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required in production/development'),
-  GEMINI_PRIMARY_MODEL: z.string().min(1, 'GEMINI_PRIMARY_MODEL is required'),
-  GEMINI_FALLBACK_MODEL: z.string().min(1, 'GEMINI_FALLBACK_MODEL is required'),
-  GOOGLE_API_KEY: z.string().optional(),
-  // OpenCode Go subscription provider (optional — degrades to Gemini when unset; FR-002)
+  // Completion: OpenCode Go is the only completion runtime. The Gemini
+  // completion model vars are optional and only meaningful in legacy/test mode.
   LLM_PROVIDER: z.enum(['opencode', 'gemini']).optional(),
   OPENCODE_API_KEY: z.string().optional(),
   OPENCODE_BASE_URL: z.string().optional(),
   OPENCODE_PRIMARY_MODEL: z.string().optional(),
   OPENCODE_FALLBACK_MODEL: z.string().optional(),
   OPENCODE_USER_AGENT: z.string().optional(),
+  GEMINI_PRIMARY_MODEL: z.string().optional(),
+  GEMINI_FALLBACK_MODEL: z.string().optional(),
+  // Google Search Grounding is the only retained Gemini capability.
+  GEMINI_GROUNDING_API_KEY: z.string().optional(),
+  GEMINI_GROUNDING_MODEL: z.string().optional(),
+  RESUME_MIN_TEXT_CHARS: z.coerce.number().min(1).optional(),
+  /** @deprecated Use RESUME_MIN_TEXT_CHARS; retained for one release. */
   RESUME_OCR_MIN_CHARS: z.coerce.number().min(1).optional(),
   MEM0_ATLAS_API_KEY: z.string().optional(),
   PORT: z.string().optional().default('3000'),
@@ -79,6 +94,27 @@ export function validateEnv(): Env | null {
   if (!result.success) {
     console.error('❌ Invalid environment variables:\n', result.error.format());
     throw new Error(`Environment validation failed: ${JSON.stringify(result.error.flatten().fieldErrors)}`);
+  }
+
+  const legacyGemini = process.env.LLM_PROVIDER === 'gemini';
+  if (legacyGemini) {
+    console.warn(
+      '⚠️  LLM_PROVIDER=gemini is a test-harness/legacy mode. Production completion runs on OpenCode Go; set LLM_PROVIDER=opencode (or unset it) for normal operation.',
+    );
+    return result.data;
+  }
+
+  // OpenCode Go is the sole completion runtime (FR-001/FR-003). Fail fast in
+  // production rather than booting healthy and failing every turn.
+  const missingCompletionVars = [
+    !process.env.OPENCODE_API_KEY?.trim() ? 'OPENCODE_API_KEY' : undefined,
+    !process.env.OPENCODE_PRIMARY_MODEL?.trim() ? 'OPENCODE_PRIMARY_MODEL' : undefined,
+  ].filter(Boolean);
+
+  if (missingCompletionVars.length > 0 && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      `Environment validation failed: ${missingCompletionVars.join(', ')} required for the OpenCode Go completion runtime`,
+    );
   }
 
   return result.data;

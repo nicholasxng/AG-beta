@@ -264,13 +264,10 @@ export async function synthesizeJobTailoring(
     primary: options?.primaryModel,
     fallback: options?.fallbackModel,
   });
-  const apiKey =
-    process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'mock-api-key';
 
   try {
     const prompt = buildSystem2TailoringPrompt(input);
     const rawText = await llmCaller(prompt, {
-      geminiApiKey: apiKey,
       primaryModel,
       fallbackModel,
       temperature: 0.2,

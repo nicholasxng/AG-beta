@@ -173,7 +173,6 @@ export async function evaluateRelevanceGate(
     const models = getLlmModels();
     const response = await callLLMWithResponse(prompt, {
       temperature: 0,
-      geminiApiKey: process.env.GEMINI_API_KEY || 'mock-key',
       primaryModel: models.primary,
       fallbackModel: models.fallback,
       thinkingBudget: 0,

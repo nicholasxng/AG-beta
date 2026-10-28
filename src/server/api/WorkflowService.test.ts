@@ -39,6 +39,30 @@ describe('WorkflowService', () => {
       const config = WorkflowService.buildLLMConfig({}, onChunk);
       expect(config.onChunk).toBe(onChunk);
     });
+
+    it('allowlists client overrides and rejects privileged provider fields', () => {
+      const config = WorkflowService.buildLLMConfig({
+        provider: 'gemini',
+        geminiApiKey: 'client-injected-gemini-key',
+        openCodeApiKey: 'client-injected-opencode-key',
+        tools: [{ googleSearch: {} }],
+        responseSchema: { type: 'object' },
+        primaryModel: 'client-primary',
+        fallbackModel: 'client-fallback',
+        temperature: 0.4,
+        maxOutputTokens: 512,
+      });
+
+      expect(config.primaryModel).toBe('client-primary');
+      expect(config.fallbackModel).toBe('client-fallback');
+      expect(config.temperature).toBe(0.4);
+      expect(config.maxOutputTokens).toBe(512);
+      expect(config.provider).toBeUndefined();
+      expect(config.geminiApiKey).toBeUndefined();
+      expect(config.openCodeApiKey).toBeUndefined();
+      expect(config.tools).toBeUndefined();
+      expect(config.responseSchema).toBeUndefined();
+    });
   });
 
   describe('validateJobLinks', () => {
@@ -82,7 +106,7 @@ describe('WorkflowService', () => {
           background: 'bg',
           jobs: expect.arrayContaining([expect.objectContaining({ title: 'Job 1' })]),
           llmConfig: expect.objectContaining({
-            model: 'test-model',
+            primaryModel: 'test-model',
             fallbackModel: 'test-fallback',
             onChunk,
           }),
@@ -119,7 +143,7 @@ describe('WorkflowService', () => {
         { configurable: { thread_id: 'thread-3' } },
         {
           llmConfig: expect.objectContaining({
-            model: 'new-model',
+            primaryModel: 'new-model',
             fallbackModel: 'test-fallback',
             onChunk,
           }),

@@ -35,8 +35,8 @@ flowchart TD
         T016["T016 · AGY-356<br/>mission worker"]
         T017["T017 · AGY-359<br/>WorkflowService allowlist"]
         T018["T018 · AGY-361<br/>AccountPartner comment"]
-        T019["T019 · AGY-360<br/>US1 verify A–C"]
-        T020["T020 · AGY-362<br/>route injection test"]
+        T019["T019 · AGY-360<br/>route injection test"]
+        T020["T020 · AGY-362<br/>US1 verify A–C"]
     end
 
     subgraph US2["Phase 4 — US2 · PENDING resume (P1)"]
@@ -112,15 +112,14 @@ flowchart TD
     T012 --> T016
     T009 --> T017
     T012 --> T017
-    T017 --> T020
     T012 --> T018
-    T013 --> T019
-    T014 --> T019
-    T015 --> T019
-    T016 --> T019
+    T013 --> T020
+    T014 --> T020
+    T015 --> T020
+    T016 --> T020
     T017 --> T019
-    T018 --> T019
-    T020 --> T019
+    T018 --> T020
+    T019 --> T020
 
     T008 --> T021 --> T022 --> T023 --> T024
     T023 --> T025
@@ -196,7 +195,7 @@ The longest dependency chain determines the minimum delivery sequence:
 
 ```text
 T001 → T002 → T003 → T004 → T005 → T008
-      → T010 → T011 → T012 → T017 → T019
+      → T010 → T011 → T012 → T017 → T019 → T020
       → T022 → T023 → T024 → T026
       → T028 → T031
       → T034 → T042 → T044 → T051
@@ -214,13 +213,9 @@ T001 → T002 → T003 → T004 → T005 → T008
 
 ```text
 T009 [P] ─┐
-T010 ─────┼─► T011 ─► T012 ─┬─► T013 ─┐
-          │                 ├─► T014 ─┤
-          │                 ├─► T015 ─┼─► T019
-          │                 ├─► T016 ─┤
-          │                 ├─► T017 ─┤
-          │                 └─► T018 ─┤
-          └─────────────────────────► T020 ─┘
+T010 ─────┼─► T011 ─► T012 ─┬─► T013–T016 ─┐
+          │                 ├─► T017 ─► T019 ─┼─► T020
+          │                 └─► T018 ─────────┘
 ```
 
 ### Lane B — Resume/PENDING (US2)
@@ -272,7 +267,7 @@ T044 ─┴─► T051 (serial operational gate)
 
 | Dependency | Needed by | Notes |
 |---|---|---|
-| OpenCode Go primary + fallback credentials | T008 onward, T019, T051 | `OPENCODE_API_KEY`, `OPENCODE_PRIMARY_MODEL`, `OPENCODE_FALLBACK_MODEL` |
+| OpenCode Go primary + fallback credentials | T008 onward, T020, T051 | `OPENCODE_API_KEY`, `OPENCODE_PRIMARY_MODEL`, `OPENCODE_FALLBACK_MODEL` |
 | Funded `GEMINI_GROUNDING_API_KEY` in Secret Manager | T028, T031, T051 | Separate Google account, ~$20 credit; must exist before the retired secret is destroyed |
 | Terraform state + GCP project access | T041, T042, T051 | Terraform owns the secret destroy; never delete in the console |
 | Cloud Build deploy access | T044, T051 | Needed for `--remove-secrets` and the cold-start verification |

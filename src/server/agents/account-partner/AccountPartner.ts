@@ -214,9 +214,9 @@ export function isProfileComplete(profile: UserProfile): boolean {
 const checkpointer = new FirestoreSaver();
 
 export function createOnboardingWorkflow() {
-  // Provider-agnostic chat models (FR-001/FR-005): resolved per invocation via
+  // Provider-agnostic chat models (FR-001): resolved per invocation via
   // createPartnerChatModels() so env-driven model swaps (SC-003) apply without
-  // rebuilding the graph. OpenCode Go primary/fallback with Gemini backup tiers.
+  // rebuilding the graph. OpenCode Go primary/fallback only.
   const models = (threadId?: string) => createPartnerChatModels({ sessionId: threadId });
 
   const ingestResumeNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {

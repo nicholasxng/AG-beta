@@ -9,7 +9,7 @@ vi.mock('./logger', () => ({
 }));
 
 // Mock the global process (LLM_PROVIDER=gemini keeps legacy Gemini routing for these tests)
-vi.stubGlobal('process', { env: { GEMINI_API_KEY: 'test-key', LLM_PROVIDER: 'gemini' } });
+vi.stubGlobal('process', { env: { NODE_ENV: 'test', LLM_PROVIDER: 'gemini' } });
 
 let toolCallAttempt = 0;
 let lastGenerateConfig: any = null;
@@ -242,7 +242,7 @@ test('Quota fast-fail: throws immediately on astronomical retryDelay (>15s) when
 
   const err = await promise;
   expect(err).toBeInstanceOf(Error);
-  expect(err.message).toContain('Gemini API Quota Exhausted');
+  expect(err.message).toContain('Completion runtime quota exhausted');
   expect(err.message).toContain('77233s');
 
   // Verify it failed fast without retrying with 10000ms backoff sleep
@@ -327,9 +327,9 @@ const sseResponse = (frames: string[]) =>
   );
 
 describe('OpenCode Go provider routing', () => {
-  const geminiEnv = { GEMINI_API_KEY: 'test-key', LLM_PROVIDER: 'gemini' };
+  const geminiEnv = { NODE_ENV: 'test', LLM_PROVIDER: 'gemini' };
   const opencodeEnv = {
-    GEMINI_API_KEY: 'test-key',
+    NODE_ENV: 'test',
     LLM_PROVIDER: 'opencode',
     OPENCODE_API_KEY: 'oc-test-key',
     OPENCODE_PRIMARY_MODEL: 'oc-primary',
@@ -421,14 +421,17 @@ describe('OpenCode Go provider routing', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test('forces Gemini for multimodal inlineData prompts (FR-005)', async () => {
-    const result = await callLLM(
-      [{ role: 'user', parts: [{ inlineData: { mimeType: 'application/pdf', data: 'x' } }] }],
-      {},
-    );
+  test('ignores a stale legacy Gemini key and never attempts a Gemini completion', async () => {
+    vi.stubGlobal('process', {
+      env: { ...opencodeEnv, GEMINI_API_KEY: 'stale-key', GOOGLE_API_KEY: 'stale-key' },
+    });
+    fetchMock.mockResolvedValue(jsonResponse(openAiText('ok')));
 
-    expect(result).toBe('Success from gemini-3.8-flash');
-    expect(fetchMock).not.toHaveBeenCalled();
+    const result = await callLLM('test prompt', {});
+
+    expect(result).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('opencode.test');
   });
 
   test('fails over from OpenCode primary to fallback within 200ms on 503 (SC-004)', async () => {
@@ -447,21 +450,23 @@ describe('OpenCode Go provider routing', () => {
     vi.useRealTimers();
   });
 
-  test('degrades to Gemini backup when both OpenCode tiers fail (FR-005)', async () => {
+  test('surfaces an error when both OpenCode tiers fail (FR-002 / SC-003)', async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValue(jsonResponse({ error: 'down' }, 503));
 
-    let caught;
+    let caught: any;
     const promise = callLLM('test prompt', {}).catch((e) => (caught = e));
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       await vi.runAllTimersAsync();
     }
-    const result = await promise;
+    await promise;
 
-    expect(caught).toBeUndefined();
-    expect(result).toBe('Success from gemini-3.8-flash');
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught.message).toContain('OpenCode Go request failed');
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     const models = fetchMock.mock.calls.map((c: any) => JSON.parse(c[1].body).model);
-    expect(models).toEqual(['oc-primary', 'oc-fallback']);
+    expect(models).toEqual(['oc-primary', 'oc-fallback', 'oc-fallback', 'oc-fallback', 'oc-fallback']);
+    expect(fetchMock.mock.calls.every((c: any) => String(c[0]).includes('opencode.test'))).toBe(true);
     vi.useRealTimers();
   });
 

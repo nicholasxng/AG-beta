@@ -108,7 +108,7 @@ export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
 
 const router = express.Router();
 
-// AGY-5 / AGY-62 / AGY-67: Resume upload — Gemini multimodal extraction using Firebase Storage URL (Option A)
+// AGY-5 / AGY-67: Resume upload — local-first extraction using Firebase Storage URL (Option A)
 router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) => {
   const { resumeStorageUrl, mimeType, intent, threadId: providedThreadId } = req.body;
 
@@ -132,7 +132,7 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
     // AGY-67: Fetch the file from Firebase Storage URL
     let resumeText = '';
     if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
-      logger.info('[Upload] E2E test detected, skipping Gemini extraction');
+      logger.info('[Upload] E2E test detected, skipping extraction');
       resumeText = 'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
     } else {
       validateStorageUrl(resumeStorageUrl);
@@ -143,7 +143,7 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
       const arrayBuffer = await fileResponse.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      // FR-004: Local-first PDF text extraction with Gemini OCR safety net
+      // FR-007/FR-008: Local-only PDF text extraction; unreadable documents resolve to PENDING
       resumeText = await extractResumeText(buffer, mimeType);
     }
 
@@ -153,7 +153,8 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
       return res.status(200).json({
         thread_id: null,
         profile: { status: 'PENDING' },
-        extraction_warning: 'Document appears to contain no readable text.',
+        extraction_warning:
+          'This PDF appears to be a scan or has no readable text. Please paste or type your resume details so Atlas can continue.',
       });
     }
 
@@ -206,7 +207,7 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
     if (error.message?.startsWith('INVALID_STORAGE_URL')) {
       return res.status(400).json({ error: error.message });
     }
-    if (error.message && (error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key'))) {
+    if (error.message && error.message.includes('EXTRACTION_FAILED')) {
       return res.status(502).json({ error: 'EXTRACTION_FAILED' });
     }
     if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
@@ -272,10 +273,10 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
   try {
     // Auth guard
     await verifyThreadOwnership(req, threadId);
-    // 1. Fetch the file & 2. Extract text natively via Gemini
+    // 1. Fetch the file & 2. Extract text locally
     let newResumeText = '';
     if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
-      logger.info('[ReplaceResume] E2E test detected, skipping Gemini extraction');
+      logger.info('[ReplaceResume] E2E test detected, skipping extraction');
       newResumeText =
         'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
     } else {
@@ -288,15 +289,21 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
       const buffer = Buffer.from(arrayBuffer);
       newResumeText = await extractResumeText(buffer, mimeType);
     }
-    if (!newResumeText || newResumeText.trim().length === 0) {
-      throw new Error('EXTRACTION_FAILED');
-    }
-
     // 3. Get existing LangGraph state
     const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
     const currentState = await workflow.getState(config);
     const existingProfile = currentState.values?.profile || {};
+
+    if (!newResumeText || newResumeText.trim().length === 0) {
+      logger.warn('[ReplaceResume] Replacement document is unreadable — preserving existing profile', { threadId });
+      return res.status(200).json({
+        success: false,
+        extraction_warning:
+          'This replacement PDF appears to be a scan or has no readable text. Your existing profile has been kept unchanged.',
+        profile: formatProfileForClient(existingProfile),
+      });
+    }
 
     // 4. Perform Smart Merge (import from onboardingWorkflow)
     const { performSmartMerge } = await import('../agents/onboardingWorkflow');
@@ -332,7 +339,7 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     if (error.message?.startsWith('INVALID_STORAGE_URL')) {
       return res.status(400).json({ error: error.message });
     }
-    if (error.message && (error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key'))) {
+    if (error.message && error.message.includes('EXTRACTION_FAILED')) {
       return res.status(502).json({ error: 'EXTRACTION_FAILED' });
     }
     if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });

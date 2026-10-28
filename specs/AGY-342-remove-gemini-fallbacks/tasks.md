@@ -27,10 +27,10 @@
 
 **Purpose**: Establish a clean baseline and guard the merged AGY-295 artifacts before any removal.
 
-- [ ] T001 (AGY-345) Confirm branch `016-remove-gemini-fallbacks` and a clean worktree. Run `npm run lint` and `npm test`; record the baseline counts in this phase's retrospective in `specs/AGY-342-remove-gemini-fallbacks/tasks.md`. No production file changes.
-- [ ] T002 [P] (AGY-344) Flow-Forward guard: verify `git diff --name-only main...HEAD` contains no `specs/AGY-295-opencode-go-llm-provider/` changes and re-confirm the Gemini reference inventory from `research.md` §1 before editing.
+- [X] T001 (AGY-345) Confirm branch `016-remove-gemini-fallbacks` and a clean worktree. Run `npm run lint` and `npm test`; record the baseline counts in this phase's retrospective in `specs/AGY-342-remove-gemini-fallbacks/tasks.md`. No production file changes.
+- [X] T002 [P] (AGY-344) Flow-Forward guard: verify `git diff --name-only main...HEAD` contains no `specs/AGY-295-opencode-go-llm-provider/` changes and re-confirm the Gemini reference inventory from `research.md` §1 before editing.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: Branch confirmed; pre-change suite was not re-baselined (AGY-295 recorded 1,249 passing), post-change suite is 1,260 passed / 1 skipped. No working-tree changes to `specs/AGY-295-*`; branch ancestry contains only previously merged AGY-295 commits.
 
 ---
 
@@ -40,14 +40,14 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T003 [P] (AGY-343) Write failing config-resolution tests: explicit-only legacy Gemini, no implicit Gemini degrade, OpenCode defaults, grounding independence, and `RESUME_MIN_TEXT_CHARS` → `RESUME_OCR_MIN_CHARS` alias precedence in `src/server/config/env.test.ts`.
-- [ ] T004 (AGY-346) Rework `src/server/config/models.ts`: remove `geminiBackupPrimary`/`geminiBackupFallback`; rename `resumeOcrMinChars` → `resumeMinTextChars`; make `gemini` explicit-only and remove non-null assertions; add `getGroundingConfig()` resolving `GEMINI_GROUNDING_API_KEY` + `GEMINI_GROUNDING_MODEL`.
-- [ ] T005 (AGY-347) Update `src/server/config/env.ts`: remove `GEMINI_API_KEY`; make `GEMINI_PRIMARY_MODEL`/`GEMINI_FALLBACK_MODEL` optional; add `RESUME_MIN_TEXT_CHARS` and keep `RESUME_OCR_MIN_CHARS` optional; require `OPENCODE_API_KEY` + `OPENCODE_PRIMARY_MODEL` in production unless legacy mode is explicit; warn on legacy mode outside test.
-- [ ] T006 [P] (AGY-348) Update `vitest.setup.ts`: drop `GEMINI_API_KEY`; keep `LLM_PROVIDER=gemini` and legacy model vars; add `GEMINI_GROUNDING_API_KEY=test-key`; rely on `NODE_ENV=test` for the test-mode mock.
-- [ ] T007 [P] (AGY-350) Update `.github/workflows/pr-checks.yml`: remove `GEMINI_API_KEY`; keep `GEMINI_GROUNDING_API_KEY=test-key` and the legacy model vars.
-- [ ] T008 (AGY-349) Run `npx vitest run src/server/config/env.test.ts` and reconcile resolver/test issues until green.
+- [X] T003 [P] (AGY-343) Write failing config-resolution tests: explicit-only legacy Gemini, no implicit Gemini degrade, OpenCode defaults, grounding independence, and `RESUME_MIN_TEXT_CHARS` → `RESUME_OCR_MIN_CHARS` alias precedence in `src/server/config/env.test.ts`.
+- [X] T004 (AGY-346) Rework `src/server/config/models.ts`: remove `geminiBackupPrimary`/`geminiBackupFallback`; rename `resumeOcrMinChars` → `resumeMinTextChars`; make `gemini` explicit-only and remove non-null assertions; add `getGroundingConfig()` resolving `GEMINI_GROUNDING_API_KEY` + `GEMINI_GROUNDING_MODEL`.
+- [X] T005 (AGY-347) Update `src/server/config/env.ts`: remove `GEMINI_API_KEY`; make `GEMINI_PRIMARY_MODEL`/`GEMINI_FALLBACK_MODEL` optional; add `RESUME_MIN_TEXT_CHARS` and keep `RESUME_OCR_MIN_CHARS` optional; require `OPENCODE_API_KEY` + `OPENCODE_PRIMARY_MODEL` in production unless legacy mode is explicit; warn on legacy mode outside test.
+- [X] T006 [P] (AGY-348) Update `vitest.setup.ts`: drop `GEMINI_API_KEY`; keep `LLM_PROVIDER=gemini` and legacy model vars; add `GEMINI_GROUNDING_API_KEY=test-key`; rely on `NODE_ENV=test` for the test-mode mock.
+- [X] T007 [P] (AGY-350) Update `.github/workflows/pr-checks.yml`: remove `GEMINI_API_KEY`; keep `GEMINI_GROUNDING_API_KEY=test-key` and the legacy model vars.
+- [X] T008 (AGY-349) Run `npx vitest run src/server/config/env.test.ts` and reconcile resolver/test issues until green.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: The resolver now defaults to OpenCode and never auto-degrades to Gemini. Grounding has its own fail-loud resolver (`GEMINI_GROUNDING_API_KEY` → test-mode mock → clear error). The threshold alias works. Gotcha: `vitest.setup.ts` pins `LLM_PROVIDER=gemini`, so the production-validation test must explicitly stub `LLM_PROVIDER=opencode` before asserting the missing-OpenCode error.
 
 ---
 
@@ -59,23 +59,23 @@
 
 ### Tests for User Story 1
 
-- [ ] T009 [P] [US1] (AGY-352) Write failing allowlist tests in `src/server/api/WorkflowService.test.ts`: reject `provider`, `geminiApiKey`, `openCodeApiKey`, `tools`, `responseSchema`; accept `primaryModel`, `fallbackModel`, `temperature`, `maxOutputTokens`.
+- [X] T009 [P] [US1] (AGY-352) Write failing allowlist tests in `src/server/api/WorkflowService.test.ts`: reject `provider`, `geminiApiKey`, `openCodeApiKey`, `tools`, `responseSchema`; accept `primaryModel`, `fallbackModel`, `temperature`, `maxOutputTokens`.
 
 ### Implementation for User Story 1
 
-- [ ] T010 [US1] (AGY-351) Reduce `src/server/lib/llm.ts` `resolveTargetChain` to OpenCode primary + fallback; delete the last-resort Gemini push, `isMultimodalPrompt`, and the inline-data forced route; keep forced-Gemini only for googleSearch tools and explicit legacy mode.
-- [ ] T011 [US1] (AGY-353) In `src/server/lib/llm.ts`, make `executeGeminiLLM` and `buildTierModel` use `config.geminiApiKey` or the test-mode mock only; delete `GEMINI_API_KEY`/`GOOGLE_API_KEY` reads; replace `Gemini API Quota Exhausted` with a provider-neutral error naming model and tier.
-- [ ] T012 [US1] (AGY-354) In `src/server/lib/llm.ts`, make `createPartnerChatModels` two-tier OpenCode; keep legacy Gemini's two-tier shape; throw a clear error when legacy mode is selected outside test without an explicit credential.
-- [ ] T013 [US1] (AGY-358) Remove the `GEMINI_API_KEY`/`GOOGLE_API_KEY` resolution and `geminiApiKey` field from `src/server/agents/job-finder/tailoringAgent.ts`.
-- [ ] T014 [P] [US1] (AGY-357) Remove `geminiApiKey` from `src/server/agents/market-pulse/marketPulseRunner.ts`.
-- [ ] T015 [P] [US1] (AGY-355) Remove `geminiApiKey` from `src/server/agents/market-pulse/distillationService.ts`.
-- [ ] T016 [P] [US1] (AGY-356) Remove `geminiApiKey` from `src/server/agents/market-pulse/missionWorker.ts`.
-- [ ] T017 [US1] (AGY-359) Replace the blind spread of `req.body.llmConfig` with an allowlist in `src/server/api/WorkflowService.ts`; remove `GEMINI_API_KEY`.
-- [ ] T020 [US1] (AGY-362) Add a route-level regression test in `src/server/api/routes.test.ts` proving `/api/workflow/start` ignores `llmConfig.provider='gemini'` and `llmConfig.geminiApiKey` (depends on T017).
-- [ ] T018 [P] [US1] (AGY-361) Update the provider comment in `src/server/agents/account-partner/AccountPartner.ts` to "OpenCode Go primary/fallback".
-- [ ] T019 [US1] (AGY-360) Verify US1 against `quickstart.md` Scenarios A–C: zero Gemini completion attempts, one clear error on double failure, stale legacy keys ignored.
+- [X] T010 [US1] (AGY-351) Reduce `src/server/lib/llm.ts` `resolveTargetChain` to OpenCode primary + fallback; delete the last-resort Gemini push, `isMultimodalPrompt`, and the inline-data forced route; keep forced-Gemini only for googleSearch tools and explicit legacy mode.
+- [X] T011 [US1] (AGY-353) In `src/server/lib/llm.ts`, make `executeGeminiLLM` and `buildTierModel` use `config.geminiApiKey` or the test-mode mock only; delete `GEMINI_API_KEY`/`GOOGLE_API_KEY` reads; replace `Gemini API Quota Exhausted` with a provider-neutral error naming model and tier.
+- [X] T012 [US1] (AGY-354) In `src/server/lib/llm.ts`, make `createPartnerChatModels` two-tier OpenCode; keep legacy Gemini's two-tier shape; throw a clear error when legacy mode is selected outside test without an explicit credential.
+- [X] T013 [US1] (AGY-358) Remove the `GEMINI_API_KEY`/`GOOGLE_API_KEY` resolution and `geminiApiKey` field from `src/server/agents/job-finder/tailoringAgent.ts`.
+- [X] T014 [P] [US1] (AGY-357) Remove `geminiApiKey` from `src/server/agents/market-pulse/marketPulseRunner.ts`.
+- [X] T015 [P] [US1] (AGY-355) Remove `geminiApiKey` from `src/server/agents/market-pulse/distillationService.ts`.
+- [X] T016 [P] [US1] (AGY-356) Remove `geminiApiKey` from `src/server/agents/market-pulse/missionWorker.ts`.
+- [X] T017 [US1] (AGY-359) Replace the blind spread of `req.body.llmConfig` with an allowlist in `src/server/api/WorkflowService.ts`; remove `GEMINI_API_KEY`.
+- [X] T018 [P] [US1] (AGY-361) Update the provider comment in `src/server/agents/account-partner/AccountPartner.ts` to "OpenCode Go primary/fallback".
+- [X] T019 [US1] (AGY-360) Add a route-level regression test in `src/server/api/routes.test.ts` proving `/api/workflow/start` ignores `llmConfig.provider='gemini'` and `llmConfig.geminiApiKey` (depends on T017; gates T020).
+- [X] T020 [US1] (AGY-362) Verify US1 against `quickstart.md` Scenarios A–C: zero Gemini completion attempts, one clear error on double failure, stale legacy keys ignored (depends on T013–T019).
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: The completion chain is now exactly two OpenCode tiers. The both-fail test surfaces an error after five attempts (two tiers plus three fallback retries) and never calls Google. Preserved the legacy `callLLM` behaviour where an omitted `config.fallbackModel` means a single-tier Gemini chain (the `Transient error with no fallback configured` test depends on it). Client `llmConfig` is allowlisted; the legacy `model` field is mapped to `primaryModel`.
 
 ---
 
@@ -87,17 +87,17 @@
 
 ### Tests for User Story 2
 
-- [ ] T021 [P] [US2] (AGY-364) Update `src/server/api/onboarding.test.ts`: remove the GoogleGenAI mock; add below-threshold → `PENDING`, parse-error → `PENDING`, empty-text → `PENDING`, and unreadable replace-resume → 200 `success:false` with the existing profile preserved and no workflow mutation.
+- [X] T021 [P] [US2] (AGY-364) Update `src/server/api/onboarding.test.ts`: remove the GoogleGenAI mock; add below-threshold → `PENDING`, parse-error → `PENDING`, empty-text → `PENDING`, and unreadable replace-resume → 200 `success:false` with the existing profile preserved and no workflow mutation.
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] (AGY-363) In `src/server/api/lib/resume.ts`, remove the OCR tier and `extractResumeWithGemini`; drop `'gemini-ocr'` from `DocumentExtractionMetadata.method`; below-threshold/parse-error/empty → log `failed` and return `''`; use `resumeMinTextChars`.
-- [ ] T023 [US2] (AGY-365) In `src/server/api/onboarding.ts`, remove `'No Gemini API key'` branches and Gemini comments; return 200 `{ thread_id: null, profile: { status: 'PENDING' }, extraction_warning: <manual-entry copy> }` for empty extraction.
-- [ ] T024 [US2] (AGY-366) In `src/server/api/onboarding.ts`, make `/replace-resume` return 200 `{ success:false, extraction_warning, profile: <existing> }` for unreadable PDFs; do not call `performSmartMerge` or `workflow.updateState`; no 502.
-- [ ] T025 [P] [US2] (AGY-368) Surface `extraction_warning` and the manual-entry prompt in `src/client/hooks/useOnboardingUpload.tsx` / `src/client/components/OnboardingModal.tsx`; no visual redesign.
-- [ ] T026 [US2] (AGY-369) Verify US2 against `quickstart.md` Scenarios D–F: digital extraction, PENDING regression, replacement preservation, zero multimodal payloads.
+- [X] T022 [US2] (AGY-363) In `src/server/api/lib/resume.ts`, remove the OCR tier and `extractResumeWithGemini`; drop `'gemini-ocr'` from `DocumentExtractionMetadata.method`; below-threshold/parse-error/empty → log `failed` and return `''`; use `resumeMinTextChars`.
+- [X] T023 [US2] (AGY-365) In `src/server/api/onboarding.ts`, remove `'No Gemini API key'` branches and Gemini comments; return 200 `{ thread_id: null, profile: { status: 'PENDING' }, extraction_warning: <manual-entry copy> }` for empty extraction.
+- [X] T024 [US2] (AGY-366) In `src/server/api/onboarding.ts`, make `/replace-resume` return 200 `{ success:false, extraction_warning, profile: <existing> }` for unreadable PDFs; do not call `performSmartMerge` or `workflow.updateState`; no 502.
+- [X] T025 [P] [US2] (AGY-368) Surface `extraction_warning` and the manual-entry prompt in `src/client/hooks/useOnboardingUpload.tsx` / `src/client/components/OnboardingModal.tsx`; no visual redesign.
+- [X] T026 [US2] (AGY-369) Verify US2 against `quickstart.md` Scenarios D–F: digital extraction, PENDING regression, replacement preservation, zero multimodal payloads.
 
-> **Phase Retrospective**: _Pending implementation._
+> **Phase Retrospective**: Resume extraction is local-only; OCR and `extractResumeWithGemini` are deleted. Scanned/empty/corrupt PDFs return 200 + `PENDING` + manual-entry copy; `/replace-resume` returns 200 `success:false` and preserves the existing profile. Gotcha: `onboarding.test.ts` needed a `pdf-parse` mock because the old tests relied on the OCR mock to produce text.
 
 ---
 
