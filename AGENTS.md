@@ -103,6 +103,6 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current spec and plan
-at specs/AGY-295-opencode-go-llm-provider/spec.md and specs/AGY-295-opencode-go-llm-provider/plan.md
+shell commands, and other important information, read the current spec
+at specs/AGY-342-remove-gemini-fallbacks/spec.md (plan pending: run `/speckit-plan`).
 <!-- SPECKIT END -->
