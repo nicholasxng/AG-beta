@@ -447,14 +447,3 @@ export const submitMissionFeedbackApi = async (
   return data;
 };
 
-export const fetchDossierApi = async (
-  dossierId: string,
-): Promise<{ dossier: IntelligenceDossier }> => {
-  const res = await fetch(`/api/market-intel/dossiers/${dossierId}`, {
-    headers: { ...(await getAuthHeaders()) },
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch dossier');
-  return data;
-};
-

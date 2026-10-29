@@ -337,59 +337,6 @@ body {
   display: none; /* no halo — chatbox can be <300px at min panel width */
 }
 
-/* PILOT 2 — primary "Curated Match" hero card: radius matches rounded-xl,
-   40° arc, 2s rotation, tamed halo. padding: 0 so the base 3px doesn't nudge
-   the section's children — the ring renders via the absolute ::after. */
-.glow-ring--hero {
-  border-radius: 12px; /* matches rounded-xl */
-  padding: 0; /* restore pre-glow layout; inner wrapper owns spacing */
-}
-.glow-ring--hero::after {
-  background: conic-gradient(
-    from var(--angle),
-    transparent 155deg,
-    var(--color-brand-primary) 195deg,
-    transparent 235deg
-  );
-  animation-duration: 2s;
-}
-.glow-ring--hero::before {
-  inset: -6px;
-  border-radius: 18px;
-  filter: blur(8px);
-  opacity: 0.25;
-  animation-duration: 2s;
-}
-
-/* PILOT 3 — ScoreGauge: circular geometry, thin ring, 50° arc, NO halo.
-   Base color is primary blue; add glow-ring--tertiary for the interested state. */
-.glow-ring--gauge {
-  border-radius: 9999px;
-}
-.glow-ring--gauge::after {
-  padding: 2px;
-  background: conic-gradient(
-    from var(--angle),
-    transparent 150deg,
-    var(--color-brand-primary) 200deg,
-    transparent 250deg
-  );
-}
-.glow-ring--gauge::before {
-  display: none; /* no halo on small (<300px) elements; to enable: inset:-4px; filter:blur(6px); opacity:.3 */
-}
-
-/* Tertiary color variant (interested state for the gauge) */
-.glow-ring--tertiary::after,
-.glow-ring--tertiary::before {
-  background: conic-gradient(
-    from var(--angle),
-    transparent 150deg,
-    #0d9488 200deg,
-    transparent 250deg
-  );
-}
-
 @media (prefers-reduced-motion: reduce) {
   .glow-ring,
   .glow-ring::before,

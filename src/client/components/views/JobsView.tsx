@@ -223,17 +223,11 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     return map;
   }, [filteredJobs]);
 
-  // ⚡ Bolt: Memoize counts in a single pass to prevent O(3N) recalculation on every render
-  const { activeCount, interviewingCount, offerCount } = useMemo(() => {
-    let active = 0, interviewing = 0, offer = 0;
-    for (let i = 0; i < jobs.length; i++) {
-      const stage = jobs[i].stage;
-      if (stage !== 'archived') active++;
-      if (stage === 'interviewing') interviewing++;
-      if (stage === 'offer') offer++;
-    }
-    return { activeCount: active, interviewingCount: interviewing, offerCount: offer };
-  }, [jobs]);
+  // ⚡ Bolt: Memoize the active count so it is not recomputed on every render
+  const activeCount = useMemo(
+    () => jobs.reduce((n, job) => (job.stage !== 'archived' ? n + 1 : n), 0),
+    [jobs],
+  );
 
   return (
     <div className="h-full flex flex-col bg-brand-surface-low overflow-hidden">

@@ -157,8 +157,6 @@ export const SearchBriefZodSchema = z.object({
   }).default({ excellent: [], good: [], borderline: [], notAFit: [] }),
 });
 
-export type FitLevel = 'excellent' | 'good' | 'borderline' | 'not_a_fit';
-
 export interface SearchBrief {
   schemaVersion: 2;
   overview?: { text: string; provenance: 'ai' | 'user'; evidence?: string; updatedAt?: string };
@@ -240,30 +238,6 @@ export interface UserProfile {
   status?: 'PENDING' | 'VERIFYING' | 'COMPLETE';
 }
 
-export interface JobMatch {
-  id: string;
-  title: string;
-  company: string;
-  salary: string;
-  location: string;
-  tags: string[];
-  matchScore: number;
-  whyItFits: string[];
-  missingInfoQuestion: string;
-  userResponse?: string;
-  isInterested?: boolean;
-}
-
-export interface ResumeEdit {
-  id: string;
-  heading: 'High Impact' | 'Metrics Added' | 'Leadership';
-  text: string;
-  originalText: string;
-  suggestedText: string;
-  atsLogic: string;
-  accepted?: boolean;
-}
-
 export interface ResumeData {
   role: string;
   company: string;
@@ -288,14 +262,6 @@ export interface Assessment {
 }
 
 export interface ApplicationMapping {
-  [key: string]: any;
-}
-
-export interface AgentConfig {
-  model: string;
-  fallbackModel: string;
-  temperature: number;
-  thinkingLevel?: string | number;
   [key: string]: any;
 }
 

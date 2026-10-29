@@ -6,7 +6,6 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import { useJobPipeline } from './useJobPipeline';
 import * as apiClient from '../lib/apiClient';
 import { createMockTrackedJob } from '../mocks/jobMocks';
-import { TrackedJobApplication } from '../types/jobs';
 
 vi.mock('../lib/apiClient');
 

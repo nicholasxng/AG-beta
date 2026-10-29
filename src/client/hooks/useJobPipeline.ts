@@ -362,9 +362,6 @@ export function useJobPipeline(
 
   const resimulateJob = useCallback(
     async (jobId: string) => {
-      const currentJobs = jobsRef.current;
-      const target = currentJobs.find((j) => j.identityHash === jobId);
-
       try {
         const response = await resimulateTrackedJobApi(jobId);
         const committedJobs = jobsRef.current.map((job) =>
