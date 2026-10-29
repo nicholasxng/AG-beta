@@ -431,11 +431,10 @@ describe('JobsView', () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it('does not render "Research Playbooks" button or DossierDrawer in JobsView', async () => {
+  it('does not render the retired "Research Playbooks" button in JobsView (ADR-008)', async () => {
     render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
 
     expect(screen.queryByRole('button', { name: /Research Playbooks/i })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('dossier-drawer')).not.toBeInTheDocument();
   });
 
   it('does not render legacy hardcoded filter chips (Staff / Lead, 90%+ Match, Remote)', () => {

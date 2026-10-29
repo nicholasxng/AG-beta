@@ -24,8 +24,9 @@
 
 | # | Branch | Scope | Model | Variant | Status | PR | Merge |
 |---|---|---|---|---|---|---|---|
-| 0 | `chore/lint-gate` | Repair ESLint gate; add non-blocking strict script | `deepseek-v4.1-flash` | `#low` | **in progress** | — | pending |
-| 1 | `chore/dead-code-client` | Tab 1 Tier A + B deletions in `src/client`, `src/shared` | flash | `#low` | queued | — | — |
+| 0 | `chore/lint-gate` | Repair ESLint gate; add non-blocking strict script | `deepseek-v4.1-flash` | `#low` | **merged** `ddfa72e` | #216 | ✅ |
+| 1 | `chore/dead-code-client` | Delete 22 unreachable files; dead exports, types, wasted computations; retire glow pilots 2&3 | flash | `#low` | **PR open** | — | pending |
+| 1b | `chore/unused-idents-client` | 99 remaining unused imports/params in `src/client` + `src/shared` | flash | `#low` | queued | — | — |
 | 2 | `chore/dead-code-server` | Scheduler, `createAgentRunner`, dead channels, env flags | flash | `#low` | queued | — | — |
 | 3 | `fix/onboarding-dismiss` | `OnboardingModal` `onClose` dead prop = live bug | flash | `#high` | queued | — | — |
 | 4 | `refactor/legacy-workflow-removal` | Legacy pipeline + provider unwind | **`deepseek-v4-pro`** | `#high` | queued | — | — |
@@ -48,7 +49,7 @@ Recorded so these do not re-enter the plan later.
 
 | # | Decision | Owner | Status |
 |---|---|---|---|
-| D1 | `Recruiters.tsx` cluster (652 LOC) — `docs/designs/glow-pilots.md` still targets it. Delete + retire pilots 2&3, or wire the screen? | user | **open** |
+| D1 | `Recruiters.tsx` cluster (652 LOC) — `docs/designs/glow-pilots.md` still targets it. Delete + retire pilots 2&3, or wire the screen? | user | **resolved: delete + retire** |
 | D2 | `__MOCK_ONBOARDING_SKIP__` — 6 guard sites, zero producers in repo. External test hook, or delete? | user | **open** |
 | D3 | `/api/market-intel/distill` — second distillation surface, e2e/curl only. Keep or remove? | user | **open** |
 | D4 | `OnboardingModal` `onClose` — intent: dismissable modal, or permanently blocking? | user | **open** |

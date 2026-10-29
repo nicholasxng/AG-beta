@@ -41,10 +41,3 @@ export const WorkflowUIProvider = ({ children }: { children: React.ReactNode }) 
   return <WorkflowUIContext.Provider value={value}>{children}</WorkflowUIContext.Provider>;
 };
 
-export const useWorkflowUI = (): WorkflowUIContextType => {
-  const context = useContext(WorkflowUIContext);
-  if (!context) {
-    throw new Error('useWorkflowUI must be used within a WorkflowUIProvider');
-  }
-  return context;
-};
