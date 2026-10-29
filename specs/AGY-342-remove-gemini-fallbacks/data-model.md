@@ -107,7 +107,7 @@ For `replace-resume`, the two `unreadable` transitions return `{ success: false,
 
 ## 4. `SecretInventory`
 
-The Terraform-managed production credentials.
+The target production credentials: the Terraform blueprint plus the live Secret Manager state.
 
 | Secret | State after feature | Consumer |
 |---|---|---|
@@ -120,10 +120,10 @@ The Terraform-managed production credentials.
 | `GEMINI_API_KEY` | **Removed** | None |
 
 **Validation rules**:
-- Exactly six secrets in `terraform/secrets.tf` after the cutover.
-- `terraform/cloudrun.tf` binds exactly those six.
-- `cloudbuild.yaml` deploy lists exactly those six and uses `--remove-secrets=GEMINI_API_KEY` (or a declarative `--set-secrets`) so the retired binding is actually removed.
-- The retired secret is destroyed by Terraform, never by the console.
+- Exactly six secrets in `terraform/secrets.tf` (the portability blueprint) and in live Secret Manager after the cutover.
+- `terraform/cloudrun.tf` binds exactly those six in the blueprint.
+- `cloudbuild.yaml` deploy lists exactly those six. During the cutover it also used `--remove-secrets=GEMINI_API_KEY`; after verification that flag was removed.
+- Because the live project has no Terraform state, the retired container is deleted with `gcloud secrets delete`; if Terraform state is adopted, the Terraform destroy path applies.
 
 **State transitions**:
 
@@ -132,7 +132,8 @@ The Terraform-managed production credentials.
    │ code stops reading it (deployed)
    ▼
 [secret exists + unbound]          ← Cloud Build --remove-secrets
-   │ terraform apply removes inventory entry
+   │ gcloud secrets delete (no Terraform state)
+   │   or terraform apply (if state exists)
    ▼
 [secret destroyed]                 ← terminal; must not be recreated
 ```

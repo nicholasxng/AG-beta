@@ -12,7 +12,7 @@ Collapse Atlas's completion runtime to a single provider: **OpenCode Go primary 
 
 Retain Google Search Grounding as the funded fallback behind Exa. Its credential becomes the only Gemini credential in production and is resolved through a fail-loud helper: `GEMINI_GROUNDING_API_KEY` → test-mode mock → clear error. `LLM_PROVIDER=gemini` survives only as a test-harness/legacy mode with its existing two-tier shape and a production deprecation warning.
 
-Remove `GEMINI_API_KEY` from the Terraform-owned secret inventory, returning production to six secrets. The cutover unbinds the live Cloud Run secret through Cloud Build **before** Terraform destroys it, because `--update-secrets` merges and a dangling binding would break cold starts on a scale-to-zero service. Terraform's runtime template is excluded from reconciliation so the destroy apply cannot strip operator-managed `OPENCODE_*` configuration.
+Remove `GEMINI_API_KEY` from the Terraform blueprint and the live project, returning production to six secrets. The cutover unbinds the live Cloud Run secret through Cloud Build before deletion. The live project has no Terraform state (the blueprint was never applied), so the container is deleted with `gcloud secrets delete`; if state is adopted later, the Terraform destroy path applies. The blueprint's runtime template is excluded from reconciliation so an apply cannot strip operator-managed `OPENCODE_*` configuration.
 
 ---
 
@@ -163,7 +163,7 @@ See [research.md](./research.md) for full Decision / Rationale / Alternatives en
 4. **Grounding gets its own resolver.** `getGroundingConfig()` returns `{ apiKey, model }`, independent of completion provider/model resolution. Missing key outside test mode throws before a request is signed.
 5. **Model catalog is config-derived.** `/api/models` no longer calls Google; it returns the configured primary, fallback, and grounding models.
 6. **Threshold rename with one-release alias.** `RESUME_MIN_TEXT_CHARS` wins; `RESUME_OCR_MIN_CHARS` is read with a deprecation warning; default remains 150.
-7. **Secret cutover is unbind-before-destroy.** Cloud Build removes the live binding before Terraform destroys the secret; Terraform's runtime template is excluded from reconciliation (`ignore_changes = [template]`) so the apply cannot strip operator-managed `OPENCODE_*` variables.
+7. **Secret cutover is state-aware.** Cloud Build removes the live binding before deletion. With no Terraform state, `gcloud secrets delete` removes the container; if state exists, Terraform destroys it. The blueprint's runtime template is excluded from reconciliation (`ignore_changes = [template]`) so an apply cannot strip operator-managed `OPENCODE_*` variables.
 8. **Client-supplied `llmConfig` is allowlisted.** `provider`, `geminiApiKey`, `openCodeApiKey`, tools, schemas, and callbacks cannot be injected through `/api/workflow/*`.
 9. **Test harness stays explicit.** `vitest.setup.ts` keeps `LLM_PROVIDER=gemini` and model vars but drops `GEMINI_API_KEY`; Gemini paths use `isMockEnv()` or explicit call config.
 10. **Dead tooling is removed or repointed.** No script may exercise a retired credential or OCR path.
@@ -245,22 +245,21 @@ Files: scripts, `.env.example`, `AGENTS.md`, `docs/deployment/gcp-cloud-run.md`,
 - Grounding revisit note: document the conditions under which Exa's coverage and citation quality would justify retiring grounding, plus the separate funded account (~$20 credit) and top-up expectation.
 - CHANGELOG: follow the preceding two releases' style; no ticket keys.
 
-### Slice 7 — Secret cutover (operational, Terraform-sequenced)
+### Slice 7 — Secret cutover (operational, state-aware)
 
-**Do not delete the secret in the console.**
+**Unbind first. Delete second. Never delete while Terraform state still manages the secret.**
 
-A design review found that a naive `terraform apply` would reconcile the entire Cloud Run service and silently drop the operator-managed `OPENCODE_*` environment variables (they are not declared in `cloudrun.tf`), breaking the completion runtime this feature is consolidating. The cutover therefore adds a Terraform ownership guard before the destroy.
+The repository's `terraform/` directory is a **portability blueprint**, not the live state. It has never been applied to the production project. The live removal therefore has two paths:
 
-Exact sequence:
-
-1. **Code merged and verified** with `GEMINI_API_KEY` unread and unrequired. Deploy that revision through Cloud Build while the secret still exists (binding may remain; the code ignores it). Verify completion, grounding, and the `PENDING` path.
-2. **Unbind through Cloud Build.** Change the deploy step to `--remove-secrets=GEMINI_API_KEY` and drop it from the `--update-secrets` list. Keep `--update-env-vars` (merge semantics) so operator-managed `OPENCODE_*` variables survive. Deploy and confirm the running revision has no `GEMINI_API_KEY` reference.
-3. **Guard Terraform against service drift.** Add `lifecycle { ignore_changes = [template] }` to `google_cloud_run_v2_service.app` so Terraform owns the service shell and secrets but not the Cloud Build/operator-managed runtime template. Remove the `GEMINI_API_KEY` env block from `terraform/cloudrun.tf`. Remove `GEMINI_API_KEY` from `terraform/secrets.tf` locals.
-4. **Destroy through Terraform.** `terraform plan` must show exactly one secret destroy and one IAM-member destroy, with no service update and no recreation. Then `terraform apply`.
-5. **Verify.** Confirm `gcloud run services describe` shows zero `GEMINI_API_KEY` references, force a cold start (scale-to-zero), run a live grounding sweep on the funded key, and run a completion smoke on OpenCode.
-6. Only after verification, mark the feature complete and update AGY-342.
-
-**Do not run a full `terraform apply` before step 3's `ignore_changes` guard is in place**, and do not run a Cloud Build deploy between step 4 and step 5 that could re-add the binding.
+1. **Code merged and verified** with `GEMINI_API_KEY` unread and unrequired. Deploy that revision through Cloud Build while the secret still exists. Verify completion, grounding, and the `PENDING` path.
+2. **Unbind through Cloud Build.** The deploy step uses `--remove-secrets=GEMINI_API_KEY` and drops it from `--update-secrets`. Deploy and confirm the running revision has no `GEMINI_API_KEY` reference.
+3. **Verify Terraform state.** Run `terraform state list` (or check for a local/remote state file).
+   - **No state (this project):** delete the retired container directly with `gcloud secrets delete GEMINI_API_KEY --project=$PROJECT_ID --quiet`. The Terraform blueprint already lists six secrets; it cannot recreate the container because it has no state.
+   - **State exists (future adoption):** remove `GEMINI_API_KEY` from `terraform/secrets.tf`, keep `lifecycle { ignore_changes = [template] }`, run `terraform plan` (expect one secret + one IAM destroy, no service update), then `terraform apply`.
+4. **Verify.** `gcloud secrets list` shows exactly six; `gcloud run services describe` shows zero `GEMINI_API_KEY` references; force a cold start; run a live grounding sweep on the funded key and a completion smoke on OpenCode.
+5. **Revoke the old key at the Google provider.** Destroying the container does not revoke the key.
+6. **Remove the now-redundant `--remove-secrets` flag** from `cloudbuild.yaml` and redeploy once.
+7. Only after verification, mark the feature complete and update AGY-342.
 
 ### Slice 8 — QA gate
 
@@ -279,7 +278,8 @@ Exact sequence:
 |---|---|---|---|
 | Cloud Run boots without a completion credential | Medium | High | Production env validation requires `OPENCODE_API_KEY` + `OPENCODE_PRIMARY_MODEL`; no implicit Gemini degrade; health probe unchanged |
 | Dangling secret binding breaks cold starts after destroy | Medium | High | Unbind through Cloud Build before the Terraform destroy; verify `gcloud run services describe` and a forced cold start |
-| Terraform apply wipes operator-managed `OPENCODE_*` env | High if unguarded | High | Add `lifecycle { ignore_changes = [template] }` before the destroy; plan must show no service update |
+| A future Terraform apply wipes operator-managed `OPENCODE_*` env | High if unguarded | High | Add `lifecycle { ignore_changes = [template] }` before any future apply; plan must show no service update |
+| Terraform blueprint was never applied, so no state exists | Confirmed | High | State-aware cutover: unbind via Cloud Build, then `gcloud secrets delete`; document that the blueprint is for fresh projects/DR |
 | Terraform plan fails on a removed inventory entry | High if ordering wrong | Medium | Remove the `cloudrun.tf` reference and `secrets.tf` entry in the same apply; Terraform orders the (ignored) service change before destroy |
 | Legacy Gemini mode accidentally reachable from a request body | Medium | High | Allowlist client `llmConfig`; explicit-only legacy mode; no env key reads; production deprecation warning |
 | Grounding key missing after cutover | Low | High | Fail-loud `getGroundingConfig`; test-mode mock; live grounding sweep before completion |

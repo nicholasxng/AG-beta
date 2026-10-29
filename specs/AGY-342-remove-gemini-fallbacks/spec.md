@@ -108,7 +108,7 @@ As the Atlas operator, I want the retired completion credential removed through 
 - **Grounding key is absent in production**: the grounding leg fails loudly with an actionable configuration error; Exa-only discovery remains usable.
 - **Grounding credit is exhausted**: circuit breaker opens the grounding leg, Exa continues, and the operator sees a logged condition.
 - **Legacy Gemini test-harness mode is selected in production**: the system does not silently obtain a completion credential from a retired or borrowed key; it produces a clear error unless a compatible credential is explicitly supplied.
-- **Secret removal is attempted out of order (e.g., console deletion first)**: the documented sequence must prevent this, because console deletion causes Terraform to recreate the billable secret.
+- **Secret removal is attempted out of order (e.g., deleting while a Terraform state still manages it)**: the documented sequence must prevent this, because deletion while state exists causes Terraform to recreate the billable secret. This project's Terraform is a blueprint with no live state, so the live container is deleted directly only after the binding is removed.
 - **Developer tooling still references the retired completion path**: the tooling is removed or repointed so no script can exercise a retired credential.
 
 ---
@@ -145,7 +145,7 @@ As the Atlas operator, I want the retired completion credential removed through 
 
 **Secrets & deployment**
 
-- **FR-018**: Removal of the retired completion credential MUST follow a Terraform-owned sequence that unbinds the credential from the running service before Terraform destroys it: code merged and verified → live binding removed through the deploy manifest → credential removed from the Terraform secret inventory and service definition → Terraform apply performs a clean destroy with no service-template drift → the credential is absent from the deploy secret binding list → a live grounding sweep is verified on the funded key. Console deletion MUST NOT be used, because it causes Terraform to recreate the billable secret.
+- **FR-018**: Removal of the retired completion credential MUST unbind it from the running service before deleting the container: code merged and verified → live binding removed through the deploy manifest → the live project's Terraform state verified → **if state exists**, the credential is removed from the Terraform inventory and a clean destroy is applied; **if no state exists** (this repository's Terraform is a portability blueprint and was never applied to production), the retired container is deleted directly with `gcloud secrets delete` → the credential is absent from the deploy secret binding list and the inventory returns to six → a live grounding sweep is verified on the funded key. Direct deletion is permitted only when no Terraform state manages the secret; if Terraform state is ever adopted, the Terraform-owned destroy sequence MUST be used to avoid recreation.
 - **FR-019**: The production secret inventory MUST return to exactly six secrets, and deployment manifests MUST bind only those six.
 - **FR-020**: The final architecture MUST be reflected consistently in governance guidance, environment templates, deployment documentation, routing contracts, data model, quickstart, and changelog. No product-facing document may state that Gemini performs completion, OCR, or backup failover.
 
@@ -173,7 +173,7 @@ As the Atlas operator, I want the retired completion credential removed through 
 - **SC-003**: When both OpenCode tiers are forced to fail, **100%** of exercised completion paths surface one clear error and **zero** Google completion attempts occur.
 - **SC-004**: A production-like deployment starts and serves completion plus grounding with exactly **six** secrets configured; **zero** references to the retired completion credential remain in Terraform, deploy manifests, environment templates, or product documentation.
 - **SC-005**: A missing grounding key outside test mode produces an explicit configuration error in **100%** of grounding invocations, with **zero** requests signed by a placeholder or borrowed key.
-- **SC-006**: The secret-removal apply produces exactly **one** clean destroy for the retired credential and **zero** recreations.
+- **SC-006**: The retired credential is removed from the live project with **zero recreations**: the deploy unbinds it, the container is deleted, and the inventory is exactly six. If Terraform state is adopted, the destroy is exactly **one** clean destroy with zero recreations.
 - **SC-007**: All quality gates pass together: lint clean, unit/integration green, end-to-end green, prompt evaluation at **100%** passing assertions (or a documented external-quota gap tracked as a follow-up).
 - **SC-008**: A repository documentation audit finds **zero** statements claiming Gemini performs completion, scanned-PDF OCR, or backup failover, and confirms the governance LLM section states the final architecture.
 

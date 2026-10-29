@@ -227,10 +227,11 @@ locals {
 ```
 
 **Deployment rules**:
-- `terraform/cloudrun.tf` binds exactly these six in its DR baseline; `lifecycle { ignore_changes = [template] }` prevents Terraform from reconciling the live, Cloud Build/operator-managed runtime template.
-- `cloudbuild.yaml` deploy uses exactly these six **and** `--remove-secrets=GEMINI_API_KEY` (or a declarative `--set-secrets`) so the old binding cannot survive.
-- The retired secret is unbound through Cloud Build **before** it is destroyed by `terraform apply`, never by the console.
-- Post-cutover verification: `gcloud run services describe` shows zero `GEMINI_API_KEY` references; a forced cold start succeeds; a live grounding sweep returns citations.
+- `terraform/secrets.tf` is a **portability blueprint** and lists exactly these six. It has never been applied to the production project; it is not the live state.
+- `terraform/cloudrun.tf` binds exactly these six in the blueprint; `lifecycle { ignore_changes = [template] }` prevents a future Terraform apply from reconciling the live, Cloud Build/operator-managed runtime template.
+- `cloudbuild.yaml` deploy lists exactly these six. During the cutover it also used `--remove-secrets=GEMINI_API_KEY` so the old binding could not survive; after verification that flag was removed.
+- The retired secret is unbound through Cloud Build **before** removal. Because the live project has no Terraform state, the container is deleted with `gcloud secrets delete`; if Terraform state is adopted, the Terraform destroy path applies instead.
+- Post-cutover verification: `gcloud secrets list` shows six; `gcloud run services describe` shows zero `GEMINI_API_KEY` references; a forced cold start succeeds; a live grounding sweep returns citations.
 
 ---
 

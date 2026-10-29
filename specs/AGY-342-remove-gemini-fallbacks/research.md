@@ -139,22 +139,27 @@ The removal plan is based on a repository-wide search for `gemini`, `Gemini`, an
 - Return 422 for replace-resume — rejected: spec requires a successful response and the UI already handles upload warnings.
 - Set the profile to PENDING on replace — rejected: it would destroy a complete profile because a replacement PDF was scanned.
 
-### R10 — Secret cutover is unbind-before-destroy, with a Terraform ownership guard
+### R10 — Secret cutover is state-aware: unbind first, then delete; Terraform only when state exists
 
 **Decision**: The operational sequence is:
 1. Merge + verify code that no longer reads or requires the key; deploy while the secret still exists.
 2. Unbind through Cloud Build (`--remove-secrets=GEMINI_API_KEY`, drop it from the `--update-secrets` list, keep merge-style `--update-env-vars`); deploy; verify the running revision has no reference.
-3. Add `lifecycle { ignore_changes = [template] }` to the Cloud Run service, remove the `GEMINI_API_KEY` env block from `cloudrun.tf`, and remove the secret from `terraform/secrets.tf`.
-4. `terraform apply`; confirm exactly one secret destroy and one IAM-member destroy, no service update, no recreation.
-5. Verify a forced cold start, `gcloud run services describe` with zero references, and a live grounding sweep on the funded key.
+3. Verify the live project's Terraform state.
+   - **No state (this project):** `gcloud secrets delete GEMINI_API_KEY --project=$PROJECT_ID --quiet`; the Terraform blueprint already lists six secrets and cannot recreate the container because it has no state.
+   - **State exists (future adoption):** remove the credential from `terraform/secrets.tf`, keep `lifecycle { ignore_changes = [template] }`, `terraform plan` (one secret + one IAM destroy, no service update), `terraform apply`.
+4. Verify six secrets, a forced cold start, no `GEMINI_API_KEY` reference, a live grounding sweep, and a completion smoke.
+5. Revoke the old key at the Google provider.
+6. Remove the now-redundant `--remove-secrets` flag from `cloudbuild.yaml` and redeploy once.
 
-**Rationale**: Expert review (backend architect, finding 1) showed that `--update-secrets` merges and would leave the live service bound to a destroyed secret, and that removing only the `secrets.tf` entry makes `terraform plan` fail on `cloudrun.tf`'s index reference. A subsequent design pass found a second, more severe drift: `cloudrun.tf` does **not** declare `OPENCODE_API_KEY` or any `OPENCODE_*` environment variable, while `cloudbuild.yaml`/operator `gcloud run services update` does. A full `terraform apply` would therefore strip the production completion configuration. `ignore_changes = [template]` makes the ownership split explicit: Terraform owns the service shell and secrets; Cloud Build/operators own the runtime template. The spec's intent (Terraform-owned clean destroy, no console deletion) is preserved; only the unsafe ordering and the drift risk are corrected.
+**Rationale**: Expert review (backend architect, finding 1) showed that `--update-secrets` merges and would leave the live service bound to a destroyed secret, and that removing only the `secrets.tf` entry makes `terraform plan` fail on `cloudrun.tf`'s index reference. A subsequent design pass found a second, more severe drift: `cloudrun.tf` does **not** declare `OPENCODE_API_KEY` or any `OPENCODE_*` environment variable, while `cloudbuild.yaml`/operator `gcloud run services update` does. `ignore_changes = [template]` makes the ownership split explicit: Terraform owns the blueprint, Cloud Build/operators own the live runtime template.
+
+The original plan assumed Terraform managed the live secret. It does not: the operator confirmed Terraform was never applied, and no state exists in the repository, local machine, or Cloud Shell. The "never console-delete" rule was conditional on that assumption (Terraform would recreate the billable container). With no state, direct `gcloud secrets delete` is the only viable live removal, and the Terraform blueprint is already at six. If state is ever adopted, the Terraform destroy path applies.
 
 **Alternatives considered**:
-- Destroy first, then unbind — rejected: dangling reference + scale-to-zero outage.
-- Add every `OPENCODE_*` variable to `cloudrun.tf` — rejected: duplicates the environment-driven source of truth AGY-295 established and forces model IDs into IaC.
-- Drop the service from Terraform management entirely — rejected: larger blast radius than needed.
-- Delete in the console — explicitly forbidden; Terraform would recreate the billable secret.
+- Import the entire live stack into Terraform solely to destroy one secret — rejected: high blast radius, no portability benefit.
+- Leave the secret container in place — rejected: does not meet the six-secret boundary.
+- Delete while a Terraform state manages the secret — rejected: Terraform would recreate the billable container.
+- Unbind after deletion — rejected: dangling reference + scale-to-zero outage.
 
 ### R11 — Client-supplied LLM overrides are allowlisted
 
@@ -189,7 +194,7 @@ All findings are resolved by R2–R6 and R10–R12. No open `NEEDS CLARIFICATION
 
 ### Additional design-pass finding (not raised by either reviewer)
 
-`terraform/cloudrun.tf` declares only the Gemini secret and model env vars. It does **not** declare `OPENCODE_API_KEY` or any `OPENCODE_*` variable, while `cloudbuild.yaml` binds `OPENCODE_API_KEY` and the deployment guide instructs operators to set the model variables with `gcloud run services update`. A full `terraform apply` would therefore reconcile the service template to Terraform's narrower declaration and remove the production completion configuration. This is a pre-existing drift that the secret-removal apply would turn into an outage. R10's `ignore_changes = [template]` guard is the minimal fix; the Terraform README will document that runtime env is Cloud Build/operator-owned while Terraform owns the service shell and secrets.
+`terraform/cloudrun.tf` declares only the Gemini secret and model env vars. It does **not** declare `OPENCODE_API_KEY` or any `OPENCODE_*` variable, while `cloudbuild.yaml` binds `OPENCODE_API_KEY` and the deployment guide instructs operators to set the model variables with `gcloud run services update`. A full `terraform apply` would therefore reconcile the service template to Terraform's narrower declaration and remove the production completion configuration. This is a pre-existing drift that a future apply would turn into an outage. R10's `ignore_changes = [template]` guard is the minimal fix; the Terraform README documents that the directory is a portability blueprint, not live state.
 
 ---
 
