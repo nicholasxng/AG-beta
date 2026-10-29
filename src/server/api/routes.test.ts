@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import request from 'supertest';
 import express from 'express';
 import routes from './routes';
-import { WorkflowService } from './WorkflowService';
 import * as supervisorMod from '../agents/account-partner/AccountPartner';
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
@@ -44,7 +43,6 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
 });
 
 // Mock dependencies
-vi.mock('./WorkflowService');
 vi.mock('../agents/account-partner/AccountPartner', () => ({
   SupervisorWorkflow: {
     getState: vi.fn().mockResolvedValue({ values: { user_context: '' }, next: ['casualChat'] }),
@@ -135,18 +133,6 @@ describe('Express API Routes', () => {
       };
     });
 
-    vi.mocked(WorkflowService.startAssessment).mockReset();
-    vi.mocked(WorkflowService.startAssessment).mockResolvedValue({
-      values: { some: 'value' },
-      next: [],
-    } as any);
-
-    vi.mocked(WorkflowService.resumeWorkflow).mockReset();
-    vi.mocked(WorkflowService.resumeWorkflow).mockResolvedValue({
-      values: { some: 'value2' },
-      next: [],
-    } as any);
-
     vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockReset();
     vi.mocked(supervisorMod.SupervisorWorkflow.getState).mockResolvedValue({
       values: { user_context: '' },
@@ -219,82 +205,6 @@ describe('Express API Routes', () => {
       expect(res.status).toBe(200);
       expect(JSON.stringify(res.body)).not.toContain('geminiBackup');
       expect(mockList).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('POST /api/workflow/start', () => {
-    it('should start workflow and return state', async () => {
-      vi.mocked(WorkflowService.startAssessment).mockResolvedValueOnce({ values: { some: 'value' }, next: [] } as any);
-      const res = await request(server).post('/api/workflow/start').send({ background: 'B', jobs: [], thread_id: 't1' });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ some: 'value' });
-    });
-
-    it('should stream if query.stream is true', async () => {
-      vi.mocked(WorkflowService.startAssessment).mockImplementationOnce(async ({ onChunk }: any) => {
-        onChunk('chunk data');
-        return { values: { some: 'value' }, next: [] } as any;
-      });
-      const res = await request(server).post('/api/workflow/start?stream=true').send({ thread_id: 't1' });
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toContain('text/event-stream');
-      expect(res.text).toContain('chunk data');
-      expect(res.text).toContain('done');
-    });
-
-    it('should handle errors', async () => {
-      vi.mocked(WorkflowService.startAssessment).mockRejectedValueOnce(new Error('WF error'));
-      const res = await request(server).post('/api/workflow/start').send({ thread_id: 't1' });
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('WF error');
-    });
-
-    it('should handle stream errors', async () => {
-      vi.mocked(WorkflowService.startAssessment).mockImplementationOnce(async () => {
-        throw new Error('Stream Error');
-      });
-      const res = await request(server).post('/api/workflow/start?stream=true').send({ thread_id: 't1' });
-      expect(res.headers['content-type']).toContain('text/event-stream');
-      expect(res.text).toContain('error');
-      expect(res.text).toContain('Stream Error');
-    });
-  });
-
-  describe('POST /api/workflow/resume', () => {
-    it('should resume workflow and return state', async () => {
-      vi.mocked(WorkflowService.resumeWorkflow).mockResolvedValueOnce({ values: { some: 'value2' }, next: [] } as any);
-      const res = await request(server).post('/api/workflow/resume').send({ thread_id: 't1', stateUpdates: {} });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual({ some: 'value2' });
-    });
-
-    it('should stream if query.stream is true', async () => {
-      vi.mocked(WorkflowService.resumeWorkflow).mockImplementationOnce(async ({ onChunk }: any) => {
-        onChunk('chunk data resume');
-        return { values: { some: 'value' }, next: [] } as any;
-      });
-      const res = await request(server).post('/api/workflow/resume?stream=true').send({ thread_id: 't1' });
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toContain('text/event-stream');
-      expect(res.text).toContain('chunk data resume');
-      expect(res.text).toContain('done');
-    });
-
-    it('should handle errors', async () => {
-      vi.mocked(WorkflowService.resumeWorkflow).mockRejectedValueOnce(new Error('WF resume error'));
-      const res = await request(server).post('/api/workflow/resume').send({ thread_id: 't1' });
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('WF resume error');
-    });
-
-    it('should handle stream errors', async () => {
-      vi.mocked(WorkflowService.resumeWorkflow).mockImplementationOnce(async () => {
-        throw new Error('Stream Resume Error');
-      });
-      const res = await request(server).post('/api/workflow/resume?stream=true').send({ thread_id: 't1' });
-      expect(res.headers['content-type']).toContain('text/event-stream');
-      expect(res.text).toContain('error');
-      expect(res.text).toContain('Stream Resume Error');
     });
   });
 

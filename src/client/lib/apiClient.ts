@@ -81,40 +81,6 @@ async function readSSEStream(response: Response, onChunk: (chunk: string) => voi
   return result;
 }
 
-export const startWorkflowStreamingApi = async (
-  payload: any,
-  signal: AbortSignal,
-  onChunk: (chunk: string) => void,
-) => {
-  const response = await fetch('/api/workflow/start?stream=true', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    signal,
-    body: JSON.stringify(payload),
-  });
-  return readSSEStream(response, onChunk);
-};
-
-export const resumeWorkflowStreamingApi = async (payload: any, onChunk: (chunk: string) => void) => {
-  const response = await fetch('/api/workflow/resume?stream=true', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify(payload),
-  });
-  return readSSEStream(response, onChunk);
-};
-
-export const resumeWorkflowJsonApi = async (payload: any) => {
-  const res = await fetch('/api/workflow/resume', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify(payload),
-  });
-  const result = await res.json();
-  if (result.error) throw new Error(result.error);
-  return result;
-};
-
 export const uploadResumeApi = async (
   resumeStorageUrl: string,
   mimeType: string,
