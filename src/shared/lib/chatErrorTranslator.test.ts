@@ -36,8 +36,8 @@ describe('chatErrorTranslator', () => {
     expect(res.technicalDetails).toBe('Error occured: { bad json: 123');
   });
 
-  // Tests: translateChatError handles Gemini 429 quota exhaustion errors
-  it('translates Gemini 429 quota exhaustion errors', () => {
+  // Tests: translateChatError handles 429 quota exhaustion errors (legacy Gemini format; retained for the test harness)
+  it('translates 429 quota exhaustion errors', () => {
     const raw = `[GoogleGenAI:Error: [429 Too Many Requests] Resource has been exhausted (e.g. check quota). {"error":{"code":429,"message":"Resource has been exhausted","status":"RESOURCE_EXHAUSTED"}}]`;
     const res = translateChatError(raw);
     expect(res.title).toBe('AI Capacity Limit Reached');

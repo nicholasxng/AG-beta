@@ -14,7 +14,6 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "smoke:gemini": "tsx scripts/smoke-gemini.ts",
     "smoke:sse": "tsx scripts/smoke-sse.ts",
     "smoke:workflow": "tsx scripts/smoke-workflow.ts",
     "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts",

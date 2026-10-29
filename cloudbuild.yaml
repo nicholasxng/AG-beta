@@ -6,18 +6,15 @@ steps:
       - 'GEMINI_PRIMARY_MODEL=gemini-3.8-flash'
       - 'GEMINI_FALLBACK_MODEL=gemini-3.7-flash'
       - 'GEMINI_GROUNDING_MODEL=gemini-3.8-flash'
-      - 'GEMINI_API_KEY=test-key'
       - 'GEMINI_GROUNDING_API_KEY=test-key'
-      - 'GOOGLE_API_KEY=test-key'
       - 'MEM0_ATLAS_API_KEY=test-key'
       - 'SCHEDULER_SECRET=test-key'
       - 'EXA_API_KEY=test-key'
       - 'JEV_API_KEY=test-key'
       - 'VITE_FIREBASE_API_KEY=test-key'
       - 'NODE_ENV=test'
-      # Explicit CI test semantics: unit/E2E suites run Gemini-mocked; Playwright
-      # runs outside vitest.setup.ts, and the graceful missing-OPENCODE_* fallback
-      # is the safety net (analysis C1).
+      # Explicit CI test semantics: unit/E2E suites run through the legacy
+      # Gemini harness; Playwright runs outside vitest.setup.ts.
       - 'LLM_PROVIDER=gemini'
     args:
       - '-c'
@@ -68,8 +65,9 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--update-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.8-flash,GEMINI_FALLBACK_MODEL=gemini-3.7-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest,OPENCODE_API_KEY=OPENCODE_API_KEY:latest'
+      - '--update-env-vars=NODE_ENV=production,LLM_PROVIDER=opencode,OPENCODE_PRIMARY_MODEL=deepseek-v4.1-flash,OPENCODE_FALLBACK_MODEL=glm-5.3-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,RESUME_MIN_TEXT_CHARS=150,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--update-secrets=MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest,OPENCODE_API_KEY=OPENCODE_API_KEY:latest'
+      - '--remove-secrets=GEMINI_API_KEY'
 
   # Step 5: Post-deployment health verification probe
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'

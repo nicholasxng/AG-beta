@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { adminDb } from '../src/server/api/lib/firestore-admin.ts';
 import { createOnboardingWorkflow } from '../src/server/agents/onboardingWorkflow.ts';
-import { GoogleGenAI, Type } from '@google/genai';
-import { getLlmModels } from '../src/server/config/models.ts';
+import { Type } from '@google/genai';
+import { callLLM } from '../src/server/lib/llm.ts';
 import { computeSectionHash } from '../src/shared/lib/searchBriefNarrative.ts';
 
 async function runSynthesis(uid: string) {
@@ -11,8 +11,6 @@ async function runSynthesis(uid: string) {
   const profile = state.values?.profile;
 
   console.log('Profile loaded:', profile.name);
-
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
   const prompt = `You are an expert executive search partner synthesizing a finalized Search Brief for a candidate.
 Constraints:
@@ -33,13 +31,10 @@ Environment: ${JSON.stringify(state.values?.vectors?.environment?.value || '')}
 Motivations: ${profile.motivations || ''}
 Intangibles: ${profile.intangibles || ''}`;
 
-  console.log('Generating content via GoogleGenAI SDK...');
-  const response = await ai.models.generateContent({
-    model: getLlmModels().primary,
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
+  console.log('Generating content via the configured completion runtime...');
+  const rawText = await callLLM(prompt, {
+    responseMimeType: 'application/json',
+    responseSchema: {
         type: Type.OBJECT,
         properties: {
           overview: { type: Type.STRING, description: '2-paragraph executive overview' },
@@ -70,11 +65,10 @@ Intangibles: ${profile.intangibles || ''}`;
           'skillsAndToolsNarrative',
           'fitCalibration'
         ]
-      }
-    }
+    },
   });
 
-  const parsed = JSON.parse(response.text || '{}');
+  const parsed = JSON.parse(rawText || '{}');
   console.log('=== SYNTHESIZED SEARCH BRIEF ===');
   console.log(JSON.stringify(parsed, null, 2));
 

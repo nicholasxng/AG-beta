@@ -36,9 +36,10 @@ vi.mock('../agents/onboardingWorkflow', () => ({
   }),
 }));
 
-const { mockGenerateContent } = vi.hoisted(() => {
+const { mockPdfGetText, mockPdfDestroy } = vi.hoisted(() => {
   return {
-    mockGenerateContent: vi.fn().mockResolvedValue({ text: 'Extracted raw resume text mock' }),
+    mockPdfGetText: vi.fn(),
+    mockPdfDestroy: vi.fn(),
   };
 });
 
@@ -65,20 +66,15 @@ vi.mock('../agents/market-pulse/phemeService', () => ({
   },
 }));
 
-// Mock the raw GoogleGenAI client (used by extractResumeWithGemini)
-vi.mock('@google/genai', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@google/genai')>();
-  return {
-    ...actual,
-    GoogleGenAI: class {
-      models = {
-        generateContent: mockGenerateContent,
-      };
-    },
-  };
+// Local PDF extraction is the only resume-extraction path (AGY-342 FR-007).
+vi.mock('pdf-parse', () => {
+  class MockPDFParse {
+    constructor(_opts: unknown) {}
+    getText = mockPdfGetText;
+    destroy = mockPdfDestroy;
+  }
+  return { PDFParse: MockPDFParse };
 });
-// Provide a dummy API key for the test environment so the validation logic passes
-process.env.GEMINI_API_KEY = 'test-api-key';
 
 // Mock the Firebase Admin SDK functions
 vi.mock('./lib/firestore-admin', () => {
@@ -142,10 +138,12 @@ describe('Onboarding API Routes (AGY-22)', () => {
     vi.resetAllMocks();
 
     process.env.NODE_ENV = 'test';
-    process.env.GEMINI_API_KEY = 'test-api-key';
 
-    mockGenerateContent.mockReset();
-    mockGenerateContent.mockResolvedValue({ text: 'Extracted raw resume text mock' });
+    mockPdfGetText.mockReset();
+    mockPdfGetText.mockResolvedValue({
+      text: 'Extracted raw resume text mock. '.repeat(6),
+    });
+    mockPdfDestroy.mockReset();
 
     mockPhemeService.getAtlasBriefingContext.mockReset();
     mockPhemeService.getAtlasBriefingContext.mockResolvedValue(null);
@@ -285,8 +283,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body).toEqual({ error: 'Unsupported file type' });
     });
 
-    it('should extract plain-text resumes locally without invoking Gemini OCR (FR-004 local-first)', async () => {
-      mockGenerateContent.mockClear();
+    it('should extract plain-text resumes locally without invoking any OCR path (FR-007)', async () => {
       const localText = 'Local deterministic resume text extracted without any LLM calls.';
       const textBuffer = Buffer.from(localText);
       global.fetch = vi.fn().mockResolvedValue({
@@ -301,8 +298,6 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       expect(response.status).toBe(200);
       expect(mockWorkflow.invoke).toHaveBeenCalled();
-      // Local-first guarantee: zero multimodal OCR calls for readable documents
-      expect(mockGenerateContent).not.toHaveBeenCalled();
     });
 
     it('should handle fetch errors', async () => {
@@ -327,12 +322,12 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body.thread_id).toBeDefined();
     });
 
-    it('should handle empty extraction', async () => {
+    it('should return PENDING with a manual-entry warning for an unreadable PDF', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
-      mockGenerateContent.mockResolvedValueOnce({ text: '' });
+      mockPdfGetText.mockResolvedValueOnce({ text: '' });
 
       const response = await request(server)
         .post('/api/onboarding/upload')
@@ -341,6 +336,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.thread_id).toBeNull();
       expect(response.body.profile.status).toBe('PENDING');
+      expect(response.body.extraction_warning).toContain('paste or type');
+      expect(mockWorkflow.invoke).not.toHaveBeenCalled();
     });
   });
 
@@ -416,21 +413,23 @@ describe('Onboarding API Routes (AGY-22)', () => {
       });
     });
 
-    it('should handle extraction errors', async () => {
+    it('should preserve the existing profile when the replacement PDF is unreadable', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
       });
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: '' }] } }],
-      });
+      mockPdfGetText.mockResolvedValueOnce({ text: '' });
 
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
         .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
 
-      expect(response.status).toBe(502);
-      expect(response.body.error).toBe('EXTRACTION_FAILED');
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(false);
+      expect(response.body.extraction_warning).toContain('kept unchanged');
+      expect(response.body.profile.experience[0].aiNote).toBe('Old experience');
+      expect(response.body.profile.skills).toEqual(['Old skill']);
+      expect(mockWorkflow.updateState).not.toHaveBeenCalled();
     });
   });
 

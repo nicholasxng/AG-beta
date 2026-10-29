@@ -5,7 +5,7 @@
  * Must explicitly cover:
  * - State reducer edge cases in OnboardingStateAnnotation: empty resumeText,
  *   partial profile merge, status field transitions
- * - Gemini extraction failure scenarios (null/empty/partial responses)
+ * - LLM extraction failure scenarios (null/empty/partial responses)
  * - Upload endpoint 400/502 contracts
  * - meetAndGreet node: initial greeting, profile verification, state correction,
  *   follow-up question generation, exit condition, loop guard (AGY-63 TDD)
@@ -29,7 +29,7 @@ import {
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 
 // ---------------------------------------------------------------------------
-// Mock LLM to isolate node logic from real Gemini API
+// Mock LLM to isolate node logic from real provider APIs
 // ---------------------------------------------------------------------------
 
 import { mockAdminDb } from '../api/lib/firestore-mock';
@@ -225,8 +225,8 @@ describe('ingestResume node', () => {
     expect(result.profile.intangibles).toBe('');
   });
 
-  it('normalizes partial Gemini response — missing fields default to safe values', async () => {
-    // Gemini only returns some fields
+  it('normalizes partial LLM response — missing fields default to safe values', async () => {
+    // The LLM only returns some fields
     mockStructuredInvoke.mockResolvedValueOnce({
       experience: 'Some experience',
       // skills, intangibles, motivations, nextRole all missing
@@ -247,8 +247,8 @@ describe('ingestResume node', () => {
     expect(result.profile.nextRole).toBe('');
   });
 
-  it('returns PENDING empty profile when Gemini throws an error', async () => {
-    mockStructuredInvoke.mockRejectedValueOnce(new Error('Gemini API rate limit exceeded'));
+  it('returns PENDING empty profile when the LLM throws an error', async () => {
+    mockStructuredInvoke.mockRejectedValueOnce(new Error('LLM API rate limit exceeded'));
 
     const workflow = createOnboardingWorkflow();
     const config = {
@@ -300,20 +300,14 @@ describe('Upload API contract expectations', () => {
   it('EXTRACTION_FAILED error string triggers 502 contract', () => {
     // Validates the error routing logic in onboarding.ts
     const error = new Error('EXTRACTION_FAILED');
-    const triggers502 = error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key');
+    const triggers502 = error.message.includes('EXTRACTION_FAILED');
     expect(triggers502).toBe(true);
   });
 
   it('unknown error does not trigger 502 — falls through to 500', () => {
     const error = new Error('Unexpected database error');
-    const triggers502 = error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key');
+    const triggers502 = error.message.includes('EXTRACTION_FAILED');
     expect(triggers502).toBe(false);
-  });
-
-  it('no-API-key error triggers 502 contract', () => {
-    const error = new Error('No Gemini API key configured');
-    const triggers502 = error.message.includes('EXTRACTION_FAILED') || error.message.includes('No Gemini API key');
-    expect(triggers502).toBe(true);
   });
 });
 

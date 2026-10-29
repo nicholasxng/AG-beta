@@ -220,7 +220,7 @@ function extractMissingKeywordsHeuristic(
 /**
  * Heuristically identifies analogous competency bridges.
  * To prevent asserting unearned cross-domain bridges (e.g. software or cloud bridges on nursing candidates),
- * transferable competency bridges are synthesized exclusively by System 2 Generative Tailoring (Gemini 3.8 Flash)
+ * transferable competency bridges are synthesized exclusively by System 2 Generative Tailoring (OpenCode Go)
  * using the candidate's verified profile against the job description.
  * Deterministic and fallback paths return [] rather than asserting unearned bridges.
  */
@@ -264,13 +264,10 @@ export async function synthesizeJobTailoring(
     primary: options?.primaryModel,
     fallback: options?.fallbackModel,
   });
-  const apiKey =
-    process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || 'mock-api-key';
 
   try {
     const prompt = buildSystem2TailoringPrompt(input);
     const rawText = await llmCaller(prompt, {
-      geminiApiKey: apiKey,
       primaryModel,
       fallbackModel,
       temperature: 0.2,

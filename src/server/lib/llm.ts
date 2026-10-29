@@ -6,6 +6,7 @@ import { getLlmProviderConfig, isMockEnv, type LlmProviderConfig } from '../conf
 import logger from './logger';
 
 export interface LLMConfig {
+  /** Grounding/legacy-test credential. Never sourced from the environment. */
   geminiApiKey?: string;
   primaryModel?: string;
   fallbackModel?: string;
@@ -21,7 +22,7 @@ export interface LLMConfig {
   toolConfig?: any;
   /** Correlation id for x-opencode-session (FR-003); falls back to withLlmSession context. */
   sessionId?: string;
-  /** Force a provider for this call (e.g. OCR fallback forces 'gemini'). */
+  /** Force the legacy Gemini path for grounding or the test harness. */
   provider?: 'opencode' | 'gemini';
   /** Explicit OpenCode Go key — also opts this call into OpenCode even when the active provider is gemini. */
   openCodeApiKey?: string;
@@ -114,13 +115,6 @@ interface LlmTarget {
   model: string;
 }
 
-function isMultimodalPrompt(prompt: string | any[]): boolean {
-  return (
-    Array.isArray(prompt) &&
-    prompt.some((p: any) => p?.inlineData || p?.parts?.some((sub: any) => sub?.inlineData))
-  );
-}
-
 function hasGoogleSearchTools(config: LLMConfig): boolean {
   return Array.isArray(config.tools) && config.tools.some((t: any) => t?.googleSearch !== undefined);
 }
@@ -130,53 +124,51 @@ function stripModelsPrefix(model: string): string {
 }
 
 /**
- * Resolves the ordered failover chain for one call (US1 scenario 3 / FR-005):
- * OpenCode primary → OpenCode fallback → Gemini backup primary → Gemini backup fallback.
+ * Resolves the ordered failover chain for one call (US1 scenario 3 / FR-002):
+ * OpenCode primary → OpenCode fallback → surfaced error.
  *
- * Gemini is forced for googleSearch grounding, multimodal binary input, or an
- * explicit `config.provider === 'gemini'` — and when the resolved provider is
- * gemini (unless `config.openCodeApiKey` explicitly opts the call into OpenCode).
+ * Gemini is forced only for googleSearch grounding or explicit legacy mode
+ * (`config.provider === 'gemini'` or `LLM_PROVIDER=gemini`). Grounding uses a
+ * single grounding model; legacy mode keeps its two-tier shape.
  */
 function resolveTargetChain(prompt: string | any[], config: LLMConfig): LlmTarget[] {
   const providerConfig = getLlmProviderConfig({
     primary: config.primaryModel,
     fallback: config.fallbackModel,
   });
-  const forceGemini =
-    config.provider === 'gemini' || hasGoogleSearchTools(config) || isMultimodalPrompt(prompt);
+  const legacyGemini = config.provider === 'gemini' || providerConfig.provider === 'gemini';
+  const forceGemini = legacyGemini || hasGoogleSearchTools(config);
   const explicitOpenCode = Boolean(config.openCodeApiKey);
   const useOpenCode = !forceGemini && (providerConfig.provider === 'opencode' || explicitOpenCode);
 
   if (!useOpenCode) {
-    // Forced-Gemini / legacy Gemini calls: an explicit config.primaryModel is
-    // honored (grounding callers pass GEMINI_GROUNDING_MODEL); otherwise use the
-    // active provider's Gemini model — or the Gemini backup models in OpenCode mode.
+    // Forced grounding or legacy Gemini. Grounding always passes primaryModel
+    // from getGroundingConfig(); legacy mode falls back to its own primary.
     const primary = stripModelsPrefix(
       config.primaryModel ||
-        (providerConfig.provider === 'opencode' ? providerConfig.geminiBackupPrimary : providerConfig.primary),
+        (providerConfig.provider === 'gemini' ? providerConfig.primary : providerConfig.grounding),
     );
     const chain: LlmTarget[] = [{ provider: 'gemini', model: primary }];
-    const fallback = config.fallbackModel ? stripModelsPrefix(config.fallbackModel) : undefined;
-    if (fallback && fallback !== primary) {
-      chain.push({ provider: 'gemini', model: fallback });
-    } else if (forceGemini && providerConfig.provider === 'opencode') {
-      // Forced-Gemini calls (grounding/OCR) in OpenCode mode always get a backup tier.
-      const backup = stripModelsPrefix(providerConfig.geminiBackupFallback);
-      if (backup !== primary) chain.push({ provider: 'gemini', model: backup });
+
+    if (providerConfig.provider === 'gemini' && config.fallbackModel) {
+      const fallback = stripModelsPrefix(config.fallbackModel);
+      if (fallback !== primary) {
+        chain.push({ provider: 'gemini', model: fallback });
+      }
     }
+
     return chain;
+  }
+
+  if (!(config.openCodeApiKey || providerConfig.openCodeApiKey) || !providerConfig.primary) {
+    throw new Error(
+      'OpenCode Go is not configured: set OPENCODE_API_KEY and OPENCODE_PRIMARY_MODEL',
+    );
   }
 
   const chain: LlmTarget[] = [{ provider: 'opencode', model: providerConfig.primary }];
   if (providerConfig.fallback && providerConfig.fallback !== providerConfig.primary) {
     chain.push({ provider: 'opencode', model: providerConfig.fallback });
-  }
-  // Last-resort cross-provider degradation when Gemini credentials exist (FR-005).
-  if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) {
-    chain.push({ provider: 'gemini', model: providerConfig.geminiBackupPrimary });
-    if (providerConfig.geminiBackupFallback !== providerConfig.geminiBackupPrimary) {
-      chain.push({ provider: 'gemini', model: providerConfig.geminiBackupFallback });
-    }
   }
   return chain;
 }
@@ -249,7 +241,7 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
               `[LLM] Fatal quota exhaustion: upstream requested ${delaySec}s backoff. Aborting retry loop.`,
             );
             throw new Error(
-              `Gemini API Quota Exhausted: Upstream requested ${delaySec}s delay.`,
+              `Completion runtime quota exhausted: ${target.provider} model ${target.model} requested a ${delaySec}s backoff.`,
             );
           }
         } else {
@@ -328,9 +320,11 @@ async function executeGeminiLLM(
   tierIndex: number,
 ): Promise<LLMResponseResult> {
   const onChunk = config.onChunk;
-  const apiKey = config.geminiApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = config.geminiApiKey || (isMockEnv() ? 'mock-key' : undefined);
   if (!apiKey) {
-    throw new Error('Gemini API key is required');
+    throw new Error(
+      'Gemini is retained only for Google Search Grounding and the legacy test harness; set GEMINI_GROUNDING_API_KEY or supply an explicit geminiApiKey.',
+    );
   }
   const ai = new GoogleGenAI({
     apiKey,
@@ -900,7 +894,7 @@ function buildTierModel(
     model: modelName,
     temperature: 0,
     maxRetries: 2,
-    apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (isMockEnv() ? 'mock-key' : undefined),
+    apiKey: isMockEnv() ? 'mock-key' : undefined,
   });
 }
 
@@ -908,16 +902,20 @@ export function createPartnerChatModels(options?: { sessionId?: string }): Partn
   const cfg = getLlmProviderConfig();
   const sessionId = getActiveSessionId(options?.sessionId);
 
-  // Three-tier failover chain: OpenCode primary → OpenCode fallback →
-  // Gemini backup primary → Gemini backup fallback (US1 scenario 3).
+  if (cfg.provider === 'gemini' && !isMockEnv()) {
+    throw new Error(
+      'LLM_PROVIDER=gemini is a test-harness mode and requires an explicit Gemini credential; production completion runs on OpenCode Go.',
+    );
+  }
+
+  // Two-tier chain: OpenCode primary → OpenCode fallback. Legacy/test mode
+  // keeps its existing two-tier Gemini shape so agent mocks survive untouched.
   const tierSpecs: Array<{ modelName: string; kind: TierKind }> =
     cfg.provider === 'opencode'
       ? [
           { modelName: cfg.primary, kind: 'opencode' },
-          ...(cfg.fallback !== cfg.primary ? [{ modelName: cfg.fallback, kind: 'opencode' as const }] : []),
-          { modelName: cfg.geminiBackupPrimary, kind: 'gemini' },
-          ...(cfg.geminiBackupFallback !== cfg.geminiBackupPrimary
-            ? [{ modelName: cfg.geminiBackupFallback, kind: 'gemini' as const }]
+          ...(cfg.fallback !== cfg.primary
+            ? [{ modelName: cfg.fallback, kind: 'opencode' as const }]
             : []),
         ]
       : [

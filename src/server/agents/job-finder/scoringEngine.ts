@@ -22,7 +22,6 @@ export async function evaluateListingCandidatesBatched(
     return [];
   }
 
-  const apiKey = process.env.GEMINI_GROUNDING_API_KEY || process.env.GEMINI_API_KEY || 'mock-api-key';
   const { primary, fallback } = getLlmModels();
   const CHUNK_SIZE = 5;
   const evaluationsMap = new Map<number, ListingEvaluation>();
@@ -34,7 +33,6 @@ export async function evaluateListingCandidatesBatched(
 
     try {
       const rawResponse = await llmCaller(prompt, {
-        geminiApiKey: apiKey,
         primaryModel: primary,
         fallbackModel: fallback,
         temperature: 0,

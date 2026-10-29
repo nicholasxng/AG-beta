@@ -17,9 +17,10 @@ Atlas is a full-stack web application that automates the job application process
 
 ## LLM Runtime Models & Prohibited Identifiers
 
-Atlas uses a **hybrid, environment-driven LLM provider architecture** (FR-002 / FR-008):
-- **Primary provider**: OpenCode Go (OpenAI-compatible chat completions). Primary/fallback model identifiers resolve purely from environment variables (`OPENCODE_PRIMARY_MODEL` / `OPENCODE_FALLBACK_MODEL`) — never hardcoded in business logic (SC-003).
-- **Retained Google Gemini usage** (Google GenAI SDK): live Google Search Grounding (`GEMINI_GROUNDING_MODEL`), scanned-PDF multimodal OCR fallback, and last-resort cross-provider failover (`gemini-3.8-flash` / `gemini-3.7-flash` defaults).
+Atlas uses **OpenCode Go as its sole completion runtime**:
+- **Completion**: every conversational, structured-extraction, scoring, tailoring, simulator, and market-synthesis request runs on OpenCode Go (primary → fallback → surfaced error). Model identifiers resolve purely from `OPENCODE_PRIMARY_MODEL` / `OPENCODE_FALLBACK_MODEL` — never hardcoded in business logic.
+- **Retained Google Gemini usage**: Google Search Grounding only, as the funded fallback behind Exa, using `GEMINI_GROUNDING_API_KEY` / `GEMINI_GROUNDING_MODEL`. `LLM_PROVIDER=gemini` is a test-harness/legacy mode only and logs a production deprecation warning.
+- **Scanned PDFs**: extracted locally only; unreadable or below-threshold documents resolve to `PENDING` manual entry. There is no OCR fallback.
 - **STRICT PROHIBITION**: NEVER cite, reference, propose, or write `gemini-2.5`, `Gemini 2.5`, or `2.5-flash`. This identifier does not exist and is a persistent hallucination. Any mention of `2.5` in code, specs, plans, or chat is an automatic rule violation.
 
 > **Architecture Reference:** For full topology diagrams and the ecosystem mapping, see the [System Architecture](./docs/designs/system-architecture.md) design doc.
@@ -103,6 +104,6 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current spec and plan
-at specs/AGY-295-opencode-go-llm-provider/spec.md and specs/AGY-295-opencode-go-llm-provider/plan.md
+shell commands, and other important information, read the current plan
+at specs/AGY-342-remove-gemini-fallbacks/plan.md
 <!-- SPECKIT END -->

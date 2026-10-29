@@ -260,7 +260,6 @@ export async function executeResearchMission(
     const llmResponse = await callLLMWithResponse(synthesisPrompt, {
       temperature: 0.2,
       thinkingBudget: 0,
-      geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
       primaryModel: models.primary,
       fallbackModel: models.fallback,
     });

@@ -40,7 +40,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
     [],
   );
 
-  const { step, setStep, error, handleFileChange, handleFinish } = useOnboardingUpload({
+  const { step, setStep, error, warning, handleFileChange, handleFinish } = useOnboardingUpload({
     intent,
     intentOptions,
     onComplete,
@@ -125,8 +125,12 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
               </p>
             )}
 
+            {warning && (
+              <p className="text-sm text-brand-error mb-4 text-center">{warning}</p>
+            )}
+
             <div className="flex flex-col gap-3">
-              {error === 'EXTRACTION_FAILED' ? (
+              {error === 'EXTRACTION_FAILED' || warning ? (
                 <>
                   <button
                     onClick={() => fileInputRef.current?.click()}

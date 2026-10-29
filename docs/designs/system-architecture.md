@@ -26,8 +26,8 @@ Modeled after the [LangChain Component Architecture](https://docs.langchain.com/
  │                                                                             │
  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
  │  │  Primary Model Pool   │ │ Fallback Model Pool   │ │ Structured Output │  │
- │  │ (Gemini 3.7 Flash /   │ │ (Gemini 3.6 Flash /   │ │ (Zod Schemas +    │  │
- │  │  Gemini 3.1 Pro)      │ │  Gemini 3.5 Flash)    │ │  Type.OBJECT)     │  │
+ │  │ (OpenCode Primary)    │ │ (OpenCode Fallback)   │ │ (Zod Schemas +    │  │
+ │  │  (env-configured)     │ │  (env-configured)     │ │  Type.OBJECT)     │  │
  │  └───────────────────────┘ └───────────────────────┘ └───────────────────┘  │
  │                                                                             │
  └──────────────────────────────────────┬──────────────────────────────────────┘
@@ -248,7 +248,7 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
                    └────────────┬────────────┘
                                 ▼
                    ┌─────────────────────────┐
-                   │ 5D Batched Scoring      │ (Gemini 3.7 Flash: Role, Skills, Culture,
+                   │ 5D Batched Scoring      │ (OpenCode Go: Role, Skills, Culture,
                    │ + Market Intelligence   │  Compensation, Location + Market Category,
                    │ + Advisor Take          │  Funding Context & 3-Bullet Strategic Take)
                    └────────────┬────────────┘
@@ -326,7 +326,7 @@ Pheme acts as an autonomous back-office market intelligence and research analyst
   │              ▼                                 │
   │  ┌───────────────────────┐                     │
   │  │   distillationService │                     │
-  │  │ (Gemini 1M+ Context)  │                     │
+  │  │ (OpenCode Go)          │                     │
   │  └───────────┬───────────┘                     │
   └──────────────┼─────────────────────────────────┼────────────────────────────┘
                  │                                 │

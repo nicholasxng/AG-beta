@@ -1,51 +1,28 @@
 import 'dotenv/config';
-import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
-import {
-  DEFAULT_GEMINI_PRIMARY_MODEL,
-  DEFAULT_GEMINI_FALLBACK_MODEL,
-} from '../src/server/config/models';
+import { callLLM } from '../src/server/lib/llm';
+import { getLlmProviderConfig } from '../src/server/config/env';
 
+/**
+ * Smoke test for the configured completion runtime.
+ *
+ * AGY-342: the chain is OpenCode primary -> OpenCode fallback -> surfaced
+ * error. There is no Gemini completion backup; a stale GEMINI_API_KEY must
+ * not affect this run.
+ */
 async function runFallbacksSmokeTest(): Promise<void> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    console.error('❌ GEMINI_API_KEY environment variable is missing.');
-    process.exit(1);
-  }
+  const config = getLlmProviderConfig();
 
-  const primaryModelName = process.env.GEMINI_PRIMARY_MODEL || process.env.PRIMARY_MODEL || DEFAULT_GEMINI_PRIMARY_MODEL;
-  const fallbackModelName = process.env.GEMINI_FALLBACK_MODEL || process.env.FALLBACK_MODEL || DEFAULT_GEMINI_FALLBACK_MODEL;
-
-  console.log(`🛡️  Setting up LLM Fallback Chain: [${primaryModelName}] -> [${fallbackModelName}]`);
-
-  const primaryLlm = new ChatGoogleGenerativeAI({
-    model: primaryModelName,
-    temperature: 0,
-    apiKey,
-  });
-
-  const fallbackLlm = new ChatGoogleGenerativeAI({
-    model: fallbackModelName,
-    temperature: 0,
-    apiKey,
-  });
-
-  const llmWithFallbacks = primaryLlm.withFallbacks({ fallbacks: [fallbackLlm] });
+  console.log(
+    `🛡️  Completion runtime: ${config.provider} | [${config.primary}] -> [${config.fallback}]`,
+  );
 
   try {
-    console.log('🌊 Testing streaming with fallbacks configured...');
-    const streamEvents = await llmWithFallbacks.streamEvents('Hello! Confirm you are operational.', { version: 'v2' });
-
-    let chunkCount = 0;
-    for await (const event of streamEvents) {
-      if (event.event === 'on_chat_model_stream') {
-        chunkCount++;
-        process.stdout.write(event.data.chunk?.content || '');
-      }
-    }
-    console.log(`\n✅ Fallback stream completed successfully (${chunkCount} chunks received).`);
+    console.log('🌊 Sending a minimal completion request...');
+    const result = await callLLM('Reply with exactly: ok', {});
+    console.log(`\n✅ Completion succeeded: ${String(result).trim().slice(0, 80)}`);
   } catch (error: unknown) {
     const err = error as Error;
-    console.error('❌ LLM Fallback smoke test failed:', err.message);
+    console.error('❌ Completion smoke test failed:', err.message);
     process.exit(1);
   }
 }

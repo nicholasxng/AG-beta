@@ -6,7 +6,7 @@ maxConcurrency: 1
 
 providers:
   - id: 'file://providers/recruiterProvider.ts'
-    label: 'Production Recruiter Pipeline (Gemini 3.8 Flash)'
+    label: 'Production Recruiter Pipeline (OpenCode Go)'
 
 # The custom provider loads and interpolates RECRUITING_AGENT_PROMPT directly from source
 prompts:

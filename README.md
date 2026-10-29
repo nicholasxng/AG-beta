@@ -29,7 +29,10 @@ Ensure the following core variables are configured in `.env`:
 APP_URL="http://localhost:3000"
 
 # Core AI & Semantic Memory
-GEMINI_API_KEY="your-gemini-api-key"
+LLM_PROVIDER="opencode"
+OPENCODE_API_KEY="your-opencode-go-api-key"
+OPENCODE_PRIMARY_MODEL="your-primary-model-id"
+OPENCODE_FALLBACK_MODEL="your-fallback-model-id"
 MEM0_ATLAS_API_KEY="your-mem0-api-key"
 
 # ATS Simulation

@@ -193,4 +193,82 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     // Wait for the AI's first message bubble to appear (either loading or text)
     await expect(page.locator('.markdown-body, .whitespace-pre-wrap')).toBeVisible({ timeout: 15000 });
   });
+
+  test('User sees a manual-entry warning for an unreadable PDF', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('E2E_MOCK_USER', 'true');
+    });
+
+    // Mock Firebase Storage upload with an unreadable-document token
+    await page.route('https://firebasestorage.googleapis.com/v0/b/**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'POST' || request.method() === 'PUT') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+          },
+          body: JSON.stringify({
+            name: 'mock-resume.pdf',
+            bucket: 'mock-bucket',
+            generation: '1612345678901234',
+            metageneration: '1',
+            contentType: 'application/pdf',
+            timeCreated: '2021-02-03T12:34:56.789Z',
+            updated: '2021-02-03T12:34:56.789Z',
+            storageClass: 'STANDARD',
+            size: '12345',
+            md5Hash: 'mock-md5',
+            contentEncoding: 'identity',
+            contentDisposition: "inline; filename*=utf-8''mock-resume.pdf",
+            crc32c: 'mock-crc',
+            etag: 'mock-etag',
+            downloadTokens: 'mock-unreadable',
+          }),
+        });
+      } else if (request.method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+          body: JSON.stringify({ downloadTokens: 'mock-unreadable' }),
+        });
+      } else if (request.method() === 'OPTIONS') {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+            'Access-Control-Allow-Headers': '*',
+          },
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByText(/Hey I'm Atlas/i)).toBeVisible();
+    await page.getByRole('button', { name: /Get started/i }).click();
+
+    await expect(page.getByText('What would you like help with?')).toBeVisible();
+    await page.getByRole('button', { name: 'Find a new role' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+
+    await expect(page.getByText('Got a resume to hand?')).toBeVisible();
+    const fileChooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Upload CV' }).click();
+    const fileChooser = await fileChooserPromise;
+    await fileChooser.setFiles(path.resolve('e2e/fixtures/test-resume.pdf'));
+
+    // Unreadable PDF -> 200 PENDING + manual-entry warning (FR-008/FR-009)
+    await expect(page.getByText(/This PDF appears to be a scan/i)).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole('button', { name: 'Enter Manually' })).toBeVisible();
+
+    // The candidate stays in the onboarding flow and can continue manually.
+    await page.getByRole('button', { name: 'Enter Manually' }).click();
+    await expect(page.getByPlaceholder(/Ask Atlas anything.../i)).toBeVisible({ timeout: 15000 });
+  });
 });

@@ -18,8 +18,13 @@ interface UseOnboardingUploadOptions {
 
 export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOnboardingUploadOptions) {
   const [step, setStep] = useState<Step>('welcome');
-  const [uploadResult, setUploadResult] = useState<{ thread_id: string; profile?: any } | null>(null);
+  const [uploadResult, setUploadResult] = useState<{
+    thread_id: string | null;
+    profile?: any;
+    extraction_warning?: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -38,6 +43,7 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
 
     setStep('loading');
     setError(null);
+    setWarning(null);
 
     try {
       // 1. Upload to Firebase Storage (AGY-67 Option A)
@@ -53,6 +59,16 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
 
       chatStore.setState({ pendingOverrides: data.pendingOverrides || [] });
       setUploadResult(data);
+
+      // Unreadable/scanned PDFs resolve to PENDING manual entry (FR-008/FR-009).
+      // Keep the candidate on the upload step with the actionable warning so
+      // they can retry or enter their details manually.
+      if (data.extraction_warning) {
+        setWarning(data.extraction_warning);
+        setStep('upload');
+        return;
+      }
+
       setStep('voicemail');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload resume');
@@ -84,6 +100,7 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
     step,
     setStep,
     error,
+    warning,
     handleFileChange,
     handleFinish,
   };

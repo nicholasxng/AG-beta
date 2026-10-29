@@ -5,7 +5,7 @@
  * - HTML structural noise stripping & sanitization (T038)
  * - <UNTRUSTED_EXTERNAL_WEB_CONTENT> delimiter isolation to prevent prompt injection (T038)
  * - Paywall, dead link, and inaccessible URL detection with text-paste fallback (T040 / FR-011)
- * - Single-pass Gemini 1M+ full-doc distillation producing 2-5 strategic takeaways (T039 / FR-010)
+ * - Single-pass full-doc distillation producing 2-5 strategic takeaways (T039 / FR-010)
  * - Persistence to Firestore `user_profiles/{candidateId}/custom_insights/{insightId}`
  */
 
@@ -241,7 +241,7 @@ export async function extractWebContent(urlStr: string): Promise<{ title: string
 }
 
 // ============================================================================
-// 4. Distillation Pipeline & Gemini 1M+ Synthesis (T039)
+// 4. Distillation Pipeline & Synthesis (T039)
 // ============================================================================
 
 /**
@@ -296,7 +296,7 @@ export async function distillContent(
     targetCompanies: candidateContext.targetCompanies,
   });
 
-  // 5. Call LLM (single-pass Gemini 1M+ context window)
+  // 5. Call LLM (single-pass full-doc context window)
   let responseText: string;
   if (process.env.E2E_MOCK_FIRESTORE === 'true') {
     responseText = JSON.stringify({
@@ -318,7 +318,6 @@ export async function distillContent(
     const llmResponse = await callLLMWithResponse(prompt, {
       temperature: 0.2,
       thinkingBudget: 0,
-      geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
       primaryModel: models.primary,
       fallbackModel: models.fallback,
     });

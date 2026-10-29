@@ -92,22 +92,24 @@ gcloud services enable \
 Store private API keys securely in Secret Manager so they are never exposed in code, image layers, or build logs:
 
 ```bash
-# 1. Create secret containers
-gcloud secrets create GEMINI_API_KEY --replication-policy="automatic"
+# 1. Create secret containers (six-secret boundary)
 gcloud secrets create OPENCODE_API_KEY --replication-policy="automatic"
 gcloud secrets create MEM0_ATLAS_API_KEY --replication-policy="automatic"
 gcloud secrets create GEMINI_GROUNDING_API_KEY --replication-policy="automatic"
+gcloud secrets create SCHEDULER_SECRET --replication-policy="automatic"
 gcloud secrets create EXA_API_KEY --replication-policy="automatic"
+gcloud secrets create JEV_API_KEY --replication-policy="automatic"
 
 # 2. Add secret values (replace placeholders with your real keys)
-echo -n "<YOUR_GEMINI_API_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
 echo -n "<YOUR_OPENCODE_GO_API_KEY>" | gcloud secrets versions add OPENCODE_API_KEY --data-file=-
 echo -n "<YOUR_MEM0_ATLAS_API_KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-
 echo -n "<YOUR_GEMINI_GROUNDING_API_KEY>" | gcloud secrets versions add GEMINI_GROUNDING_API_KEY --data-file=-
+echo -n "<YOUR_SCHEDULER_SECRET>" | gcloud secrets versions add SCHEDULER_SECRET --data-file=-
 echo -n "<YOUR_EXA_API_KEY>" | gcloud secrets versions add EXA_API_KEY --data-file=-
+echo -n "<YOUR_JEV_API_KEY>" | gcloud secrets versions add JEV_API_KEY --data-file=-
 ```
 
-> **Hybrid provider note**: `OPENCODE_API_KEY` activates the OpenCode Go subscription provider (primary text/structured workloads). `GEMINI_API_KEY` remains required for Google Search Grounding, scanned-PDF OCR fallback, and last-resort failover. When `OPENCODE_API_KEY` / `OPENCODE_PRIMARY_MODEL` are unset, the app logs a configuration notice and degrades gracefully to Gemini.
+> **Completion runtime note**: OpenCode Go is the sole completion provider. `GEMINI_GROUNDING_API_KEY` is the only Gemini credential in production and funds Google Search Grounding as the fallback behind Exa. There is no Gemini completion fallback and no scanned-PDF OCR; unreadable PDFs resolve to `PENDING` manual entry.
 
 ---
 
@@ -311,15 +313,15 @@ gcloud logging read 'resource.type="cloud_run_revision" resource.labels.service_
 ```
 
 ### 2. Updating / Rotating Secrets
-When you add a new version of `GEMINI_API_KEY`, `MEM0_ATLAS_API_KEY`, or `GEMINI_GROUNDING_API_KEY`, force Cloud Run to immediately bind to the latest version:
+When you add a new version of `OPENCODE_API_KEY`, `MEM0_ATLAS_API_KEY`, or `GEMINI_GROUNDING_API_KEY`, force Cloud Run to immediately bind to the latest version:
 ```bash
 # Add new version
-echo -n "<NEW_KEY>" | gcloud secrets versions add GEMINI_API_KEY --data-file=-
+echo -n "<NEW_KEY>" | gcloud secrets versions add OPENCODE_API_KEY --data-file=-
 
 # Reload on Cloud Run
 gcloud run services update ag-beta-service \
     --region=$REGION \
-    --update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest
+    --update-secrets=OPENCODE_API_KEY=OPENCODE_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest
 ```
 
 ### 3. Write-Path Verification Checklist
@@ -328,29 +330,29 @@ When testing authenticated write operations on the live URL:
 * **Chat & Onboarding Turns**: Uses `adminDb` $\rightarrow$ persists chat history and merges search briefs in Firestore via `roles/datastore.user`.
 * **Semantic Long-Term Memory**: Communicates with Mem0 SaaS Atlas project via `MEM0_ATLAS_API_KEY`.
 
-### 4. Changing AI Models (Hybrid Provider)
+### 4. Changing AI Models (OpenCode Go)
 
-#### A. Instant Production Update (No Code Rebuild Required)
+#### A. Instant Production Update (Until the Next CI Deploy)
 Update the active models on your live Cloud Run service in seconds via CLI:
 ```bash
-# OpenCode Go primary workloads (environment-driven, SC-003)
+# OpenCode Go completion models (environment-driven)
 gcloud run services update ag-beta-service \
     --region=$REGION \
-    --update-env-vars=LLM_PROVIDER="opencode",OPENCODE_PRIMARY_MODEL="<primary-model-id>",OPENCODE_FALLBACK_MODEL="<fallback-model-id>"
+    --update-env-vars=LLM_PROVIDER="opencode",OPENCODE_PRIMARY_MODEL="<primary-model-id>",OPENCODE_FALLBACK_MODEL="<fallback-model-id>",RESUME_MIN_TEXT_CHARS="150"
 
-# Gemini grounding / OCR backup models
+# Google Search Grounding model (independent of completion)
 gcloud run services update ag-beta-service \
     --region=$REGION \
-    --update-env-vars=GEMINI_PRIMARY_MODEL="gemini-3.8-flash",GEMINI_FALLBACK_MODEL="gemini-3.7-flash",GEMINI_GROUNDING_MODEL="gemini-3.8-flash"
+    --update-env-vars=GEMINI_GROUNDING_MODEL="gemini-3.8-flash"
 ```
 *(Or in GCP Console $\rightarrow$ Cloud Run $\rightarrow$ `ag-beta-service` $\rightarrow$ **Edit & Deploy New Revision** $\rightarrow$ **Variables & Secrets** tab $\rightarrow$ edit environment variables).*
 
-> **Note**: deployments use `--update-env-vars` (not `--set-env-vars`) so operator-configured `OPENCODE_*` / `LLM_PROVIDER` variables are preserved across continuous deploys. Bind the `OPENCODE_API_KEY` secret with `--update-secrets=OPENCODE_API_KEY=OPENCODE_API_KEY:latest` (see Step 2).
+> **Note**: deployments use `--update-env-vars` (merge), but Step 4 explicitly pins `LLM_PROVIDER` and the completion model IDs, so an ad-hoc `gcloud run services update` override lasts only until the next Cloud Build deploy. For a permanent change, edit `cloudbuild.yaml` and `terraform/cloudrun.tf`. Bind the `OPENCODE_API_KEY` secret with `--update-secrets=OPENCODE_API_KEY=OPENCODE_API_KEY:latest` (see Step 2).
 
 #### B. Permanent CI/CD Default (Git)
 To make model updates permanent for future automated builds, update `cloudbuild.yaml`:
-* **Step 0 `env` block** (CI tests): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
-* **Step 4 `--update-env-vars`** (Cloud Run deploy): `GEMINI_PRIMARY_MODEL`, `GEMINI_FALLBACK_MODEL`, and `GEMINI_GROUNDING_MODEL`
+* **Step 0 `env` block** (CI tests): legacy `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL` for the test harness, plus `GEMINI_GROUNDING_MODEL`.
+* **Step 4 `--update-env-vars`** (Cloud Run deploy): `LLM_PROVIDER`, `OPENCODE_PRIMARY_MODEL`, `OPENCODE_FALLBACK_MODEL`, `GEMINI_GROUNDING_MODEL`, `RESUME_MIN_TEXT_CHARS`, `NODE_ENV`, and `GOOGLE_CLOUD_PROJECT`. The model values are the CI defaults; permanent changes require editing `cloudbuild.yaml` / `terraform/cloudrun.tf`, because the next deploy re-applies them.
 
 #### C. Local Development
 For local testing (`npm run dev`), update your local `.env` file:
@@ -359,14 +361,37 @@ LLM_PROVIDER=opencode
 OPENCODE_API_KEY=<your-opencode-go-api-key>
 OPENCODE_PRIMARY_MODEL=<primary-model-id>
 OPENCODE_FALLBACK_MODEL=<fallback-model-id>
-RESUME_OCR_MIN_CHARS=150
+RESUME_MIN_TEXT_CHARS=150
 
-GEMINI_PRIMARY_MODEL=gemini-3.8-flash
-GEMINI_FALLBACK_MODEL=gemini-3.7-flash
+GEMINI_GROUNDING_API_KEY=<your-funded-grounding-key>
 GEMINI_GROUNDING_MODEL=gemini-3.8-flash
 ```
 
-### 5. Automated Daily Job Discovery (Cloud Scheduler Multi-Account Sweep)
+### 5. One-Time Cutover: Retiring the Gemini Completion Credential
+
+`GEMINI_API_KEY` is retired. Do **not** delete it in the console — Terraform would recreate the billable secret.
+
+1. **Merge and deploy the code** that no longer reads or requires `GEMINI_API_KEY`. Verify completion, grounding, and the `PENDING` path while the secret still exists.
+2. **Unbind through Cloud Build.** The deploy step uses `--remove-secrets=GEMINI_API_KEY` and no longer lists it in `--update-secrets`. Deploy and confirm:
+   ```bash
+   gcloud run services describe ag-beta-service --region=$REGION \
+     --format='value(spec.template.spec.containers[0].env)' | grep GEMINI_API_KEY
+   # → no output
+   ```
+3. **Guard Terraform against runtime drift.** `terraform/cloudrun.tf` has `lifecycle { ignore_changes = [template] }`, so an apply updates the service shell/secrets but does not strip operator-managed `OPENCODE_*` variables.
+4. **Destroy through Terraform.** `GEMINI_API_KEY` is removed from `terraform/secrets.tf`; run:
+   ```bash
+   cd terraform
+   terraform plan   # expect 1 secret destroy + 1 IAM destroy, no service update
+   terraform apply
+   ```
+5. **Verify.** Force a cold start (scale to zero), run a live grounding sweep on the funded key, and run a completion smoke on OpenCode.
+6. **Revoke the old key at the provider.** Destroying the Secret Manager container does **not** revoke the underlying Google API key. Revoke/delete the retired key in Google AI Studio or the Google Cloud console so any residual copy — including legacy Firestore checkpoints created before this feature — is unusable. `WorkflowService.resumeWorkflow` sanitizes `provider`/`geminiApiKey` from checkpoint state on read, but revocation is the definitive control.
+7. **Remove the now-redundant `--remove-secrets=GEMINI_API_KEY` flag.** Once the secret is destroyed and the binding is verified absent, delete the flag from `cloudbuild.yaml` (and this guide's mirrored CI reference) and redeploy once. This prevents a future deploy from referencing a destroyed secret and avoids depending on gcloud's tolerance for removing a non-attached binding.
+
+> **Revisit note**: Google Search Grounding remains the funded fallback behind Exa. Revisit retirement when Exa demonstrates equal or better live-web coverage and citation quality across repeated discovery sweeps. The grounding key is funded by a separate Google account with roughly $20 of credit and must be topped up as needed.
+
+### 6. Automated Daily Job Discovery (Cloud Scheduler Multi-Account Sweep)
 
 The Background Job Finder Agent (Artemis) runs on an automated daily schedule via Google Cloud Scheduler.
 
@@ -485,9 +510,7 @@ steps:
       - 'GEMINI_PRIMARY_MODEL=gemini-3.8-flash'
       - 'GEMINI_FALLBACK_MODEL=gemini-3.7-flash'
       - 'GEMINI_GROUNDING_MODEL=gemini-3.8-flash'
-      - 'GEMINI_API_KEY=test-key'
       - 'GEMINI_GROUNDING_API_KEY=test-key'
-      - 'GOOGLE_API_KEY=test-key'
       - 'LLM_PROVIDER=gemini'
       - 'NODE_ENV=test'
     args:
@@ -539,8 +562,9 @@ steps:
       - '--min-instances=0'
       - '--max-instances=3'
       - '--timeout=900'
-      - '--update-env-vars=NODE_ENV=production,GEMINI_PRIMARY_MODEL=gemini-3.8-flash,GEMINI_FALLBACK_MODEL=gemini-3.7-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
-      - '--update-secrets=GEMINI_API_KEY=GEMINI_API_KEY:latest,MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest'
+      - '--update-env-vars=NODE_ENV=production,LLM_PROVIDER=opencode,OPENCODE_PRIMARY_MODEL=deepseek-v4.1-flash,OPENCODE_FALLBACK_MODEL=glm-5.3-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,RESUME_MIN_TEXT_CHARS=150,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
+      - '--update-secrets=MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest,OPENCODE_API_KEY=OPENCODE_API_KEY:latest'
+      - '--remove-secrets=GEMINI_API_KEY'
 
   # Step 5: Post-deployment health verification probe
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
@@ -570,7 +594,7 @@ The entire GCP cloud footprint is codified as an Infrastructure-as-Code (IaC) di
 ### Codified Resources:
 * **Cloud Run (v2)**: `ag-beta-service` (CPU, RAM, 0–3 scaling, timeout, env vars, secret mounts, domain mapping).
 * **Cloud Scheduler**: `Atlas-Artemis_job_fetch` (cron `0 3 * * *` PDT, HTTP target, headers, retry policy).
-* **Secret Manager**: Containers & IAM bindings for all 5 secrets (`GEMINI_API_KEY`, `MEM0_ATLAS_API_KEY`, `GEMINI_GROUNDING_API_KEY`, `SCHEDULER_SECRET`, `EXA_API_KEY`).
+* **Secret Manager**: Containers & IAM bindings for all 6 secrets (`OPENCODE_API_KEY`, `MEM0_ATLAS_API_KEY`, `GEMINI_GROUNDING_API_KEY`, `SCHEDULER_SECRET`, `EXA_API_KEY`, `JEV_API_KEY`).
 * **Artifact Registry**: `ag-beta-repo` with 2-image retention policy (`keep-latest-two`).
 
 ### Disaster Recovery:
@@ -604,12 +628,13 @@ gcloud run services delete ag-beta-service --region=$REGION --quiet
 # 3. Delete the Artifact Registry Docker repository and all stored container images
 gcloud artifacts repositories delete ag-beta-repo --location=$REGION --quiet
 
-# 4. Delete the Secret Manager secrets
-gcloud secrets delete GEMINI_API_KEY --quiet
+# 4. Delete the Secret Manager secrets (six-secret inventory)
+gcloud secrets delete OPENCODE_API_KEY --quiet
 gcloud secrets delete MEM0_ATLAS_API_KEY --quiet
 gcloud secrets delete GEMINI_GROUNDING_API_KEY --quiet
 gcloud secrets delete SCHEDULER_SECRET --quiet
 gcloud secrets delete EXA_API_KEY --quiet
+gcloud secrets delete JEV_API_KEY --quiet
 
 # 5. Delete Cloud Build trigger (if one was registered)
 gcloud builds triggers delete ag-beta-push-trigger --region=$REGION --quiet 2>/dev/null || true
