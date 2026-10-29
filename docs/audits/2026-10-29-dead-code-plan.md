@@ -29,7 +29,7 @@
 | 2 | `chore/dead-code-server` | Scheduler + PHEME config, `createAgentRunner`, 2 dead routes, dead channel, sentinel, env flags | flash | `#low` | **merged** `4f5b5e0` | #218 | ✅ |
 | 2b | `chore/unused-idents` | 166 unused identifiers across 79 files; `lint` flipped to strict | flash | `#low` | **PR open** | — | pending |
 | 3a | `fix/onboarding-dismiss` | Onboarding had no exit on welcome/intent; add skip affordance | flash | `#high` | **PR open** | — | pending |
-| 3b | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | queued | — | — |
+| 3b | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | **PR open** | — | pending |
 | 4 | `refactor/legacy-workflow-removal` | Legacy pipeline + provider unwind | **`deepseek-v4-pro`** | `#high` | queued | — | — |
 | 5 | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | queued | — | — |
 

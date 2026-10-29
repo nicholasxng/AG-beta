@@ -478,7 +478,12 @@ router.post('/message/:threadId', async (req, res) => {
     const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
 
-    const messageId = crypto.createHash('md5').update(message).digest('hex');
+    // Unique per turn, not content-derived. A content hash (md5) made two
+    // separate turns with identical text ("yes", "$180k") collide on the same
+    // extracted_messages doc id, so events.ts silently deduped the second one
+    // out of Mem0. Retries still dedupe correctly because the id lives on the
+    // persisted HumanMessage and a /stream retry re-reads it from state.
+    const messageId = crypto.randomUUID();
     const currentState = await workflow.getState(config);
     const asNode = currentState.values?.profile?.status === 'COMPLETE' ? 'casualChat' : 'generateQuestion';
 

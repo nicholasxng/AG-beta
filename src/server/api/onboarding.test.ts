@@ -486,6 +486,20 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body.success).toBe(true);
     });
 
+    it('assigns a unique message id per turn so identical text is not deduped', async () => {
+      mockWorkflow.updateState.mockClear();
+
+      await request(server).post('/api/onboarding/message/t1').send({ message: 'yes' });
+      await request(server).post('/api/onboarding/message/t1').send({ message: 'yes' });
+
+      const ids = mockWorkflow.updateState.mock.calls
+        .map((call) => (call[1] as any)?.messages?.[0]?.id)
+        .filter(Boolean);
+
+      expect(ids).toHaveLength(2);
+      expect(new Set(ids).size).toBe(2);
+    });
+
     it('should update state with message and validated jobContext', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
       const validJobContext = {
