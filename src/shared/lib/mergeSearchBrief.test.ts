@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeSearchBrief, createEmptySearchBrief, findSignal, findEmptySections, SearchBriefDelta } from './mergeSearchBrief';
-import { SearchBrief } from '../types';
-
+import { mergeSearchBrief, createEmptySearchBrief, findSignal, findEmptySections } from './mergeSearchBrief';
 describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
   it('creates an empty SearchBrief with schemaVersion 2', () => {
     const brief = createEmptySearchBrief();

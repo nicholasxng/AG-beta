@@ -1,18 +1,8 @@
 import { adminDb } from './lib/firestore-admin';
-import {
-  TrackedJobApplication,
-  TrackedJobApplicationPatch,
-  TrackedJobApplicationPatchSchema,
-  ArchiveFeedback,
-  ArchiveFeedbackSchema,
-  ApplicationSimulation,
-  SimulationProgress,
-  SimulationVerdict,
-} from '../../shared/types';
-import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../agents/job-finder/prompts';
+import { TrackedJobApplication, TrackedJobApplicationPatch, TrackedJobApplicationPatchSchema, ArchiveFeedback, ArchiveFeedbackSchema, ApplicationSimulation, SimulationProgress } from '../../shared/types';
 import logger from '../lib/logger';
 import { distillFeedback } from './feedbackDistiller';
-import { simulateApplication, computeCvVersionHash, SimulatorOptions } from '../agents/job-finder/simulator';
+import { simulateApplication, SimulatorOptions } from '../agents/job-finder/simulator';
 import { JobFinderContextSource } from '../agents/job-finder/contextSource';
 import type { CandidateContextSnapshot, ListingCandidate } from '../agents/job-finder/types';
 import type { ContextSource } from '../agents/_agent-kit/types';

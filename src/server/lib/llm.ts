@@ -61,7 +61,7 @@ export function getActiveSessionId(explicitSessionId?: string): string {
 export function llmSessionMiddleware(
   resolveThreadId?: (req: any) => string | undefined,
 ): (req: any, res: any, next: () => void) => void {
-  return (req, res, next) => {
+  return (req, _res, next) => {
     const threadId =
       (resolveThreadId ? resolveThreadId(req) : undefined) ||
       req.body?.threadId ||
@@ -131,7 +131,7 @@ function stripModelsPrefix(model: string): string {
  * (`config.provider === 'gemini'` or `LLM_PROVIDER=gemini`). Grounding uses a
  * single grounding model; legacy mode keeps its two-tier shape.
  */
-function resolveTargetChain(prompt: string | any[], config: LLMConfig): LlmTarget[] {
+function resolveTargetChain(_prompt: string | any[], config: LLMConfig): LlmTarget[] {
   const providerConfig = getLlmProviderConfig({
     primary: config.primaryModel,
     fallback: config.fallbackModel,
@@ -145,8 +145,7 @@ function resolveTargetChain(prompt: string | any[], config: LLMConfig): LlmTarge
     // Forced grounding or legacy Gemini. Grounding always passes primaryModel
     // from getGroundingConfig(); legacy mode falls back to its own primary.
     const primary = stripModelsPrefix(
-      config.primaryModel ||
-        (providerConfig.provider === 'gemini' ? providerConfig.primary : providerConfig.grounding),
+      config.primaryModel || (providerConfig.provider === 'gemini' ? providerConfig.primary : providerConfig.grounding),
     );
     const chain: LlmTarget[] = [{ provider: 'gemini', model: primary }];
 
@@ -161,9 +160,7 @@ function resolveTargetChain(prompt: string | any[], config: LLMConfig): LlmTarge
   }
 
   if (!(config.openCodeApiKey || providerConfig.openCodeApiKey) || !providerConfig.primary) {
-    throw new Error(
-      'OpenCode Go is not configured: set OPENCODE_API_KEY and OPENCODE_PRIMARY_MODEL',
-    );
+    throw new Error('OpenCode Go is not configured: set OPENCODE_API_KEY and OPENCODE_PRIMARY_MODEL');
   }
 
   const chain: LlmTarget[] = [{ provider: 'opencode', model: providerConfig.primary }];
@@ -191,7 +188,8 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
 
       const isTimeout = errorMessage.includes('timed out');
       const isUnavailable = errorMessage.includes('503') || errorMessage.includes('UNAVAILABLE');
-      const isToolError = errorMessage.includes('Tool execution error') || errorMessage.includes('MALFORMED_FUNCTION_CALL');
+      const isToolError =
+        errorMessage.includes('Tool execution error') || errorMessage.includes('MALFORMED_FUNCTION_CALL');
       const isRegionRestriction =
         errorMessage.includes('region/privacy restriction') || errorMessage.includes('Settings > Privacy');
 
@@ -250,9 +248,7 @@ export async function callLLMWithResponse(prompt: string | any[], config: LLMCon
           }
           // On FIRST rate limit, switch to the next failover tier immediately if available
           if (hasNextTarget) {
-            console.log(
-              `[LLM] Rate limit hit on ${target.model}. Switching to ${nextModel} immediately.`,
-            );
+            console.log(`[LLM] Rate limit hit on ${target.model}. Switching to ${nextModel} immediately.`);
             targetIndex++;
             backoff = 200; // Reset backoff to 200ms so the next tier doesn't inherit the primary quota sleep
           }
@@ -358,9 +354,7 @@ async function executeGeminiLLM(
     genConfig.toolConfig = config.toolConfig;
   }
   const isThinkingSupported =
-    targetModel.includes('thinking') ||
-    targetModel.startsWith('gemini-3.7') ||
-    targetModel.startsWith('gemini-3.8');
+    targetModel.includes('thinking') || targetModel.startsWith('gemini-3.7') || targetModel.startsWith('gemini-3.8');
 
   if (config.thinkingBudget !== undefined && isThinkingSupported) {
     genConfig.thinkingConfig = { thinkingBudget: config.thinkingBudget };
@@ -514,7 +508,12 @@ function buildOpenAIMessages(prompt: string | any[], config: LLMConfig): any[] {
   }
   for (const entry of prompt as any[]) {
     if (typeof entry?.content === 'string') {
-      const role = entry.role === 'model' || entry.role === 'assistant' ? 'assistant' : entry.role === 'system' ? 'system' : 'user';
+      const role =
+        entry.role === 'model' || entry.role === 'assistant'
+          ? 'assistant'
+          : entry.role === 'system'
+            ? 'system'
+            : 'user';
       messages.push({ role, content: entry.content });
       continue;
     }
@@ -914,19 +913,14 @@ export function createPartnerChatModels(options?: { sessionId?: string }): Partn
     cfg.provider === 'opencode'
       ? [
           { modelName: cfg.primary, kind: 'opencode' },
-          ...(cfg.fallback !== cfg.primary
-            ? [{ modelName: cfg.fallback, kind: 'opencode' as const }]
-            : []),
+          ...(cfg.fallback !== cfg.primary ? [{ modelName: cfg.fallback, kind: 'opencode' as const }] : []),
         ]
       : [
           { modelName: cfg.primary, kind: 'gemini' },
           ...(cfg.fallback !== cfg.primary ? [{ modelName: cfg.fallback, kind: 'gemini' as const }] : []),
         ];
 
-  const chainWith = (
-    disableStreaming: boolean,
-    wrap: (model: any, kind: TierKind) => any,
-  ): any => {
+  const chainWith = (disableStreaming: boolean, wrap: (model: any, kind: TierKind) => any): any => {
     const built = tierSpecs.map((spec) =>
       wrap(buildTierModel(spec.modelName, spec.kind, cfg, sessionId, disableStreaming), spec.kind),
     );

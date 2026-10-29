@@ -7,29 +7,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { usePrepApplication } from './usePrepApplication';
 import * as apiClient from '../lib/apiClient';
 
-vi.mock('../lib/apiClient');
-
-function TestHarness() {
-  const setCurrentStep = vi.fn();
-  const setError = vi.fn();
-
-  const { applicationMapping, prepApplication } = usePrepApplication({
-    workflowThreadId: 'thread-123',
-    setCurrentStep,
-    setError,
-  });
-
-  return (
-    <div>
-      <div data-testid="mapping">{applicationMapping ? 'mapped' : 'empty'}</div>
-      <button data-testid="btn-prep" onClick={prepApplication}>
-        Prep
-      </button>
-    </div>
-  );
-}
-
-// Stateful harness to observe step and error transitions
+vi.mock('../lib/apiClient'); // Stateful harness to observe step and error transitions
 function StatefulHarness() {
   const [step, setStep] = React.useState('setup');
   const [error, setError] = React.useState<string | null>(null);

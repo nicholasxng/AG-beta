@@ -1,33 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 import { formatJobDescriptionMarkdown } from './jobDescriptionFormatter';
-import {
-  X,
-  ExternalLink,
-  Sparkles,
-  FileText,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Building2,
-  MapPin,
-  DollarSign,
-  Briefcase,
-  ChevronRight,
-  Plus,
-  Trash2,
-  Edit3,
-  Archive,
-  CalendarPlus,
-} from 'lucide-react';
-import {
-  TrackedJobApplication,
-  PipelineStage,
-  PIPELINE_STAGES,
-  InterviewRound,
-  ApplicationChecklistItem,
-} from '../../types/jobs';
+import { X, ExternalLink, Sparkles, FileText, CheckCircle2, Building2, MapPin, DollarSign, Plus, Trash2, Archive, CalendarPlus } from 'lucide-react';
+import { TrackedJobApplication, PIPELINE_STAGES } from '../../types/jobs';
 import { useJobDetailForm } from '../../hooks/useJobDetailForm';
 import { AdvisorTakeCard } from './AdvisorTakeCard';
 import { CandidateBackgroundFitCard } from './CandidateBackgroundFitCard';

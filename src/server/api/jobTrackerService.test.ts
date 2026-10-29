@@ -7,7 +7,7 @@ import {
   normalizeJobListing,
   resimulateJobListing,
 } from './jobTrackerService';
-import { ArchiveFeedback, ApplicationSimulationSchema } from '../../shared/types';
+import { ArchiveFeedback } from '../../shared/types';
 import { distillFeedback } from './feedbackDistiller';
 import { adminDb } from './lib/firestore-admin';
 import { simulateApplication } from '../agents/job-finder/simulator';
@@ -68,7 +68,7 @@ vi.mock('./lib/firestore-admin', () => {
       runTransaction: vi.fn(async (updateFunction: (tx: any) => Promise<any>) =>
         updateFunction({
           get: (ref: any) => mockDoc.get(ref),
-          set: (ref: any, data: any, options?: any) => mockDoc.set(data, options),
+          set: (_ref: any, data: any, options?: any) => mockDoc.set(data, options),
         }),
       ),
     },

@@ -1,5 +1,3 @@
-import { FieldValue } from 'firebase-admin/firestore';
-
 class MockDocumentReference {
   id: string;
   parentPath: string;
@@ -11,7 +9,10 @@ class MockDocumentReference {
   async get() {
     return {
       exists: !!this.data.exists,
-      data: () => { const { exists, ...rest } = this.data; return rest; },
+      data: () => {
+        const { exists, ...rest } = this.data;
+        return rest;
+      },
       id: this.id,
     };
   }

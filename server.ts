@@ -33,7 +33,11 @@ export async function createApp() {
     const accessLogStream = fs.createWriteStream(path.join(process.cwd(), 'server.log'), { flags: 'a' });
     // Sanitize query parameters from URL to avoid PII / auth tokens leaking into log file
     morgan.token('clean-url', (req: express.Request) => req.originalUrl?.split('?')[0] || req.url?.split('?')[0] || '');
-    app.use(morgan('[:date[iso]] [HTTP] :method :clean-url :status :res[content-length] - :response-time ms', { stream: accessLogStream }));
+    app.use(
+      morgan('[:date[iso]] [HTTP] :method :clean-url :status :res[content-length] - :response-time ms', {
+        stream: accessLogStream,
+      }),
+    );
   }
   app.use(express.json());
 
@@ -55,7 +59,7 @@ export async function createApp() {
     } else {
       const distPath = path.join(process.cwd(), 'dist');
       app.use(express.static(distPath));
-      app.get('*', (req, res) => {
+      app.get('*', (_req, res) => {
         res.sendFile(path.join(distPath, 'index.html'));
       });
     }

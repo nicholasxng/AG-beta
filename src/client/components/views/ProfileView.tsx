@@ -6,19 +6,7 @@
  * the core onboarding flow (User Story 1).
  */
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import {
-  Info,
-  User,
-  ChevronDown,
-  X,
-  Briefcase,
-  Target,
-  Building2,
-  MapPin,
-  DollarSign,
-  Wrench,
-  ShieldCheck,
-} from 'lucide-react';
+import { ChevronDown, X, Target, Building2, MapPin, DollarSign, Wrench, ShieldCheck } from 'lucide-react';
 import { ProfileEditor } from '../ProfileEditor';
 import { ProfileFitCalibration } from '../ProfileFitCalibration';
 import type { Profile } from '../../types';

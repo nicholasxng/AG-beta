@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
-import { searchWithExa, searchWithGoogleGrounding, assertNoPII } from '../../lib/search';
+import { searchWithExa, searchWithGoogleGrounding } from '../../lib/search';
 import { callLLMWithResponse } from '../../lib/llm';
-import { fetchWithRedirectGuard, validateExternalUrl } from '../../lib/link_checker';
+import { fetchWithRedirectGuard } from '../../lib/link_checker';
 import { createAndDispatchMission, executeResearchMission } from './missionWorker';
 import { distillContent } from './distillationService';
 import { phemeService } from './phemeService';
@@ -131,7 +131,7 @@ describe('Pheme E2E Lifecycle & SLA Integration Tests (T044 / SC-003, SC-004, SC
           status: 'queued',
           candidateId,
           rawPrompt: missionPrompt,
-        })
+        }),
       );
 
       // 2. Setup mock search results and LLM outputs for asynchronous compilation
@@ -199,10 +199,7 @@ describe('Pheme E2E Lifecycle & SLA Integration Tests (T044 / SC-003, SC-004, SC
 
       // 3. Execute mission asynchronously & measure execution time (SC-003 < 60s SLA)
       const executionStart = Date.now();
-      const executionResult = await executeResearchMission(
-        candidateId,
-        dispatchResult.missionId
-      );
+      const executionResult = await executeResearchMission(candidateId, dispatchResult.missionId);
       const executionDurationMs = Date.now() - executionStart;
 
       expect(executionDurationMs).toBeLessThan(60000); // SC-003: p90 < 60 seconds
@@ -219,13 +216,13 @@ describe('Pheme E2E Lifecycle & SLA Integration Tests (T044 / SC-003, SC-004, SC
       expect(missionDocUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'in_progress',
-        })
+        }),
       );
       expect(missionDocUpdate).toHaveBeenCalledWith(
         expect.objectContaining({
           status: 'completed',
           dossierId: dossier.id,
-        })
+        }),
       );
 
       // Verify lease lock was acquired and released

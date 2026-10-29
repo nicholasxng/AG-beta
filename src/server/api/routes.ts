@@ -1,13 +1,13 @@
-import express, { Response } from 'express';
+import express from 'express';
 import crypto from 'crypto';
 import { HumanMessage } from '@langchain/core/messages';
 import { WorkflowService } from './WorkflowService';
 import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner';
 import { withSSE } from '../lib/sse';
 import onboardingRoutes from './onboarding';
-import { sessionEventEmitter, emitSessionEnded } from './events';
+import { emitSessionEnded } from './events';
 import { MemoryService } from './memoryService';
-import { verifyThreadOwnership, requireAuth, isMockEnv } from './auth';
+import { verifyThreadOwnership, requireAuth } from './auth';
 import { getLlmModels, getLlmProviderConfig } from '../config/env';
 import { callLLM, llmSessionMiddleware } from '../lib/llm';
 import logger from '../lib/logger';
@@ -26,13 +26,13 @@ router.use('/jobs', jobsRoutes);
 router.use('/market-intel', marketIntelRoutes);
 
 // Health check
-router.get('/health', (req, res) => {
+router.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
 // Models configuration — derived from the active provider config (FR-005).
 // No external model-list call: Gemini is no longer a completion provider.
-router.get('/models', requireAuth, async (req, res) => {
+router.get('/models', requireAuth, async (_req, res) => {
   try {
     const models = getLlmModels();
     const providerConfig = getLlmProviderConfig();
@@ -259,7 +259,6 @@ router.post('/chat', llmSessionMiddleware(), async (req, res) => {
     } catch (pulseErr: any) {
       logger.warn('[Supervisor] Failed to hydrate market context', { error: pulseErr.message });
     }
-
 
     // Start or resume with the user's message, active job context, and market context.
     let state = await SupervisorWorkflow.invoke(

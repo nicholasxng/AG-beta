@@ -4,7 +4,6 @@
  * Extracted from JobDetailDrawer.tsx to enforce single responsibility and simplify the main layout component.
  * Displays the candidate background vs role fit comparison, showing strengths and gaps.
  */
-import React from 'react';
 import { UserCheck, CheckCircle2, AlertTriangle, Sparkles } from 'lucide-react';
 import { TrackedJobApplication } from '../../types/jobs';
 import { BackgroundFit } from '../../../shared/types';
@@ -36,9 +35,7 @@ export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBack
             Candidate Background vs. Role Fit
           </h4>
         </div>
-        <span className="text-[11px] font-semibold text-brand-outline">
-          Grounded AI Alignment
-        </span>
+        <span className="text-[11px] font-semibold text-brand-outline">Grounded AI Alignment</span>
       </div>
 
       {backgroundFit ? (
@@ -89,9 +86,7 @@ export function CandidateBackgroundFitCard({ job, backgroundFit }: CandidateBack
               <Sparkles size={13} />
               <span>Alignment Note</span>
             </div>
-            <p className="text-[12px] text-brand-on-surface-variant leading-relaxed pl-4">
-              {alignmentSummary}
-            </p>
+            <p className="text-[12px] text-brand-on-surface-variant leading-relaxed pl-4">{alignmentSummary}</p>
           </div>
         </div>
       )}

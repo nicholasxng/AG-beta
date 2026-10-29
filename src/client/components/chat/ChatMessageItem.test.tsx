@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { ChatMessageItem } from './ChatMessageItem';
@@ -115,7 +114,8 @@ describe('ChatMessageItem', () => {
             isVulnerable: false,
             missingKeywords: ['Flink'],
             analogousBridges: [],
-            guidance: 'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
+            guidance:
+              'Each is on the CV only if it is true of your work; where it is, name it on the line that shows it, because a screen searches the exact word.',
           },
           tailoringPunchlist: [],
           evaluationMode: 'full_jev',
@@ -137,4 +137,3 @@ describe('ChatMessageItem', () => {
     expect(reason).toHaveTextContent('Strong overlap in distributed streaming and consensus protocols.');
   });
 });
-

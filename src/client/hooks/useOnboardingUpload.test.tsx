@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useOnboardingUpload } from './useOnboardingUpload';
-import { auth } from '../lib/auth';
 import { uploadResumeToStorage } from '../lib/storage';
 import { uploadResumeApi, initOnboardingThreadApi } from '../lib/apiClient';
 import React from 'react';

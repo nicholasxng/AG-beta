@@ -1,8 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { OnboardingModal } from './OnboardingModal';
-import { uploadResumeApi } from '../lib/apiClient';
-
 // Mock the dependencies
 vi.mock('../lib/apiClient', () => ({
   uploadResumeApi: vi.fn(),
@@ -27,13 +25,13 @@ describe('OnboardingModal', () => {
   });
 
   it('renders welcome step initially', () => {
-    render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
+    render(<OnboardingModal onComplete={() => {}} />);
     expect(screen.getByText(/Hey I'm Atlas/i)).toBeDefined();
     expect(screen.getByRole('button', { name: /Get started/i })).toBeDefined();
   });
 
   it('navigates from welcome to intent step', () => {
-    render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
+    render(<OnboardingModal onComplete={() => {}} />);
     const getStartedButton = screen.getByRole('button', { name: /Get started/i });
     fireEvent.click(getStartedButton);
 
@@ -44,7 +42,7 @@ describe('OnboardingModal', () => {
   });
 
   it('enables next button when an intent is selected', () => {
-    render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
+    render(<OnboardingModal onComplete={() => {}} />);
     // Go to intent step
     fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
 
@@ -57,7 +55,7 @@ describe('OnboardingModal', () => {
   });
 
   it('navigates to upload step after intent is selected', () => {
-    render(<OnboardingModal onClose={() => {}} onComplete={() => {}} />);
+    render(<OnboardingModal onComplete={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Get started/i }));
     fireEvent.click(screen.getByText(/Find a new role/i));
     fireEvent.click(screen.getByRole('button', { name: /Next/i }));
@@ -67,7 +65,7 @@ describe('OnboardingModal', () => {
 
   it('calls onComplete with resolved thread id when skipping upload', async () => {
     const onCompleteMock = vi.fn();
-    render(<OnboardingModal onClose={() => {}} onComplete={onCompleteMock} />);
+    render(<OnboardingModal onComplete={onCompleteMock} />);
 
     // Go to upload step
     fireEvent.click(screen.getByRole('button', { name: /Get started/i }));

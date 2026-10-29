@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JobDetailDrawer } from './JobDetailDrawer';
@@ -95,9 +94,7 @@ const mockJob: TrackedJobApplication = {
       'Extensive production experience with Raft, Paxos, and fault-tolerant state machines',
       'Strong open-source advocacy and technical community leadership',
     ],
-    gaps: [
-      'No direct prior experience with Temporal TypeScript SDK internals',
-    ],
+    gaps: ['No direct prior experience with Temporal TypeScript SDK internals'],
   },
 };
 
@@ -224,9 +221,9 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     );
 
     expect(screen.getByText('Overall Artemis Compatibility')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('drawer-composite-score'),
-    ).toHaveTextContent(String(simulationOnlyJob.simulation!.substantiveScore));
+    expect(screen.getByTestId('drawer-composite-score')).toHaveTextContent(
+      String(simulationOnlyJob.simulation!.substantiveScore),
+    );
   });
 
   it('renders an explicit no-score state when simulation does not exist', () => {
@@ -262,9 +259,7 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     ).toBeInTheDocument();
 
     expect(screen.getByText('Growth Areas & Potential Gaps')).toBeInTheDocument();
-    expect(
-      screen.getByText(/No direct prior experience with Temporal TypeScript SDK internals/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/No direct prior experience with Temporal TypeScript SDK internals/i)).toBeInTheDocument();
   });
 
   it('derives background fit fallback highlights when backgroundFit is not provided', () => {
@@ -356,9 +351,7 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
 
       expect(mockOnUpdateJob).toHaveBeenCalledWith(
         expect.objectContaining({
-          checklist: [
-            expect.objectContaining({ id: 'task-2' }),
-          ],
+          checklist: [expect.objectContaining({ id: 'task-2' })],
         }),
       );
     });
@@ -416,9 +409,7 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
 
       expect(mockOnUpdateJob).toHaveBeenCalledWith(
         expect.objectContaining({
-          interviews: [
-            expect.objectContaining({ id: 'iv-1', status: 'completed' }),
-          ],
+          interviews: [expect.objectContaining({ id: 'iv-1', status: 'completed' })],
         }),
       );
 
@@ -443,7 +434,9 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
         }),
       );
 
-      const notesTextarea = screen.getByPlaceholderText(/Add recruiter notes, referral names, or discussion topics\.\.\./i);
+      const notesTextarea = screen.getByPlaceholderText(
+        /Add recruiter notes, referral names, or discussion topics\.\.\./i,
+      );
       fireEvent.change(notesTextarea, { target: { value: 'Updated recruiter feedback notes.' } });
       fireEvent.blur(notesTextarea);
 
@@ -469,7 +462,9 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     // Switch to tracker tab
     fireEvent.click(screen.getByRole('button', { name: /Application Tracker/i }));
 
-    const notesTextarea = screen.getByPlaceholderText(/Add recruiter notes, referral names, or discussion topics\.\.\./i);
+    const notesTextarea = screen.getByPlaceholderText(
+      /Add recruiter notes, referral names, or discussion topics\.\.\./i,
+    );
     fireEvent.change(notesTextarea, { target: { value: 'Urgent note typed without clicking away.' } });
 
     // Click close button immediately without blurring textarea
@@ -496,7 +491,9 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Application Tracker/i }));
-    const notesTextarea = screen.getByPlaceholderText(/Add recruiter notes, referral names, or discussion topics\.\.\./i);
+    const notesTextarea = screen.getByPlaceholderText(
+      /Add recruiter notes, referral names, or discussion topics\.\.\./i,
+    );
     fireEvent.change(notesTextarea, { target: { value: 'Unsaved note before Escape' } });
 
     fireEvent.keyDown(window, { key: 'Escape' });

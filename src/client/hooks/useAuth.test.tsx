@@ -56,7 +56,7 @@ describe('useAuth hook', () => {
     const mockToken = 'abc';
 
     let successCallback: any;
-    vi.mocked(authLib.initAuth).mockImplementation((success, fail) => {
+    vi.mocked(authLib.initAuth).mockImplementation((success, _fail) => {
       successCallback = success;
       return vi.fn(); // unsubscribe function
     });
@@ -77,7 +77,7 @@ describe('useAuth hook', () => {
   it('initializes with initAuth failure callback', async () => {
     // Tests handling of initial session recovery failure
     let failureCallback: any;
-    vi.mocked(authLib.initAuth).mockImplementation((success, fail) => {
+    vi.mocked(authLib.initAuth).mockImplementation((_success, fail) => {
       failureCallback = fail;
       return vi.fn();
     });
@@ -151,7 +151,6 @@ describe('useAuth hook', () => {
 
   it('handles login failure without message', async () => {
     // Tests fallback error message when error object lacks a message property
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(authLib.initAuth).mockImplementation(() => vi.fn());
 
     let rejectLogin: any;
@@ -177,7 +176,6 @@ describe('useAuth hook', () => {
 
   it('handles login failure', async () => {
     // Tests extraction of error message from rejected login promise
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(authLib.initAuth).mockImplementation(() => vi.fn());
 
     let rejectLogin: any;

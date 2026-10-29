@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -53,7 +52,9 @@ describe('FitCalibrationBlock', () => {
 
   it('tolerates a searchBrief with a missing fit calibration block', () => {
     const briefWithMissingFit = { ...createEmptySearchBrief(), fitCalibration: undefined } as unknown as SearchBrief;
-    const { getAllByRole, queryByText } = render(<FitCalibrationBlock {...baseProps} searchBrief={briefWithMissingFit} />);
+    const { getAllByRole, queryByText } = render(
+      <FitCalibrationBlock {...baseProps} searchBrief={briefWithMissingFit} />,
+    );
 
     expect(getAllByRole('button', { name: /add/i })).toHaveLength(4);
     expect(queryByText('not-a-signal')).not.toBeInTheDocument();

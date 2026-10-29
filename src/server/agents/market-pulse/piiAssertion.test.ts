@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  assertPhemeQueryNoPII,
-  assertPhemeQueryNoPIIOrThrow,
-  PhemePiiAssertionError,
-} from './piiAssertion';
+import { assertPhemeQueryNoPII, assertPhemeQueryNoPIIOrThrow, PhemePiiAssertionError } from './piiAssertion';
 import {
   MarketSignalSchema,
-  ResearchMissionSchema,
   IntelligenceDossierSchema,
   CustomArticleInsightSchema,
   CurationTelemetrySchema,
@@ -199,56 +194,38 @@ describe('Pheme Outbound PII Assertion Guard', () => {
   };
 
   it('passes clean technical queries targeting target companies or topics', () => {
-    const result = assertPhemeQueryNoPII(
-      'Netflix distributed playback architecture 2026',
-      mockCandidateContext
-    );
+    const result = assertPhemeQueryNoPII('Netflix distributed playback architecture 2026', mockCandidateContext);
     expect(result.passed).toBe(true);
     expect(result.violations).toHaveLength(0);
   });
 
   it('detects and flags candidate email addresses', () => {
-    const result = assertPhemeQueryNoPII(
-      'Search for jane.doe@example.com engineering updates',
-      mockCandidateContext
-    );
+    const result = assertPhemeQueryNoPII('Search for jane.doe@example.com engineering updates', mockCandidateContext);
     expect(result.passed).toBe(false);
     expect(result.violations).toContain('Query contains an email address pattern.');
   });
 
   it('detects and flags phone numbers', () => {
-    const result = assertPhemeQueryNoPII(
-      'Call (555) 234-5678 for Netflix engineering director',
-      mockCandidateContext
-    );
+    const result = assertPhemeQueryNoPII('Call (555) 234-5678 for Netflix engineering director', mockCandidateContext);
     expect(result.passed).toBe(false);
     expect(result.violations).toContain('Query contains a telephone number pattern.');
   });
 
   it('detects and flags candidate current employer to prevent competitive surveillance leaks', () => {
-    const result = assertPhemeQueryNoPII(
-      'Compare Stripe infrastructure team with Netflix',
-      mockCandidateContext
-    );
+    const result = assertPhemeQueryNoPII('Compare Stripe infrastructure team with Netflix', mockCandidateContext);
     expect(result.passed).toBe(false);
     expect(result.violations.some((v) => v.includes('Stripe'))).toBe(true);
   });
 
   it('detects and flags candidate name parts', () => {
-    const result = assertPhemeQueryNoPII(
-      'Jane engineering lead FinOps',
-      mockCandidateContext
-    );
+    const result = assertPhemeQueryNoPII('Jane engineering lead FinOps', mockCandidateContext);
     expect(result.passed).toBe(false);
     expect(result.violations.some((v) => v.includes('Jane'))).toBe(true);
   });
 
   it('assertPhemeQueryNoPIIOrThrow throws PhemePiiAssertionError on violation', () => {
     expect(() => {
-      assertPhemeQueryNoPIIOrThrow(
-        'Stripe platform team updates',
-        mockCandidateContext
-      );
+      assertPhemeQueryNoPIIOrThrow('Stripe platform team updates', mockCandidateContext);
     }).toThrow(PhemePiiAssertionError);
   });
 });

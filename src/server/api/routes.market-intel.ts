@@ -1,7 +1,6 @@
 import express from 'express';
 import { requireAuth } from './auth';
 import { adminDb } from './lib/firestore-admin';
-import { phemeService } from '../agents/market-pulse/phemeService';
 import { PhemeContextSource } from '../agents/market-pulse/contextSource';
 import { runMarketPulseSweep } from '../agents/market-pulse/marketPulseRunner';
 import { createAndDispatchMission } from '../agents/market-pulse/missionWorker';
@@ -27,11 +26,7 @@ router.get('/briefing', requireAuth, async (req, res) => {
     const signalsRef = adminDb.collection(`user_profiles/${candidateId}/market_signals`);
     let snap;
     try {
-      snap = await signalsRef
-        .where('status', '==', 'active')
-        .orderBy('retrievedAt', 'desc')
-        .limit(5)
-        .get();
+      snap = await signalsRef.where('status', '==', 'active').orderBy('retrievedAt', 'desc').limit(5).get();
     } catch (queryErr) {
       snap = await signalsRef.where('status', '==', 'active').get();
     }
@@ -42,9 +37,7 @@ router.get('/briefing', requireAuth, async (req, res) => {
     }));
 
     // 2. Fetch curation telemetry for provenance counter
-    const telemetrySnap = await adminDb
-      .doc(`user_profiles/${candidateId}/market_telemetry/curation`)
-      .get();
+    const telemetrySnap = await adminDb.doc(`user_profiles/${candidateId}/market_telemetry/curation`).get();
     const telemetry = telemetrySnap.exists ? telemetrySnap.data() : null;
 
     const evaluatedCount = telemetry?.evaluatedCount ?? signals.length;
@@ -249,7 +242,9 @@ router.get('/missions/:id', requireAuth, async (req, res) => {
     let dossier = null;
 
     if ((mission as any).dossierId) {
-      const dossierRef = adminDb.doc(`user_profiles/${candidateId}/intelligence_dossiers/${(mission as any).dossierId}`);
+      const dossierRef = adminDb.doc(
+        `user_profiles/${candidateId}/intelligence_dossiers/${(mission as any).dossierId}`,
+      );
       const dossierSnap = await dossierRef.get();
       if (dossierSnap.exists) {
         dossier = { id: dossierSnap.id, ...dossierSnap.data() };

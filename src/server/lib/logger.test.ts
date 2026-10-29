@@ -1,6 +1,4 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import fs from 'node:fs';
-
 // Tests: Coverage for logger configuration and environment-specific formatting, including File transport
 describe('Logger', () => {
   beforeEach(() => {
@@ -25,7 +23,6 @@ describe('Logger', () => {
     expect(logger.level).toBe('info');
   });
 
-
   // Tests: logger honors the JSON_LOG env var to set up JSON formatting and adjusts LOG_LEVEL
   it('configures JSON logging format when JSON_LOG is true', async () => {
     vi.stubEnv('JSON_LOG', 'true');
@@ -42,7 +39,7 @@ describe('Logger', () => {
 
     // Check that there is a File transport
     const winston = await import('winston');
-    const fileTransport = logger.transports.find(t => t instanceof winston.transports.File);
+    const fileTransport = logger.transports.find((t) => t instanceof winston.transports.File);
     expect(fileTransport).toBeDefined();
 
     // Verify custom format block inside File transport
@@ -72,7 +69,7 @@ describe('Logger', () => {
     const { default: logger } = await import('./logger');
 
     const winston = await import('winston');
-    const fileTransport = logger.transports.find(t => t instanceof winston.transports.File);
+    const fileTransport = logger.transports.find((t) => t instanceof winston.transports.File);
     expect(fileTransport).toBeDefined();
   });
 });

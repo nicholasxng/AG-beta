@@ -34,7 +34,7 @@ vi.mock('./auth', async (importOriginal) => {
       req.user = { uid: 'mock-candidate-123' };
       next();
     },
-    verifyThreadOwnership: vi.fn().mockImplementation(async (req: any, expectedThreadId?: string) => {
+    verifyThreadOwnership: vi.fn().mockImplementation(async (req: any, _expectedThreadId?: string) => {
       const authHeader = req.headers?.authorization;
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
         throw new Error('UNAUTHORIZED');
@@ -140,9 +140,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
         return { get: vi.fn().mockResolvedValue({ exists: false }) };
       });
 
-      const res = await request(server)
-        .get('/api/market-intel/briefing')
-        .set('Authorization', 'Bearer mock-token');
+      const res = await request(server).get('/api/market-intel/briefing').set('Authorization', 'Bearer mock-token');
 
       expect(res.status).toBe(200);
       expect(res.body.signals).toHaveLength(1);
@@ -159,9 +157,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
 
   describe('POST /api/market-intel/signals/:signalId/dismiss', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(server)
-        .post('/api/market-intel/signals/sig-1/dismiss')
-        .send({ reason: 'irrelevant' });
+      const res = await request(server).post('/api/market-intel/signals/sig-1/dismiss').send({ reason: 'irrelevant' });
       expect(res.status).toBe(401);
     });
 
@@ -193,15 +189,14 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
           dismissalNotes: 'Not applicable to my role',
           dismissedAt: expect.any(String),
           updatedAt: expect.any(String),
-        })
+        }),
       );
     });
   });
 
   describe('POST /api/market-intel/signals/:signalId/save-to-prep', () => {
     it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(server)
-        .post('/api/market-intel/signals/sig-1/save-to-prep');
+      const res = await request(server).post('/api/market-intel/signals/sig-1/save-to-prep');
       expect(res.status).toBe(401);
     });
 
@@ -231,7 +226,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
           savedToPrepAt: expect.any(String),
           savedAt: expect.any(String),
           updatedAt: expect.any(String),
-        })
+        }),
       );
     });
   });
@@ -248,9 +243,7 @@ describe('Market Intel REST Routes (T014 & T018)', () => {
     });
 
     it('rejects with 401 when x-scheduler-secret header is missing or incorrect', async () => {
-      const res = await request(server)
-        .post('/api/market-intel/sweep')
-        .send({ cadence: 'weekly' });
+      const res = await request(server).post('/api/market-intel/sweep').send({ cadence: 'weekly' });
 
       expect(res.status).toBe(401);
     });

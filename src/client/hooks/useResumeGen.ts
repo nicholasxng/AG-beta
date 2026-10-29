@@ -22,12 +22,7 @@ export interface UseResumeGenResult {
 /**
  * Manages generating a tailored resume using SSE streaming.
  */
-export function useResumeGen({
-  workflowThreadId,
-  assessedJobs,
-  setCurrentStep,
-  setError,
-}: UseResumeGenParams): UseResumeGenResult {
+export function useResumeGen({ workflowThreadId, setCurrentStep, setError }: UseResumeGenParams): UseResumeGenResult {
   const [generatedResume, setGeneratedResume] = useState('');
   const [selectedJobIndex, setSelectedJobIndex] = useState<number | null>(null);
 

@@ -1,5 +1,4 @@
-import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { MarketBriefingCard } from './MarketBriefingCard';
@@ -91,9 +90,7 @@ describe('MarketBriefingCard (T023)', () => {
     const mockHook = createMockHook();
     render(<MarketBriefingCard briefing={mockHook} />);
 
-    expect(
-      screen.getByText(/Highlight MCP and agent protocol knowledge in screening calls./i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Highlight MCP and agent protocol knowledge in screening calls./i)).toBeInTheDocument();
   });
 
   it('renders sparse profile callout banner when isSparseProfile is true', () => {
@@ -105,9 +102,7 @@ describe('MarketBriefingCard (T023)', () => {
     render(<MarketBriefingCard briefing={mockHook} />);
 
     expect(screen.getByText(/Target Companies Not Configured/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/complete your search brief/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/complete your search brief/i)).toBeInTheDocument();
   });
 
   it('renders empty state message when there are no signals and profile is not sparse', () => {
@@ -167,9 +162,7 @@ describe('MarketBriefingCard (T023)', () => {
     render(<MarketBriefingCard briefing={mockHook} variant="flat" />);
 
     expect(screen.getByTestId('briefing-sweeping-banner')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Sweeping Market Signals Across Target Companies\.\.\./i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Sweeping Market Signals Across Target Companies\.\.\./i)).toBeInTheDocument();
     expect(screen.getByText(/Targeting <30s delivery/i)).toBeInTheDocument();
 
     const sweepBtn = screen.getByRole('button', { name: /Run sweep scan/i });
@@ -189,4 +182,3 @@ describe('MarketBriefingCard (T023)', () => {
     expect(handleDiscuss).toHaveBeenCalledWith(mockSignal1);
   });
 });
-

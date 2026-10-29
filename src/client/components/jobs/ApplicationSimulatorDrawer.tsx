@@ -1,36 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 import { formatJobDescriptionMarkdown } from './jobDescriptionFormatter';
-import {
-  X,
-  ExternalLink,
-  Sparkles,
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  Copy,
-  Check,
-  RefreshCw,
-  Info,
-  Shield,
-  Upload,
-  ArrowRight,
-  Clock,
-  MapPin,
-  DollarSign,
-  Archive,
-  FileText,
-  CalendarPlus,
-  Trash2,
-  Plus,
-} from 'lucide-react';
-import {
-  TrackedJobApplication,
-  SimulationVerdict,
-  getVerdictBadgeConfig,
-  PIPELINE_STAGES,
-} from '../../types/jobs';
+import { X, ExternalLink, Sparkles, CheckCircle2, AlertTriangle, AlertCircle, Copy, Check, RefreshCw, Info, Shield, Upload, Archive, FileText, CalendarPlus, Trash2, Plus } from 'lucide-react';
+import { TrackedJobApplication, getVerdictBadgeConfig, PIPELINE_STAGES } from '../../types/jobs';
 import { useJobDetailForm } from '../../hooks/useJobDetailForm';
 import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../../../server/agents/job-finder/prompts';
 

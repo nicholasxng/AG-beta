@@ -11,28 +11,9 @@
  * All inline subcomponents and view definitions have been extracted
  * into feature-grouped files per AGY-59 and AGY-60.
  */
-import React, { useState, useEffect, useRef, useContext, useCallback, useMemo } from 'react';
+import { useState, useContext, useCallback, useMemo } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
-import {
-  Inbox,
-  User,
-  Users,
-  Briefcase,
-  FileText,
-  ChevronDown,
-  Search,
-  Plus,
-  Mic,
-  Phone,
-  Info,
-  MoreHorizontal,
-  Layout,
-  ChevronRight,
-  CheckCircle2,
-  ChevronLeft,
-  LogOut,
-  Sparkles,
-} from 'lucide-react';
+import { Inbox, User, Users, Briefcase, FileText, Layout, LogOut, Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
@@ -325,7 +306,6 @@ export default function AppShell() {
     }));
   }, []);
 
-  const handleViewJobs = useCallback(() => setActiveView('jobs'), []);
 
   // ⚡ Bolt: Stable reference for navigation to prevent NavItem re-renders
   const handleNavClick = useCallback((view: string) => {
@@ -359,7 +339,7 @@ export default function AppShell() {
       {/* Onboarding Overlay */}
       <AnimatePresence>
         {showOnboarding && (
-          <OnboardingModal onClose={() => setShowOnboarding(false)} onComplete={handleOnboardingComplete} />
+          <OnboardingModal onComplete={handleOnboardingComplete} />
         )}
       </AnimatePresence>
 
@@ -512,7 +492,6 @@ export default function AppShell() {
             workflowThreadId={workflowThreadId || null}
             profile={profile}
             onProfileUpdate={handleProfileUpdate}
-            onViewJobs={handleViewJobs}
             isHistoryLoading={isHistoryLoading}
           />
 

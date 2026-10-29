@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -29,7 +28,10 @@ describe('ProfileView', () => {
         exclusions: [],
       },
       location: {
-        mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }, { text: 'Remote', provenance: 'user' }],
+        mustHave: [
+          { text: 'San Francisco, CA', provenance: 'user' },
+          { text: 'Remote', provenance: 'user' },
+        ],
         wouldLike: [],
         exclusions: [],
       },

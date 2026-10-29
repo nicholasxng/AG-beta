@@ -6,7 +6,7 @@
  * This is a FUNCTIONAL view (part of the Account Partner onboarding flow).
  */
 import React from 'react';
-import { Briefcase, User, Users } from 'lucide-react';
+import { Briefcase, User } from 'lucide-react';
 import { PartnerTab } from '../partner/PartnerTab';
 import { PartnerCard } from '../partner/PartnerCard';
 
@@ -16,7 +16,9 @@ export const PartnerView = React.memo(function PartnerView() {
       {/* Top Header Bar */}
       <header className="px-6 py-4 border-b border-gray-200 dark:border-brand-outline-variant bg-white dark:bg-brand-surface flex items-center justify-between gap-3 shrink-0 h-16 min-h-[64px]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">Partner</h2>
+          <h2 className="text-lg font-bold font-['Epilogue',sans-serif] text-brand-on-surface tracking-tight truncate">
+            Partner
+          </h2>
           <span className="text-[11px] font-bold text-brand-outline dark:text-brand-on-surface-variant bg-brand-surface-container px-2.5 py-0.5 rounded-full shrink-0 border border-brand-outline-variant">
             Soon
           </span>
@@ -39,7 +41,10 @@ export const PartnerView = React.memo(function PartnerView() {
             title="Recover from a tough interview or rejection"
             desc="Bad result? Turn it into one specific..."
           />
-          <PartnerCard title="Reflect on your job search progress" desc="Mid-search check-in. What's working, what..." />
+          <PartnerCard
+            title="Reflect on your job search progress"
+            desc="Mid-search check-in. What's working, what..."
+          />
           <PartnerCard title="Plan your next career move" desc="Stuck deciding what's next? Map it out..." />
           <PartnerCard title="Work through career anxiety" desc="Feeling stuck, behind, or restless? Talk it..." />
           <PartnerCard title="Get clarity on your career goals" desc="What's your work personality? Find out..." />

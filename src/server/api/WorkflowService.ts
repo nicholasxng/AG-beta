@@ -3,16 +3,10 @@ import { isLinkTrulyActive } from '../lib/link_checker';
 import type { Job } from '../types';
 import type { LLMConfig } from '../lib/llm';
 import { getLlmModels } from '../config/env';
-import logger from '../lib/logger';
-
 type ChunkHandler = (chunk: string) => void;
 
 export class WorkflowService {
-  static buildLLMConfig(
-    llmConfig?: any,
-    onChunk?: ChunkHandler,
-    options: { persisted?: boolean } = {},
-  ): LLMConfig {
+  static buildLLMConfig(llmConfig?: any, onChunk?: ChunkHandler, options: { persisted?: boolean } = {}): LLMConfig {
     const models = getLlmModels();
     // Persisted checkpoints may carry a model ID from a retired provider. Only
     // non-model overrides are safe to carry forward; the configured catalog is

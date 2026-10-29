@@ -1,14 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import {
-  Sparkles,
-  Plus,
-  Target,
-  FileText,
-  Maximize2,
-  Minimize2,
-  RefreshCw,
-  ChevronRight,
-} from 'lucide-react';
+import { Plus, FileText, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import { MarketBriefingCard } from '../market-intel/MarketBriefingCard';
 import { CustomInvestigationBlock } from '../market-intel/CustomInvestigationBlock';
 
@@ -19,10 +10,7 @@ import { PreInterviewPromptStation } from '../market-intel/PreInterviewPromptSta
 
 import { PhemeFtueBanner } from '../market-intel/PhemeFtueBanner';
 import { useResearchMission } from '../../hooks/useResearchMission';
-import type {
-  IntelligenceDossier,
-  ResearchMission,
-} from '../../types/marketIntel';
+import { IntelligenceDossier } from '../../types/marketIntel';
 
 
 

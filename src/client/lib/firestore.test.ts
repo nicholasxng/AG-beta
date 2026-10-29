@@ -3,14 +3,14 @@ import { saveChatMessage, getChatHistory, saveUserProfile, deleteUserProfile } f
 
 // Mock firebase/firestore
 vi.mock('firebase/firestore', () => ({
-  collection: vi.fn((db, ...pathSegments) => ({ path: pathSegments.join('/') })),
+  collection: vi.fn((_db, ...pathSegments) => ({ path: pathSegments.join('/') })),
   addDoc: vi.fn(),
   getDocs: vi.fn(),
   query: vi.fn((col) => col),
   orderBy: vi.fn(),
   limit: vi.fn(),
   serverTimestamp: vi.fn(() => 'MOCK_TIMESTAMP'),
-  doc: vi.fn((db, collectionPath, docId) => ({ path: `${collectionPath}/${docId}` })),
+  doc: vi.fn((_db, collectionPath, docId) => ({ path: `${collectionPath}/${docId}` })),
   setDoc: vi.fn(),
   deleteDoc: vi.fn(),
 }));
@@ -79,11 +79,7 @@ describe('firestore chat helpers', () => {
 
       expect(doc).toHaveBeenCalledWith(db, 'user_profiles', 'user-123');
       expect(setDoc).toHaveBeenCalledTimes(1);
-      expect(setDoc).toHaveBeenCalledWith(
-        { path: 'user_profiles/user-123' },
-        mockProfile,
-        { merge: true }
-      );
+      expect(setDoc).toHaveBeenCalledWith({ path: 'user_profiles/user-123' }, mockProfile, { merge: true });
     });
 
     it('should throw an error if userId is missing or empty', async () => {

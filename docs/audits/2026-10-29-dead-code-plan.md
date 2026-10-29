@@ -15,7 +15,7 @@
 | In-scope client/shared/scripts LOC | 29,612 |
 | Verified unreachable (client/shared/scripts) | ~2,850 LOC (9.5%) |
 | Verified unreachable (server/orchestration) | ~400 LOC |
-| Lint gate | `tsc --noEmit` only — no `noUnusedLocals`, ESLint non-loadable |
+| Lint gate | **`tsc --noEmit --noUnusedLocals --noUnusedParameters`** (flipped in 2b). ESLint loadable; 105 errors remain, not yet in CI. |
 | Deploy model | every commit to `main` deploys to GCP |
 
 ---
@@ -26,8 +26,8 @@
 |---|---|---|---|---|---|---|---|
 | 0 | `chore/lint-gate` | Repair ESLint gate; add non-blocking strict script | `deepseek-v4.1-flash` | `#low` | **merged** `ddfa72e` | #216 | ✅ |
 | 1 | `chore/dead-code-client` | Delete 22 unreachable files; dead exports, types, wasted computations; retire glow pilots 2&3 | flash | `#low` | **merged** `d7295dc` | #217 | ✅ |
-| 2 | `chore/dead-code-server` | Scheduler + PHEME config, `createAgentRunner`, 2 dead routes, dead channel, sentinel, env flags | flash | `#low` | **PR open** | — | pending |
-| 2b | `chore/unused-idents` | 160 remaining unused identifiers across `src/{client,server,shared}` + flip `lint` to strict | flash | `#low` | queued | — | — |
+| 2 | `chore/dead-code-server` | Scheduler + PHEME config, `createAgentRunner`, 2 dead routes, dead channel, sentinel, env flags | flash | `#low` | **merged** `4f5b5e0` | #218 | ✅ |
+| 2b | `chore/unused-idents` | 166 unused identifiers across 79 files; `lint` flipped to strict | flash | `#low` | **PR open** | — | pending |
 | 3 | `fix/onboarding-dismiss` | `OnboardingModal` `onClose` dead prop = live bug | flash | `#high` | queued | — | — |
 | 4 | `refactor/legacy-workflow-removal` | Legacy pipeline + provider unwind | **`deepseek-v4-pro`** | `#high` | queued | — | — |
 | 5 | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | queued | — | — |
@@ -90,3 +90,16 @@ These were flagged as dead but deliberately **not** removed. Do not re-raise wit
 | `LLMConfig.useFallback` start index | Test-only, and it sits inside the AGY-342 LLM config surface. Left untouched deliberately. |
 | `scripts/{reset-user-data,inspect-user,inspect-brief,smoke-job-finder,synthesize-user}` | Ops tools with hardcoded UIDs; orphaned ≠ disposable. Lane 3 decision. |
 | `scratch/` | Gitignored local scratch. Does not exist in CI, so it inflates local `lint:strict` counts only. |
+
+---
+
+## Lane 2b outcome
+
+- **166 unused identifiers removed across 79 files.** `lint` is now strict, so this class of rot cannot return without failing CI.
+- `tsconfig.json` excludes `scratch/` (gitignored local scratch polluting local diagnostic counts).
+- Two dead props removed with their call sites: `ChatInterface.onViewJobs` and `OnboardingModal.onClose`. **Behaviour is unchanged** — both were already ignored. Lane 3's `onClose` fix is therefore now *"add a dismissal affordance"*, not *"wire the existing prop"*.
+- ESLint is loadable but **not wired into CI**: 105 errors remain (43 `no-unused-vars`, 13 `no-useless-assignment`, 12 `prefer-const`) plus 1,021 warnings, 1,012 of them `no-explicit-any`. Wiring it in needs a separate `any`-reduction lane; blocking on it now would stall the queue.
+
+### Formatting caution
+
+A `prettier --write` pass over touched files was attempted and **reverted**. The repo is not uniformly Prettier-formatted, so the pass rewrote unrelated JSX and call sites (2,724 insertions vs 304 after reverting). Do not add a repo-wide format pass to a cleanup branch without a dedicated PR.

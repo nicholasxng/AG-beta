@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -206,9 +205,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
 
     expect(screen.getByText('Pre-Interview Tactical Cheat Sheets')).toBeInTheDocument();
     expect(screen.getByText('1 Ready')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Workday AI Screening Litigation \(Mobley v\. Workday\)/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Workday AI Screening Litigation \(Mobley v\. Workday\)/i)).toBeInTheDocument();
     expect(screen.queryByTestId('dossiers-empty-state')).not.toBeInTheDocument();
 
     // Initially collapsed: sections not visible yet
@@ -316,12 +313,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
 
   it('calls onOpenSearchBrief with targetCompanies section when Edit Target Companies is clicked', () => {
     const onOpenSearchBrief = vi.fn();
-    render(
-      <MarketIntelView
-        targetCompanies={['Acme Corp']}
-        onOpenSearchBrief={onOpenSearchBrief}
-      />,
-    );
+    render(<MarketIntelView targetCompanies={['Acme Corp']} onOpenSearchBrief={onOpenSearchBrief} />);
 
     const editButton = screen.getByRole('button', { name: /\+ Edit Target Companies/i });
     fireEvent.click(editButton);
@@ -424,7 +416,9 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
       expect(station).toBeInTheDocument();
       expect(within(station).getByText('Who is your next call with?')).toBeInTheDocument();
       expect(
-        within(station).getByText(/Enter a company or interview domain to generate a tailored 4-part tactical cheat sheet\./i),
+        within(station).getByText(
+          /Enter a company or interview domain to generate a tailored 4-part tactical cheat sheet\./i,
+        ),
       ).toBeInTheDocument();
 
       // Target company pills from pipeline are available in the prompt station
@@ -483,9 +477,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
       render(<MarketIntelView />);
 
       expect(screen.getByTestId('dossier-synthesizing-card')).toBeInTheDocument();
-      expect(
-        screen.getByText(/Synthesizing 4-Part Pre-Interview Tactical Cheat Sheet\.\.\./i),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Synthesizing 4-Part Pre-Interview Tactical Cheat Sheet\.\.\./i)).toBeInTheDocument();
       expect(screen.getByText('Distilling candidate positioning playbook...')).toBeInTheDocument();
     });
   });
@@ -685,9 +677,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
         expect(screen.queryByTestId('dossiers-empty-state')).not.toBeInTheDocument();
       });
       expect(screen.getByText('1 Ready')).toBeInTheDocument();
-      expect(
-        screen.getByText(/Workday AI Screening Litigation \(Mobley v\. Workday\)/i),
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Workday AI Screening Litigation \(Mobley v\. Workday\)/i)).toBeInTheDocument();
       // Auto-expanded from Section 3 generation (no manual expand click)
       expect(screen.getByText('The Industry Standard')).toBeInTheDocument();
     });
@@ -702,9 +692,7 @@ describe('MarketIntelView (FR-017 / FR-018 / AGY-215)', () => {
       fireEvent.click(screen.getByRole('button', { name: /Launch Investigation/i }));
 
       await waitFor(() => {
-        expect(mockCommissionMission).toHaveBeenCalledWith(
-          'Workday AI Screening Litigation (Mobley v. Workday)',
-        );
+        expect(mockCommissionMission).toHaveBeenCalledWith('Workday AI Screening Litigation (Mobley v. Workday)');
       });
 
       vi.mocked(useResearchMissionModule.useResearchMission).mockReturnValue({

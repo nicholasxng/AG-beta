@@ -1,12 +1,12 @@
 /**
  * Atlas Handoff Contract: Market Intelligence Context Injection, Intent Detection & Progressive Disclosure
- * 
+ *
  * Defines the state schema extensions, intent classifier, and service interface for Atlas
  * (AccountPartner) to consume Pheme market intelligence lazily without bloating turn tokens.
  */
 
 import { z } from 'zod';
-import type { MarketSignal, IntelligenceDossier } from '../../../src/server/agents/market-pulse/types';
+import { IntelligenceDossier } from '../../../src/server/agents/market-pulse/types';
 
 /**
  * Injected into OnboardingStateAnnotation.market_context
@@ -14,12 +14,14 @@ import type { MarketSignal, IntelligenceDossier } from '../../../src/server/agen
 export const AtlasMarketContextSchema = z.object({
   briefingSummary: z.string().max(1500).optional(), // 2-3 sentence overview + key bullet points
   reportAgeDays: z.number().nonnegative().optional(),
-  isStale: z.boolean().default(false),               // True if report age > 7 days
-  activeDossierSnippet: z.object({
-    topicOrEntity: z.string(),
-    summary: z.string(),
-    positioningTip: z.string(),
-  }).optional(),
+  isStale: z.boolean().default(false), // True if report age > 7 days
+  activeDossierSnippet: z
+    .object({
+      topicOrEntity: z.string(),
+      summary: z.string(),
+      positioningTip: z.string(),
+    })
+    .optional(),
 });
 
 export type AtlasMarketContext = z.infer<typeof AtlasMarketContextSchema>;
@@ -54,12 +56,18 @@ export interface IPhemeService {
   /**
    * Commissions an asynchronous research mission from a natural language request in chat (US2-A1).
    */
-  commissionMission(candidateId: string, rawPrompt: string): Promise<{ missionId: string; acknowledgedMessage: string }>;
+  commissionMission(
+    candidateId: string,
+    rawPrompt: string,
+  ): Promise<{ missionId: string; acknowledgedMessage: string }>;
 
   /**
    * Ingests and distills a URL or raw text excerpt dropped into chat (US3).
    */
-  distillInChatContent(candidateId: string, input: { url?: string; textExcerpt?: string }): Promise<{
+  distillInChatContent(
+    candidateId: string,
+    input: { url?: string; textExcerpt?: string },
+  ): Promise<{
     takeaways: Array<{ insight: string; tacticalApplication: string }>;
     summaryMessage: string;
   }>;
@@ -81,7 +89,9 @@ export function formatAtlasMarketPulseBlock(context: AtlasMarketContext): string
   const lines: string[] = ['<ACTIVE_MARKET_PULSE>'];
 
   if (context.isStale) {
-    lines.push(`NOTE: Market intelligence report is ${context.reportAgeDays} days old. Caveat market trends with the report date.`);
+    lines.push(
+      `NOTE: Market intelligence report is ${context.reportAgeDays} days old. Caveat market trends with the report date.`,
+    );
   }
 
   if (context.briefingSummary) {
@@ -91,8 +101,8 @@ export function formatAtlasMarketPulseBlock(context: AtlasMarketContext): string
   if (context.activeDossierSnippet) {
     lines.push(
       `ACTIVE TOPIC INTELLIGENCE (${context.activeDossierSnippet.topicOrEntity}):\n` +
-      `- Overview: ${context.activeDossierSnippet.summary}\n` +
-      `- Recommended Candidate Pitch: ${context.activeDossierSnippet.positioningTip}`
+        `- Overview: ${context.activeDossierSnippet.summary}\n` +
+        `- Recommended Candidate Pitch: ${context.activeDossierSnippet.positioningTip}`,
     );
   }
 

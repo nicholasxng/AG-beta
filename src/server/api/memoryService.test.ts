@@ -57,8 +57,8 @@ describe('MemoryService', () => {
       vi.useFakeTimers();
 
       // A fetch that rejects when aborted
-      vi.mocked(fetch).mockImplementationOnce((url, options: any) => {
-        return new Promise((resolve, reject) => {
+      vi.mocked(fetch).mockImplementationOnce((_url, options: any) => {
+        return new Promise((_resolve, reject) => {
           if (options?.signal) {
             options.signal.addEventListener('abort', () => {
               reject({ name: 'AbortError' });
@@ -143,9 +143,11 @@ describe('MemoryService', () => {
       vi.mocked(fetch).mockResolvedValue({ ok: false, status: 429 } as any);
 
       let rejectedError: any = null;
-      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'Fail max' }], undefined, 2).catch((e) => {
-        rejectedError = e;
-      });
+      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'Fail max' }], undefined, 2).catch(
+        (e) => {
+          rejectedError = e;
+        },
+      );
 
       await vi.advanceTimersByTimeAsync(1000);
       await vi.advanceTimersByTimeAsync(2000);
@@ -165,9 +167,11 @@ describe('MemoryService', () => {
       vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500, text: async () => 'Internal Server Error' } as any);
 
       let rejectedError: any = null;
-      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'Fail max' }], undefined, 2).catch((e) => {
-        rejectedError = e;
-      });
+      const addPromise = MemoryService.add('thread-123', [{ role: 'user', content: 'Fail max' }], undefined, 2).catch(
+        (e) => {
+          rejectedError = e;
+        },
+      );
 
       await addPromise;
 
@@ -236,7 +240,7 @@ describe('MemoryService', () => {
             user_id: 'user-123',
             top_k: 10,
           }),
-        })
+        }),
       );
     });
 

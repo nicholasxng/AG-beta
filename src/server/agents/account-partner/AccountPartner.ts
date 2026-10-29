@@ -4,23 +4,14 @@ import { createPartnerChatModels } from '../../lib/llm';
 import { atlasTools } from './tools';
 import { z } from 'zod';
 import logger from '../../lib/logger';
-import { adminDb } from '../../api/lib/firestore-admin';
 import { FirestoreSaver } from '../firestoreSaver';
 import { MemoryService } from '../../api/memoryService';
-import {
-  SearchBrief,
-  SearchBriefTombstone,
-  SEARCH_BRIEF_DESCRIPTOR,
-  SearchBriefSection,
-  SearchBriefSignal,
-  UserProfile,
-} from '../../types';
+import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, UserProfile } from '../../types';
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
 import { isMockEnv, getLlmModels } from '../../config/env';
 import { JobContextPayload } from '@/shared/types';
 import { formatAtlasMarketPulseBlock } from '../market-pulse/prompts';
-import { phemeService } from '../market-pulse/phemeService';
 import type { AtlasMarketContext } from '../market-pulse/types';
 
 // AGY-28: Model Configuration (centralized in config/env.ts)
@@ -154,7 +145,7 @@ export const OnboardingStateAnnotation = Annotation.Root({
     default: () => 'compensation',
   }),
   interview_turn_count: Annotation<number>({
-    reducer: (x, y) => y,
+    reducer: (_x, y) => y,
     default: () => 0,
   }),
   askedTopics: Annotation<string[]>({
@@ -162,7 +153,7 @@ export const OnboardingStateAnnotation = Annotation.Root({
     default: () => [],
   }),
   _gate_evaluation: Annotation<any>({
-    reducer: (x, y) => y,
+    reducer: (_x, y) => y,
     default: () => null,
   }),
 });

@@ -7,9 +7,7 @@
 import React from 'react';
 import { Target, Plus, RefreshCw, ChevronRight } from 'lucide-react';
 import { PreInterviewDossierCard } from './PreInterviewDossierCard';
-import type { IntelligenceDossier, DownstreamAction } from '../../types/marketIntel';
-import type { UseResearchMissionReturn } from '../../hooks/useResearchMission';
-
+import { IntelligenceDossier } from '../../types/marketIntel';
 const PROMPT_ARCHETYPES = [
   {
     icon: '🏢',
@@ -39,7 +37,11 @@ export interface CustomInvestigationBlockProps {
     isLoading: boolean;
     isPolling: boolean;
     mission: any;
-    submitFeedback: (rating: number, notes?: string, actions?: Array<{ actionType: any; description: string }>) => Promise<boolean>;
+    submitFeedback: (
+      rating: number,
+      notes?: string,
+      actions?: Array<{ actionType: any; description: string }>,
+    ) => Promise<boolean>;
   };
   activeMissionOrigin: 'section2' | 'section3' | null;
   handleCommissionQuickTopic: (topic: string, origin?: 'section2' | 'section3') => void;
@@ -186,9 +188,7 @@ export const CustomInvestigationBlock: React.FC<CustomInvestigationBlockProps> =
                   ))}
                 </div>
               ) : (
-                <span className="text-xs text-brand-on-surface-variant">
-                  No target companies in Search Brief yet.
-                </span>
+                <span className="text-xs text-brand-on-surface-variant">No target companies in Search Brief yet.</span>
               )}
             </div>
             {onOpenSearchBrief && (
@@ -240,7 +240,8 @@ export const CustomInvestigationBlock: React.FC<CustomInvestigationBlockProps> =
                       Synthesizing Custom Investigation...
                     </p>
                     <p className="text-[11px] text-brand-on-surface-variant mt-0.5">
-                      {researchMission.mission?.progressState || 'Executing multi-angle market sweep and distilling strategic findings...'}
+                      {researchMission.mission?.progressState ||
+                        'Executing multi-angle market sweep and distilling strategic findings...'}
                     </p>
                   </div>
                 </div>
@@ -253,7 +254,10 @@ export const CustomInvestigationBlock: React.FC<CustomInvestigationBlockProps> =
 
           {/* In-place Investigation Result in Section 2 (T066 / FR-019) */}
           {activeInvestigationDossier && (
-            <div className="space-y-3 pt-3 border-t border-brand-outline-variant/60" data-testid="section2-investigation-result">
+            <div
+              className="space-y-3 pt-3 border-t border-brand-outline-variant/60"
+              data-testid="section2-investigation-result"
+            >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />

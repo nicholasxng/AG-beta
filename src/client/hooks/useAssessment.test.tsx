@@ -24,38 +24,6 @@ vi.mock('firebase/firestore', () => ({
 import type { User } from 'firebase/auth';
 const mockUser = { uid: 'test-user' } as unknown as User;
 
-const mockAssessmentConfig = {
-  model: 'model-1',
-  fallbackModel: 'fallback-1',
-  temperature: 0.5,
-  thinkingLevel: 'HIGH' as const,
-};
-
-function TestHarness({ background = 'My background' }: { background?: string }) {
-  const setCurrentStep = vi.fn();
-  const setError = vi.fn();
-  const setWorkflowThreadId = vi.fn();
-
-  const { assessedJobs, assessments, assessSpecificJob } = useAssessment({
-    user: mockUser,
-    workflowThreadId: null,
-    setWorkflowThreadId,
-    background,
-    setCurrentStep,
-    setError,
-  });
-
-  return (
-    <div>
-      <div data-testid="assessed-count">{assessedJobs.length}</div>
-      <div data-testid="assessment-count">{assessments.length}</div>
-      <button data-testid="btn-assess" onClick={() => assessSpecificJob({ company: 'Acme', title: 'Engineer' } as any)}>
-        Assess
-      </button>
-    </div>
-  );
-}
-
 // Stateful harness to observe step and error transitions
 function StatefulHarness({ background = 'My background' }: { background?: string }) {
   const [step, setStep] = React.useState('setup');
@@ -179,7 +147,6 @@ describe('useAssessment', () => {
 
     // Mock progressStore to capture setState calls
     const { progressStore } = await import('../lib/ProgressStore');
-    const originalSetState = progressStore.setState.bind(progressStore);
     vi.spyOn(progressStore, 'setState').mockImplementation((updater: any) => {
       if (typeof updater === 'function') {
         const prev = { logs: capturedLogs, progress: 0, status: '' };
@@ -279,5 +246,4 @@ describe('useAssessment', () => {
     // Should not throw, and localStorage.setItem should not be called because parse fails
     expect(global.localStorage.setItem).not.toHaveBeenCalled();
   });
-
 });

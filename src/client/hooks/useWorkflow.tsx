@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useState } from 'react';
 import { useModels, ModelOption } from './useModels';
 
 export type { ModelOption };
@@ -40,4 +40,3 @@ export const WorkflowUIProvider = ({ children }: { children: React.ReactNode }) 
 
   return <WorkflowUIContext.Provider value={value}>{children}</WorkflowUIContext.Provider>;
 };
-
