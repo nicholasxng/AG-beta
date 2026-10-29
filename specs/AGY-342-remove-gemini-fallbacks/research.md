@@ -195,7 +195,7 @@ All findings are resolved by R2–R6 and R10–R12. No open `NEEDS CLARIFICATION
 
 ## 4. Verification evidence to collect
 
-- `grep -rn "GEMINI_API_KEY" src/ server.ts scripts/ evals/ terraform/ cloudbuild.yaml .env.example docs/ AGENTS.md` → zero product/deployment references; test fixtures may only reference it as a forbidden value in an assertion, if at all.
+- `grep -rn "GEMINI_API_KEY" src/ server.ts scripts/ evals/ terraform/ cloudbuild.yaml .env.example docs/ AGENTS.md` → zero product-source reads; allowed non-product references are the cutover runbook, `--remove-secrets`, CHANGELOG, and negative tests.
 - `grep -rn "gemini-ocr\|extractResumeWithGemini\|geminiBackup" src/` → zero.
 - `grep -rn "Gemini API Quota Exhausted" src/` → zero.
 - `grep -rn "mock-api-key" src/` → zero.

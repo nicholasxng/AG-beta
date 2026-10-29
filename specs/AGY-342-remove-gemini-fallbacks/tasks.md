@@ -152,7 +152,7 @@
 - [X] T048 [P] [US4] (AGY-390) Route `scripts/synthesize-user.ts` through `callLLM` instead of direct `GoogleGenAI` + `GEMINI_API_KEY`.
 - [X] T049 [P] [US4] (AGY-393) Update `scripts/smoke-exa-artemis.ts` comments and remove retired env from `scripts/workflows/smoke-jev.yml`.
 - [X] T050 [P] [US4] (AGY-391) Add the `CHANGELOG.md` Unreleased entry: Removed / Changed / Added / Security; follow the preceding two releases; no ticket keys.
-- [ ] T051 [US4] (AGY-394) Execute the Terraform-sequenced secret cutover: deploy code → unbind via Cloud Build → confirm no live reference → add `ignore_changes` → remove inventory entry → `terraform apply` (one secret + one IAM destroy, no service update) → cold start → live grounding sweep. Never delete in the console.
+- [ ] T051 [US4] (AGY-394) Execute the Terraform-sequenced secret cutover: deploy code → unbind via Cloud Build → confirm no live reference → add `ignore_changes` → remove inventory entry → `terraform apply` (one secret + one IAM destroy, no service update) → cold start → live grounding sweep → revoke the old key at the provider → remove the now-redundant `--remove-secrets` flag. Never delete in the console.
 
 > **Phase Retrospective**: T027–T050 are complete: config-derived catalog, six-secret Terraform inventory, Cloud Run `ignore_changes` guard, Cloud Build unbind, docs/scripts/CHANGELOG. T051 remains gated for batch 3 — do not run the cutover until the code is deployed and the live binding is verified removed.
 
@@ -176,7 +176,7 @@
 
 **Purpose**: Repository-wide audit, full quality gate, convergence, and audit trail.
 
-- [X] T057 [P] (AGY-401) Run the retired-reference audit: `GEMINI_API_KEY`, `gemini-ocr`, `extractResumeWithGemini`, `geminiBackup`, `Gemini API Quota Exhausted`, `mock-api-key` → zero in product/deployment/docs; confirm `specs/AGY-295-*` untouched.
+- [X] T057 [P] (AGY-401) Run the retired-reference audit: zero `GEMINI_API_KEY` reads in product source, Terraform, `.env.example`, and README; allowed non-product references are the cutover runbook, `--remove-secrets`, CHANGELOG, and negative tests. Zero `gemini-ocr` / `extractResumeWithGemini` / `geminiBackup` / `Gemini API Quota Exhausted` in product code; `mock-api-key` absent from completion/search code. Confirm `specs/AGY-295-*` untouched.
 - [X] T058 [P] (AGY-399) Execute `quickstart.md` Scenarios A–K and record evidence for completion, double failure, stale key, digital PDF, PENDING, replacement preservation, grounding, missing grounding key, model catalog, and the secret cutover.
 - [X] T059 (AGY-402) Run `npm run lint` until clean.
 - [X] T060 (AGY-400) Run `npm run test:e2e` until green, including the onboarding journey and the PENDING upload contract.

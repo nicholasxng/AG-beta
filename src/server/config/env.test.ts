@@ -308,6 +308,12 @@ describe('Environment Validator', () => {
       ).toThrow(/GEMINI_GROUNDING_API_KEY/);
     });
 
+    it('does not let the E2E mock flag bypass grounding in production', () => {
+      expect(() =>
+        resolveGroundingConfig({ NODE_ENV: 'production', E2E_MOCK_FIRESTORE: 'true' }),
+      ).toThrow(/GEMINI_GROUNDING_API_KEY/);
+    });
+
     it('getLlmProviderConfig resolves from the live process environment', () => {
       vi.stubEnv('LLM_PROVIDER', 'opencode');
       vi.stubEnv('OPENCODE_API_KEY', 'oc-live-key');

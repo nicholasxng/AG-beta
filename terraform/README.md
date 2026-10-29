@@ -62,6 +62,8 @@ echo -n "<KEY>" | gcloud secrets versions add JEV_API_KEY --data-file=-
 > containers/IAM. Cloud Run runtime environment variables are owned by Cloud Build
 > and operator `gcloud run services update` commands; the service's
 > `lifecycle { ignore_changes = [template] }` prevents an apply from stripping
-> `OPENCODE_*` configuration during a secret cutover. The Terraform baseline still
-> provisions `OPENCODE_PRIMARY_MODEL` / `OPENCODE_FALLBACK_MODEL` so a fresh
+> `OPENCODE_*` configuration during a secret cutover. Note that this suppresses
+> the entire template block, including secret bindings — Cloud Build is the sole
+> runtime source of truth. The Terraform baseline still provisions
+> `OPENCODE_PRIMARY_MODEL` / `OPENCODE_FALLBACK_MODEL` so a fresh
 > disaster-recovery deployment can boot before the first Cloud Build deploy.

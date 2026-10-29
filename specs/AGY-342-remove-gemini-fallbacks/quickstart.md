@@ -257,9 +257,18 @@ Then run:
 ## Repository audit
 
 ```bash
-grep -rn "GEMINI_API_KEY" src/ scripts/ evals/ terraform/ cloudbuild.yaml .env.example docs/ AGENTS.md   # 0
-grep -rn "gemini-ocr\|extractResumeWithGemini\|geminiBackup" src/                                        # 0
-grep -rn "Gemini API Quota Exhausted" src/                                                               # 0
-grep -rn "mock-api-key" src/                                                                              # 0
+# Product source must contain zero reads:
+git grep -n "GEMINI_API_KEY" -- src ':!*.test.ts'                        # 0
+git grep -n "GEMINI_API_KEY" -- terraform/ .env.example README.md        # 0
+
+# Allowed non-product references (must not grow):
+#   cloudbuild.yaml: --remove-secrets=GEMINI_API_KEY
+#   docs/deployment/gcp-cloud-run.md: cutover runbook
+#   CHANGELOG.md: removal entry
+#   tests: negative assertions that the stale key is ignored
+
+grep -rn "gemini-ocr\|extractResumeWithGemini\|geminiBackup" src/        # 0
+grep -rn "Gemini API Quota Exhausted" src/                               # 0
+grep -rn "mock-api-key" src/server/lib src/server/agents src/server/api  # 0 (exclude tests)
 # Prohibited-identifier audit: zero retired or non-existent Gemini model identifiers.
 ```

@@ -387,6 +387,7 @@ GEMINI_GROUNDING_MODEL=gemini-3.8-flash
    ```
 5. **Verify.** Force a cold start (scale to zero), run a live grounding sweep on the funded key, and run a completion smoke on OpenCode.
 6. **Revoke the old key at the provider.** Destroying the Secret Manager container does **not** revoke the underlying Google API key. Revoke/delete the retired key in Google AI Studio or the Google Cloud console so any residual copy — including legacy Firestore checkpoints created before this feature — is unusable. `WorkflowService.resumeWorkflow` sanitizes `provider`/`geminiApiKey` from checkpoint state on read, but revocation is the definitive control.
+7. **Remove the now-redundant `--remove-secrets=GEMINI_API_KEY` flag.** Once the secret is destroyed and the binding is verified absent, delete the flag from `cloudbuild.yaml` (and this guide's mirrored CI reference) and redeploy once. This prevents a future deploy from referencing a destroyed secret and avoids depending on gcloud's tolerance for removing a non-attached binding.
 
 > **Revisit note**: Google Search Grounding remains the funded fallback behind Exa. Revisit retirement when Exa demonstrates equal or better live-web coverage and citation quality across repeated discovery sweeps. The grounding key is funded by a separate Google account with roughly $20 of credit and must be topped up as needed.
 

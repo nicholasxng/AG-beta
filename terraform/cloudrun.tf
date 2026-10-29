@@ -114,6 +114,9 @@ resource "google_cloud_run_v2_service" "app" {
     # Runtime env is owned by Cloud Build / operator `gcloud run services update`.
     # Terraform owns the service shell and secrets; ignoring the template prevents
     # an apply from stripping OPENCODE_* variables during the secret cutover.
+    # NOTE: this suppresses the ENTIRE template block, including the secret_key_ref
+    # bindings below. Cloud Build is the sole runtime source of truth; changes to
+    # this template will not reconcile on an existing service.
     ignore_changes = [template]
   }
 

@@ -158,7 +158,9 @@ export function resolveGroundingConfig(
 ): GroundingConfig {
   const apiKey = env.GEMINI_GROUNDING_API_KEY?.trim();
   const allowTestMock =
-    options.allowTestMock ?? (env.NODE_ENV === 'test' || env.E2E_MOCK_FIRESTORE === 'true');
+    options.allowTestMock ??
+    (env.NODE_ENV === 'test' ||
+      (env.NODE_ENV !== 'production' && env.E2E_MOCK_FIRESTORE === 'true'));
 
   if (!apiKey && !allowTestMock) {
     throw new Error('Grounding is not configured: set GEMINI_GROUNDING_API_KEY');
