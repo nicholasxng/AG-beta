@@ -9,6 +9,7 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "lint:strict": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "lint:eslint": "eslint src/",
     "format": "prettier --write .",
     "test": "vitest run",
@@ -55,6 +56,7 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.60.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
