@@ -92,10 +92,6 @@ export const OnboardingStateAnnotation = Annotation.Root({
     reducer: (x, y) => (y === null ? null : (y ?? x ?? null)),
     default: () => null,
   }),
-  human_feedback: Annotation<{ action: string; payload?: any } | null>({
-    reducer: (x, y) => (y === null ? null : (y ?? x)),
-    default: () => null,
-  }),
   vectors: Annotation<
     Record<
       string,
@@ -463,8 +459,7 @@ ${profileSummary}
     let responseMessage: any = null;
     if (
       isMockEnv() &&
-      (state.resumeText === '' || state.resumeText.includes('mock resume text for E2E testing')) &&
-      !state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))
+      (state.resumeText === '' || state.resumeText.includes('mock resume text for E2E testing'))
     ) {
       responseMessage = new AIMessage(`Mock question for ${state.active_vector}`);
     } else {
@@ -480,18 +475,6 @@ ${profileSummary}
 
   const semanticGateNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('semanticGateNode started', { active_vector: state.active_vector });
-
-    if (
-      isMockEnv() &&
-      (state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') ||
-        state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__')))
-    ) {
-      const allComplete = Object.keys(state.vectors).reduce((acc, key) => {
-        acc[key] = { ...state.vectors[key], status: 'complete', value: 'mocked', evidence: 'mocked' };
-        return acc;
-      }, {} as any);
-      return { vectors: allComplete, interviewComplete: true, _gate_evaluation: { is_complete: true, mocked: true } };
-    }
 
     if (!state.active_vector) return { _gate_evaluation: { is_complete: true } };
 
@@ -642,8 +625,7 @@ ${profileSummary}`;
     let responseMessage: any = null;
     if (
       isMockEnv() &&
-      (state.resumeText === '' || state.resumeText.includes('mock resume text for E2E testing')) &&
-      !state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__'))
+      (state.resumeText === '' || state.resumeText.includes('mock resume text for E2E testing'))
     ) {
       responseMessage = new AIMessage(`Mock clarification for ${state.active_vector}`);
     } else {
@@ -702,7 +684,6 @@ ${profileSummary}`;
       return '__end__';
     }
 
-    if (evaluation?.mocked) return 'finalizeProfile';
     if (evaluation?.is_deferred || evaluation?.is_complete) return 'recordAndAdvance';
     return 'clarify';
   };
@@ -713,11 +694,6 @@ ${profileSummary}`;
 
   const finalizeProfileNode = async (state: typeof OnboardingStateAnnotation.State, config?: any) => {
     logger.info('finalizeProfileNode started');
-
-    const isMock =
-      isMockEnv() &&
-      (state.resumeText.includes('__MOCK_ONBOARDING_SKIP__') ||
-        state.messages.some((m) => m.content?.toString().includes('__MOCK_ONBOARDING_SKIP__')));
 
     let finalProfile = { ...state.profile, status: 'COMPLETE' as const };
     const deltas: SearchBriefDelta[] = [];
@@ -836,74 +812,72 @@ ${profileSummary}`;
         }
       }
 
-      // Synthesize overview and section narratives from FULL profile snapshot if not mocked
-      if (!isMock) {
-        try {
-          const finalizeSchema = z.object({
-            overview: z
-              .string()
-              .describe(
-                "Concise, polished, narrative Search Brief overview (exactly 2 paragraphs, ~120 words total) summarizing this candidate's core identity, career trajectory, seniority level, and what they want next. Written in the third person.",
-              ),
-            targetSectorsNarrative: z
-              .string()
-              .optional()
-              .describe(
-                "1-2 rich positioning sentences for target sectors, grounded in candidate's past experience. HARD STOP PROHIBITION: Do NOT state exclusions in prose.",
-              ),
-            targetCompaniesNarrative: z
-              .string()
-              .optional()
-              .describe(
-                '1-2 rich positioning sentences for target companies. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
-              ),
-            targetJobsNarrative: z
-              .string()
-              .optional()
-              .describe(
-                '1-2 rich positioning sentences for target jobs and role scope. HARD STOP PROHIBITION: Do NOT state exclusions or level floor in prose.',
-              ),
-            locationNarrative: z
-              .string()
-              .optional()
-              .describe(
-                '1-2 rich sentences on location preferences. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
-              ),
-            compensationNarrative: z
-              .string()
-              .optional()
-              .describe(
-                '1-2 rich sentences on compensation expectations. HARD STOP PROHIBITION: Do NOT state minimum baseline in prose.',
-              ),
-            skillsAndToolsNarrative: z
-              .string()
-              .optional()
-              .describe(
-                '1-2 rich sentences on preferred technical stack and tooling. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
-              ),
-            fitCalibration: z
-              .object({
-                excellent: z
-                  .array(z.string())
-                  .describe("Attributes that make a role an excellent fit for this candidate's archetype."),
-                good: z.array(z.string()).describe('Attributes that make a role a good fit.'),
-                borderline: z.array(z.string()).describe('Attributes that make a role a borderline fit.'),
-              })
-              .optional()
-              .describe(
-                "Grade the fit against the candidate's profile archetype (seniority, sector, environment). Do not use generic adjectives.",
-              ),
-          });
+      try {
+        const finalizeSchema = z.object({
+          overview: z
+            .string()
+            .describe(
+              "Concise, polished, narrative Search Brief overview (exactly 2 paragraphs, ~120 words total) summarizing this candidate's core identity, career trajectory, seniority level, and what they want next. Written in the third person.",
+            ),
+          targetSectorsNarrative: z
+            .string()
+            .optional()
+            .describe(
+              "1-2 rich positioning sentences for target sectors, grounded in candidate's past experience. HARD STOP PROHIBITION: Do NOT state exclusions in prose.",
+            ),
+          targetCompaniesNarrative: z
+            .string()
+            .optional()
+            .describe(
+              '1-2 rich positioning sentences for target companies. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+            ),
+          targetJobsNarrative: z
+            .string()
+            .optional()
+            .describe(
+              '1-2 rich positioning sentences for target jobs and role scope. HARD STOP PROHIBITION: Do NOT state exclusions or level floor in prose.',
+            ),
+          locationNarrative: z
+            .string()
+            .optional()
+            .describe(
+              '1-2 rich sentences on location preferences. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+            ),
+          compensationNarrative: z
+            .string()
+            .optional()
+            .describe(
+              '1-2 rich sentences on compensation expectations. HARD STOP PROHIBITION: Do NOT state minimum baseline in prose.',
+            ),
+          skillsAndToolsNarrative: z
+            .string()
+            .optional()
+            .describe(
+              '1-2 rich sentences on preferred technical stack and tooling. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+            ),
+          fitCalibration: z
+            .object({
+              excellent: z
+                .array(z.string())
+                .describe("Attributes that make a role an excellent fit for this candidate's archetype."),
+              good: z.array(z.string()).describe('Attributes that make a role a good fit.'),
+              borderline: z.array(z.string()).describe('Attributes that make a role a borderline fit.'),
+            })
+            .optional()
+            .describe(
+              "Grade the fit against the candidate's profile archetype (seniority, sector, environment). Do not use generic adjectives.",
+            ),
+        });
 
-          const overviewPrompt = `You are an expert executive search partner.
+        const overviewPrompt = `You are an expert executive search partner.
 Your sole job is to synthesize a final candidate overview, rich narrative paragraphs for each search brief section, and grade role fit based on their archetype.
 
 ## Constraints
 - Output format: JSON
 - Overview Structure: Exactly 2 concise paragraphs (~120 words total, strictly in the third person).
-  * Paragraph 1: Core professional identity, career trajectory, seniority level, and notable background/scale.
-  * Paragraph 2: What they want next—target scope/level, domain passion (complexity, infrastructure, tooling), and key working conditions (autonomy, IC track).
-  * No bullet lists in overview.
+* Paragraph 1: Core professional identity, career trajectory, seniority level, and notable background/scale.
+* Paragraph 2: What they want next—target scope/level, domain passion (complexity, infrastructure, tooling), and key working conditions (autonomy, IC track).
+* No bullet lists in overview.
 - Section Narratives: For each section (targetSectors, targetCompanies, targetJobs, location, compensation, skillsAndTools), write 1-2 rich positioning sentences grounded in the candidate's real profile facts.
 - HARD-STOP PROHIBITION: Do NOT state exclusions, compensation minimums, or level floors in section prose narratives (those belong strictly in bullet lists).
 - Calibration: Grade fit against this candidate's specific profile archetype (seniority, sector, environment) — do NOT use generic adjectives.
@@ -920,52 +894,52 @@ Intangibles: ${finalProfile.intangibles || ''}
 
 Please generate the structured overview, section narratives, and fit calibration based on the snapshot above.`;
 
-          const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(finalizeSchema, { includeRaw: true });
+        const structuredLlm = models(config?.configurable?.thread_id).createStructuredLlm(finalizeSchema, { includeRaw: true });
 
-          overviewRes = await structuredLlm.invoke(
-            [
-              { role: 'system', content: overviewPrompt },
-              new HumanMessage(
-                'Please generate the structured overview, section narratives, and fit calibration based on the candidate snapshot above.',
-              ),
-            ],
-            { tags: ['synthesis_structured_output'] },
-          );
+        overviewRes = await structuredLlm.invoke(
+          [
+            { role: 'system', content: overviewPrompt },
+            new HumanMessage(
+              'Please generate the structured overview, section narratives, and fit calibration based on the candidate snapshot above.',
+            ),
+          ],
+          { tags: ['synthesis_structured_output'] },
+        );
 
-          if (overviewRes?.parsed) {
-            const overviewText = overviewRes.parsed.overview?.trim();
-            if (overviewText) {
-              deltas.push({
-                category: 'overview',
-                subCategory: 'overview',
-                type: 'set',
-                text: overviewText,
-                provenance: 'ai',
-                evidenceQuote: 'Synthesized from profile snapshot',
-              });
-            }
-            if (overviewRes.parsed.fitCalibration) {
-              ['excellent', 'good', 'borderline'].forEach((level) => {
-                const arr = (overviewRes.parsed.fitCalibration as any)[level];
-                if (Array.isArray(arr)) {
-                  arr.forEach((item) => {
-                    deltas.push({
-                      category: 'fitCalibration',
-                      subCategory: level as any,
-                      type: 'add',
-                      text: item,
-                      provenance: 'ai',
-                      evidenceQuote: 'Synthesized from profile snapshot',
-                    });
-                  });
-                }
-              });
-            }
+        if (overviewRes?.parsed) {
+          const overviewText = overviewRes.parsed.overview?.trim();
+          if (overviewText) {
+            deltas.push({
+              category: 'overview',
+              subCategory: 'overview',
+              type: 'set',
+              text: overviewText,
+              provenance: 'ai',
+              evidenceQuote: 'Synthesized from profile snapshot',
+            });
           }
-        } catch (err: any) {
-          logger.warn('Overview & narrative synthesis failed during finalize', { error: err.message });
+          if (overviewRes.parsed.fitCalibration) {
+            ['excellent', 'good', 'borderline'].forEach((level) => {
+              const arr = (overviewRes.parsed.fitCalibration as any)[level];
+              if (Array.isArray(arr)) {
+                arr.forEach((item) => {
+                  deltas.push({
+                    category: 'fitCalibration',
+                    subCategory: level as any,
+                    type: 'add',
+                    text: item,
+                    provenance: 'ai',
+                    evidenceQuote: 'Synthesized from profile snapshot',
+                  });
+                });
+              }
+            });
+          }
         }
+      } catch (err: any) {
+        logger.warn('Overview & narrative synthesis failed during finalize', { error: err.message });
       }
+    
     }
 
     if (deltas.length > 0) {
@@ -976,7 +950,7 @@ Please generate the structured overview, section narratives, and fit calibration
     }
 
     // Direct profile write for section narratives with sourceHash computation
-    if (finalProfile.searchBrief && !isMock && overviewRes?.parsed) {
+    if (finalProfile.searchBrief && overviewRes?.parsed) {
       const now = new Date().toISOString();
       const narrativeMapping: Record<string, string | undefined> = {
         targetSectors: overviewRes.parsed.targetSectorsNarrative,
@@ -1001,13 +975,6 @@ Please generate the structured overview, section narratives, and fit calibration
         }
       }
     }
-    if (isMock) {
-      return {
-        profile: finalProfile,
-        messages: [new AIMessage('Mock finalized profile. Thank you.')],
-      };
-    }
-
     const prompt = `You are an expert Account Partner. The user has just finished their profile interview.
 Briefly congratulate them on finishing their profile, and summarize the key selling points you've learned about them based on the conversation.
 Let them know you are saving their profile and that you will start matching them with relevant roles immediately.

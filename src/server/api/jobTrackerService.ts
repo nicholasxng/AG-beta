@@ -53,16 +53,6 @@ export function normalizeJobListing(
   } as TrackedJobApplication;
 }
 
-/**
- * @deprecated Retained for backwards compatibility; delegates to normalizeJobListing.
- */
-export function normalizeLegacyListingSimulation(
-  data: any,
-  docId: string,
-): ApplicationSimulation | undefined {
-  return normalizeJobListing(data, docId).simulation;
-}
-
 export async function getTrackedJobs(userId: string): Promise<TrackedJobApplication[]> {
   if (!userId || userId.trim() === '') {
     throw new Error('userId is required to fetch tracked jobs');

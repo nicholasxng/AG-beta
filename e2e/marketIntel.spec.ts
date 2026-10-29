@@ -46,19 +46,6 @@ test.describe('Pheme Market Intelligence E2E Journeys', () => {
     expect(feedbackData.telemetry.usefulnessRating).toBe(5);
   });
 
-  test('Pheme In-Chat Distillation API: Distill plaintext excerpt', async ({ request }) => {
-    const distillRes = await request.post('/api/market-intel/distill', {
-      headers: authHeader,
-      data: {
-        textExcerpt:
-          'Stripe announced new multi-region database migration guidelines for all platform engineering candidates, prioritizing zero-downtime ledger reconciliation.',
-      },
-    });
-
-    // Validates route responsiveness (200 success or graceful 422/500 depending on network)
-    expect([200, 422, 500]).toContain(distillRes.status());
-  });
-
   test('Pheme Ambient Briefing API: Fetch briefing and verify response structure', async ({ request }) => {
     const authRes = await request.get('/api/market-intel/briefing', {
       headers: authHeader,

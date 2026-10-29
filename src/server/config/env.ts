@@ -69,11 +69,6 @@ const envSchema = z.object({
   EXA_API_KEY: z.string().optional(),
   ENABLE_IN_PROCESS_SCHEDULER: z.string().optional(),
   // Pheme Market Intelligence Settings
-  ENABLE_PHEME_SCHEDULER: z.string().optional(),
-  PHEME_WEEKLY_CADENCE_HOURS: z.coerce.number().min(1).default(168),
-  PHEME_MONTHLY_CADENCE_HOURS: z.coerce.number().min(1).default(720),
-  PHEME_MAX_SIGNALS_PER_SWEEP: z.coerce.number().min(1).max(20).default(5),
-  PHEME_MAX_DOSSIER_AGE_DAYS: z.coerce.number().min(1).default(30),
   // TypeSafe AI Jev Settings
   JEV_API_KEY: z.string().optional(),
   TYPESAFE_API_KEY: z.string().optional(),
@@ -142,27 +137,6 @@ export function getJobDiscoveryConfig() {
     enableDevBootSweep:
       process.env.ENABLE_IN_PROCESS_SCHEDULER === 'true' ||
       process.env.ENABLE_DEV_BOOT_SWEEP === 'true',
-  };
-}
-
-export function getPhemeConfig() {
-  return {
-    enableScheduler:
-      process.env.ENABLE_IN_PROCESS_SCHEDULER === 'true' ||
-      process.env.ENABLE_PHEME_SCHEDULER === 'true',
-    weeklyCadenceHours: process.env.PHEME_WEEKLY_CADENCE_HOURS
-      ? parseInt(process.env.PHEME_WEEKLY_CADENCE_HOURS, 10) || 168
-      : 168,
-    monthlyCadenceHours: process.env.PHEME_MONTHLY_CADENCE_HOURS
-      ? parseInt(process.env.PHEME_MONTHLY_CADENCE_HOURS, 10) || 720
-      : 720,
-    maxSignalsPerSweep: process.env.PHEME_MAX_SIGNALS_PER_SWEEP
-      ? parseInt(process.env.PHEME_MAX_SIGNALS_PER_SWEEP, 10) || 5
-      : 5,
-    maxDossierAgeDays: process.env.PHEME_MAX_DOSSIER_AGE_DAYS
-      ? parseInt(process.env.PHEME_MAX_DOSSIER_AGE_DAYS, 10) || 30
-      : 30,
-    adminUid: process.env.ADMIN_UID || 'default-candidate',
   };
 }
 
