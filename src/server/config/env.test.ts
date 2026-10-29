@@ -2,7 +2,6 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   isMockEnv,
   validateEnv,
-  getPhemeConfig,
   getJevConfig,
   getLlmModels,
   getLlmProviderConfig,
@@ -49,38 +48,6 @@ describe('Environment Validator', () => {
     await expect(async () => {
       await import('./env');
     }).rejects.toThrow(/OPENCODE_API_KEY/);
-  });
-
-  describe('getPhemeConfig (T004 / HIGH-4)', () => {
-    it('returns default operational settings when env vars are unset', () => {
-      delete (process.env as any).ENABLE_PHEME_SCHEDULER;
-      delete (process.env as any).PHEME_WEEKLY_CADENCE_HOURS;
-      delete (process.env as any).PHEME_MONTHLY_CADENCE_HOURS;
-      delete (process.env as any).PHEME_MAX_SIGNALS_PER_SWEEP;
-      delete (process.env as any).PHEME_MAX_DOSSIER_AGE_DAYS;
-
-      const config = getPhemeConfig();
-      expect(config.enableScheduler).toBe(false);
-      expect(config.weeklyCadenceHours).toBe(168);
-      expect(config.monthlyCadenceHours).toBe(720);
-      expect(config.maxSignalsPerSweep).toBe(5);
-      expect(config.maxDossierAgeDays).toBe(30);
-    });
-
-    it('respects environment overrides when configured', () => {
-      vi.stubEnv('ENABLE_PHEME_SCHEDULER', 'true');
-      vi.stubEnv('PHEME_WEEKLY_CADENCE_HOURS', '24');
-      vi.stubEnv('PHEME_MONTHLY_CADENCE_HOURS', '100');
-      vi.stubEnv('PHEME_MAX_SIGNALS_PER_SWEEP', '10');
-      vi.stubEnv('PHEME_MAX_DOSSIER_AGE_DAYS', '14');
-
-      const config = getPhemeConfig();
-      expect(config.enableScheduler).toBe(true);
-      expect(config.weeklyCadenceHours).toBe(24);
-      expect(config.monthlyCadenceHours).toBe(100);
-      expect(config.maxSignalsPerSweep).toBe(10);
-      expect(config.maxDossierAgeDays).toBe(14);
-    });
   });
 
   describe('getJevConfig (T001 / AGY-239 & T046 / AGY-294)', () => {

@@ -523,67 +523,6 @@ describe('Express API Routes', () => {
     });
   });
 
-  describe('POST /api/chat/resume', () => {
-    it('should inject approve payload and resume graph', async () => {
-      const res = await request(server).post('/api/chat/resume').send({
-        thread_id: 't123',
-        action: 'approve',
-        payload: 'looks good',
-      });
-
-      expect(res.status).toBe(200);
-      expect(res.body.resumed).toBe(true);
-      expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't123' } },
-        { human_feedback: { action: 'approve', payload: 'looks good' } },
-      );
-      expect(supervisorMod.SupervisorWorkflow.invoke).toHaveBeenCalledWith(null, {
-        configurable: { thread_id: 't123' },
-      });
-    });
-
-    it('should inject modify payload with overrides and resume', async () => {
-      const res = await request(server).post('/api/chat/resume').send({
-        thread_id: 't456',
-        action: 'modify',
-        payload: 'change something',
-      });
-
-      expect(res.status).toBe(200);
-      expect(res.body.resumed).toBe(true);
-      // For modify, updateState should receive user_context prepended with the payload
-      expect(supervisorMod.SupervisorWorkflow.updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't456' } },
-        expect.objectContaining({
-          human_feedback: { action: 'modify', payload: 'change something' },
-          user_context: expect.stringContaining('[Modification request: change something]'),
-        }),
-      );
-    });
-
-    it('should reject invalid state shapes (e.g., missing action or unsupported type)', async () => {
-      const res1 = await request(server).post('/api/chat/resume').send({ thread_id: 't123' });
-      expect(res1.status).toBe(400);
-      expect(res1.body.error).toBe('thread_id and action are required');
-
-      const res2 = await request(server).post('/api/chat/resume').send({ thread_id: 't123', action: 'invalid' });
-      expect(res2.status).toBe(400);
-      expect(res2.body.error).toBe('Invalid action');
-
-      expect(supervisorMod.SupervisorWorkflow.updateState).not.toHaveBeenCalled();
-    });
-
-    it('should handle errors gracefully', async () => {
-      vi.mocked(supervisorMod.SupervisorWorkflow.updateState).mockRejectedValueOnce(new Error('State Error'));
-      const res = await request(server).post('/api/chat/resume').send({
-        thread_id: 't123',
-        action: 'approve',
-      });
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('State Error');
-    });
-  });
-
   describe('POST /api/jobs/discover (T017 / US1 / AGY-145)', () => {
     const candidateId = 'test-discover-cand-123';
 

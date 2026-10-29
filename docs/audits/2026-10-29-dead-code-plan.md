@@ -25,9 +25,9 @@
 | # | Branch | Scope | Model | Variant | Status | PR | Merge |
 |---|---|---|---|---|---|---|---|
 | 0 | `chore/lint-gate` | Repair ESLint gate; add non-blocking strict script | `deepseek-v4.1-flash` | `#low` | **merged** `ddfa72e` | #216 | ✅ |
-| 1 | `chore/dead-code-client` | Delete 22 unreachable files; dead exports, types, wasted computations; retire glow pilots 2&3 | flash | `#low` | **PR open** | — | pending |
-| 1b | `chore/unused-idents-client` | 99 remaining unused imports/params in `src/client` + `src/shared` | flash | `#low` | queued | — | — |
-| 2 | `chore/dead-code-server` | Scheduler, `createAgentRunner`, dead channels, env flags | flash | `#low` | queued | — | — |
+| 1 | `chore/dead-code-client` | Delete 22 unreachable files; dead exports, types, wasted computations; retire glow pilots 2&3 | flash | `#low` | **merged** `d7295dc` | #217 | ✅ |
+| 2 | `chore/dead-code-server` | Scheduler + PHEME config, `createAgentRunner`, 2 dead routes, dead channel, sentinel, env flags | flash | `#low` | **PR open** | — | pending |
+| 2b | `chore/unused-idents` | 160 remaining unused identifiers across `src/{client,server,shared}` + flip `lint` to strict | flash | `#low` | queued | — | — |
 | 3 | `fix/onboarding-dismiss` | `OnboardingModal` `onClose` dead prop = live bug | flash | `#high` | queued | — | — |
 | 4 | `refactor/legacy-workflow-removal` | Legacy pipeline + provider unwind | **`deepseek-v4-pro`** | `#high` | queued | — | — |
 | 5 | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | queued | — | — |
@@ -50,8 +50,8 @@ Recorded so these do not re-enter the plan later.
 | # | Decision | Owner | Status |
 |---|---|---|---|
 | D1 | `Recruiters.tsx` cluster (652 LOC) — `docs/designs/glow-pilots.md` still targets it. Delete + retire pilots 2&3, or wire the screen? | user | **resolved: delete + retire** |
-| D2 | `__MOCK_ONBOARDING_SKIP__` — 6 guard sites, zero producers in repo. External test hook, or delete? | user | **open** |
-| D3 | `/api/market-intel/distill` — second distillation surface, e2e/curl only. Keep or remove? | user | **open** |
+| D2 | `__MOCK_ONBOARDING_SKIP__` — 6 guard sites, zero producers in repo. | user | **resolved: deleted** |
+| D3 | `/api/market-intel/distill` — second distillation surface. | user | **resolved: removed** (note: `e2e/marketIntel.spec.ts` called it; that test was removed with it. `distillContent` stays live via `phemeService.distillInChatContent`) |
 | D4 | `OnboardingModal` `onClose` — intent: dismissable modal, or permanently blocking? | user | **open** |
 
 ---
@@ -74,3 +74,19 @@ Recorded so these do not re-enter the plan later.
 3. **User approves merge. Every commit to `main` deploys.** No autonomous merges.
 4. Update this ledger, then start the next lane.
 5. Stop and report if a diff exceeds ~400 lines or a test fails for a non-obvious reason.
+
+---
+
+## Lane 2 — deferred, with reasons
+
+These were flagged as dead but deliberately **not** removed. Do not re-raise without new evidence.
+
+| Item | Why kept |
+|---|---|
+| `synthesisFailed` channel | Genuinely unread, but it is threaded through `runProfileSynthesis`'s return type and consumed at three sites in the live onboarding flow. Removing a boolean is not worth touching that signature in a dead-code PR. |
+| `logs` channel (`workflow.ts`) | 7 writers / 0 readers, but the whole `workflow.ts` graph dies in Lane 4. Deleting it twice is wasted work. |
+| `ENABLE_DEV_BOOT_SWEEP` | The architecture audit called it a "redundant alias", but `job-finder/scheduler.test.ts:174` is an explicit *"supports backward-compatible ENABLE_DEV_BOOT_SWEEP flag"* test. It is a deliberate compat shim, not zombie code. **Correction to the audit.** |
+| `FirestoreSaver.list` / `deleteThread` | Test-only callers, but they are public surface of a saver class with their own tests. Low value, non-zero blast radius. |
+| `LLMConfig.useFallback` start index | Test-only, and it sits inside the AGY-342 LLM config surface. Left untouched deliberately. |
+| `scripts/{reset-user-data,inspect-user,inspect-brief,smoke-job-finder,synthesize-user}` | Ops tools with hardcoded UIDs; orphaned ≠ disposable. Lane 3 decision. |
+| `scratch/` | Gitignored local scratch. Does not exist in CI, so it inflates local `lint:strict` counts only. |

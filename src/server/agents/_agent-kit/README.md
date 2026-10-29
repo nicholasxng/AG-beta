@@ -12,40 +12,6 @@ The `_agent-kit` provides the canonical chassis for building autonomous agents. 
 
 - **Lease Locks (`leaseLock.ts`)**: Distributed locks in Firestore that prevent concurrent execution of the same agent on the same target.
 - **Execution Tracking (`executionRecordWriter.ts`)**: Standardized observability logging for every agent attempt, success, and failure.
-- **Agent Factory (`agentFactory.ts`)**: A standard wrapper that wires up locks, hydration, and error handling automatically.
-
-## Quick Start
-
-The fastest way to build a new agent is to use `createAgentRunner` from the `agentFactory.ts`. It handles lock acquisition, context hydration, and lock release automatically.
-
-```typescript
-import { createAgentRunner } from '../_agent-kit/agentFactory';
-import { myContextSource } from './contextSource';
-
-// 1. Define your agent configuration
-const config = {
-  agentId: 'resume-tailor',
-  lockTtlMs: 5 * 60 * 1000, // 5 minutes
-};
-
-// 2. Wrap your execution logic in the factory
-const runner = createAgentRunner(
-  config,
-  myContextSource, 
-  async (context, options) => {
-    // Write your domain-specific LLM calls here!
-    // The lock is already held, and context is hydrated.
-    const result = await generateResume(context);
-    return result;
-  }
-);
-
-// 3. Run it
-const outcome = await runner.run('candidate_123');
-if (!outcome.success) {
-  console.error('Agent failed or lock was busy:', outcome.error);
-}
-```
 
 ## Manual Usage
 
