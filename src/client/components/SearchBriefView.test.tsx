@@ -1,11 +1,8 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { SearchBriefView } from './SearchBriefView';
 import { SearchBrief } from '../types';
-import { createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
-
 const mockBrief: SearchBrief = {
   schemaVersion: 2,
   overview: { text: 'Seasoned engineer specializing in cloud infra and AI platforms.', provenance: 'ai' },
@@ -54,7 +51,9 @@ describe('SearchBriefView', () => {
     expect(screen.getByText('Search Brief')).toBeInTheDocument();
 
     // Overview
-    expect(screen.getByDisplayValue('Seasoned engineer specializing in cloud infra and AI platforms.')).toBeInTheDocument();
+    expect(
+      screen.getByDisplayValue('Seasoned engineer specializing in cloud infra and AI platforms.'),
+    ).toBeInTheDocument();
 
     // Section headings
     expect(screen.getByText('Target Sectors')).toBeInTheDocument();

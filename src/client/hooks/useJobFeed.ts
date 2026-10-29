@@ -22,10 +22,7 @@ export interface UseJobFeedResult {
  * Manages the job feed list state: maintains visible jobs, unseen jobs scaffolding,
  * and job identifier utilities for the matching engine.
  */
-export function useJobFeed({
-  user,
-  setError,
-}: UseJobFeedParams = {}): UseJobFeedResult {
+export function useJobFeed(_params: UseJobFeedParams = {}): UseJobFeedResult {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [allUnseenJobs, setAllUnseenJobs] = useState<Job[]>([]);
   const [visibleJobsCount, setVisibleJobsCount] = useState(5);

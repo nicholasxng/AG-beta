@@ -11,7 +11,6 @@ import {
   TYPESAFE_BASE_URL,
   TYPESAFE_SYSTEMONE_ENDPOINT,
   JevTimeoutError,
-  JevRequestError,
   JevStubFixtureMissingError,
   type JevEvaluationInput,
   type JevResponse,

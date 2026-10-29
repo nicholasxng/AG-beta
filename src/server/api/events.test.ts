@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { EventEmitter } from 'events';
 import { adminDb } from './lib/firestore-admin';
 import { MemoryService } from './memoryService';
 import { sessionEventEmitter, setupEventListeners } from './events';
@@ -65,10 +64,14 @@ describe('events', () => {
     expect(adminDb.collection).toHaveBeenCalledWith('user_profiles');
     expect(collectionRef.doc).toHaveBeenCalledWith('user-123');
 
-    expect(MemoryService.add).toHaveBeenCalledWith('user-123', [
-      { role: 'user', content: 'I love programming in TS' },
-      { role: 'assistant', content: 'Me too' }
-    ], expect.objectContaining({ customInstructions: expect.any(String) }));
+    expect(MemoryService.add).toHaveBeenCalledWith(
+      'user-123',
+      [
+        { role: 'user', content: 'I love programming in TS' },
+        { role: 'assistant', content: 'Me too' },
+      ],
+      expect.objectContaining({ customInstructions: expect.any(String) }),
+    );
 
     expect(mockTransaction.set).toHaveBeenCalledWith(docRef, { extractedAt: expect.any(String) });
   });
@@ -101,9 +104,11 @@ describe('events', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(MemoryService.add).toHaveBeenCalledWith('user-123', [
-      { role: 'assistant', content: 'Assistant reply' }
-    ], expect.any(Object));
+    expect(MemoryService.add).toHaveBeenCalledWith(
+      'user-123',
+      [{ role: 'assistant', content: 'Assistant reply' }],
+      expect.any(Object),
+    );
     expect(mockTransaction.set).not.toHaveBeenCalled();
   });
 
@@ -164,4 +169,3 @@ describe('events', () => {
     expect(MemoryService.add).not.toHaveBeenCalled();
   });
 });
-

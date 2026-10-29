@@ -1,12 +1,9 @@
-import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AppShell from './AppShell';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { useProfileSync } from '../hooks/useProfileSync';
-import { usePanelResize } from '../hooks/usePanelResize';
-
 vi.mock('../hooks/useAuth', () => ({
   useAuth: vi.fn(),
 }));
@@ -96,7 +93,7 @@ vi.mock('./views/MarketIntelView', () => ({
 describe('AppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    
+
     // Set up default hook returns
     vi.mocked(useAuth).mockReturnValue({
       user: { uid: 'test-user', getIdToken: vi.fn().mockResolvedValue('fake-token') },
@@ -118,19 +115,19 @@ describe('AppShell', () => {
 
     // Mock window methods
     vi.spyOn(window, 'confirm');
-    
+
     // Mock window.location.reload
     Object.defineProperty(window, 'location', {
       writable: true,
       value: { reload: vi.fn() },
     });
-    
+
     // Mock localStorage
     Object.defineProperty(window, 'localStorage', {
       value: {
         removeItem: vi.fn(),
       },
-      writable: true
+      writable: true,
     });
   });
 
@@ -139,21 +136,24 @@ describe('AppShell', () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true });
 
     render(<AppShell />);
-    
+
     const resetButton = screen.getByText('Reset Profile');
     fireEvent.click(resetButton);
 
-    expect(window.confirm).toHaveBeenCalledWith("Are you sure you want to reset your profile? All data will be lost.");
-    
+    expect(window.confirm).toHaveBeenCalledWith('Are you sure you want to reset your profile? All data will be lost.');
+
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/onboarding/reset', expect.objectContaining({
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer fake-token',
-        },
-        body: JSON.stringify({ threadId: 'test-user' }),
-      }));
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/onboarding/reset',
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer fake-token',
+          },
+          body: JSON.stringify({ threadId: 'test-user' }),
+        }),
+      );
     });
 
     expect(window.localStorage.removeItem).toHaveBeenCalledWith('recruiter_seen_jobs_test-user');
@@ -165,7 +165,7 @@ describe('AppShell', () => {
     global.fetch = vi.fn();
 
     render(<AppShell />);
-    
+
     const resetButton = screen.getByText('Reset Profile');
     fireEvent.click(resetButton);
 

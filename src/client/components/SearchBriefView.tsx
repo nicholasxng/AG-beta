@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Plus, Lock, Sparkles } from 'lucide-react';
-import { SearchBrief, SearchBriefSignal, SearchBriefSection } from '../types';
+import { SearchBrief, SearchBriefSignal } from '../types';
 import { createEmptySearchBrief, normalize } from '@/shared/lib/mergeSearchBrief';
 import { SignalPill } from './SignalPill';
 import { AddSignalInput } from './AddSignalInput';

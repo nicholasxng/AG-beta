@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import React from 'react';
 import { PhemeFtueBanner } from './PhemeFtueBanner';
 
 describe('PhemeFtueBanner Component (FR-016 / AGY-227)', () => {
@@ -17,12 +16,7 @@ describe('PhemeFtueBanner Component (FR-016 / AGY-227)', () => {
   });
 
   it('renders the 3 pillar capability cards and header initially', () => {
-    render(
-      <PhemeFtueBanner
-        onSelectSampleTopic={mockSelectSampleTopic}
-        storageKey={testStorageKey}
-      />
-    );
+    render(<PhemeFtueBanner onSelectSampleTopic={mockSelectSampleTopic} storageKey={testStorageKey} />);
 
     expect(screen.getByTestId('pheme-ftue-banner')).toBeInTheDocument();
     expect(screen.getByText('Welcome to Market Intelligence')).toBeInTheDocument();
@@ -32,12 +26,7 @@ describe('PhemeFtueBanner Component (FR-016 / AGY-227)', () => {
   });
 
   it('expands and collapses pillar detail callout on click', () => {
-    render(
-      <PhemeFtueBanner
-        onSelectSampleTopic={mockSelectSampleTopic}
-        storageKey={testStorageKey}
-      />
-    );
+    render(<PhemeFtueBanner onSelectSampleTopic={mockSelectSampleTopic} storageKey={testStorageKey} />);
 
     // Initial state: no callout
     expect(screen.queryByTestId('pillar-detail-callout')).not.toBeInTheDocument();
@@ -57,28 +46,16 @@ describe('PhemeFtueBanner Component (FR-016 / AGY-227)', () => {
   });
 
   it('triggers onSelectSampleTopic when a sample inquiry chip is clicked', () => {
-    render(
-      <PhemeFtueBanner
-        onSelectSampleTopic={mockSelectSampleTopic}
-        storageKey={testStorageKey}
-      />
-    );
+    render(<PhemeFtueBanner onSelectSampleTopic={mockSelectSampleTopic} storageKey={testStorageKey} />);
 
     const workdayBtn = screen.getByRole('button', { name: /⚖️ Workday AI Lawsuit/i });
     fireEvent.click(workdayBtn);
 
-    expect(mockSelectSampleTopic).toHaveBeenCalledWith(
-      'Workday AI Screening Litigation (Mobley v. Workday)'
-    );
+    expect(mockSelectSampleTopic).toHaveBeenCalledWith('Workday AI Screening Litigation (Mobley v. Workday)');
   });
 
   it('dismisses the banner, sets localStorage, and renders minimized restore bar', () => {
-    render(
-      <PhemeFtueBanner
-        onSelectSampleTopic={mockSelectSampleTopic}
-        storageKey={testStorageKey}
-      />
-    );
+    render(<PhemeFtueBanner onSelectSampleTopic={mockSelectSampleTopic} storageKey={testStorageKey} />);
 
     const dismissBtn = screen.getByRole('button', { name: /Got it, hide this/i });
     fireEvent.click(dismissBtn);
@@ -92,12 +69,7 @@ describe('PhemeFtueBanner Component (FR-016 / AGY-227)', () => {
   it('restores the full banner when clicking Re-open Guide in dismissed state', () => {
     localStorage.setItem(testStorageKey, 'true');
 
-    render(
-      <PhemeFtueBanner
-        onSelectSampleTopic={mockSelectSampleTopic}
-        storageKey={testStorageKey}
-      />
-    );
+    render(<PhemeFtueBanner onSelectSampleTopic={mockSelectSampleTopic} storageKey={testStorageKey} />);
 
     expect(screen.getByTestId('pheme-ftue-dismissed-bar')).toBeInTheDocument();
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -85,12 +84,8 @@ describe('PreInterviewDossierCard', () => {
     expect(screen.getByText('Candidate Positioning Playbook')).toBeInTheDocument();
 
     // Citations
-    expect(
-      screen.getByText('Stripe Engineering Blog: Designing Idempotent APIs'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('How Stripe prevents duplicate charges with idempotency keys.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Stripe Engineering Blog: Designing Idempotent APIs')).toBeInTheDocument();
+    expect(screen.getByText('How Stripe prevents duplicate charges with idempotency keys.')).toBeInTheDocument();
 
     // Collapse
     const collapseBtns = screen.getAllByRole('button', { name: /Collapse Cheat Sheet/i });
@@ -105,18 +100,10 @@ describe('PreInterviewDossierCard', () => {
     };
     const onRefresh = vi.fn();
 
-    render(
-      <PreInterviewDossierCard
-        dossier={staleDossier}
-        isExpanded={true}
-        onRefreshInvestigation={onRefresh}
-      />,
-    );
+    render(<PreInterviewDossierCard dossier={staleDossier} isExpanded={true} onRefreshInvestigation={onRefresh} />);
 
     expect(screen.getByText(/Stale \(30\+ days\)/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/This dossier may have dated findings/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/This dossier may have dated findings/i)).toBeInTheDocument();
 
     const refreshBtn = screen.getByRole('button', { name: /Refresh/i });
     fireEvent.click(refreshBtn);
@@ -127,13 +114,7 @@ describe('PreInterviewDossierCard', () => {
   it('submits rating and downstream actions via SC-006 feedback form', async () => {
     const onSubmitFeedback = vi.fn().mockResolvedValue(true);
 
-    render(
-      <PreInterviewDossierCard
-        dossier={mockDossier}
-        isExpanded={true}
-        onSubmitFeedback={onSubmitFeedback}
-      />,
-    );
+    render(<PreInterviewDossierCard dossier={mockDossier} isExpanded={true} onSubmitFeedback={onSubmitFeedback} />);
 
     expect(screen.getByText('Rate Cheat Sheet Usefulness (SC-006)')).toBeInTheDocument();
 

@@ -34,7 +34,6 @@ export interface UseAssessmentResult {
  */
 export function useAssessment({
   user,
-  workflowThreadId,
   setWorkflowThreadId,
   background,
   setCurrentStep,

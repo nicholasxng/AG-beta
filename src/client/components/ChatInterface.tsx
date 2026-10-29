@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 
-import ReactMarkdown from 'react-markdown';
 import { Check, X } from 'lucide-react';
-import { LoadingAnimation } from './LoadingAnimation';
 import { mergeSearchBrief, PendingOverride, SearchBriefDelta } from '@/shared/lib/mergeSearchBrief';
 import { Message, Profile, UserProfile } from '../types';
 import { useChatStore, chatStore, ChatState } from '../lib/ChatStore';
@@ -15,7 +13,6 @@ interface ChatInterfaceProps {
   workflowThreadId: string | null;
   profile?: Profile | UserProfile;
   onProfileUpdate: (profile: any) => void;
-  onViewJobs?: () => void;
   isHistoryLoading?: boolean;
 }
 
@@ -24,11 +21,10 @@ export const ChatInterface = React.memo(function ChatInterface({
   workflowThreadId, 
   profile,
   onProfileUpdate,
-  onViewJobs,
   isHistoryLoading = false
 }: ChatInterfaceProps) {
   const [inputText, setInputText] = useState("");
-  const [isComplete, setIsComplete] = useState(false);
+  const [, setIsComplete] = useState(false);
   const { messages, isStreaming, streamError, pendingOverrides, pendingHandoff } = useChatStore();
 
   // 🪨 Chisel: Extracted Chat stream state management into useChatManager

@@ -1,6 +1,5 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { ApplicationSimulatorDrawer } from './ApplicationSimulatorDrawer';
 import { TrackedJobApplication } from '../../types/jobs';
 import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../../../server/agents/job-finder/prompts';

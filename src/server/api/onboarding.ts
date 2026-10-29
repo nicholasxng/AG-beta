@@ -1,11 +1,11 @@
-import express, { Response } from 'express';
+import express from 'express';
 import { AccountPartnerWorkflow } from '../agents/onboardingWorkflow';
 import { HumanMessage } from '@langchain/core/messages';
 
 import logger from '../lib/logger';
 import { withSSE } from '../lib/sse';
-import { adminAuth, saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
-import { sessionEventEmitter, emitSessionEnded } from './events';
+import { saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
+import { emitSessionEnded } from './events';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
@@ -489,7 +489,6 @@ router.post('/message/:threadId', async (req, res) => {
     } catch (pulseErr: any) {
       logger.warn('[Onboarding] Failed to hydrate market context', { threadId, error: pulseErr.message });
     }
-
 
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.

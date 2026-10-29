@@ -82,7 +82,6 @@ describe('useResumeGen', () => {
 
     // Mock progressStore to capture setState calls
     const { progressStore } = await import('../lib/ProgressStore');
-    const originalSetState = progressStore.setState.bind(progressStore);
     vi.spyOn(progressStore, 'setState').mockImplementation((updater: any) => {
       if (typeof updater === 'function') {
         const prev = { logs: capturedLogs, progress: 0, status: '' };

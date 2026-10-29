@@ -1,22 +1,6 @@
 import React from 'react';
-import {
-  MapPin,
-  DollarSign,
-  Sparkles,
-  ChevronRight,
-  ExternalLink,
-  Calendar,
-  CheckCircle2,
-  MoreVertical,
-  Archive,
-  Clock,
-} from 'lucide-react';
-import {
-  TrackedJobApplication,
-  PipelineStage,
-  PIPELINE_STAGES,
-  getVerdictBadgeConfig,
-} from '../../types/jobs';
+import { Sparkles, ExternalLink, Calendar, Archive, Clock } from 'lucide-react';
+import { TrackedJobApplication, PipelineStage, PIPELINE_STAGES, getVerdictBadgeConfig } from '../../types/jobs';
 
 export interface KanbanCardProps {
   job: TrackedJobApplication;
@@ -39,7 +23,7 @@ export const KanbanCard = React.memo(function KanbanCard({
   const avatarBg = colors[colorIndex];
 
   const isUnread = job.isUnread ?? (job.stage === 'inbox' && job.presentationStatus === 'PENDING_PRESENTATION');
-  const agingDate = job.stage === 'inbox' ? job.retrievedAt : (job.appliedDate || job.lastUpdated || job.retrievedAt);
+  const agingDate = job.stage === 'inbox' ? job.retrievedAt : job.appliedDate || job.lastUpdated || job.retrievedAt;
   const agingLabel = formatAging(agingDate);
 
   // Verdict pill configuration
@@ -66,12 +50,12 @@ export const KanbanCard = React.memo(function KanbanCard({
   const locationText = job.location.isRemote
     ? 'Remote'
     : job.location.city
-    ? `${job.location.city}${job.location.state ? `, ${job.location.state}` : ''}`
-    : job.location.arrangement === 'onsite'
-    ? 'Onsite'
-    : job.location.arrangement === 'hybrid'
-    ? 'Hybrid'
-    : 'Unlisted';
+      ? `${job.location.city}${job.location.state ? `, ${job.location.state}` : ''}`
+      : job.location.arrangement === 'onsite'
+        ? 'Onsite'
+        : job.location.arrangement === 'hybrid'
+          ? 'Hybrid'
+          : 'Unlisted';
   const compText = job.publishedSalary?.raw?.trim() || null;
 
   return (
@@ -117,8 +101,8 @@ export const KanbanCard = React.memo(function KanbanCard({
                 score >= 90
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40'
                   : score >= 80
-                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
-                  : 'bg-gray-100 text-gray-700 dark:bg-brand-surface-high dark:text-brand-on-surface border-gray-200 dark:border-brand-outline-variant'
+                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-800/40'
+                    : 'bg-gray-100 text-gray-700 dark:bg-brand-surface-high dark:text-brand-on-surface border-gray-200 dark:border-brand-outline-variant'
               }`}
             >
               <Sparkles size={11} />

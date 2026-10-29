@@ -1,9 +1,9 @@
 import { callLLM } from '../../lib/llm';
-import { getJobDiscoveryConfig, getLlmModels } from '../../config/env';
+import { getLlmModels } from '../../config/env';
 import { buildBatchedScoringPrompt, BatchedEvaluationResponseZodSchema, ListingEvaluation } from './prompts';
 import { computeCanonicalIdentityHash, normalizeTitle } from './canonicalIdentity';
 import { CandidateContextSnapshot, ListingCandidate } from './types';
-import { DiscoveredJobListing, DimensionScore, ApplicationSimulation, SimulationVerdict } from '../../../shared/types';
+import { DiscoveredJobListing, DimensionScore, SimulationVerdict } from '../../../shared/types';
 import logger from '../../lib/logger';
 
 export const DIMENSION_DEFAULT_WEIGHT = 20;
@@ -16,7 +16,7 @@ export const DIMENSION_DEFAULT_WEIGHT = 20;
 export async function evaluateListingCandidatesBatched(
   context: CandidateContextSnapshot,
   candidates: ListingCandidate[],
-  llmCaller: (prompt: string | any[], config: any) => Promise<string> = callLLM
+  llmCaller: (prompt: string | any[], config: any) => Promise<string> = callLLM,
 ): Promise<DiscoveredJobListing[]> {
   if (!candidates || candidates.length === 0) {
     return [];
@@ -75,9 +75,7 @@ export async function evaluateListingCandidatesBatched(
     const roleAlignment: DimensionScore = {
       score: evaluation?.dimensions?.roleAlignment?.score ?? 0,
       weightUsed: DIMENSION_DEFAULT_WEIGHT,
-      rationale:
-        evaluation?.dimensions?.roleAlignment?.rationale ??
-        'Evaluation unavailable; role alignment scored 0.',
+      rationale: evaluation?.dimensions?.roleAlignment?.rationale ?? 'Evaluation unavailable; role alignment scored 0.',
       evidenceFieldRefs: evaluation?.dimensions?.roleAlignment?.evidenceFieldRefs ?? [],
     };
 
@@ -95,9 +93,7 @@ export async function evaluateListingCandidatesBatched(
     const locationArrangement: DimensionScore = {
       score: evaluation?.dimensions?.locationArrangement?.score ?? 0,
       weightUsed: DIMENSION_DEFAULT_WEIGHT,
-      rationale:
-        evaluation?.dimensions?.locationArrangement?.rationale ??
-        'Evaluation unavailable; location scored 0.',
+      rationale: evaluation?.dimensions?.locationArrangement?.rationale ?? 'Evaluation unavailable; location scored 0.',
       evidenceFieldRefs: evaluation?.dimensions?.locationArrangement?.evidenceFieldRefs ?? [],
     };
 
@@ -134,9 +130,7 @@ export async function evaluateListingCandidatesBatched(
 
     // 5. Cultural & Career Trajectory Fit (Base weight: 20)
     const hasMemories =
-      context.careerMemories &&
-      context.careerMemories.length > 0 &&
-      context.statusFlags.memories !== 'missing';
+      context.careerMemories && context.careerMemories.length > 0 && context.statusFlags.memories !== 'missing';
 
     let culturalFit: DimensionScore;
     if (hasMemories) {
@@ -177,17 +171,16 @@ export async function evaluateListingCandidatesBatched(
       compensationFit.weightUsed +
       culturalFit.weightUsed;
 
-    const compositeScore =
-      rawSumWeight > 0 ? Math.round((rawSumScore / rawSumWeight) * 100) : 0;
+    const compositeScore = rawSumWeight > 0 ? Math.round((rawSumScore / rawSumWeight) * 100) : 0;
 
     const verdict: SimulationVerdict =
       compositeScore >= 75
         ? 'direct_match'
         : compositeScore >= 60
-        ? 'adjacent_match'
-        : compositeScore >= 45
-        ? 'stretch'
-        : 'mismatch';
+          ? 'adjacent_match'
+          : compositeScore >= 45
+            ? 'stretch'
+            : 'mismatch';
 
     const identityHash =
       candidate.identityHash ||
@@ -254,6 +247,6 @@ export async function evaluateListingCandidatesBatched(
 
   // Sort qualifying listings by substantive score descending
   return evaluatedListings.sort(
-    (a, b) => (b.simulation?.substantiveScore ?? 0) - (a.simulation?.substantiveScore ?? 0)
+    (a, b) => (b.simulation?.substantiveScore ?? 0) - (a.simulation?.substantiveScore ?? 0),
   );
 }

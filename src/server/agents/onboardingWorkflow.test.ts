@@ -18,22 +18,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  createOnboardingWorkflow,
-  OnboardingStateAnnotation,
-  EMPTY_PROFILE,
-  isProfileComplete,
-  performSmartMerge,
-  type UserProfile,
-} from './onboardingWorkflow';
+import { createOnboardingWorkflow, EMPTY_PROFILE, isProfileComplete, performSmartMerge, type UserProfile } from './onboardingWorkflow';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 
 // ---------------------------------------------------------------------------
 // Mock LLM to isolate node logic from real provider APIs
 // ---------------------------------------------------------------------------
-
-import { mockAdminDb } from '../api/lib/firestore-mock';
-import { MemoryService } from '../api/memoryService';
 
 vi.mock('../api/memoryService', () => ({
   MemoryService: {

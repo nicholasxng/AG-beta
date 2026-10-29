@@ -1,4 +1,3 @@
-import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { Briefcase } from 'lucide-react';
@@ -58,15 +57,7 @@ describe('NavItem (AGY-183)', () => {
 
   it('triggers onClick on Enter and Space keyboard navigation', () => {
     const handleClick = vi.fn();
-    render(
-      <NavItem
-        id="inbox"
-        icon={Briefcase}
-        label="Inbox"
-        collapsed={false}
-        onClick={handleClick}
-      />,
-    );
+    render(<NavItem id="inbox" icon={Briefcase} label="Inbox" collapsed={false} onClick={handleClick} />);
 
     const item = screen.getByRole('button', { name: /Inbox/i });
     fireEvent.keyDown(item, { key: 'Enter' });

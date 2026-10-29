@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mergeSearchBrief, createEmptySearchBrief, findEmptySections } from './mergeSearchBrief';
-import { ProfileZodSchema, SearchBriefZodSchema, SearchBriefDeltaZodSchema } from '../types';
+import { mergeSearchBrief, createEmptySearchBrief } from './mergeSearchBrief';
+import { SearchBriefZodSchema, SearchBriefDeltaZodSchema } from '../types';
 
 describe('Task 7 Verification Plan Scenarios (1:1 Schema)', () => {
 

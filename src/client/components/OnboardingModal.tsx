@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
@@ -19,11 +19,10 @@ import { LoadingAnimation } from './LoadingAnimation';
 import { useOnboardingUpload, Step } from '../hooks/useOnboardingUpload';
 
 interface OnboardingModalProps {
-  onClose: () => void;
   onComplete?: (threadId: string, profile?: any) => void;
 }
 
-export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
+export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const [intent, setIntent] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -116,7 +115,9 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
               className="border-2 border-dashed border-gray-300 dark:border-brand-outline hover:border-blue-500 dark:hover:border-brand-primary hover:bg-brand-primary-container rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors mb-6"
             >
               <Upload className="w-8 h-8 text-brand-outline mb-3" />
-              <span className="text-[15px] font-medium text-gray-700 dark:text-brand-on-surface">Choose or drag PDF file</span>
+              <span className="text-[15px] font-medium text-gray-700 dark:text-brand-on-surface">
+                Choose or drag PDF file
+              </span>
             </div>
 
             {error && (
@@ -125,9 +126,7 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
               </p>
             )}
 
-            {warning && (
-              <p className="text-sm text-brand-error mb-4 text-center">{warning}</p>
-            )}
+            {warning && <p className="text-sm text-brand-error mb-4 text-center">{warning}</p>}
 
             <div className="flex flex-col gap-3">
               {error === 'EXTRACTION_FAILED' || warning ? (
@@ -185,7 +184,10 @@ export function OnboardingModal({ onClose, onComplete }: OnboardingModalProps) {
             <div className="bg-white dark:bg-brand-surface-lowest border border-gray-200 dark:border-brand-outline-variant rounded-2xl p-6 shadow-sm mb-8 relative">
               {/* Mock Audio Player */}
               <div className="flex items-center gap-4 mb-4">
-                <button aria-label="Play voicemail" className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-blue-700 dark:hover:bg-brand-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
+                <button
+                  aria-label="Play voicemail"
+                  className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-blue-700 dark:hover:bg-brand-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+                >
                   <Play fill="white" size={18} className="ml-1" />
                 </button>
                 <div className="flex-1 flex items-center gap-1 opacity-50">

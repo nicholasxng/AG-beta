@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -34,12 +34,7 @@ const REASON_PRESETS: { id: ArchiveReasonChip; label: string; icon: any }[] = [
   { id: 'culture', label: 'Not Interested / Culture', icon: ThumbsDown },
 ];
 
-export function ArchiveJobModal({
-  job,
-  isOpen,
-  onClose,
-  onConfirmArchive,
-}: ArchiveJobModalProps) {
+export function ArchiveJobModal({ job, isOpen, onClose, onConfirmArchive }: ArchiveJobModalProps) {
   const [selectedChips, setSelectedChips] = useState<ArchiveReasonChip[]>([]);
   const [note, setNote] = useState('');
   const [updateMemory, setUpdateMemory] = useState(true);
@@ -58,9 +53,7 @@ export function ArchiveJobModal({
   };
 
   const toggleChip = (chipId: ArchiveReasonChip) => {
-    setSelectedChips((prev) =>
-      prev.includes(chipId) ? prev.filter((id) => id !== chipId) : [...prev, chipId],
-    );
+    setSelectedChips((prev) => (prev.includes(chipId) ? prev.filter((id) => id !== chipId) : [...prev, chipId]));
   };
 
   const handleConfirm = () => {
@@ -191,7 +184,8 @@ export function ArchiveJobModal({
                       Update Artemis & Atlas Long-Term Memory
                     </span>
                     <p className="text-blue-700/80 dark:text-blue-300/80 mt-0.5 leading-relaxed">
-                      Encodes these rejection reasons into your Search Brief exclusions so Artemis filters out similar postings in tomorrow's scan.
+                      Encodes these rejection reasons into your Search Brief exclusions so Artemis filters out similar
+                      postings in tomorrow's scan.
                     </p>
                   </div>
                 </label>

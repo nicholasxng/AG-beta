@@ -172,7 +172,7 @@ async function runJobFinderSmoke(): Promise<void> {
     if (result.diagnostics?.loopTrace) {
       console.log('\n================ 2. Multi-Step Agentic Loop Trace (FR-021) ================');
       const trace = result.diagnostics.loopTrace as any[];
-      trace.forEach((step, idx) => {
+      trace.forEach((step, _idx) => {
         console.log(`[Iteration ${step.iteration}]`);
         console.log(`   Query Target:           ${step.queryTarget}`);
         console.log(`   Type:                   ${step.queryType}`);

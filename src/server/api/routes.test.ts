@@ -1,12 +1,10 @@
 import http from 'http';
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import routes from './routes';
 import { WorkflowService } from './WorkflowService';
 import * as supervisorMod from '../agents/account-partner/AccountPartner';
-import { phemeService } from '../agents/market-pulse/phemeService';
-
 const { mockList, mockGenerateContent } = vi.hoisted(() => {
   return {
     mockList: vi.fn().mockResolvedValue([

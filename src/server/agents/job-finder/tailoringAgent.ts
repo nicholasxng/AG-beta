@@ -1,28 +1,10 @@
-import { z } from 'zod';
 import { callLLM } from '../../lib/llm';
 import { getLlmModels } from '../../config/env';
 import logger from '../../lib/logger';
-import {
-  TailoringPunchlistItemSchema,
-  type ApplicationSimulation,
-  type SimulationVerdict,
-  type TailoringPunchlistItem,
-} from '../../../shared/types';
-import type {
-  BridgeableGapTypeChoice,
-  FunctionalDepthLevel,
-  HiringManagerDefensibilityChoice,
-} from '../../lib/jev/rubrics';
+import { type ApplicationSimulation, type TailoringPunchlistItem } from '../../../shared/types';
+import { BridgeableGapTypeChoice } from '../../lib/jev/rubrics';
 import type { CandidateContextSnapshot, ListingCandidate } from './types';
-import {
-  ATS_TRUTH_GUARDRAIL_NOTICE,
-  AtsScreenDiagnosisZodSchema,
-  System2TailoringResponseSchema,
-  System2TailoringResponseZodSchema,
-  buildSystem2TailoringPrompt,
-  extractVerifiedCandidateFacts,
-  type System2TailoringPromptInput,
-} from './prompts';
+import { ATS_TRUTH_GUARDRAIL_NOTICE, AtsScreenDiagnosisZodSchema, System2TailoringResponseSchema, System2TailoringResponseZodSchema, buildSystem2TailoringPrompt, extractVerifiedCandidateFacts, type System2TailoringPromptInput } from './prompts';
 
 export {
   ATS_TRUTH_GUARDRAIL_NOTICE,

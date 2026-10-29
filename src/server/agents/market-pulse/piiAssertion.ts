@@ -1,8 +1,4 @@
-import {
-  assertNoPII,
-  assertNoPIIOrThrow,
-  PiiAssertionError,
-} from '../../lib/search';
+import { assertNoPII, PiiAssertionError } from '../../lib/search';
 import type { PiiCandidateContext, PiiAssertionResult } from '../../lib/search/types';
 import type { CandidateMarketContext } from './types';
 
@@ -38,8 +34,7 @@ function normalizeToPiiContext(context?: PhemeQueryContext): PiiCandidateContext
     ('searchBrief' in context && (context.searchBrief?.candidateName || context.searchBrief?.name)) ||
     ('resume' in context && (context.resume?.candidateName || context.resume?.name));
 
-  const careerMemories =
-    ('careerMemories' in context && context.careerMemories) || [];
+  const careerMemories = ('careerMemories' in context && context.careerMemories) || [];
 
   return {
     resume: {
@@ -58,10 +53,7 @@ function normalizeToPiiContext(context?: PhemeQueryContext): PiiCandidateContext
  * Deterministically checks that an outbound Pheme query contains 0 candidate PII
  * (emails, phone numbers, candidate current employer, candidate name, verbatim career memories).
  */
-export function assertPhemeQueryNoPII(
-  query: string,
-  context?: PhemeQueryContext
-): PiiAssertionResult {
+export function assertPhemeQueryNoPII(query: string, context?: PhemeQueryContext): PiiAssertionResult {
   const piiContext = normalizeToPiiContext(context);
   return assertNoPII(query, piiContext);
 }
@@ -69,10 +61,7 @@ export function assertPhemeQueryNoPII(
 /**
  * Asserts outbound search query has zero PII, throwing PhemePiiAssertionError on violation.
  */
-export function assertPhemeQueryNoPIIOrThrow(
-  query: string,
-  context?: PhemeQueryContext
-): void {
+export function assertPhemeQueryNoPIIOrThrow(query: string, context?: PhemeQueryContext): void {
   const result = assertPhemeQueryNoPII(query, context);
   if (!result.passed) {
     throw new PhemePiiAssertionError(result.violations);

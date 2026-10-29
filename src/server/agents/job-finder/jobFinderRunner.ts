@@ -49,7 +49,7 @@ export { ProviderCircuitBreaker };
  * Creates candidate mock listings for test/mock execution based on candidate context.
  */
 export function generateStubListingCandidates(
-  candidateId: string,
+  _candidateId: string,
   context: CandidateContextSnapshot
 ): ListingCandidate[] {
   let targetRoles: string[] = [];

@@ -1,23 +1,10 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import {
-  Briefcase,
-  Search,
-  Sparkles,
-  Maximize2,
-  Minimize2,
-  RefreshCw,
-  Filter,
-  CheckCircle2,
-  Clock,
-  TrendingUp,
-  AlertCircle,
-} from 'lucide-react';
+import { Search, Sparkles, Maximize2, Minimize2, RefreshCw, AlertCircle } from 'lucide-react';
 import { KanbanColumn } from '../jobs/KanbanColumn';
 import { JobDetailDrawer } from '../jobs/JobDetailDrawer';
 import { ApplicationSimulatorDrawer } from '../jobs/ApplicationSimulatorDrawer';
 import { ArchiveJobModal, ArchiveFeedback } from '../jobs/ArchiveJobModal';
-import { MOCK_TRACKED_JOBS } from '../../mocks/jobMocks';
-import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES, SimulationVerdict } from '../../types/jobs';
+import { TrackedJobApplication, TrackedJobApplicationPatch, PipelineStage, PIPELINE_STAGES } from '../../types/jobs';
 import { useJobPipeline } from '../../hooks/useJobPipeline';
 
 export interface JobsViewProps {
@@ -33,7 +20,6 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
     isLoading,
     error: pipelineError,
     counts,
-    verdictFilter,
     setVerdictFilter,
     includeMismatches,
     setIncludeMismatches,

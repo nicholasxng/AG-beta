@@ -4,7 +4,6 @@
  * Extracted from JobDetailDrawer.tsx to enforce single responsibility and simplify the main layout component.
  * Displays the personalized strategic alignment points ("Advisor Take") for a specific job.
  */
-import React from 'react';
 import { Sparkles } from 'lucide-react';
 
 interface AdvisorTakeCardProps {

@@ -84,7 +84,7 @@ export class FirestoreSaver extends BaseCheckpointSaver {
     }
   }
 
-  async *list(config: RunnableConfig, options?: any): AsyncGenerator<CheckpointTuple> {
+  async *list(config: RunnableConfig, _options?: any): AsyncGenerator<CheckpointTuple> {
     const thread_id = config.configurable?.thread_id;
     if (!thread_id) return;
 
@@ -223,7 +223,10 @@ export class FirestoreSaver extends BaseCheckpointSaver {
         // Idempotent: ignore errors if doc or subcollections don't exist
       }
     } else {
-      const writesSnap = await threadDocRef.collection('writes').get().catch(() => null);
+      const writesSnap = await threadDocRef
+        .collection('writes')
+        .get()
+        .catch(() => null);
       if (writesSnap && !writesSnap.empty) {
         const batch = adminDb.batch();
         writesSnap.docs.forEach((doc: any) => batch.delete(doc.ref));
