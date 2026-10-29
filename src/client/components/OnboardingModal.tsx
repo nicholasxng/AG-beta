@@ -253,6 +253,20 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
         className="hidden"
       />
 
+      {/* Skip affordance — welcome and intent are the only steps with no other
+          exit. Upload and voicemail already offer "Skip for now" / "continue in
+          chat", so adding one there would duplicate it.
+          Uses handleFinish so an empty thread is initialised before the modal
+          closes; dismissing without a thread would leave chat unusable. */}
+      {(step === 'welcome' || step === 'intent') && (
+        <button
+          onClick={() => void handleFinish()}
+          className="absolute top-6 right-6 z-10 px-4 py-2 text-[13px] font-medium text-gray-500 dark:text-brand-on-surface-variant hover:text-brand-on-surface transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+        >
+          Skip for now
+        </button>
+      )}
+
       {/* LEFT PANEL */}
       <div className="flex-1 flex flex-col relative h-full overflow-y-auto">
         {/* Back Button / Top bar */}

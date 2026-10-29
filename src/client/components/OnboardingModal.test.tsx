@@ -30,6 +30,16 @@ describe('OnboardingModal', () => {
     expect(screen.getByRole('button', { name: /Get started/i })).toBeDefined();
   });
 
+  it('can be dismissed from the welcome step without dead-ending the user', async () => {
+    const onComplete = vi.fn();
+    render(<OnboardingModal onComplete={onComplete} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /skip for now/i }));
+
+    // Skips via handleFinish so an empty thread exists before the modal closes
+    await waitFor(() => expect(onComplete).toHaveBeenCalledWith('test-thread', {}));
+  });
+
   it('navigates from welcome to intent step', () => {
     render(<OnboardingModal onComplete={() => {}} />);
     const getStartedButton = screen.getByRole('button', { name: /Get started/i });
