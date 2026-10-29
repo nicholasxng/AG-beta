@@ -208,17 +208,21 @@ npx vitest run src/server/api/routes.test.ts -t "models"
 
 ---
 
-## Scenario J — Secret cutover (operational)
+## Scenario J — Secret cutover (operational, state-aware)
 
 **Goal**: US4 / FR-018 / FR-019 / SC-006.
 
-**Do not delete the secret in the console.**
+**Unbind first. Delete second. Never delete while Terraform state still manages the secret.**
 
 1. Merge and deploy the code that no longer reads or requires `GEMINI_API_KEY`. Verify Scenarios A–I on that revision while the secret still exists.
-2. Change the Cloud Build deploy to `--remove-secrets=GEMINI_API_KEY`, drop it from the `--update-secrets` list, and keep merge-style `--update-env-vars` so `OPENCODE_*` survives. Deploy. Confirm the running revision has no `GEMINI_API_KEY` reference.
-3. Add `lifecycle { ignore_changes = [template] }` to `google_cloud_run_v2_service.app`; remove the `GEMINI_API_KEY` env block from `terraform/cloudrun.tf`; remove `GEMINI_API_KEY` from `terraform/secrets.tf`. Run `terraform plan` then `terraform apply`.
-4. Confirm plan/apply shows exactly one secret destroy and one IAM-member destroy, no service update, and zero creates.
+2. The Cloud Build deploy uses `--remove-secrets=GEMINI_API_KEY`, drops it from `--update-secrets`, and keeps merge-style `--update-env-vars` so `OPENCODE_*` survives. Deploy. Confirm the running revision has no `GEMINI_API_KEY` reference.
+3. Verify Terraform state:
+   - **No state (this project):** `gcloud secrets delete GEMINI_API_KEY --project=$PROJECT_ID --quiet`. The Terraform blueprint already lists six secrets and cannot recreate the container because it has no state.
+   - **State exists:** remove the key from `terraform/secrets.tf`, `terraform plan` (one secret + one IAM destroy, no service update), `terraform apply`.
+4. Confirm `gcloud secrets list` shows exactly six.
 5. Force a cold start (scale to zero, then send a request). Run a live grounding sweep and a completion smoke.
+6. Revoke the old key at the Google provider.
+7. Remove the now-redundant `--remove-secrets` flag from `cloudbuild.yaml` and redeploy once.
 
 **Expected**:
 
@@ -227,8 +231,8 @@ gcloud run services describe ag-beta-service --region=us-central1 \
   --format='value(spec.template.spec.containers[0].env)' | grep GEMINI_API_KEY
 # → no output
 
-terraform plan
-# → 1 to destroy, 0 to add (secret + IAM member)
+gcloud secrets list --project=$PROJECT_ID --format='value(name)' | wc -l
+# → 6 (no GEMINI_API_KEY)
 
 curl -f https://atlas.nicholasng.me/api/health
 # → 200

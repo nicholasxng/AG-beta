@@ -2,7 +2,9 @@
 
 This directory contains the **declarative Infrastructure as Code (IaC) blueprint** for the Atlas cloud architecture on Google Cloud Platform.
 
-It serves as a **version-controlled insurance policy & disaster recovery blueprint**: if the GCP project is ever lost, corrupted, or needs to be replicated in another environment/staging account, this blueprint can recreate all cloud resources in 60 seconds.
+> **Portability blueprint, not live state.** This directory has **never been applied to the production project** and holds no Terraform state. It is a template for a fresh project or disaster-recovery rebuild. Running `terraform apply` against the existing project would attempt to create resources that already exist; import the existing resources first, or use a fresh project. Live secrets and runtime configuration are managed via Cloud Build and `gcloud`; the blueprint lists the six-secret target.
+
+It serves as a **version-controlled insurance policy & disaster recovery blueprint**: if the GCP project is ever lost, corrupted, or needs to be replicated in another environment/staging account, this blueprint can recreate the cloud resources in a new project. For an existing project, import the resources first.
 
 ---
 
@@ -40,15 +42,17 @@ terraform init
 terraform plan
 ```
 
-### 4. Apply Infrastructure
+### 4. Apply Infrastructure (fresh project only)
 ```bash
 terraform apply
 ```
 
+> For an existing project, import the resources into state before applying. A first apply against the production project would conflict with the existing Cloud Run service, secrets, scheduler job, and registry.
+
 ---
 
 ## 🔒 Secret Values Management
-Terraform manages the **containers and IAM policies** for Secret Manager. Secret payload values (API keys) are kept out of Git and should be populated via `gcloud` or Secret Manager UI:
+The blueprint declares the **containers and IAM policies** for Secret Manager; it is not the live state. Secret payload values (API keys) are kept out of Git and are populated via `gcloud` or the Secret Manager UI:
 ```bash
 echo -n "<KEY>" | gcloud secrets versions add OPENCODE_API_KEY --data-file=-
 echo -n "<KEY>" | gcloud secrets versions add MEM0_ATLAS_API_KEY --data-file=-

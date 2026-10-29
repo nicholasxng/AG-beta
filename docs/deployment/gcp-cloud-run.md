@@ -369,7 +369,7 @@ GEMINI_GROUNDING_MODEL=gemini-3.8-flash
 
 ### 5. One-Time Cutover: Retiring the Gemini Completion Credential
 
-`GEMINI_API_KEY` is retired. Do **not** delete it in the console — Terraform would recreate the billable secret.
+`GEMINI_API_KEY` is retired. **Unbind first; never delete while a Terraform state still manages the secret.** This repository's `terraform/` directory is a portability blueprint and was **never applied to production**, so the live project has no Terraform state.
 
 1. **Merge and deploy the code** that no longer reads or requires `GEMINI_API_KEY`. Verify completion, grounding, and the `PENDING` path while the secret still exists.
 2. **Unbind through Cloud Build.** The deploy step uses `--remove-secrets=GEMINI_API_KEY` and no longer lists it in `--update-secrets`. Deploy and confirm:
@@ -378,16 +378,20 @@ GEMINI_GROUNDING_MODEL=gemini-3.8-flash
      --format='value(spec.template.spec.containers[0].env)' | grep GEMINI_API_KEY
    # → no output
    ```
-3. **Guard Terraform against runtime drift.** `terraform/cloudrun.tf` has `lifecycle { ignore_changes = [template] }`, so an apply updates the service shell/secrets but does not strip operator-managed `OPENCODE_*` variables.
-4. **Destroy through Terraform.** `GEMINI_API_KEY` is removed from `terraform/secrets.tf`; run:
+3. **Verify Terraform state.**
    ```bash
    cd terraform
-   terraform plan   # expect 1 secret destroy + 1 IAM destroy, no service update
-   terraform apply
+   terraform state list 2>/dev/null || echo "no state"
    ```
-5. **Verify.** Force a cold start (scale to zero), run a live grounding sweep on the funded key, and run a completion smoke on OpenCode.
-6. **Revoke the old key at the provider.** Destroying the Secret Manager container does **not** revoke the underlying Google API key. Revoke/delete the retired key in Google AI Studio or the Google Cloud console so any residual copy — including legacy Firestore checkpoints created before this feature — is unusable. `WorkflowService.resumeWorkflow` sanitizes `provider`/`geminiApiKey` from checkpoint state on read, but revocation is the definitive control.
-7. **Remove the now-redundant `--remove-secrets=GEMINI_API_KEY` flag.** Once the secret is destroyed and the binding is verified absent, delete the flag from `cloudbuild.yaml` (and this guide's mirrored CI reference) and redeploy once. This prevents a future deploy from referencing a destroyed secret and avoids depending on gcloud's tolerance for removing a non-attached binding.
+   - **No state (this project):** delete the retired container directly:
+     ```bash
+     gcloud secrets delete GEMINI_API_KEY --project=$PROJECT_ID --quiet
+     ```
+     The blueprint already lists six secrets and cannot recreate the container because it has no state.
+   - **State exists (future adoption):** remove `GEMINI_API_KEY` from `terraform/secrets.tf`, keep `lifecycle { ignore_changes = [template] }`, run `terraform plan` (expect one secret + one IAM destroy, no service update), then `terraform apply`.
+4. **Verify.** `gcloud secrets list` shows exactly six; force a cold start (scale to zero), run a live grounding sweep on the funded key, and run a completion smoke on OpenCode.
+5. **Revoke the old key at the provider.** Destroying the Secret Manager container does **not** revoke the underlying Google API key. Revoke/delete the retired key in Google AI Studio or the Google Cloud console so any residual copy — including legacy Firestore checkpoints created before this feature — is unusable. `WorkflowService.resumeWorkflow` sanitizes `provider`/`geminiApiKey` from checkpoint state on read, but revocation is the definitive control.
+6. **Remove the now-redundant `--remove-secrets=GEMINI_API_KEY` flag.** Once the secret is destroyed and the binding is verified absent, delete the flag from `cloudbuild.yaml` (and this guide's mirrored CI reference) and redeploy once. This prevents a future deploy from referencing a destroyed secret and avoids depending on gcloud's tolerance for removing a non-attached binding. *(Already done in this repository after the 2026-10-29 cutover.)*
 
 > **Revisit note**: Google Search Grounding remains the funded fallback behind Exa. Revisit retirement when Exa demonstrates equal or better live-web coverage and citation quality across repeated discovery sweeps. The grounding key is funded by a separate Google account with roughly $20 of credit and must be topped up as needed.
 
@@ -564,7 +568,6 @@ steps:
       - '--timeout=900'
       - '--update-env-vars=NODE_ENV=production,LLM_PROVIDER=opencode,OPENCODE_PRIMARY_MODEL=deepseek-v4.1-flash,OPENCODE_FALLBACK_MODEL=glm-5.3-flash,GEMINI_GROUNDING_MODEL=gemini-3.8-flash,RESUME_MIN_TEXT_CHARS=150,GOOGLE_CLOUD_PROJECT=ai-career-agency-dev-2026'
       - '--update-secrets=MEM0_ATLAS_API_KEY=MEM0_ATLAS_API_KEY:latest,GEMINI_GROUNDING_API_KEY=GEMINI_GROUNDING_API_KEY:latest,SCHEDULER_SECRET=SCHEDULER_SECRET:latest,EXA_API_KEY=EXA_API_KEY:latest,JEV_API_KEY=JEV_API_KEY:latest,OPENCODE_API_KEY=OPENCODE_API_KEY:latest'
-      - '--remove-secrets=GEMINI_API_KEY'
 
   # Step 5: Post-deployment health verification probe
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
@@ -605,6 +608,8 @@ cp terraform.tfvars.example terraform.tfvars
 terraform init
 terraform apply
 ```
+
+> **Fresh project only.** This blueprint has never been applied to the current production project and holds no Terraform state. Applying it to the existing project would conflict with the resources already created by Cloud Build/`gcloud`; import those resources first, or use a new project.
 
 ---
 
