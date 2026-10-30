@@ -26,7 +26,7 @@ describe('ChatStore', () => {
 
   it('updates state via setState with a partial object', () => {
     const testMessages: Message[] = [
-      { id: 'msg-1', sender: 'user', text: 'Hello Atlas', timestamp: 123456789 },
+      { id: 'msg-1', sender: 'user', text: 'Hello Atlas', timestamp: '123456789' },
     ];
 
     chatStore.setState({ messages: testMessages, isStreaming: true });
