@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Google Search Grounding remains the fallback behind Exa, funded by a dedicated `GEMINI_GROUNDING_API_KEY` on a separate account. A revisit note documents the conditions for retiring it when Exa earns full trust.
 
 ### Changed
+- **Thread-Scoped Workflow State**: the workflow provider now carries only the thread id and its reset; job-feed, drag/drop, assessment, resume-generation, and application-prep state were removed from the context.
 - **Environment-Driven Model Configuration**:
   - Provider credentials, OpenCode endpoints/models, the grounding model, and the readable-text threshold resolve from environment variables (`LLM_PROVIDER`, `OPENCODE_*`, `GEMINI_GROUNDING_*`, `RESUME_MIN_TEXT_CHARS`); swapping models requires zero code changes.
   - `RESUME_OCR_MIN_CHARS` is now a one-release alias for `RESUME_MIN_TEXT_CHARS`.
@@ -32,11 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Governance Alignment**: `AGENTS.md` now states that OpenCode Go is the sole completion runtime, Gemini is retained exclusively for Google Search Grounding as Exa's fallback, and scanned PDFs resolve to `PENDING`.
 
 ### Removed
+- **Dead Code and the Legacy Workflow Pipeline**: removed roughly 7,300 lines with no runtime consumer — the recruiter→writer→applier graph, `WorkflowService`, `/api/workflow/*`, `/api/chat/resume`, `/api/market-intel/distill`, an in-process market-pulse scheduler that production never started, an unused agent-runner factory, 22 unreachable components (including the dossier drawer superseded by the dedicated market-intel view), and five workflow hooks that fed a 45-field context read in three places.
 - **Gemini Completion Fallbacks**: the cross-provider Gemini backup tiers, the `geminiBackup*` provider configuration, and the multimodal inline-data forced route.
 - **Scanned-PDF OCR**: the Gemini multimodal OCR path (`extractResumeWithGemini`) and the `gemini-ocr` extraction method.
 - **`GEMINI_API_KEY`**: removed from runtime validation, deployment manifests, and the secret inventory. `GEMINI_PRIMARY_MODEL` / `GEMINI_FALLBACK_MODEL` are optional legacy/test-harness settings.
 
 ### Fixed
+- **Onboarding Dead End**: the onboarding modal offered no exit on its first two steps. A "Skip for now" affordance now appears on `welcome` and `intent`, initialising an empty thread before closing so chat stays usable.
+- **Repeated Turns Dropped from Long-Term Memory**: the onboarding message id was derived from `md5(message text)`, which doubles as the `extracted_messages` dedupe key. Two separate turns with identical text ("yes", "$180k") collided and the second was silently dropped from Mem0. The id is now per-turn, while `/stream` retries still dedupe because the id is persisted on the message.
 - **Transient LLM Failure Failover**: transient errors (`500`/`502`/`504`) fail over to the next OpenCode tier within 200ms; tool-execution errors still retry the same tier.
 - **Provider-Neutral Quota Errors**: quota exhaustion now names the completion runtime and model instead of reporting a Gemini-specific error on an OpenCode tier.
 
