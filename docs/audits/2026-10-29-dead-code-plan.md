@@ -30,7 +30,7 @@
 | 2b | `chore/unused-idents` | 166 unused identifiers across 79 files; `lint` flipped to strict | flash | `#low` | **PR open** | — | pending |
 | 3a | `fix/onboarding-dismiss` | Onboarding had no exit on welcome/intent; add skip affordance | flash | `#high` | **PR open** | — | pending |
 | 3b | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | **PR open** | — | pending |
-| 4 | `refactor/legacy-workflow-removal` | Legacy pipeline + provider unwind | **`deepseek-v4-pro`** | `#high` | queued | — | — |
+| 4 | `refactor/legacy-workflow-removal` | 5 unused workflow hooks, legacy graph, WorkflowService, 2 routes, 3 API fns | **`deepseek-v4-pro`** | `#high` | **PR open** | — | pending |
 | 5 | `fix/chat-dedupe-md5` | Repeated identical turns silently dropped from Mem0 | flash | `#high` | queued | — | — |
 
 ---
@@ -104,3 +104,13 @@ These were flagged as dead but deliberately **not** removed. Do not re-raise wit
 ### Formatting caution
 
 A `prettier --write` pass over touched files was attempted and **reverted**. The repo is not uniformly Prettier-formatted, so the pass rewrote unrelated JSX and call sites (2,724 insertions vs 304 after reverting). Do not add a repo-wide format pass to a cleanup branch without a dedicated PR.
+
+---
+
+## Lane 4 recon finding (recorded before execution)
+
+The provider composed five hooks (job feed, drag/drop, assessment, resume gen, application prep) into a ~45-field context. Production read **three** fields: `workflowThreadId`, `setWorkflowThreadId`, `clearWorkflowState`. `useWorkflowState()` — the accessor for everything else — had **zero production consumers**; its only importer was its own test.
+
+The original plan scoped this lane as "delete `WorkflowService` + unwind the provider" (~450 LOC). The real weight was the 533 LOC of unreachable hook composition, not the 136-LOC service.
+
+**Decision kept for review:** the `seen_jobs` reset loop in `onboarding.ts` was initially removed (the collection becomes write-never) and then **restored**. It is legacy-data cleanup for existing Firestore docs, not dead code — same class of call as `ENABLE_DEV_BOOT_SWEEP` in Lane 2. The paired `localStorage` key removal in `useProfileReset` is kept for the same reason.

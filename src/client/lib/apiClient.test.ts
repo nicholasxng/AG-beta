@@ -7,10 +7,7 @@ import {
   replaceResumeApi,
   postChatMessageApi,
   fetchTrackedJobsApi,
-  resumeWorkflowStreamingApi,
   startChatStreamApi,
-  resumeWorkflowJsonApi,
-  startWorkflowStreamingApi,
   fetchOnboardingStateApi,
   triggerJobDiscoveryApi,
   archiveTrackedJobApi,
@@ -112,25 +109,6 @@ describe('apiClient', () => {
     });
   });
 
-  describe('resumeWorkflowJsonApi', () => {
-    it('throws error if response has error', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ error: 'Resume failed' }),
-      });
-      await expect(resumeWorkflowJsonApi({})).rejects.toThrow('Resume failed');
-    });
-
-    it('returns data on success', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ result: 'ok' }),
-      });
-      const result = await resumeWorkflowJsonApi({});
-      expect(result).toEqual({ result: 'ok' });
-    });
-  });
-
   describe('fetchModelsApi', () => {
     it('throws error if response is not ok', async () => {
       global.fetch = vi.fn().mockResolvedValue({
@@ -148,69 +126,6 @@ describe('apiClient', () => {
       expect(result).toEqual({ models: [] });
     });
   });
-
-  describe('SSE stream functions', () => {
-    it('handles fragmented JSON across chunks', async () => {
-      const mockStream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","te'));
-          controller.enqueue(new TextEncoder().encode('xt":"Hel'));
-          controller.enqueue(new TextEncoder().encode('lo"}\n\n'));
-          controller.enqueue(new TextEncoder().encode('data: {"type":"done","result":"ok"}\n\n'));
-          controller.close();
-        },
-      });
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        body: mockStream,
-      });
-
-      const onChunk = vi.fn();
-      const controller = new AbortController();
-      const result = await startWorkflowStreamingApi({}, controller.signal, onChunk);
-
-      expect(result).toBe('ok');
-      expect(onChunk).toHaveBeenCalledWith('Hello');
-    });
-
-    it('startWorkflowStreamingApi processes chunks correctly', async () => {
-      const mockStream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","text":"Hello"}\n\n'));
-          controller.enqueue(new TextEncoder().encode('data: {"type":"done","result":"ok"}\n\n'));
-          controller.close();
-        },
-      });
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        body: mockStream,
-      });
-
-      const onChunk = vi.fn();
-      const controller = new AbortController();
-      const result = await startWorkflowStreamingApi({}, controller.signal, onChunk);
-
-      expect(result).toBe('ok');
-      expect(onChunk).toHaveBeenCalledWith('Hello');
-    });
-
-    it('resumeWorkflowStreamingApi processes chunks and errors correctly', async () => {
-      const mockStream = new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('data: {"type":"chunk","text":"Resume"}\n\n'));
-          controller.enqueue(new TextEncoder().encode('data: {"type":"error","error":"Stream Failed"}\n\n'));
-          controller.close();
-        },
-      });
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        body: mockStream,
-      });
-
-      const onChunk = vi.fn();
-      await expect(resumeWorkflowStreamingApi({}, onChunk)).rejects.toThrow('Stream Failed');
-      expect(onChunk).toHaveBeenCalledWith('Resume');
-    });
 
   // Tests: apiClient "fetchTrackedJobsApi" method
   describe('fetchTrackedJobsApi', () => {
@@ -515,5 +430,3 @@ describe('apiClient', () => {
     });
   });
 });
-});
-

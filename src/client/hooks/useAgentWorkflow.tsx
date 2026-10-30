@@ -1,107 +1,38 @@
-import React, { useState } from 'react';
-import { type Job, type Assessment, type ApplicationMapping, type Step } from '../types';
-export type { Step };
+import React, { useCallback, useMemo, useState } from 'react';
 
-import { useAuth } from './useAuth';
-import { useJobFeed } from './useJobFeed';
-import { useDragDrop } from './useDragDrop';
-import { useAssessment } from './useAssessment';
-import { useResumeGen } from './useResumeGen';
-import { usePrepApplication } from './usePrepApplication';
-
+/**
+ * Thread-scoped workflow state.
+ *
+ * This provider used to compose five hooks (job feed, drag/drop, assessment,
+ * resume generation, application prep) into a ~45-field context. Production
+ * read exactly three fields from it — the thread id and its reset — and the
+ * `useWorkflowState` accessor had no production consumer at all. The five hooks
+ * and their context fields were removed in the legacy-workflow cleanup; the
+ * legacy graph they drove (`WorkflowService` + `/api/workflow/*`) had no live
+ * caller either.
+ *
+ * Keep this surface minimal. If new workflow state is needed, add the consumer
+ * first and prove it renders, otherwise the same dead composition returns.
+ */
 export interface WorkflowStateContextType {
-  currentStep: Step;
-  setCurrentStep: React.Dispatch<React.SetStateAction<Step>>;
-  background: string;
-  setBackground: React.Dispatch<React.SetStateAction<string>>;
-  jobs: Job[];
-  setJobs: React.Dispatch<React.SetStateAction<Job[]>>;
-  assessedJobs: Job[];
-  setAssessedJobs: React.Dispatch<React.SetStateAction<Job[]>>;
-  assessments: Assessment[];
-  setAssessments: React.Dispatch<React.SetStateAction<Assessment[]>>;
-  selectedJobIndex: number | null;
-  setSelectedJobIndex: React.Dispatch<React.SetStateAction<number | null>>;
-  generatedResume: string;
-  setGeneratedResume: React.Dispatch<React.SetStateAction<string>>;
-  applicationMapping: ApplicationMapping | null;
-  setApplicationMapping: React.Dispatch<React.SetStateAction<ApplicationMapping | null>>;
-  droppedJob: Job | null;
-  setDroppedJob: React.Dispatch<React.SetStateAction<Job | null>>;
   workflowThreadId: string | null;
   setWorkflowThreadId: React.Dispatch<React.SetStateAction<string | null>>;
-  error: string | null;
-  setError: React.Dispatch<React.SetStateAction<string | null>>;
-  refreshJobs: () => Promise<void>;
-  loadMoreJobs: () => void;
-  allUnseenJobs: Job[];
-  assessSpecificJob: (job: Job) => Promise<void>;
-  generateResume: (index: number) => Promise<void>;
-  prepApplication: () => Promise<void>;
-  handleDragStart: (e: React.DragEvent, job: any) => void;
-  handleDrop: (e: React.DragEvent) => void;
-  handleDragOver: (e: React.DragEvent) => void;
-  getJobId: (job: Job) => string;
   clearWorkflowState: () => void;
 }
 
 export const WorkflowStateContext = React.createContext<WorkflowStateContextType | null>(null);
 
 export function WorkflowStateProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
-
-  const [currentStep, setCurrentStep] = useState<Step>('setup');
   const [workflowThreadId, setWorkflowThreadId] = useState<string | null>(null);
-  const [background, setBackground] = useState('');
-  const [error, setError] = useState<string | null>(null);
 
-  const jobFeed = useJobFeed({ user, setError });
-  const dragDrop = useDragDrop();
-  const assessment = useAssessment({
-    user,
-    workflowThreadId,
-    setWorkflowThreadId,
-    background,
-    setCurrentStep,
-    setError,
-    onAfterAssessment: () => dragDrop.resetDragDrop(),
-  });
-  const resumeGen = useResumeGen({
-    workflowThreadId,
-    assessedJobs: assessment.assessedJobs,
-    setCurrentStep,
-    setError,
-  });
-  const prepApp = usePrepApplication({ workflowThreadId, setCurrentStep, setError });
-
-  const clearWorkflowState = () => {
-    jobFeed.resetJobFeed();
-    setBackground('');
-    dragDrop.resetDragDrop();
-    assessment.resetAssessment();
-    resumeGen.resetResumeGen();
-    prepApp.resetPrepApplication();
-    setCurrentStep('setup');
+  const clearWorkflowState = useCallback(() => {
     setWorkflowThreadId(null);
-    setError(null);
-  };
+  }, []);
 
-  const value: WorkflowStateContextType = {
-    currentStep,
-    setCurrentStep,
-    workflowThreadId,
-    setWorkflowThreadId,
-    background,
-    setBackground,
-    error,
-    setError,
-    ...jobFeed,
-    ...dragDrop,
-    ...assessment,
-    ...resumeGen,
-    ...prepApp,
-    clearWorkflowState,
-  };
+  const value = useMemo(
+    () => ({ workflowThreadId, setWorkflowThreadId, clearWorkflowState }),
+    [workflowThreadId, clearWorkflowState],
+  );
 
   return <WorkflowStateContext.Provider value={value}>{children}</WorkflowStateContext.Provider>;
 }

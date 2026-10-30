@@ -1,9 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
 import { HumanMessage } from '@langchain/core/messages';
-import { WorkflowService } from './WorkflowService';
 import { SupervisorWorkflow } from '../agents/account-partner/AccountPartner';
-import { withSSE } from '../lib/sse';
 import onboardingRoutes from './onboarding';
 import { emitSessionEnded } from './events';
 import { MemoryService } from './memoryService';
@@ -53,70 +51,6 @@ router.get('/models', requireAuth, async (_req, res) => {
       provider: providerConfig.provider,
       groundingModel: providerConfig.grounding,
     });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Run Workflow Step: Start Assessment (Recruiter)
-router.post('/workflow/start', requireAuth, llmSessionMiddleware(), async (req, res) => {
-  const { background, jobs, llmConfig, thread_id } = req.body;
-
-  if (req.query.stream === 'true') {
-    console.log(`[Workflow] Starting Workflow Stream for thread: ${thread_id}`);
-    withSSE(res, async (onChunk) => {
-      const state = await WorkflowService.startAssessment({
-        background,
-        jobs,
-        llmConfig,
-        threadId: thread_id,
-        onChunk,
-      });
-      console.log(`[Workflow] Assessment Complete. Next nodes: ${state.next.join(', ')}`);
-      return state.values;
-    });
-    return;
-  }
-
-  try {
-    const state = await WorkflowService.startAssessment({
-      background,
-      jobs,
-      llmConfig,
-      threadId: thread_id,
-    });
-    res.json(state.values);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// Run Workflow Step: Resume Graph
-router.post('/workflow/resume', requireAuth, llmSessionMiddleware(), async (req, res) => {
-  const { thread_id, stateUpdates, llmConfig } = req.body;
-
-  if (req.query.stream === 'true') {
-    console.log(`[Workflow] Resuming Workflow for thread: ${thread_id}`);
-    withSSE(res, async (onChunk) => {
-      const state = await WorkflowService.resumeWorkflow({
-        threadId: thread_id,
-        stateUpdates,
-        llmConfig,
-        onChunk,
-      });
-      console.log(`[Workflow] Resume Complete. Next nodes: ${state.next.join(', ')}`);
-      return state.values;
-    });
-    return;
-  }
-
-  try {
-    const state = await WorkflowService.resumeWorkflow({
-      threadId: thread_id,
-      stateUpdates,
-      llmConfig,
-    });
-    res.json(state.values);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
