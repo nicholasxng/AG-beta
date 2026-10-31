@@ -437,18 +437,6 @@ test.describe('Shift-Left Application Simulator E2E Journeys (AGY-237)', () => {
       });
     });
 
-    await page.route('**/api/market-intel/briefing', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          signals: [],
-          provenance: { lastSweepDate: new Date().toISOString(), evaluatedCount: 0, passedGateCount: 0 },
-          isSparseProfile: false,
-        }),
-      });
-    });
-
     await page.route('**/api/chat', async (route) => {
       await route.fulfill({
         status: 200,

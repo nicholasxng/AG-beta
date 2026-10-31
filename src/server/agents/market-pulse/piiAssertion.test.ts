@@ -1,65 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { assertPhemeQueryNoPII, assertPhemeQueryNoPIIOrThrow, PhemePiiAssertionError } from './piiAssertion';
-import {
-  MarketSignalSchema,
-  IntelligenceDossierSchema,
-  CustomArticleInsightSchema,
-  CurationTelemetrySchema,
-  DossierFeedbackTelemetrySchema,
-} from './types';
+import { IntelligenceDossierSchema } from './types';
 
 describe('Pheme Schema Validation', () => {
-  it('validates a correct MarketSignal', () => {
-    const validSignal = {
-      id: 'sig-1',
-      candidateId: 'cand-1',
-      statement: 'Stripe expanding platform team',
-      strategicImplication: 'Highlight distributed systems skills',
-      targetEntity: 'Stripe',
-      entityType: 'company',
-      sourceUrl: 'https://stripe.com/blog/scaling',
-      sourceTitle: 'Scaling at Stripe',
-      sourceTier: 'primary',
-      confidence: 'high',
-      retrievedAt: new Date().toISOString(),
-      provenance: {
-        evaluatedCount: 5,
-        passedGateCount: 1,
-      },
-      status: 'active',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const parsed = MarketSignalSchema.safeParse(validSignal);
-    expect(parsed.success).toBe(true);
-  });
-
-  it('rejects MarketSignal with invalid source tier or negative provenance count', () => {
-    const invalidSignal = {
-      id: 'sig-1',
-      candidateId: 'cand-1',
-      statement: 'Stripe expanding',
-      strategicImplication: 'So what',
-      targetEntity: 'Stripe',
-      entityType: 'company',
-      sourceUrl: 'https://stripe.com',
-      sourceTitle: 'Title',
-      sourceTier: 'invalid_tier',
-      confidence: 'high',
-      retrievedAt: new Date().toISOString(),
-      provenance: {
-        evaluatedCount: -1,
-        passedGateCount: 0,
-      },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const parsed = MarketSignalSchema.safeParse(invalidSignal);
-    expect(parsed.success).toBe(false);
-  });
-
   it('validates a 4-section IntelligenceDossier', () => {
     const validDossier = {
       id: 'dos-1',
@@ -106,78 +49,6 @@ describe('Pheme Schema Validation', () => {
     expect(parsed.success).toBe(true);
   });
 
-  it('validates CustomArticleInsight enforcing strictly 2 to 5 takeaways', () => {
-    const validInsight = {
-      id: 'ins-1',
-      candidateId: 'cand-1',
-      sourceReference: 'https://example.com/article',
-      sourceUrl: 'https://example.com/article',
-      extractedTitle: 'Title',
-      takeaways: [
-        {
-          insight: 'Insight 1',
-          tacticalApplication: 'Action 1',
-          appliesToCompanies: ['Google'],
-          appliesToRoles: ['TPM'],
-        },
-        {
-          insight: 'Insight 2',
-          tacticalApplication: 'Action 2',
-          appliesToCompanies: [],
-          appliesToRoles: [],
-        },
-      ],
-      confidence: 'medium',
-      ingestedAt: new Date().toISOString(),
-    };
-
-    expect(CustomArticleInsightSchema.safeParse(validInsight).success).toBe(true);
-
-    // Rejects with only 1 takeaway (< 2)
-    const tooFewTakeaways = {
-      ...validInsight,
-      takeaways: [validInsight.takeaways[0]],
-    };
-    expect(CustomArticleInsightSchema.safeParse(tooFewTakeaways).success).toBe(false);
-
-    // Rejects with 6 takeaways (> 5)
-    const tooManyTakeaways = {
-      ...validInsight,
-      takeaways: Array(6).fill(validInsight.takeaways[0]),
-    };
-    expect(CustomArticleInsightSchema.safeParse(tooManyTakeaways).success).toBe(false);
-  });
-
-  it('validates CurationTelemetry and DossierFeedbackTelemetry', () => {
-    const validCuration = {
-      candidateId: 'cand-1',
-      rollingWindowStartDate: new Date().toISOString(),
-      totalSurfaced: 10,
-      totalRetained: 7,
-      totalSavedToPrep: 2,
-      totalDismissed: 1,
-      dismissalReasons: { irrelevant: 1 },
-      precisionRatio: 0.9,
-      updatedAt: new Date().toISOString(),
-    };
-    expect(CurationTelemetrySchema.safeParse(validCuration).success).toBe(true);
-
-    const validFeedback = {
-      dossierId: 'dos-1',
-      candidateId: 'cand-1',
-      usefulnessRating: 5,
-      feedbackNotes: 'Very helpful',
-      traceableActions: [
-        {
-          actionType: 'resume_edit',
-          description: 'Added FinOps bullets to resume',
-          recordedAt: new Date().toISOString(),
-        },
-      ],
-      recordedAt: new Date().toISOString(),
-    };
-    expect(DossierFeedbackTelemetrySchema.safeParse(validFeedback).success).toBe(true);
-  });
 });
 
 describe('Pheme Outbound PII Assertion Guard', () => {

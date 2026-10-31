@@ -11,9 +11,9 @@
  * All inline subcomponents and view definitions have been extracted
  * into feature-grouped files per AGY-59 and AGY-60.
  */
-import { useState, useContext, useCallback, useMemo } from 'react';
+import { useState, useContext, useCallback } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
-import { Inbox, User, Users, Briefcase, FileText, Layout, LogOut, Sparkles } from 'lucide-react';
+import { Inbox, User, Users, Briefcase, FileText, Layout, LogOut } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
@@ -32,7 +32,6 @@ import { ProfileView } from './views/ProfileView';
 import { JobsView } from './views/JobsView';
 import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
-import { MarketIntelView } from './views/MarketIntelView';
 
 import { Profile, Message, JobContextPayload, TrackedJobApplication } from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
@@ -42,8 +41,8 @@ import { chatStore } from '../lib/ChatStore';
 import { useProfileSync } from '../hooks/useProfileSync';
 import { useProfileReset } from '../hooks/useProfileReset';
 
-// AGY-60: Renamed 'coaching' → 'partner' in ViewState; AGY-215: Added 'intel'
-type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner' | 'intel';
+// AGY-60: Renamed 'coaching' → 'partner' in ViewState
+type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
 
 export interface DiscussableJobInput {
   identityHash: string;
@@ -70,11 +69,6 @@ export default function AppShell() {
   const { workflowThreadId, setWorkflowThreadId } = workflowState || {};
 
   const [profile, setProfile] = useState<Profile>(INITIAL_PROFILE);
-  const targetCompanies = useMemo(() => {
-    const wouldLike = profile?.searchBrief?.targetCompanies?.wouldLike?.map((s) => s.text) || [];
-    const similarTo = profile?.searchBrief?.targetCompanies?.similarTo?.map((s) => s.text) || [];
-    return Array.from(new Set([...wouldLike, ...similarTo].filter(Boolean)));
-  }, [profile?.searchBrief?.targetCompanies]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage?.getItem?.('atlas_sidebar_collapsed') === 'true';
@@ -170,20 +164,6 @@ export default function AppShell() {
 
   const handleToggleRightPanelMaximize = useCallback(() => setIsRightPanelMaximized((prev) => !prev), []);
 
-  const handleOpenSearchBrief = useCallback((target?: { section?: string; subField?: string }) => {
-    setActiveView('profile');
-    setProfileInitialTab('editor');
-    if (target?.section) {
-      setProfileTargetSection({
-        section: target.section,
-        subField: target.subField || 'wouldLike',
-      });
-    } else {
-      setProfileTargetSection(null);
-    }
-    setIsRightPanelMaximized(false);
-  }, []);
-
   const handleDiscussWithAtlas = useCallback((job: DiscussableJobInput) => {
     // 1. Synchronously un-maximize view to dock focus mode (<100ms UI dock)
     setActiveView('jobs');
@@ -248,22 +228,6 @@ export default function AppShell() {
     }));
   }, []);
 
-  const handleDiscussMarketIntelWithAtlas = useCallback((topicOrPrompt: string) => {
-    setIsRightPanelMaximized(false);
-    const messageId = `m-user-${Date.now()}`;
-    const userMessage: Message = {
-      id: messageId,
-      sender: 'user',
-      text: topicOrPrompt,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-    chatStore.setState((prev) => ({
-      messages: [...prev.messages, userMessage],
-      pendingHandoff: { text: topicOrPrompt },
-      isStreaming: true,
-    }));
-  }, []);
-
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
     if (userProfile && setProfile) {
@@ -314,7 +278,7 @@ export default function AppShell() {
       setProfileInitialTab('summary');
       setProfileTargetSection(null);
     }
-    if (view !== 'jobs' && view !== 'intel') {
+    if (view !== 'jobs') {
       setIsRightPanelMaximized(false);
     }
   }, []);
@@ -376,14 +340,6 @@ export default function AppShell() {
             icon={Briefcase}
             label="Jobs"
             active={activeView === 'jobs'}
-            collapsed={isSidebarCollapsed}
-            onClick={handleNavClick}
-          />
-          <NavItem
-            id="intel"
-            icon={Sparkles}
-            label="Market Intel"
-            active={activeView === 'intel'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -485,8 +441,8 @@ export default function AppShell() {
         </div>
       </aside>
 
-      {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs or intel is maximized) */}
-      {!((activeView === 'jobs' || activeView === 'intel') && isRightPanelMaximized) && (
+      {/* 2. CENTER COLUMN: Chat Interface (hidden when jobs is maximized) */}
+      {!(activeView === 'jobs' && isRightPanelMaximized) && (
         <>
           <ChatInterface
             workflowThreadId={workflowThreadId || null}
@@ -506,9 +462,9 @@ export default function AppShell() {
       {/* 3. RIGHT COLUMN: Live Document & Context Panel (M2 Split-Screen or Focus Mode) */}
       <div
         className={`bg-brand-surface-low h-full overflow-y-auto ${
-          (activeView === 'jobs' || activeView === 'intel') && isRightPanelMaximized ? 'flex-1 w-full' : 'shrink-0'
+          activeView === 'jobs' && isRightPanelMaximized ? 'flex-1 w-full' : 'shrink-0'
         }`}
-        style={(activeView === 'jobs' || activeView === 'intel') && isRightPanelMaximized ? undefined : { width: rightPanelWidth }}
+        style={activeView === 'jobs' && isRightPanelMaximized ? undefined : { width: rightPanelWidth }}
       >
         <div className="h-full">
           {activeView === 'inbox' && <InboxView />}
@@ -533,15 +489,6 @@ export default function AppShell() {
           )}
           {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}
-          {activeView === 'intel' && (
-            <MarketIntelView
-              onOpenSearchBrief={handleOpenSearchBrief}
-              isMaximized={isRightPanelMaximized}
-              onToggleMaximize={handleToggleRightPanelMaximize}
-              targetCompanies={targetCompanies}
-              onDiscussWithAtlas={handleDiscussMarketIntelWithAtlas}
-            />
-          )}
         </div>
       </div>
     </div>

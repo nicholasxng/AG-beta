@@ -3,11 +3,7 @@ import { adminDb } from '../../api/lib/firestore-admin';
 import { acquireLeaseLock, releaseLeaseLock } from '../_agent-kit/leaseLock';
 import { searchWithExa, searchWithGoogleGrounding } from '../../lib/search';
 import { callLLMWithResponse } from '../../lib/llm';
-import { fetchWithRedirectGuard } from '../../lib/link_checker';
 import { createAndDispatchMission, executeResearchMission } from './missionWorker';
-import { distillContent } from './distillationService';
-import { phemeService } from './phemeService';
-import { CurationTelemetrySchema } from './types';
 
 // Mock firestore admin
 vi.mock('../../api/lib/firestore-admin', () => {
@@ -228,132 +224,6 @@ describe('Pheme E2E Lifecycle & SLA Integration Tests (T044 / SC-003, SC-004, SC
       // Verify lease lock was acquired and released
       expect(acquireLeaseLock).toHaveBeenCalled();
       expect(releaseLeaseLock).toHaveBeenCalled();
-    });
-  });
-
-  describe('2. In-Chat Distillation Lifecycle & SC-004 SLA', () => {
-    it('distills web article within < 15s (SC-004 Distillation SLA) and isolates untrusted HTML', async () => {
-      vi.mocked(fetchWithRedirectGuard).mockResolvedValue({
-        response: {
-          ok: true,
-          status: 200,
-          text: vi.fn().mockResolvedValue(`
-            <html>
-              <head><title>Datadog Modern EBPF Observability</title></head>
-              <body>
-                <nav>Menu</nav>
-                <article>
-                  <h1>EBPF-Based Network Cost Tracking</h1>
-                  <p>Datadog is rolling out eBPF network telemetry to cut inter-zone traffic expenses by 30%.</p>
-                  <p>Teams should focus on socket-level attribution to pinpoint noisy container pods.</p>
-                </article>
-                <footer>Footer info</footer>
-              </body>
-            </html>
-          `),
-        } as any,
-        finalUrl: 'https://datadoghq.com/blog/ebpf-cost-monitoring',
-      });
-
-      vi.mocked(callLLMWithResponse).mockResolvedValue({
-        text: JSON.stringify({
-          extractedTitle: 'Datadog Modern EBPF Observability',
-          confidence: 'high',
-          takeaways: [
-            {
-              insight: 'Datadog adopts eBPF for socket-level cross-zone cost attribution.',
-              tacticalApplication: 'Highlight eBPF knowledge and Linux networking in interview screens.',
-            },
-            {
-              insight: 'Container pod network traffic accounts for up to 30% of cloud waste.',
-              tacticalApplication: 'Reference container egress tuning when discussing infrastructure optimization.',
-            },
-          ],
-          summaryMessage: 'Distilled 2 tactical takeaways from Datadog eBPF article.',
-        }),
-      });
-
-      const distillStart = Date.now();
-      const result = await distillContent(candidateId, {
-        url: 'https://datadoghq.com/blog/ebpf-cost-monitoring',
-      });
-      const distillDurationMs = Date.now() - distillStart;
-
-      expect(distillDurationMs).toBeLessThan(15000); // SC-004: < 15 seconds
-      expect(result.takeaways).toHaveLength(2);
-      expect(result.takeaways[0].insight).toContain('eBPF');
-      expect(result.summaryMessage).toContain('strategic takeaways');
-    });
-  });
-
-  describe('3. Curation Precision Telemetry & SC-007 Window Calculation', () => {
-    it('calculates 4-week precision ratio, validates SC-007 criteria, and updates Firestore telemetry', async () => {
-      const now = new Date('2026-09-04T12:00:00.000Z');
-      const mockSignals = [
-        {
-          id: 'sig-1',
-          status: 'active',
-          targetEntity: 'Stripe',
-          retrievedAt: new Date('2026-09-02T10:00:00.000Z').toISOString(),
-          provenance: { evaluatedCount: 10, passedGateCount: 2 },
-        },
-        {
-          id: 'sig-2',
-          status: 'saved_to_prep',
-          targetEntity: 'Datadog',
-          retrievedAt: new Date('2026-08-28T10:00:00.000Z').toISOString(),
-          provenance: { evaluatedCount: 8, passedGateCount: 1 },
-        },
-        {
-          id: 'sig-3',
-          status: 'saved_to_prep',
-          targetEntity: 'Figma',
-          retrievedAt: new Date('2026-08-20T10:00:00.000Z').toISOString(),
-          provenance: { evaluatedCount: 6, passedGateCount: 1 },
-        },
-        {
-          id: 'sig-4',
-          status: 'dismissed',
-          targetEntity: 'Google',
-          dismissalReason: 'irrelevant',
-          retrievedAt: new Date('2026-08-15T10:00:00.000Z').toISOString(),
-          provenance: { evaluatedCount: 5, passedGateCount: 1 },
-        },
-      ];
-
-      (adminDb.collection as any).mockReturnValue({
-        get: vi.fn().mockResolvedValue({
-          docs: mockSignals.map((s) => ({ data: () => s })),
-        }),
-      });
-
-      const telemetrySetMock = vi.fn().mockResolvedValue(undefined);
-      (adminDb.doc as any).mockReturnValue({
-        set: telemetrySetMock,
-      });
-
-      const telemetry = await phemeService.calculateCurationTelemetry(candidateId, now);
-
-      // Total surfaced = 4. Retained = 1, SavedToPrep = 2. Precision ratio = 3/4 = 0.75 (75%)
-      expect(telemetry.totalSurfaced).toBe(4);
-      expect(telemetry.totalRetained).toBe(1);
-      expect(telemetry.totalSavedToPrep).toBe(2);
-      expect(telemetry.totalDismissed).toBe(1);
-      expect(telemetry.precisionRatio).toBe(0.75);
-
-      // SC-007: >= 70% retained or saved to prep (0.75 >= 0.70)
-      expect(telemetry.precisionRatio).toBeGreaterThanOrEqual(0.7);
-
-      // SC-007: < 20% dismissed as irrelevant (1/4 = 0.25 total dismissed, but irrelevant is 1/4)
-      const irrelevantRate = (telemetry.dismissalReasons['irrelevant'] || 0) / telemetry.totalSurfaced;
-      expect(irrelevantRate).toBe(0.25);
-
-      // Ensure telemetry parses strictly against CurationTelemetrySchema
-      const parseResult = CurationTelemetrySchema.safeParse(telemetry);
-      expect(parseResult.success).toBe(true);
-
-      // Verify persisted to user_profiles/{candidateId}/market_telemetry/curation
-      expect(telemetrySetMock).toHaveBeenCalledWith(telemetry);
     });
   });
 });

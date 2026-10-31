@@ -248,9 +248,8 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
                    └────────────┬────────────┘
                                 ▼
                    ┌─────────────────────────┐
-                   │ 5D Batched Scoring      │ (OpenCode Go: Role, Skills, Culture,
-                   │ + Market Intelligence   │  Compensation, Location + Market Category,
-                   │ + Advisor Take          │  Funding Context & 3-Bullet Strategic Take)
+                   │ Jev Scoring             │ (TypeSafe AI System 1: defensibility &
+                   │ + System 2 Tailoring    │  functional depth; punchlists on matches)
                    └────────────┬────────────┘
                                 ▼
                    ┌─────────────────────────┐
@@ -267,15 +266,26 @@ The Artemis Job Discovery Engine autonomously searches, filters, validates, scor
    - **Base Pricing Tier Cap**: Search results capped at `numResults: 10` ($7.00/1k base pricing tier; $0.00 extra result surcharge).
    - **Query Throttling**: Exa neural search executes **only on Iteration 1**. Iterations 2+ fall back to free direct ATS boards or Google Search Grounding (~79% cost reduction per run).
    - **Scheduler Decoupling Guard**: In-process scheduler (boot sweep and 30-minute interval loop) is disabled across all environments by default unless explicitly overridden by `ENABLE_IN_PROCESS_SCHEDULER=true` (or legacy `ENABLE_DEV_BOOT_SWEEP=true`), ensuring Cloud Scheduler is the sole autonomous trigger in production.
-3. **Market Intelligence & Executive Take**:
-   - Batched scoring prompt extracts `companyMarketContext` (`category`, `fundingContext`, `hiringSignal`), surfacing whether the employer is early-stage, growth-stage, a private unicorn, or a public firm.
-   - Generates an executive-level `advisorTake` (3 concise bullet points) synthesized from candidate career memories, target preferences, and resume history.
+3. **Scoring & Assessment Ownership**:
+   - Job scoring is Jev's (`src/server/lib/jev`): TypeSafe AI System 1 evaluates hiring-manager defensibility and functional depth deterministically; System 2 tailoring runs only on qualifying roles.
+   - The LLM batched scorer (`scoringEngine.ts`), which produced optional `advisorTake` / `companyMarketContext` prose, had no production caller and was deleted with ADR 009. Those fields remain optional on the shared listing type so older documents still parse; nothing populates them.
 
 ---
 
-## 5. Pheme Market Intelligence & Autonomous Research Analyst (`AGY-204` / `AGY-215` / `AGY-230`)
+## 5. Pheme Research Subagent (back office behind Atlas)
 
-Pheme acts as an autonomous back-office market intelligence and research analyst specialist agent for Atlas. It monitors macro hiring momentum, company reorganizations, and verified employer developments for candidate target companies (weekly) and curated topics (monthly), while executing on-demand deep-dive research missions and distilling in-chat article URLs and text snippets.
+Pheme is not a front door. Per [ADR 009](../adr/009-restore-account-manager-model.md), the
+candidate talks only to Atlas; Atlas delegates research to Pheme, Pheme retrieves
+from Exa, and the result is a read-only feed of **raw sources** that the user
+distills themselves. There is no synthesis, no ranking, and no curation knobs on
+our side.
+
+The dedicated `MarketIntelView`, the ambient signal sweep (`marketPulseRunner`),
+the signal lifecycle (`market_signals`, `market_telemetry`), the pre-turn
+`<ACTIVE_MARKET_PULSE>` injection, and in-chat URL distillation were deleted on
+`refactor/delete-legacy-pheme-frontend`. The spike that justified the reversal is
+[`spike-atlas-market-radar.md`](./spike-atlas-market-radar.md); the deletion is
+recorded in [`docs/audits/2026-10-30-unplug-legacy-pheme.md`](../audits/2026-10-30-unplug-legacy-pheme.md).
 
 ### Component Topology & Data Flow
 
@@ -283,80 +293,49 @@ Pheme acts as an autonomous back-office market intelligence and research analyst
   ┌─────────────────────────────────────────────────────────────────────────────┐
   │                                CLIENT LAYER                                 │
   │                                                                             │
-  │  ┌───────────────────────────────────────────────────────────────────────┐  │
-  │  │                  MarketIntelView (Dedicated Navigation View)          │  │
-  │  │  ┌───────────────────────┐ ┌───────────────────────┐ ┌─────────────┐  │  │
-  │  │  │ Section 1: Signals    │ │ Section 2: Deep Dive  │ │ Section 3:  │  │  │
-  │  │  │ (3-Col Grid ≤5 Items) │ │ (On-Demand Research)  │ │ Cheat Sheets│  │  │
-  │  │  └───────────┬───────────┘ └───────────┬───────────┘ └──────┬──────┘  │  │
-  │  │              │                         │                    │         │  │
-  │  │              └─────────────────────────┼────────────────────┘         │  │
-  │  │                                        ▼                              │  │
-  │  │                  useMarketBriefing / useResearchMission Hooks         │  │
-  │  │              (Optimistic Updates, Polling Guards, Locality Routing)   │  │
-  │  └────────────────────────────────────────┬──────────────────────────────┘  │
-  └───────────────────────────────────────────┼─────────────────────────────────┘
-                                              │ HTTP / JSON
-  ┌───────────────────────────────────────────▼─────────────────────────────────┐
+  │  Atlas chat (ChatInterface) ── user states intent in a sentence             │
+  │  Market Radar feed (forthcoming: feat/atlas-market-radar) ── read-only      │
+  └────────────────────────────────────────┬────────────────────────────────────┘
+                                           │ HTTP / JSON
+  ┌────────────────────────────────────────▼────────────────────────────────────┐
   │                              BACKEND API LAYER                              │
   │                                                                             │
-  │  GET  /api/market-intel/briefing            ──► fetchActiveBriefing         │
-  │  POST /api/market-intel/sweep               ──► triggerManualOrCronSweep    │
-  │  POST /api/market-intel/signals/:id/dismiss ──► dismissSignal               │
-  │  POST /api/market-intel/signals/:id/save-to-prep ──► saveSignalToPrep       │
-  │  POST /api/market-intel/missions            ──► commissionMission           │
-  │  GET  /api/market-intel/missions/:id        ──► getMissionStatus            │
-  │  POST /api/market-intel/missions/:id/feedback ──► recordDossierFeedback     │
-  │  POST /api/market-intel/distill             ──► distillArticleOrSnippet     │
-  └───────────────────────────────────────────┬─────────────────────────────────┘
-                                              │
-  ┌───────────────────────────────────────────▼─────────────────────────────────┐
+  │  POST /api/market-intel/missions        ──► commissionMission               │
+  │  GET  /api/market-intel/missions/:id    ──► mission + dossier (read path)   │
+  │  GET  /api/market-intel/dossiers/:id    ──► dossier (read path)             │
+  └────────────────────────────────────────┬────────────────────────────────────┘
+                                           │
+  ┌────────────────────────────────────────▼────────────────────────────────────┐
   │                             CORE SERVICES LAYER                             │
   │                                                                             │
   │  ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────┐  │
-  │  │      PhemeService     │ │   marketPulseRunner   │ │   missionWorker   │  │
-  │  │ (Domain Facade &      │ │ (Ambient Sweeps, Gate │ │ (4-State Machine, │  │
-  │  │  Pre-Turn Hydration)  │ │  & Precision Telemetry)│ │  Exa + Grounding) │  │
-  │  └───────────┬───────────┘ └───────────┬───────────┘ └─────────┬─────────┘  │
-  │              │                         │                       │            │
-  │              │             ┌───────────▼───────────────────────┘            │
-  │              │             │ Shared Search Layer (src/server/lib/search/)   │
-  │              │             │ (ExaClient, GoogleSearchClient, piiGuard)      │
-  │              │             └───────────────────┬────────────────────────────┘
-  │              ▼                                 │
-  │  ┌───────────────────────┐                     │
-  │  │   distillationService │                     │
-  │  │ (OpenCode Go)          │                     │
-  │  └───────────┬───────────┘                     │
-  └──────────────┼─────────────────────────────────┼────────────────────────────┘
-                 │                                 │
-  ┌──────────────▼─────────────────────────────────▼────────────────────────────┐
-  │                            STORAGE & MEMORY LAYER                           │
+  │  │      PhemeService     │ │     missionWorker     │ │  Shared Search    │  │
+  │  │ (Facade: commission,  │ │ (4-State Machine,     │ │  Layer            │  │
+  │  │  dossier lookup)      │ │  Exa + Grounding)     │ │  (exaClient,      │  │
+  │  └───────────┬───────────┘ └───────────┬───────────┘ │  googleSearch,    │  │
+  │              │                         │             │  piiGuard)        │  │
+  │              └─────────────────────────┴─────────────┴─────────┬─────────┘  │
+  └────────────────────────────────────────────────────────────────┼────────────┘
+                                                                   │
+  ┌────────────────────────────────────────────────────────────────▼────────────┐
+  │                            STORAGE LAYER                                    │
   │                                                                             │
-  │  ┌───────────────────────────────────────────────────────────────────────┐  │
-  │  │ Firestore Admin                                                       │  │
-  │  │ user_profiles/{uid}/market_signals                                     │  │
-  │  │ user_profiles/{uid}/research_missions                                  │  │
-  │  │ user_profiles/{uid}/intelligence_dossiers                             │  │
-  │  │ user_profiles/{uid}/custom_insights                                    │  │
-  │  │ user_profiles/{uid}/market_telemetry                                   │  │
-  │  └───────────────────────────────────────────────────────────────────────┘  │
+  │  user_profiles/{uid}/research_missions                                      │
+  │  user_profiles/{uid}/intelligence_dossiers                                  │
   └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Key Engineering Invariants
 
-1. **Pre-Turn State Annotation Hydration & Prompt Purity**:
-   - Atlas consumes market intelligence lazily via `market_context` state annotation on `OnboardingStateAnnotation`.
-   - Pre-turn middleware injects a structured, token-bounded `<ACTIVE_MARKET_PULSE>` block into `casualChatNode`.
-   - On "Discuss with Atlas" handoffs from market signal cards, synthetic dummy job entities are strictly omitted, passing pure strategic signal text without hallucinating false employers.
-2. **In-Place Sectional Locality & Concurrency Locks**:
-   - Each of the three sections in `MarketIntelView.tsx` operates as an autonomous unit where progress state and resulting dossiers render strictly inside the originating container element (`missionOriginsRef` mapping per `missionId`).
-   - Mutual disabled locks prevent rapid cross-section commissioning races from abandoning active in-flight polling loops.
-3. **Passive Container Boots ($0 Boot Spend)**:
-   - On Cloud Run container cold starts, automated sweeps perform zero outbound external searches (`ENABLE_IN_PROCESS_SCHEDULER=false` and `ENABLE_PHEME_SCHEDULER=false` by default).
-   - Google Cloud Scheduler acts as the sole recurring sweep trigger in production via authenticated HTTP POST (`x-scheduler-secret`):
-     - **Artemis Daily Discovery**: `POST /api/jobs/discover`
-     - **Pheme Weekly Sweep**: `POST /api/market-intel/sweep`
-   - Dual-channel authentication seamlessly supports both scheduled cron sweeps (`x-scheduler-secret`) and interactive candidate UI manual sweeps (`Authorization: Bearer <ID_TOKEN>`).
-
+1. **One front door.** Atlas reads intent from the conversation. There is no
+   regex keyword classifier, chip, or category selector deciding what the user
+   wants — that pattern was deleted with `detectChatIntelligenceIntent`.
+2. **Raw sources, not synthesis.** Retrieval returns headline, source domain,
+   date, excerpt, and entities. The dossier path remains available for
+   commissioned deep-dives Atlas explicitly requests; it is not the radar feed.
+3. **Exa is the retrieval layer.** We own orchestration, memory, and taste —
+   not custom sweeps, ranking, or relevance gates.
+4. **Outbound queries carry no PII.** `assertPhemeQueryNoPII` gates every
+   research query against candidate name, employer, email, and phone.
+5. **Passive container boots ($0 boot spend).** No in-process market sweep
+   exists any more; nothing runs on cold start.

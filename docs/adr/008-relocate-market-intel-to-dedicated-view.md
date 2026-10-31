@@ -1,6 +1,12 @@
 # ADR 008: Relocate Market Intelligence to Dedicated Navigation View & Decouple from Job Pipeline
 
-**Status:** Accepted  
+> **Superseded.** This decision replaced the original conversational-first
+> delivery model with a dedicated `MarketIntelView` and is being reversed.
+> Market research is once again a back-office task behind Atlas, and the
+> dedicated view plus its signals lifecycle are deleted. See
+> [ADR 009](./009-restore-account-manager-model.md).
+
+**Status:** Superseded by [ADR 009](./009-restore-account-manager-model.md)  
 **Date:** 2026-09-05  
 **Context:** Pheme Autonomous Market Intelligence & Research Analyst Agent (`AGY-204`, `AGY-215`, `AGY-228`, `AGY-230`)  
 

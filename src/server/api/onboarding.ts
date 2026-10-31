@@ -56,7 +56,6 @@ export function formatProfileForClient(profile: any) {
 
 import { verifyThreadOwnership } from './auth';
 import { isMockEnv } from '../config/env';
-import { phemeService } from '../agents/market-pulse/phemeService';
 export { verifyThreadOwnership, isMockEnv };
 
 export function validateStorageUrl(urlStr: string): void {
@@ -473,7 +472,7 @@ router.post('/message/:threadId', async (req, res) => {
   });
 
   try {
-    const uid = await verifyThreadOwnership(req, threadId);
+    await verifyThreadOwnership(req, threadId);
 
     const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId } };
@@ -487,14 +486,6 @@ router.post('/message/:threadId', async (req, res) => {
     const currentState = await workflow.getState(config);
     const asNode = currentState.values?.profile?.status === 'COMPLETE' ? 'casualChat' : 'generateQuestion';
 
-    // Hydrate market context via PhemeService (T024C / CR-MED-5)
-    let marketContext: any = undefined;
-    try {
-      marketContext = await phemeService.getAtlasBriefingContext(uid);
-    } catch (pulseErr: any) {
-      logger.warn('[Onboarding] Failed to hydrate market context', { threadId, error: pulseErr.message });
-    }
-
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
     await workflow.updateState(
@@ -503,7 +494,6 @@ router.post('/message/:threadId', async (req, res) => {
         mode: 'onboarding',
         messages: [new HumanMessage({ content: message, id: messageId })],
         ...(validatedJobContext !== undefined ? { job_context: validatedJobContext } : {}),
-        ...(marketContext !== undefined ? { market_context: marketContext } : {}),
       },
       asNode,
     );

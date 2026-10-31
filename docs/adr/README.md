@@ -50,4 +50,5 @@ What did we decide to do?
 | [005](./005-reactive-profile-state-and-scoring.md) | Reactive Profile State and Scoring | Accepted | 2026-08-24 |
 | [006](./006-exa-neural-search-and-cost-governed-discovery.md) | Exa Neural ATS Search, Market Intelligence & Financial Guardrails | Accepted | 2026-09-02 |
 | [007](./007-decouple-shared-search-pipeline.md) | Decouple Shared Search Pipeline into Agent-Agnostic Infrastructure | Accepted | 2026-09-03 |
-| [008](./008-relocate-market-intel-to-dedicated-view.md) | Relocate Market Intelligence to Dedicated Navigation View & Decouple from Job Pipeline | Accepted | 2026-09-05 |
+| [008](./008-relocate-market-intel-to-dedicated-view.md) | Relocate Market Intelligence to Dedicated Navigation View & Decouple from Job Pipeline | Superseded by [009](./009-restore-account-manager-model.md) | 2026-09-05 |
+| [009](./009-restore-account-manager-model.md) | Restore the Account-Manager Model & Make the Market Feed a Back-Office Output | Accepted | 2026-10-30 |
