@@ -44,7 +44,7 @@ This is the mechanical half of ADR 009. The feed itself is the next branch
 | Item | Why |
 |---|---|
 | `src/server/agents/job-finder/scoringEngine.ts` + test | orphaned LLM scorer (`advisorTake`/`verdictRationale` prose). **No production caller** — only its own test and `scripts/smoke-exa-artemis.ts`. Jev is the scorer. |
-| `src/server/agents/job-finder/prompts.ts` — `buildBatchedScoringPrompt`, `ListingEvaluation`, `BatchedEvaluationResponse`, `ScoredDimension`, `CompanyMarketContext` + the matching `prompts.test.ts` block | prompt/parser for the deleted scorer only. The System 2 tailoring prompt and ATS diagnosis prompt stay. |
+| `src/server/agents/job-finder/prompts.ts` — `buildBatchedScoringPrompt`, `ListingEvaluation`, `BatchedEvaluationResponse`, `ScoredDimension`, `CompanyMarketContext` + `prompts.test.ts` | prompt/parser for the deleted scorer only; the test file covered nothing else. The System 2 tailoring prompt and ATS diagnosis prompt stay. |
 | `src/server/agents/market-pulse/distillationService.ts` + test, `buildDistillationPrompt`, `src/server/agents/account-partner/tools.ts::distillArticleOrUrl` | **decision: cut, do not reduce.** The takeaway synthesis is the career-coaching shape; ADR 009 wants raw sources. Reducing it to a raw "Get Contents" path is new code, which does not belong on a pure-deletion branch — the radar feature reintroduces an unsynthesized read path. This reverses the 2026-10-29 decision D3, which kept `distillContent` live precisely because the feature still existed. |
 | `scripts/smoke-exa-artemis.ts` — `evaluateListingCandidatesBatched` usage | the scorer is gone; the script keeps its Exa discovery + dealbreaker checks |
 
@@ -86,26 +86,28 @@ Executed 2026-10-30 on `refactor/delete-legacy-pheme-frontend`.
 
 | Metric | Before | After |
 |---|---|---|
-| Test files | 105 | 94 |
-| Tests | 1,176 | 1,014 |
+| Test files | 105 | 93 |
+| Tests | 1,176 | 1,009 |
 | `npm run lint` (`tsc --noEmit --noUnusedLocals --noUnusedParameters`) | clean | clean |
 | `npm run test:e2e` | — | 12 passed |
 
-- **27 files deleted, 8,093 lines removed.** 29 files carry the required
+- **28 files deleted, 8,318 lines removed.** 30 files carry the required
   call-site/contract edits (including `terraform/` and the deployment runbook),
   plus 3 docs added and 4 updated.
-- **162 tests deleted, 0 rewritten to serve the wrong product.** Every removed
+- **167 tests deleted, 0 rewritten to serve the wrong product.** Every removed
   test asserted a deleted surface: the market-intel view/hooks/API, the signal
   lifecycle routes, the relevance gate, distillation, curation telemetry,
   ambient market-context injection, and the `ACTIVE_MARKET_PULSE` block.
 - **No test was deleted to make a failure go away.** The only behaviour-touching
   test edits are `AppShell.test.tsx` (nav count 6 → 5, two Market Intel tests
-  removed) and `JobsView.test.tsx` (a dead mock and a negative assertion about a
-  deleted component).
-- **Two edits go beyond deleting call sites**, both to keep the code true rather
-  than merely compiling: `AccountPartner.ts` lost the `market_context` state
-  annotation (a LangGraph state channel nothing writes any more), and
-  `scripts/smoke-exa-artemis.ts` lost its scoring step (it printed
+  removed), `JobsView.test.tsx` (a dead mock and a negative assertion about a
+  deleted component), and `job-finder/prompts.test.ts` (deleted whole — it tested
+  only the removed batched-scoring prompt).
+- **Three edits go beyond deleting call sites**, all to keep the code true
+  rather than merely compiling: `AccountPartner.ts` lost the `market_context`
+  state annotation (a LangGraph state channel nothing writes any more),
+  `job-finder/prompts.ts` lost the now-callerless batched-scoring prompt and its
+  schemas, and `scripts/smoke-exa-artemis.ts` lost its scoring step (it printed
   `advisorTake` fields the deleted scorer produced). The script now reports Exa
   discovery + dealbreaker survivors only.
 - **Docs updated in the same PR:** ADR 009 added, ADR 008 marked superseded +
@@ -122,9 +124,12 @@ Executed 2026-10-30 on `refactor/delete-legacy-pheme-frontend`.
 - **Firestore collections were not dropped.** `market_signals` and
   `market_telemetry` remain in existing documents; no code reads or writes them
   after this branch. Any cleanup of historical data is a separate ops choice.
-- **Flake note:** one full-suite E2E run during this branch reported 4 failures
-  (`artemisSimulator` ×2, `meetAndGreet`, `onboarding`) while running ~4× slower
-  than usual under parallel workers; the same specs passed individually and the
-  next full-suite run passed 12/12 in 16.6s. No code was changed between those
-  runs. Recorded so a future red run is not assumed to be this branch's fault.
+- **Flake note (E2E only):** three full-suite runs during this branch produced
+  two different red sets — `artemisSimulator` ×2 + `meetAndGreet` + `onboarding`
+  once, and `onboarding` ×1 later — while running 2–4× slower than usual. Every
+  failing spec passed in isolation and on re-run, and two full runs passed 12/12.
+  No code was changed between those runs. The suite runs `fullyParallel` against
+  one shared mock server, so timing-sensitive onboarding/SSE specs collide; this
+  predates the branch. Recorded so a red E2E run is not misattributed to the
+  deletion. Unit/integration (`npm test`) was green on every run.
 

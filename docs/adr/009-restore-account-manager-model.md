@@ -78,7 +78,7 @@ The removal is split into two PRs, in order:
 ### Positive
 
 - Removes ~5,300 lines of wrong-product client code and its tests (view, cards,
-  hooks, API client, E2E), and ~4,900 lines of server lifecycle, prompts, and
+  hooks, API client, E2E), and ~5,300 lines of server lifecycle, prompts, and
   tests (sweep, signals, telemetry, distillation, orphaned scorer).
 - Restores the architecture the first artifact specified.
 - The feed is a passive artifact, so it can be read without learning a tool.
