@@ -8,12 +8,10 @@ import { MemoryService } from './memoryService';
 import { verifyThreadOwnership, requireAuth } from './auth';
 import { getLlmModels, getLlmProviderConfig } from '../config/env';
 import { callLLM, llmSessionMiddleware } from '../lib/llm';
-import logger from '../lib/logger';
 
 import jobsRoutes from './routes.jobs';
 import marketIntelRoutes from './routes.market-intel';
 
-import { phemeService } from '../agents/market-pulse/phemeService';
 import { JobContextPayloadSchema, JobContextPayload } from '../../shared/types';
 
 const router = express.Router();
@@ -186,22 +184,13 @@ router.post('/chat', llmSessionMiddleware(), async (req, res) => {
       console.warn('[Supervisor] Failed to fetch memory context', err.message);
     }
 
-    // Hydrate market context via PhemeService (T020)
-    let marketContext = null;
-    try {
-      marketContext = await phemeService.getAtlasBriefingContext(thread_id);
-    } catch (pulseErr: any) {
-      logger.warn('[Supervisor] Failed to hydrate market context', { error: pulseErr.message });
-    }
-
-    // Start or resume with the user's message, active job context, and market context.
+    // Start or resume with the user's message and active job context.
     let state = await SupervisorWorkflow.invoke(
       {
         mode: 'chat',
         messages: [new HumanMessage({ content: message, id: crypto.randomUUID() })],
         user_context: memoryContext,
         job_context: validatedJobContext,
-        market_context: marketContext,
       },
       config,
     );

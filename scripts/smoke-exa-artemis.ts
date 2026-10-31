@@ -1,13 +1,12 @@
 import 'dotenv/config';
 import { executeExaDiscovery } from '../src/server/agents/job-finder/adapters/exaAdapter';
 import { evaluateDealbreakers } from '../src/server/agents/job-finder/dealbreakerFilter';
-import { evaluateListingCandidatesBatched } from '../src/server/agents/job-finder/scoringEngine';
 import { checkLinkStatus } from '../src/server/lib/link_checker';
 import { CandidateContextSnapshot } from '../src/server/agents/job-finder/types';
 
 async function main() {
   console.log('====================================================');
-  console.log('🏹 ARTEMIS POC: LIVE EXA NEURAL DISCOVERY & SCORING');
+  console.log('🏹 ARTEMIS POC: LIVE EXA NEURAL DISCOVERY');
   console.log('====================================================\n');
 
   if (!process.env.EXA_API_KEY) {
@@ -159,52 +158,20 @@ async function main() {
     return;
   }
 
-  // 5. Step 4: Batched 5-Dimension AI Scoring (OpenCode Go)
-  console.log('🧠 [4/4] Evaluating survivors with Batched AI Scoring Engine across 5 Dimensions...');
-  const scoredListings = await evaluateListingCandidatesBatched(contextSnapshot, survivors);
-
   console.log(`\n====================================================`);
-  console.log(`🏆 ARTEMIS DISCOVERY RESULTS (${scoredListings.length} Curated Opportunities)`);
+  console.log(`🏆 ARTEMIS DISCOVERY RESULTS (${survivors.length} Survivors)`);
   console.log(`====================================================\n`);
 
-  // Sort by substantive simulation score desc
-  const sorted = scoredListings.sort((a, b) => (b.simulation?.substantiveScore ?? 0) - (a.simulation?.substantiveScore ?? 0));
-
-  sorted.forEach((job, idx) => {
-    const sim = job.simulation;
-    const dims = sim?.dimensionalBreakdown;
+  survivors.forEach((job, idx) => {
     const locStr = `${job.location?.city || ''}${job.location?.state ? ', ' + job.location.state : ''}${job.location?.isRemote ? ' (Remote)' : ''}`;
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
     console.log(`#${idx + 1} | [${job.company}] ${job.title}`);
-    console.log(`⭐ Substantive Score: ${sim?.substantiveScore ?? 'N/A'}/100 | Verdict: ${sim?.verdict ?? 'N/A'}`);
-    console.log(`📍 Location: ${locStr || 'San Francisco/Remote'} | Level: ${job.level || 'unspecified'}`);
-    console.log(`🔗 Link: ${job.applicationUrl}`);
-
-    if (job.companyMarketContext) {
-      console.log(`\n🏢 Company Market Intelligence:`);
-      if (job.companyMarketContext.category) console.log(`   • Sector:   ${job.companyMarketContext.category}`);
-      if (job.companyMarketContext.fundingContext) console.log(`   • Funding:  ${job.companyMarketContext.fundingContext}`);
-      if (job.companyMarketContext.hiringSignal) console.log(`   • Signal:   ${job.companyMarketContext.hiringSignal}`);
-    }
-
-    if (job.advisorTake && job.advisorTake.length > 0) {
-      console.log(`\n🎯 Executive Advisor Take:`);
-      job.advisorTake.forEach((b, i) => {
-        console.log(`   ${i + 1}. ${b}`);
-      });
-    }
-
-    console.log(`\n📊 Simulation Fit Breakdown:`);
-    console.log(`   • Verdict Rationale:       ${sim?.verdictRationale || 'N/A'}`);
-    console.log(`   • Board Placement Reason:  ${sim?.boardPlacementReason || 'N/A'}`);
-    if (dims) {
-      console.log(`   • Role Alignment Points:   ${dims.roleAlignmentPoints}/50`);
-      console.log(`   • Functional Depth Points: ${dims.functionalDepthPoints}/50`);
-      console.log(`   • Location Status:         ${dims.locationStatus}`);
-      console.log(`   • Compensation Status:     ${dims.compensationStatus}`);
-    }
+    console.log(`📍 Location: ${locStr || 'Unspecified'} | Level: ${job.level || 'unspecified'}`);
+    console.log(`🔗 Link: ${job.url}`);
     console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`);
   });
+
+  console.log('Scoring is Jev\'s job (`src/server/lib/jev`, `simulator.ts`); this smoke covers discovery only.');
 }
 
 main().catch((err) => {

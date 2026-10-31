@@ -186,69 +186,6 @@ describe('Market Intel Research Mission Routes (T026 / T033)', () => {
     });
   });
 
-  describe('POST /api/market-intel/missions/:id/feedback', () => {
-    it('returns 401 when Authorization header is missing', async () => {
-      const res = await request(server)
-        .post('/api/market-intel/missions/msn-test-123/feedback')
-        .send({ usefulnessRating: 5 });
-
-      expect(res.status).toBe(401);
-    });
-
-    it('returns 400 when usefulnessRating is invalid (< 1 or > 5)', async () => {
-      const res = await request(server)
-        .post('/api/market-intel/missions/msn-test-123/feedback')
-        .set('Authorization', 'Bearer valid-token')
-        .send({ usefulnessRating: 6 });
-
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('Validation failed');
-      expect(res.body.details.fieldErrors.usefulnessRating).toBeDefined();
-    });
-
-    it('returns 400 when traceableActions contains an invalid actionType', async () => {
-      const res = await request(server)
-        .post('/api/market-intel/missions/msn-test-123/feedback')
-        .set('Authorization', 'Bearer valid-token')
-        .send({
-          usefulnessRating: 4,
-          traceableActions: [{ actionType: 'unsupported_action_type' }],
-        });
-
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('Validation failed');
-    });
-
-    it('persists telemetry and returns 200 when feedback is valid (SC-006)', async () => {
-      const mockSet = vi.fn().mockResolvedValue(undefined);
-      (adminDb.doc as any).mockReturnValue({
-        set: mockSet,
-      });
-
-      const res = await request(server)
-        .post('/api/market-intel/missions/msn-test-123/feedback')
-        .set('Authorization', 'Bearer valid-token')
-        .send({
-          usefulnessRating: 5,
-          feedbackNotes: 'Extremely actionable positioning tips',
-          traceableActions: [
-            { actionType: 'talking_point_used', description: 'Used during screening call' },
-          ],
-        });
-
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(adminDb.doc).toHaveBeenCalledWith(
-        'user_profiles/mock-candidate-123/market_telemetry/dossier_msn-test-123'
-      );
-      expect(mockSet).toHaveBeenCalled();
-      const savedTelemetry = mockSet.mock.calls[0][0];
-      expect(savedTelemetry.candidateId).toBe('mock-candidate-123');
-      expect(savedTelemetry.usefulnessRating).toBe(5);
-      expect(savedTelemetry.traceableActions.length).toBe(1);
-    });
-  });
-
   describe('GET /api/market-intel/dossiers/:id', () => {
     it('returns 401 when Authorization header is missing', async () => {
       const res = await request(server).get('/api/market-intel/dossiers/dos-123');

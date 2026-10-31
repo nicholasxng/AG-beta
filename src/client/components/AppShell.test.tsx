@@ -77,19 +77,6 @@ vi.mock('./views/JobsView', () => ({
 }));
 vi.mock('./views/DocumentsView', () => ({ DocumentsView: () => <div data-testid="documents-view">Documents</div> }));
 vi.mock('./views/PartnerView', () => ({ PartnerView: () => <div data-testid="partner-view">Partner</div> }));
-vi.mock('./views/MarketIntelView', () => ({
-  MarketIntelView: ({ onDiscussWithAtlas }: any) => (
-    <div data-testid="market-intel-view">
-      <button
-        data-testid="mock-discuss-intel-btn"
-        onClick={() => onDiscussWithAtlas?.('Tell me more about Stripe: Expanding infra in APAC')}
-      >
-        Discuss Intel
-      </button>
-    </div>
-  ),
-}));
-
 describe('AppShell', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -231,30 +218,6 @@ describe('AppShell', () => {
     expect(state.isStreaming).toBe(true);
   });
 
-  it('wires onDiscussWithAtlas in MarketIntelView to prime chatStore without a fabricated jobContext', () => {
-    chatStore.reset();
-    render(<AppShell />);
-
-    // Click Market Intel navigation tab
-    const intelTab = screen.getByText('Market Intel');
-    fireEvent.click(intelTab);
-
-    // Trigger onDiscussWithAtlas from MarketIntelView
-    const discussBtn = screen.getByTestId('mock-discuss-intel-btn');
-    fireEvent.click(discussBtn);
-
-    const state = chatStore.getState();
-    expect(state.pendingHandoff).toBeDefined();
-    expect(state.pendingHandoff?.text).toBe('Tell me more about Stripe: Expanding infra in APAC');
-    expect(state.pendingHandoff?.jobContext).toBeUndefined();
-
-    const lastMsg = state.messages[state.messages.length - 1];
-    expect(lastMsg.sender).toBe('user');
-    expect(lastMsg.jobContext).toBeUndefined();
-    expect(lastMsg.text).toBe('Tell me more about Stripe: Expanding infra in APAC');
-    expect(state.isStreaming).toBe(true);
-  });
-
   it('toggles sidebar between expanded and collapsed modes (AGY-183)', () => {
     render(<AppShell />);
 
@@ -270,7 +233,7 @@ describe('AppShell', () => {
 
     // Collapsed: Atlas title hidden, floating tooltips rendered for navigation items
     expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('tooltip')).toHaveLength(6);
+    expect(screen.getAllByRole('tooltip')).toHaveLength(5);
     expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
 
     // Expand sidebar back
@@ -279,17 +242,4 @@ describe('AppShell', () => {
     expect(screen.getByText('Inbox')).toBeInTheDocument();
   });
 
-  it('navigates to Market Intel view when clicking Market Intel in sidebar (T050 / AGY-215)', () => {
-    render(<AppShell />);
-
-    // Initially on jobs view
-    expect(screen.getByTestId('jobs-view')).toBeInTheDocument();
-
-    // Click Market Intel in navigation sidebar
-    const intelNavButton = screen.getByRole('button', { name: /market intel/i });
-    fireEvent.click(intelNavButton);
-
-    expect(screen.getByTestId('market-intel-view')).toBeInTheDocument();
-    expect(screen.queryByTestId('jobs-view')).not.toBeInTheDocument();
-  });
 });

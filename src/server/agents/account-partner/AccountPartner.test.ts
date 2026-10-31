@@ -28,7 +28,6 @@ const { mockLlmInvoke, mockStructuredInvoke, mockPhemeService } = vi.hoisted(() 
   }),
   mockStructuredInvoke: vi.fn().mockResolvedValue({}),
   mockPhemeService: {
-    detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
     getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
     commissionMission: vi.fn().mockResolvedValue({ missionId: 'mock-msn', acknowledgedMessage: 'Mock queued' }),
   },
@@ -381,37 +380,6 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(promptText).toContain('Do NOT claim their CV is missing keywords');
   });
 
-  it('injects <ACTIVE_MARKET_PULSE> block when market_context is present (T019)', async () => {
-    const { AccountPartnerWorkflow } = await import('./AccountPartner');
-
-    const state = {
-      mode: 'chat',
-      profile: {
-        name: 'Bob Developer',
-        status: 'COMPLETE' as const,
-      },
-      messages: [new HumanMessage('What is happening at Stripe?')],
-      market_context: {
-        briefingSummary: 'Stripe expanding Austin infrastructure platform team.',
-        reportAgeDays: 2,
-        isStale: false,
-      },
-    };
-
-    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'test-thread-mc-1' } });
-    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'test-thread-mc-1' } });
-
-    expect(mockLlmInvoke).toHaveBeenCalled();
-    const callArgs = mockLlmInvoke.mock.calls[0][0];
-    const systemPromptMsg = callArgs.find((m: any) => m.role === 'system');
-    const promptText = systemPromptMsg.content as string;
-
-    expect(promptText).toContain('<ACTIVE_MARKET_PULSE>');
-    expect(promptText).toContain('Stripe expanding Austin infrastructure platform team.');
-    expect(promptText).toContain('</ACTIVE_MARKET_PULSE>');
-  });
-
-
   it('executes lookup_dossier tool and injects <ACTIVE_DOSSIER_PLAYBOOK> and <STALE_DOSSIER_WARNING>', async () => {
     const { AccountPartnerWorkflow } = await import('./AccountPartner');
 
@@ -627,48 +595,6 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(toolMsg).toBeDefined();
     expect(toolMsg.content).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
     expect(toolMsg.content).toContain('Stripe platform expansion dossier.');
-  });
-
-  it('multi-turn: market_context set in turn 1 is preserved in turn 2 when omitted from update', async () => {
-    const { AccountPartnerWorkflow } = await import('./AccountPartner');
-
-    const threadId = 'multiturn-market-context-thread';
-
-    // Turn 1: market_context provided
-    const stateTurn1 = {
-      mode: 'chat',
-      profile: { name: 'Alice Developer', status: 'COMPLETE' as const },
-      messages: [new HumanMessage('Hello, any updates?')],
-      market_context: {
-        briefingSummary: 'Figma hiring senior platform engineers for design systems.',
-        reportAgeDays: 1,
-        isStale: false,
-      },
-    };
-
-    await AccountPartnerWorkflow.invoke(stateTurn1, { configurable: { thread_id: threadId } });
-    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: threadId } });
-
-    expect(mockLlmInvoke).toHaveBeenCalledTimes(1);
-    const turn1Args = mockLlmInvoke.mock.calls[0][0];
-    const turn1SystemPrompt = turn1Args.find((m: any) => m.role === 'system').content as string;
-    expect(turn1SystemPrompt).toContain('<ACTIVE_MARKET_PULSE>');
-    expect(turn1SystemPrompt).toContain('Figma hiring senior platform engineers for design systems.');
-    mockLlmInvoke.mockClear();
-
-    // Turn 2: message sent without market_context (omitted)
-    const stateTurn2 = {
-      messages: [new HumanMessage('What should I emphasize in my interview?')],
-    };
-
-    await AccountPartnerWorkflow.invoke(stateTurn2, { configurable: { thread_id: threadId } });
-    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: threadId } });
-
-    expect(mockLlmInvoke).toHaveBeenCalledTimes(1);
-    const turn2Args = mockLlmInvoke.mock.calls[0][0];
-    const turn2SystemPrompt = turn2Args.find((m: any) => m.role === 'system').content as string;
-    expect(turn2SystemPrompt).toContain('<ACTIVE_MARKET_PULSE>');
-    expect(turn2SystemPrompt).toContain('Figma hiring senior platform engineers for design systems.');
   });
 
   it('casualChatNode executes tool_calls and supplies ToolMessage back to model', async () => {

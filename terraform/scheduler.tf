@@ -30,36 +30,3 @@ resource "google_cloud_scheduler_job" "daily_job_discovery" {
     google_cloud_run_v2_service.app
   ]
 }
-
-# Cloud Scheduler Cron Job for Autonomous Weekly Pheme Market Intel Ambient Sweep
-resource "google_cloud_scheduler_job" "weekly_market_intel_sweep" {
-  name        = var.market_intel_scheduler_job_name
-  description = "Weekly trigger for Pheme Market Intel ambient sweep"
-  schedule    = var.market_intel_scheduler_cron
-  time_zone   = var.scheduler_timezone
-  region      = var.region
-
-  http_target {
-    http_method = "POST"
-    uri         = "https://${var.custom_domain}/api/market-intel/sweep"
-    body        = base64encode("{\"cadence\": \"weekly\"}")
-
-    headers = {
-      "Content-Type"       = "application/json"
-      "User-Agent"         = "Google-Cloud-Scheduler"
-      "x-scheduler-secret" = var.scheduler_secret
-    }
-  }
-
-  retry_config {
-    retry_count          = 1
-    max_retry_duration   = "0s"
-    min_backoff_duration = "5s"
-    max_backoff_duration = "3600s"
-    max_doublings        = 5
-  }
-
-  depends_on = [
-    google_cloud_run_v2_service.app
-  ]
-}

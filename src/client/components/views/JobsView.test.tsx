@@ -14,41 +14,6 @@ describe('JobsView', () => {
       jobs: MOCK_TRACKED_JOBS,
       total: MOCK_TRACKED_JOBS.length,
     });
-    vi.mocked(apiClient.fetchMarketBriefingApi).mockResolvedValue({
-      signals: [
-        {
-          id: 'sig-test-1',
-          candidateId: 'test-cand',
-          statement: 'Stripe expanding Payments team.',
-          strategicImplication: 'Highlight payments background.',
-          targetEntity: 'Stripe',
-          entityType: 'company',
-          sourceUrl: 'https://stripe.com/news',
-          sourceTitle: 'Stripe News',
-          sourceTier: 'primary',
-          confidence: 'high',
-          retrievedAt: new Date().toISOString(),
-          provenance: { evaluatedCount: 4, passedGateCount: 1 },
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-      ],
-      provenance: {
-        lastSweepDate: new Date().toISOString(),
-        evaluatedCount: 4,
-        passedGateCount: 1,
-        provenanceMessage: '4 candidate signals evaluated, 1 passed relevance gate',
-      },
-      isSparseProfile: false,
-    });
-  });
-
-  it('does not render MarketBriefingCard or Research Playbooks button in JobsView (decoupled in AGY-215 / AGY-228)', () => {
-    render(<JobsView initialJobs={MOCK_TRACKED_JOBS} />);
-
-    expect(screen.queryByText(/Market Pulse & Intel/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Research Playbooks/i })).not.toBeInTheDocument();
   });
 
   it('renders pipeline title and all 5 MVP Kanban columns', async () => {

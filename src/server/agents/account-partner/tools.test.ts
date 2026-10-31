@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   commissionResearchMission,
-  distillArticleOrUrl,
   lookupDossier,
   triggerJobDiscovery,
 } from './tools';
@@ -11,7 +10,6 @@ import * as runnerMod from '../job-finder/jobFinderRunner';
 vi.mock('../market-pulse/phemeService', () => ({
   phemeService: {
     commissionMission: vi.fn(),
-    distillInChatContent: vi.fn(),
     getDossierForTopicOrEntity: vi.fn(),
   },
 }));
@@ -65,31 +63,6 @@ describe('Atlas Tools Layer (tools.ts)', () => {
       // phemeService.commissionMission should NOT be called a second time
       expect(phemeService.commissionMission).toHaveBeenCalledTimes(1);
       expect(res2).toEqual(res1);
-    });
-  });
-
-  describe('distillArticleOrUrl', () => {
-    it('calls distillInChatContent and formats takeaways', async () => {
-      vi.mocked(phemeService.distillInChatContent).mockResolvedValueOnce({
-        summaryMessage: 'Key trends in remote engineering',
-        takeaways: [
-          { insight: 'Compensation leveling is flattening', tacticalApplication: 'Benchmark against tier-1 bands' },
-        ],
-      });
-
-      const result = await distillArticleOrUrl.invoke(
-        { url: 'https://example.com/trends' },
-        { configurable: { thread_id: 'user-cand-2' } }
-      );
-
-      expect(phemeService.distillInChatContent).toHaveBeenCalledWith('user-cand-2', {
-        url: 'https://example.com/trends',
-        textExcerpt: undefined,
-      });
-      expect(typeof result).toBe('string');
-      expect(result).toContain('[PHEME IN-CHAT DISTILLATION TAKEAWAYS]');
-      expect(result).toContain('Compensation leveling is flattening');
-      expect(result).toContain('Benchmark against tier-1 bands');
     });
   });
 

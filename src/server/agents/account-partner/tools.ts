@@ -44,42 +44,6 @@ export const commissionResearchMission = tool(
   }
 );
 
-export const distillArticleOrUrl = tool(
-  async ({ url, textExcerpt }, config) => {
-    const candidateId =
-      config?.configurable?.thread_id || config?.configurable?.userId || 'default-candidate';
-
-    try {
-      const distillResult = await phemeService.distillInChatContent(candidateId, {
-        url,
-        textExcerpt,
-      });
-
-      if (distillResult?.takeaways && distillResult.takeaways.length > 0) {
-        const formattedTakeaways = distillResult.takeaways
-          .map((t) => `• ${t.insight} (Tactical Advice: ${t.tacticalApplication})`)
-          .join('\n');
-
-        return `[PHEME IN-CHAT DISTILLATION TAKEAWAYS]:\n${distillResult.summaryMessage}\n${formattedTakeaways}\n\nINSTRUCTION: Present these insights warmly and conversationally to the candidate, framing them around interview positioning and career strategy.`;
-      }
-
-      return distillResult?.summaryMessage || 'No actionable takeaways could be extracted from this content.';
-    } catch (err: any) {
-      logger.warn('[Tools] In-chat distillation failed', { candidateId, url, error: err.message });
-      return `Failed to distill content: ${err.message}`;
-    }
-  },
-  {
-    name: 'distill_article_or_url',
-    description:
-      'Distills a web article URL or raw text snippet into actionable career insights, interview takeaways, and tactical market advice.',
-    schema: z.object({
-      url: z.string().url().optional().describe('Public HTTP/HTTPS URL of the article or post to analyze.'),
-      textExcerpt: z.string().optional().describe('Raw text excerpt, snippet, or post body to analyze.'),
-    }),
-  }
-);
-
 export const lookupDossier = tool(
   async ({ entityOrTopic }, config) => {
     const candidateId =
@@ -163,7 +127,6 @@ export const triggerJobDiscovery = tool(
 
 export const atlasTools = [
   commissionResearchMission,
-  distillArticleOrUrl,
   lookupDossier,
   triggerJobDiscovery,
 ];

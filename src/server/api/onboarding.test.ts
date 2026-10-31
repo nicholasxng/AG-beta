@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 import request from 'supertest';
 import express from 'express';
 import onboardingRoutes from './onboarding';
-import type { AtlasMarketContext } from '../agents/market-pulse/types';
 
 const { mockWorkflow } = vi.hoisted(() => {
   const mock = {
@@ -46,10 +45,7 @@ const { mockPdfGetText, mockPdfDestroy } = vi.hoisted(() => {
 const { mockPhemeService } = vi.hoisted(() => {
   return {
     mockPhemeService: {
-      getAtlasBriefingContext: vi.fn().mockResolvedValue(null),
-      detectChatIntelligenceIntent: vi.fn().mockReturnValue({ type: 'NONE' }),
       commissionMission: vi.fn().mockResolvedValue({ missionId: 'msn-test', acknowledgedMessage: 'Queued' }),
-      distillInChatContent: vi.fn().mockResolvedValue({ takeaways: [], summaryMessage: '' }),
       getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
     },
   };
@@ -58,10 +54,7 @@ const { mockPhemeService } = vi.hoisted(() => {
 vi.mock('../agents/market-pulse/phemeService', () => ({
   phemeService: mockPhemeService,
   PhemeService: class {
-    getAtlasBriefingContext = mockPhemeService.getAtlasBriefingContext;
-    detectChatIntelligenceIntent = mockPhemeService.detectChatIntelligenceIntent;
     commissionMission = mockPhemeService.commissionMission;
-    distillInChatContent = mockPhemeService.distillInChatContent;
     getDossierForTopicOrEntity = mockPhemeService.getDossierForTopicOrEntity;
   },
 }));
@@ -145,14 +138,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
     mockPdfDestroy.mockReset();
 
-    mockPhemeService.getAtlasBriefingContext.mockReset();
-    mockPhemeService.getAtlasBriefingContext.mockResolvedValue(null);
-    mockPhemeService.detectChatIntelligenceIntent.mockReset();
-    mockPhemeService.detectChatIntelligenceIntent.mockReturnValue({ type: 'NONE' });
     mockPhemeService.commissionMission.mockReset();
     mockPhemeService.commissionMission.mockResolvedValue({ missionId: 'msn-test', acknowledgedMessage: 'Queued' });
-    mockPhemeService.distillInChatContent.mockReset();
-    mockPhemeService.distillInChatContent.mockResolvedValue({ takeaways: [], summaryMessage: '' });
     mockPhemeService.getDossierForTopicOrEntity.mockReset();
     mockPhemeService.getDossierForTopicOrEntity.mockResolvedValue(null);
 
@@ -547,71 +534,201 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.body.error).toContain('Invalid jobContext payload');
     });
 
-    it('should hydrate market_context into updateState when available (T024C / CR-MED-5)', async () => {
+    it('should handle errors', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
-      const mockAtlasContext: AtlasMarketContext = {
-        briefingSummary: '5 recent market signals surfaced (Stripe platform expansion)',
-        reportAgeDays: 1,
-        isStale: false,
-        activeDossierSnippet: {
-          topicOrEntity: 'Stripe',
-          summary: 'Platform engineering expansion in Austin',
-          positioningTip: 'Emphasize distributed systems reliability',
+      vi.mocked(createOnboardingWorkflow().invoke).mockRejectedValueOnce(new Error('Init error'));
+      const response = await request(server).post('/api/onboarding/init').send();
+      expect(response.status).toBe(500);
+    });
+  });
+
+  describe('POST /api/onboarding/replace-resume', () => {
+    it('should return 400 if threadId or resumeStorageUrl is missing', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({ error: 'threadId and resumeStorageUrl are required' });
+    });
+
+    it('should return 400 for unsupported mime type', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
+
+      expect(response.status).toBe(400);
+    });
+
+    it('should handle E2E mock token gracefully', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it('should successfully replace resume and return merged profile', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      });
+
+      const response = await request(server).post('/api/onboarding/replace-resume').send({
+        threadId: 'thread-123',
+        resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
+        mimeType: 'application/pdf',
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.profile).toEqual({
+        experience: [
+          {
+            id: '1',
+            role: 'Extracted Experience',
+            company: 'Analyzed from Resume',
+            period: 'Past - Present',
+            aiNote: 'New merged experience',
+          },
+        ],
+        skills: ['New merged skill'],
+      });
+    });
+
+    it('should preserve the existing profile when the replacement PDF is unreadable', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      });
+      mockPdfGetText.mockResolvedValueOnce({ text: '' });
+
+      const response = await request(server)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(false);
+      expect(response.body.extraction_warning).toContain('kept unchanged');
+      expect(response.body.profile.experience[0].aiNote).toBe('Old experience');
+      expect(response.body.profile.skills).toEqual(['Old skill']);
+      expect(mockWorkflow.updateState).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/onboarding/stream/:threadId', () => {
+    it('should stream events', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockStream = {
+        async *[Symbol.asyncIterator]() {
+          yield {
+            event: 'on_chat_model_stream',
+            data: { chunk: { content: 'chunk 1' } },
+            metadata: { langgraph_node: 'generateQuestion' },
+          };
+          yield { event: 'other_event', data: {} };
         },
       };
-      mockPhemeService.getAtlasBriefingContext.mockResolvedValueOnce(mockAtlasContext);
+
+      // We need to properly mock workflow methods just for this test
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: { profile: { status: 'COMPLETE' }, messages: [{ role: 'assistant', content: 'final' }] },
+      });
+
+      const response = await request(server).get('/api/onboarding/stream/t1');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('chunk 1');
+      expect(response.text).toContain('done');
+      expect(response.text).toContain('COMPLETE');
+    });
+
+    it('should emit error when thread is not initialized in checkpointer', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.getState = vi.fn().mockResolvedValue({ values: {} });
+
+      const response = await request(server).get('/api/onboarding/stream/uninitialized-thread');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('THREAD_NOT_INITIALIZED');
+    });
+  });
+
+  describe('POST /api/onboarding/message/:threadId', () => {
+    it('should require message', async () => {
+      const response = await request(server).post('/api/onboarding/message/t1').send({});
+      expect(response.status).toBe(400);
+    });
+
+    it('should update state with message', async () => {
+      const response = await request(server).post('/api/onboarding/message/t1').send({ message: 'hello' });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+    });
+
+    it('assigns a unique message id per turn so identical text is not deduped', async () => {
+      mockWorkflow.updateState.mockClear();
+
+      await request(server).post('/api/onboarding/message/t1').send({ message: 'yes' });
+      await request(server).post('/api/onboarding/message/t1').send({ message: 'yes' });
+
+      const ids = mockWorkflow.updateState.mock.calls
+        .map((call) => (call[1] as any)?.messages?.[0]?.id)
+        .filter(Boolean);
+
+      expect(ids).toHaveLength(2);
+      expect(new Set(ids).size).toBe(2);
+    });
+
+    it('should update state with message and validated jobContext', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const validJobContext = {
+        identityHash: 'temporal-101',
+        title: 'Staff Engineer',
+        company: 'Temporal',
+        compositeScore: 90,
+      };
 
       const response = await request(server)
         .post('/api/onboarding/message/t1')
-        .send({ message: 'What is happening in the market?' });
-
+        .send({ message: 'Let us discuss this role', jobContext: validJobContext });
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
         { configurable: { thread_id: 't1' } },
         expect.objectContaining({
-          market_context: mockAtlasContext,
+          job_context: validJobContext,
         }),
         expect.any(String),
       );
     });
 
-    it('handles null market_context (sparse candidate profile) by passing null (T024C)', async () => {
+    it('should update state with job_context: null when jobContext: null is passed (m1 clear contract)', async () => {
       const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
-      mockPhemeService.getAtlasBriefingContext.mockResolvedValueOnce(null);
-
       const response = await request(server)
         .post('/api/onboarding/message/t1')
-        .send({ message: 'Hello Atlas' });
-
+        .send({ message: 'General questions now', jobContext: null });
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
         { configurable: { thread_id: 't1' } },
         expect.objectContaining({
-          market_context: null,
+          job_context: null,
         }),
         expect.any(String),
       );
     });
 
-    it('gracefully degrades when PhemeService throws without failing the message request (T024C)', async () => {
-      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
-      mockPhemeService.getAtlasBriefingContext.mockRejectedValueOnce(new Error('Firestore timeout'));
-
+    it('should return 400 when jobContext is invalid', async () => {
       const response = await request(server)
         .post('/api/onboarding/message/t1')
-        .send({ message: 'Proceed with conversation' });
-
-      expect(response.status).toBe(200);
-      expect(response.body.success).toBe(true);
-      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
-        expect.not.objectContaining({
-          market_context: expect.anything(),
-        }),
-        expect.any(String),
-      );
+        .send({ message: 'hello', jobContext: { badKey: 123 } });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Invalid jobContext payload');
     });
 
     it('should handle errors', async () => {
