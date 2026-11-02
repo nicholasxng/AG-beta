@@ -256,7 +256,7 @@ See [`dependency_chart.md`](./dependency_chart.md) for the complete ASCII projec
 
 ### Phase 8 Retrospective
 
-- **Jira Sync**: Skipped per user instruction to save tokens.
+- **Jira Sync**: [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413) (Synced)
 - **Status**: Completed.
 - **Mistakes Made / Gaps**: The first SC-001 blend fix only promoted a missing `matchType` out of the overflow slice, so it could not correct editions where the LLM returned exactly `primaryCount` homogeneous picks and never selected the other type.
 - **Root Cause**: The curation response only labelled *selected* picks, leaving unused candidate sources without a type signal to backfill from.

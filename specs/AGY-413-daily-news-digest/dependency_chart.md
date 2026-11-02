@@ -26,10 +26,10 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
           ▼                                        ▼                                        ▼
 [ Phase 2: Foundational — AGY-415 ]     [ Bug F2 — AGY-416 ]                     [ Bug C5 / Reducer — AGY-417 ]
    [X] T004 [AGY-415] [P]: sanitizeUntrustedWebText   [X] T007a [AGY-416] [P]: leaseLock.ts    [X] T007b [AGY-417] [P]: Nullable reducers
-       (digestBrief.ts)                            lockDocId = 'lock' default              (prev, next) => (next === undefined ? prev : next)
+       (digestText.ts)                             lockDocId = 'lock' default              (prev, next) => (next === undefined ? prev : next)
    [X] T005 [AGY-415] [P]: interpretDigestBrief    (runs/lock_daily_digest vs              for article_context & job_context (AccountPartner.ts)
        brief|clarify union, profile hydration,     runs/lock 30m)                          [X] T008 [AGY-417]: Pass userId: uid in configurable
-       chat sanitization (digestBrief.ts)                                                  in onboarding.ts, mutual exclusion (400 if both),
+       chat sanitization (digestText.ts)                                                  in onboarding.ts, mutual exclusion (400 if both),
    [X] T006 [AGY-415] [P]: Unit tests: inference,                                          & persist articleContext on user_profiles/{uid}/messages
        acronym alternateReadings, delimiter safety                                                │
        (digestBrief.test.ts)                                                                      │
@@ -47,10 +47,10 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
           │                                                                                       │
           └─► [X] T012 [AGY-424] [P] [US1]: briefToDigestQueries, filterAndDedupeSources,         │
                     curateDigestArticles (5-6 primary + <=4 overflow, turn-index attribution)      │
-                    (src/server/agents/market-pulse/digestBrief.ts)                                │
-              [X] T013 [AGY-424] [US1]: digestService.ts — user_profiles/{uid}/daily_digests,      │
-                    runs/lock_daily_digest polling, 7d dedupe (both arrays), pure 72h window,      │
-                    two-tier cursor pagination (src/server/agents/market-pulse/digestService.ts)   │
+                    (digestInterpret.ts + digestText.ts + digestCuration.ts; facade digestBrief.ts) │
+              [X] T013 [AGY-424] [US1]: edition persistence & generation (digestEdition.ts),      │
+                    runs/lock_daily_digest polling, 7d dedupe & pure 72h window, two-tier cursor  │
+                    pagination (digestPagination.ts + digestRetrieval.ts; facade digestService.ts) │
               [X] T014 [AGY-424] [US1]: Mount GET /api/market-intel/digest with requireAuth &     │
                     localDate clamp (src/server/api/routes.market-intel.ts, phemeService.ts)       │
                     │                                                                             │
@@ -112,8 +112,8 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
           │
           ▼
 [ Phase 7: Convergence Remediation — AGY-421 ]
-   [X] T038 [AGY-421]: Enforce SC-001 direct + adjacent mix balance in curateDigestArticles (digestBrief.ts)
-       by promoting missing matchType into primaryCount slice when candidate pool contains both;
+   [X] T038 [AGY-421]: Enforce SC-001 direct + adjacent mix balance in curateDigestArticles (digestCuration.ts)
+       by promoting a missing matchType out of overflow, or backfilling an unselected classified source;
        add unit tests for all-direct, all-adjacent, and exhausted pool in digestBrief.test.ts
           │
           ▼
@@ -148,7 +148,7 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
        │           [ Hydrate PhemeContextSource + sanitized chat from user_profiles/{uid}/messages ]
        │                      │  (strip system handoff payloads jobContext/articleContext)
        │                      ▼
-       │           [ interpretDigestBrief — OpenCode Go (src/server/agents/market-pulse/digestBrief.ts) ]
+       │           [ interpretDigestBrief — OpenCode Go (src/server/agents/market-pulse/digestInterpret.ts) ]
        │                      ├── kind: 'clarify' ──► Return 200 OK { status: 'needs_clarification', clarifyQuestion }
        │                      └── kind: 'brief'
        │                              │
@@ -246,3 +246,20 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
        ├── Updates focusSummary and latestGeneratedAt
        └── Prepends newly discovered unduplicated picks to top of feed without losing scroll or "See more" items
 ```
+
+---
+
+## 4. Module Layout After Decomposition (T040)
+
+`digestBrief.ts` and `digestService.ts` remain stable public facades; the implementation now lives in focused modules, each under the 300-line decomposition threshold (Constitution IV).
+
+| Module | LOC | Responsibility |
+|---|---:|---|
+| `digestBrief.ts` | 26 | Facade re-exporting the brief modules below |
+| `digestText.ts` | 207 | Untrusted-text sanitization, transcript hygiene, URL canonicalization, non-article filtering, article IDs |
+| `digestInterpret.ts` | 249 | Interest-brief schemas, OpenCode inference, deterministic fallback (no keyword/regex intent classification), Exa query building |
+| `digestCuration.ts` | 299 | Curation schemas, SC-001 direct/adjacent enforcement with overflow promotion + classified-source backfill, `curateDigestArticles` |
+| `digestService.ts` | 287 | Lock constants, `getOrCreateDailyDigest`, `refreshDailyDigestForCandidate`, facade re-exports |
+| `digestPagination.ts` | 162 | `localDate` clamp, 7-day canonical-URL set, two-tier stream flattening, cursor pagination |
+| `digestRetrieval.ts` | 130 | Exa circuit breaker, E2E mock fixtures, bounded parallel retrieval |
+| `digestEdition.ts` | 141 | Persisted-edition loading and the brief → retrieval → curation → Firestore generation pipeline |
