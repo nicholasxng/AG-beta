@@ -49,10 +49,16 @@ The drift, traced through git:
 
 1. **Atlas is the only front door.** The user feeds intent in chat; Atlas
    delegates to Pheme; Pheme runs Exa; a read-only feed of **raw sources**
-   (headline, source, date, text, entities) is the output. No synthesis.
+   (headline, source, date, text, entities) is the output, accompanied only by
+   a brief (1–2 sentence) **Account Manager pick-reason note** explaining why
+   each article was selected for the candidate (grounded in their profile, a
+   recent chat topic, or an adjacent career angle). No article-rewriting
+   synthesis, no "tactical takeaways" coaching blurbs, no rigid signal
+   categories, and no synthetic numeric scores.
 2. **ADR 008 is superseded.** The dedicated `MarketIntelView` with its own
    inputs/sections was the wrong shape and is deleted, together with the
-   signals lifecycle that fed it.
+   signals lifecycle that fed it. The replacement read-only daily digest lives
+   under its own passive sidebar destination (`Digest` as working label).
 3. **No hardwired examples.** Intent is a revisable sentence, never a category,
    chip, or keyword classifier. Regex intent classifiers are not an acceptable
    substitute for the model reading the conversation.
@@ -60,8 +66,19 @@ The drift, traced through git:
    non-generative). The orphaned LLM `scoringEngine.ts` is deleted.
 5. **In-chat URL synthesis is deleted.** `distillationService` produced
    "tactical takeaways for interview positioning" — the career-coaching shape,
-   not the radar shape. Fetching a source's raw content returns in the radar
-   feature with no synthesis step.
+   not the digest shape. Fetching a source's raw content for an in-chat
+   article discussion ("Discuss with Atlas") passes the raw source text/excerpt
+   and the Account Manager's pick note into the chat turn with no pre-baked
+   synthesis template.
+
+> **2026-11-01 Amendment (Daily News Digest — `012-daily-news-digest`):**
+> Clarified Decision Outcome #1, #2, and #5 to distinguish prohibited
+> **content synthesis** (rewriting articles into coaching takeaways, category
+> tags, or numeric scores) from required **Account Manager curation provenance**
+> (a 1–2 sentence note explaining why the Account Manager picked the article for
+> the candidate, plus 1-click "Discuss with Atlas" handoff into chat).
+> Execution step 2 below (`feat/atlas-market-radar`) is delivered on the SpecKit
+> feature branch `012-daily-news-digest`.
 
 ### Execution
 
