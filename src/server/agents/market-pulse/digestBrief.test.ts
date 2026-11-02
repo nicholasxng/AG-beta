@@ -549,4 +549,93 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
     expect(result.articles).toHaveLength(2);
     expect(result.overflowArticles).toHaveLength(0);
   });
+
+  it('backfills from an unselected classified source when the LLM returns only primaryCount picks of one type (SC-001)', async () => {
+    const extendedSources = [
+      ...candidateSources,
+      {
+        title: 'Adjacent GPU Capacity Market Shift',
+        url: 'https://cloud-ops.com/gpu-capacity',
+        canonicalUrl: 'https://cloud-ops.com/gpu-capacity',
+        source: 'cloud-ops.com',
+        publishedDate: '2026-10-31T09:00:00.000Z',
+        excerpt: 'Hyperscaler GPU capacity pricing and reservation economics are shifting.',
+      },
+    ];
+
+    // Exactly primaryCount picks, all direct. The adjacent source is classified
+    // but never selected, so the previous overflow-only promotion could not fix it.
+    mockCallLLMWithResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        picks: [
+          { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Direct 1' },
+          { sourceIndex: 1, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Direct 2' },
+        ],
+        classifications: [
+          { sourceIndex: 0, matchType: 'direct' },
+          { sourceIndex: 1, matchType: 'direct' },
+          { sourceIndex: 2, matchType: 'adjacent' },
+        ],
+      }),
+    });
+
+    const result = await curateDigestArticles({
+      editionId: 'dig-blend-test-4',
+      surfacedAt: '2026-11-01T16:00:00.000Z',
+      profileContext: baselineProfile,
+      brief,
+      sanitizedTurns: [],
+      sources: extendedSources,
+      primaryCount: 2,
+      maxOverflowCount: 2,
+    });
+
+    expect(result.articles).toHaveLength(2);
+    expect(result.articles.some((a) => a.headline === 'Adjacent GPU Capacity Market Shift')).toBe(true);
+    // The displaced direct pick moves to overflow rather than being dropped.
+    expect(result.overflowArticles).toHaveLength(1);
+  });
+});
+
+describe('digestBrief — deterministic fallback without keyword intent classification (FR-002)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('returns clarify (not a keyword-guessed brief) when the LLM is unavailable and the profile is empty', async () => {
+    mockCallLLMWithResponse.mockRejectedValueOnce(new Error('LLM unavailable'));
+
+    const emptyProfile: CandidateMarketContext = {
+      candidateId: 'cand-empty',
+      targetCompanies: [],
+      curatedTopics: [],
+      primaryRole: '',
+      seniorityLevel: '',
+      currentEmployer: null,
+      isSparse: true,
+      sparseReason: 'empty',
+    };
+
+    const result = await interpretDigestBrief({
+      profileContext: emptyProfile,
+      messages: [{ text: 'I want out of my current job.', sender: 'user' }],
+    });
+
+    expect(result.kind).toBe('clarify');
+  });
+
+  it('derives a profile-only brief with no hardcoded acronym alternates when the LLM is unavailable', async () => {
+    mockCallLLMWithResponse.mockRejectedValueOnce(new Error('LLM unavailable'));
+
+    const result = await interpretDigestBrief({
+      profileContext: baselineProfile,
+      messages: [{ text: 'I am a PM thinking about platform work.', sender: 'user' }],
+    });
+
+    expect(result.kind).toBe('brief');
+    if (result.kind === 'brief') {
+      expect(result.brief.profession).toBe('Senior Infrastructure TPM');
+      expect(result.brief.alternateReadings).toEqual([]);
+    }
+  });
 });
