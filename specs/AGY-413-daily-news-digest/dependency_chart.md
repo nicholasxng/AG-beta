@@ -117,8 +117,13 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
        add unit tests for all-direct, all-adjacent, and exhausted pool in digestBrief.test.ts
           │
           ▼
+[ Phase 8: Convergence Follow-up & Architecture Refactoring ]
+   [X] T039: Remove keyword/regex intent classifier from deterministic fallback per FR-002
+   [X] T040: Decompose digestBrief.ts and digestService.ts into focused modules under 300 LOC (Constitution IV)
+          │
+          ▼
 =======================================================================================================================
-                            ALL TASKS COMPLETED (T001–T038) & QUALITY GATES CERTIFIED
+                            ALL TASKS COMPLETED (T001–T040) & QUALITY GATES CERTIFIED
 =======================================================================================================================
 ```
 
