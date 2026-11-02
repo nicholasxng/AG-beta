@@ -1,6 +1,6 @@
 # Feature Specification: Conversational Daily News Digest
 
-**Feature Branch**: `012-daily-news-digest`
+**Feature Branch**: `AGY-413-daily-news-digest`
 
 **Jira**: [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413) (Epic) · Stories: [AGY-418](https://nicholas-ng.atlassian.net/browse/AGY-418) (`US1`), [AGY-419](https://nicholas-ng.atlassian.net/browse/AGY-419) (`US2`), [AGY-420](https://nicholas-ng.atlassian.net/browse/AGY-420) (`US3`) · Bugs: [AGY-416](https://nicholas-ng.atlassian.net/browse/AGY-416), [AGY-417](https://nicholas-ng.atlassian.net/browse/AGY-417)
 

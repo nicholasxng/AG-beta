@@ -1,12 +1,12 @@
-# Implementation Plan: Conversational Daily News Digest (`012-daily-news-digest`)
+# Implementation Plan: Conversational Daily News Digest (`AGY-413-daily-news-digest`)
 
-**Branch**: `012-daily-news-digest` | **Date**: 2026-11-01 | **Spec**: [`spec.md`](./spec.md) | **Jira**: [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413)
+**Branch**: `AGY-413-daily-news-digest` | **Date**: 2026-11-01 | **Spec**: [`spec.md`](./spec.md) | **Jira**: [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413)
 
-**Input**: Feature specification from `/specs/012-daily-news-digest/spec.md`
+**Input**: Feature specification from `/specs/AGY-413-daily-news-digest/spec.md`
 
 ## Summary
 
-Deliver the **Conversational Daily News Digest** (`012-daily-news-digest`), completing step 2 of [ADR 009](../../docs/adr/009-restore-account-manager-model.md) (as amended 2026-11-01). The Account Manager (Atlas) infers the candidate's evolving career and industry interests by combining their baseline profile (`PhemeContextSource`) with their sanitized recent chat conversation history, delegates multi-angle neural source retrieval to Pheme (`Exa`-only retrieval under `ProviderCircuitBreaker` with a 5–10 min cooldown and no per-request retry), and curates a daily append-only feed of real source articles (5–6 primary picks mixing direct matches and adjacent career angles, plus up to 4 overflow picks) accompanied by a 1–2 sentence grounded Account Manager pick note—with **zero** rigid signal categories, badges, or synthetic numeric scores. The feed renders in a dedicated read-only **`Digest`** sidebar destination showing the recent 72-hour window above the fold with **"See more"** archive/overflow pagination, non-destructive split-screen prepend revalidation after chat refreshes, and a 1-click **"Discuss with Atlas"** split-screen chat handoff.
+Deliver the **Conversational Daily News Digest** (`AGY-413-daily-news-digest`), completing step 2 of [ADR 009](../../docs/adr/009-restore-account-manager-model.md) (as amended 2026-11-01). The Account Manager (Atlas) infers the candidate's evolving career and industry interests by combining their baseline profile (`PhemeContextSource`) with their sanitized recent chat conversation history, delegates multi-angle neural source retrieval to Pheme (`Exa`-only retrieval under `ProviderCircuitBreaker` with a 5–10 min cooldown and no per-request retry), and curates a daily append-only feed of real source articles (5–6 primary picks mixing direct matches and adjacent career angles, plus up to 4 overflow picks) accompanied by a 1–2 sentence grounded Account Manager pick note—with **zero** rigid signal categories, badges, or synthetic numeric scores. The feed renders in a dedicated read-only **`Digest`** sidebar destination showing the recent 72-hour window above the fold with **"See more"** archive/overflow pagination, non-destructive split-screen prepend revalidation after chat refreshes, and a 1-click **"Discuss with Atlas"** split-screen chat handoff.
 
 ## Technical Context
 
@@ -54,7 +54,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | **IV. Continuous Refactoring & Decomposition** | PASS | PASS | Clean separation: `digestBrief.ts` (inference + retrieval + curation + delimiter sanitization), `digestService.ts` (Firestore two-tier feed lifecycle & pagination), `DigestView.tsx` + `DigestArticleCard.tsx` + `useDailyDigest.ts` (isolated client state/UI under 250 LOC per file). |
 | **V. Continuous Validation (TDD)** | PASS | PASS | Unit, Supertest contract, integration, Promptfoo (`evals/daily-digest/` wired into `npm run eval:prompts` with frozen Exa candidate fixtures), and Playwright E2E (`e2e/dailyDigest.spec.ts`) gates defined. |
 | **VI. State Management & Render Optimization** | PASS | PASS | `useDailyDigest` hook manages digest fetch/pagination locally inside `DigestView` and subscribes to `chatStore.digestRefreshVersion` for silent prepend revalidation; `chatStore` (`useSyncExternalStore`) handles 1-click `pendingHandoff` with zero global React Context churn. |
-| **VII. Surgical Feature Branching** | PASS | PASS | Developing on dedicated branch `012-daily-news-digest`. |
+| **VII. Surgical Feature Branching** | PASS | PASS | Developing on dedicated branch `AGY-413-daily-news-digest`. |
 | **VIII. Design System Adherence** | PASS | PASS | Follows `DESIGN.md` Azure Minimalist system (`Epilogue` font, `#2563eb` primary, high-contrast white/dark surfaces, Framer Motion transitions). |
 | **IX. Phase Retrospective & Ticket Sync** | PASS | PASS | Retrospective blocks recorded in `tasks.md` at the end of each implementation phase and synced with JIRA tickets. |
 
@@ -63,7 +63,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 ### Documentation (this feature)
 
 ```text
-specs/012-daily-news-digest/
+specs/AGY-413-daily-news-digest/
 ├── spec.md              # Feature specification (clarified & tightened)
 ├── plan.md              # This implementation plan
 ├── research.md          # Phase 0 research decisions & rationale

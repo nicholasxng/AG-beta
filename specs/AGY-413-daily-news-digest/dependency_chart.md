@@ -1,6 +1,6 @@
-# Complete Project Dependency Chart (012-daily-news-digest / AGY-413)
+# Complete Project Dependency Chart (AGY-413-daily-news-digest)
 
-**Branch**: `012-daily-news-digest` | **Date**: 2026-11-02
+**Branch**: `AGY-413-daily-news-digest` | **Date**: 2026-11-02
 **Jira Epic**: [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413)
 **Stories**: [AGY-418](https://nicholas-ng.atlassian.net/browse/AGY-418) (US1) · [AGY-419](https://nicholas-ng.atlassian.net/browse/AGY-419) (US2) · [AGY-420](https://nicholas-ng.atlassian.net/browse/AGY-420) (US3)
 **Bugs**: [AGY-416](https://nicholas-ng.atlassian.net/browse/AGY-416) (F2 lockDocId) · [AGY-417](https://nicholas-ng.atlassian.net/browse/AGY-417) (C5/Reducer)

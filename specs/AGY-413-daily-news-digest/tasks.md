@@ -1,6 +1,6 @@
-# Tasks: Conversational Daily News Digest (`012-daily-news-digest`)
+# Tasks: Conversational Daily News Digest (`AGY-413-daily-news-digest`)
 
-**Input**: Design documents from `/specs/012-daily-news-digest/` (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/digest-api.md`, `quickstart.md`)
+**Input**: Design documents from `/specs/AGY-413-daily-news-digest/` (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/digest-api.md`, `quickstart.md`, `dependency_chart.md`)
 
 **Prerequisites**: `plan.md`, `spec.md`, `research.md`, `data-model.md`, `contracts/digest-api.md`, `dependency_chart.md`
 
@@ -152,7 +152,7 @@
 - [ ] T034 [P] (AGY-421) Create Promptfoo regression evaluation suite in `evals/daily-digest/promptfooconfig.yaml`, `evals/daily-digest/fixtures.ts` (frozen Exa candidate source fixtures), and `evals/daily-digest/provider.ts` asserting `SC-003` explicit per-fixture pass/fail criteria (>=80% brief & curation passing across 5+ held-out fixtures) and prompt injection defense; wire the suite into `npm run eval:prompts` in `package.json`
 - [ ] T035 [P] (AGY-421) Create Playwright E2E journey in `e2e/dailyDigest.spec.ts` testing navigation to `Digest`, feed render (zero category badges/scores), "See more" pagination, and `<2s` "Discuss with Atlas" split-screen handoff timing assertion (`SC-004`)
 - [ ] T036 (AGY-422) Run all four mandatory quality gates in order: `npm run lint`, `npm test`, `npm run eval:prompts`, and `npm run test:e2e`, verifying clean compilation and 100% passing assertions across all new and touched modules
-- [ ] T037 (AGY-422) Record Phase Retrospectives in Phases 1–6 of `specs/012-daily-news-digest/tasks.md` and sync retrospective comments to JIRA tickets `AGY-413`–`AGY-422` per Constitution Principle IX
+- [ ] T037 (AGY-422) Record Phase Retrospectives in Phases 1–6 of `specs/AGY-413-daily-news-digest/tasks.md` and sync retrospective comments to JIRA tickets `AGY-413`–`AGY-422` per Constitution Principle IX
 
 ### Phase 6 Retrospective
 

@@ -71,14 +71,14 @@ The drift, traced through git:
    and the Account Manager's pick note into the chat turn with no pre-baked
    synthesis template.
 
-> **2026-11-01 Amendment (Daily News Digest — `012-daily-news-digest`):**
+> **2026-11-01 Amendment (Daily News Digest — `AGY-413-daily-news-digest`):**
 > Clarified Decision Outcome #1, #2, and #5 to distinguish prohibited
 > **content synthesis** (rewriting articles into coaching takeaways, category
 > tags, or numeric scores) from required **Account Manager curation provenance**
 > (a 1–2 sentence note explaining why the Account Manager picked the article for
 > the candidate, plus 1-click "Discuss with Atlas" handoff into chat).
 > Execution step 2 below (`feat/atlas-market-radar`) is delivered on the SpecKit
-> feature branch `012-daily-news-digest`.
+> feature branch `AGY-413-daily-news-digest`.
 
 ### Execution
 

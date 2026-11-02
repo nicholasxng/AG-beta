@@ -1,4 +1,4 @@
-# Phase 0 Research: Conversational Daily News Digest (`012-daily-news-digest`)
+# Phase 0 Research: Conversational Daily News Digest (`AGY-413-daily-news-digest`)
 
 **Date**: 2026-11-01
 **Feature Spec**: [`spec.md`](./spec.md)
