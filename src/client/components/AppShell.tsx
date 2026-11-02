@@ -13,7 +13,7 @@
  */
 import { useState, useContext, useCallback } from 'react';
 import { usePanelResize } from '../hooks/usePanelResize';
-import { Inbox, User, Users, Briefcase, FileText, Layout, LogOut } from 'lucide-react';
+import { Inbox, User, Users, Briefcase, FileText, Layout, LogOut, Newspaper } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
@@ -32,8 +32,16 @@ import { ProfileView } from './views/ProfileView';
 import { JobsView } from './views/JobsView';
 import { DocumentsView } from './views/DocumentsView';
 import { PartnerView } from './views/PartnerView';
+import { DigestView } from './views/DigestView';
 
-import { Profile, Message, JobContextPayload, TrackedJobApplication } from '../types';
+import {
+  Profile,
+  Message,
+  JobContextPayload,
+  ArticleContextPayload,
+  DigestArticleItem,
+  TrackedJobApplication,
+} from '../types';
 import { INITIAL_PROFILE, MOCK_USER_ID } from '../mockData';
 import { syncLangGraphProfileApi } from '../lib/apiClient';
 import { saveUserProfile } from '../lib/firestore';
@@ -42,7 +50,7 @@ import { useProfileSync } from '../hooks/useProfileSync';
 import { useProfileReset } from '../hooks/useProfileReset';
 
 // AGY-60: Renamed 'coaching' → 'partner' in ViewState
-type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner';
+export type ViewState = 'inbox' | 'profile' | 'jobs' | 'documents' | 'partner' | 'digest';
 
 export interface DiscussableJobInput {
   identityHash: string;
@@ -228,6 +236,40 @@ export default function AppShell() {
     }));
   }, []);
 
+  const handleDiscussArticleWithAtlas = useCallback((article: DigestArticleItem) => {
+    // 1. Synchronously keep activeView='digest' and un-maximize panel to dock split-screen (<100ms UI dock, SC-004)
+    setActiveView('digest');
+    setIsRightPanelMaximized(false);
+
+    // 2. Build structured articleContext payload
+    const articleContext: ArticleContextPayload = {
+      articleId: article.id,
+      editionId: article.editionId,
+      headline: article.headline,
+      url: article.url,
+      source: article.source,
+      publishedDate: article.publishedDate,
+      excerpt: article.excerpt,
+      whyPicked: article.whyPicked,
+    };
+
+    const promptText = `Let's discuss "${article.headline}" (${article.source}).`;
+    const userMessage: Message = {
+      id: `m-user-${Date.now()}`,
+      sender: 'user',
+      text: promptText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      articleContext,
+    };
+
+    // 3. Synchronously prime chat store with message, pendingHandoff trigger, and isStreaming=true
+    chatStore.setState((prev) => ({
+      messages: [...prev.messages, userMessage],
+      pendingHandoff: { text: promptText, articleContext },
+      isStreaming: true,
+    }));
+  }, []);
+
   const handleOnboardingComplete = (threadId: string, userProfile?: any) => {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
     if (userProfile && setProfile) {
@@ -348,6 +390,14 @@ export default function AppShell() {
             icon={User}
             label="Profile"
             active={activeView === 'profile'}
+            collapsed={isSidebarCollapsed}
+            onClick={handleNavClick}
+          />
+          <NavItem
+            id="digest"
+            icon={Newspaper}
+            label="Digest"
+            active={activeView === 'digest'}
             collapsed={isSidebarCollapsed}
             onClick={handleNavClick}
           />
@@ -489,6 +539,12 @@ export default function AppShell() {
           )}
           {activeView === 'documents' && <DocumentsView />}
           {activeView === 'partner' && <PartnerView />}
+          {activeView === 'digest' && (
+            <DigestView
+              onDiscussArticleWithAtlas={handleDiscussArticleWithAtlas}
+              onOpenAtlasChat={() => setIsRightPanelMaximized(false)}
+            />
+          )}
         </div>
       </div>
     </div>

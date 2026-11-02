@@ -11,7 +11,12 @@ import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief
 import crypto from 'crypto';
 import { SUPPORTED_MIME_TYPES, extractResumeText } from './lib/resume';
 import { llmSessionMiddleware } from '../lib/llm';
-import { JobContextPayloadSchema, JobContextPayload } from '@/shared/types';
+import {
+  ArticleContextPayload,
+  ArticleContextPayloadSchema,
+  JobContextPayload,
+  JobContextPayloadSchema,
+} from '@/shared/types';
 
 export function formatProfileForClient(profile: any) {
   if (!profile) return null;
@@ -357,8 +362,9 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
 router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
   const { threadId } = req.params;
 
+  let uid: string;
   try {
-    await verifyThreadOwnership(req, threadId);
+    uid = await verifyThreadOwnership(req, threadId);
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED') return res.status(401).json({ error: 'Unauthorized' });
     if (error.message === 'FORBIDDEN') return res.status(403).json({ error: 'Forbidden' });
@@ -368,7 +374,7 @@ router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
   logger.info(`[SSE] Starting Stream request`, { threadId });
   withSSE(res, async (onChunk) => {
     const workflow = AccountPartnerWorkflow;
-    const config = { configurable: { thread_id: threadId } };
+    const config = { configurable: { thread_id: threadId, userId: uid } };
 
     const allowedStreamNodes = ['generateQuestion', 'clarify', 'casualChat', 'finalizeProfile'];
 
@@ -444,11 +450,15 @@ router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
 // AGY-13 & AGY-16: Resume LangGraph thread with user message
 router.post('/message/:threadId', async (req, res) => {
   const { threadId } = req.params;
-  const { message, jobContext } = req.body;
+  const { message, jobContext, articleContext } = req.body;
 
   if (!message) {
     logger.warn('[Message] Message missing in request body', { threadId });
     return res.status(400).json({ error: 'message is required' });
+  }
+
+  if (jobContext != null && articleContext != null) {
+    return res.status(400).json({ error: 'jobContext and articleContext are mutually exclusive' });
   }
 
   let validatedJobContext: JobContextPayload | null | undefined = undefined;
@@ -465,17 +475,32 @@ router.post('/message/:threadId', async (req, res) => {
     validatedJobContext = parseResult.data;
   }
 
+  let validatedArticleContext: ArticleContextPayload | null | undefined = undefined;
+  if (articleContext === null) {
+    validatedArticleContext = null;
+  } else if (articleContext) {
+    const parseResult = ArticleContextPayloadSchema.safeParse(articleContext);
+    if (!parseResult.success) {
+      return res.status(400).json({
+        error: 'Invalid articleContext payload',
+        details: parseResult.error.format(),
+      });
+    }
+    validatedArticleContext = parseResult.data;
+  }
+
   logger.info('[Message] Resuming thread with message', {
     threadId,
     messageLength: message.length,
     hasJobContext: !!validatedJobContext,
+    hasArticleContext: !!validatedArticleContext,
   });
 
   try {
-    await verifyThreadOwnership(req, threadId);
+    const uid = await verifyThreadOwnership(req, threadId);
 
     const workflow = AccountPartnerWorkflow;
-    const config = { configurable: { thread_id: threadId } };
+    const config = { configurable: { thread_id: threadId, userId: uid } };
 
     // Unique per turn, not content-derived. A content hash (md5) made two
     // separate turns with identical text ("yes", "$180k") collide on the same
@@ -486,6 +511,20 @@ router.post('/message/:threadId', async (req, res) => {
     const currentState = await workflow.getState(config);
     const asNode = currentState.values?.profile?.status === 'COMPLETE' ? 'casualChat' : 'generateQuestion';
 
+    const contextStatePatch: Record<string, any> = {};
+    if (validatedJobContext !== undefined) {
+      contextStatePatch.job_context = validatedJobContext;
+      if (validatedJobContext !== null) {
+        contextStatePatch.article_context = null;
+      }
+    }
+    if (validatedArticleContext !== undefined) {
+      contextStatePatch.article_context = validatedArticleContext;
+      if (validatedArticleContext !== null) {
+        contextStatePatch.job_context = null;
+      }
+    }
+
     // AGY-16: Inject the user's message into the thread's memory BEFORE resuming.
     // The client will subsequently hit GET /stream to resume the graph and fetch the response.
     await workflow.updateState(
@@ -493,7 +532,7 @@ router.post('/message/:threadId', async (req, res) => {
       {
         mode: 'onboarding',
         messages: [new HumanMessage({ content: message, id: messageId })],
-        ...(validatedJobContext !== undefined ? { job_context: validatedJobContext } : {}),
+        ...contextStatePatch,
       },
       asNode,
     );
@@ -502,6 +541,7 @@ router.post('/message/:threadId', async (req, res) => {
       text: message,
       sender: 'user',
       jobContext: validatedJobContext,
+      articleContext: validatedArticleContext,
     });
 
     // AGY-130: Emit session_ended event for real-time Mem0 extraction
@@ -634,6 +674,7 @@ router.get('/history/:threadId', async (req, res) => {
         sender: m.sender,
         text: m.text,
         ...(m.jobContext ? { jobContext: m.jobContext } : {}),
+        ...(m.articleContext ? { articleContext: m.articleContext } : {}),
       }));
       return res.json({ messages: formattedMessages });
     }

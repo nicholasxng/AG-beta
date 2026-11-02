@@ -3,6 +3,7 @@ import {
   commissionResearchMission,
   lookupDossier,
   triggerJobDiscovery,
+  refreshDailyDigest,
 } from './tools';
 import { phemeService } from '../market-pulse/phemeService';
 import * as runnerMod from '../job-finder/jobFinderRunner';
@@ -11,6 +12,7 @@ vi.mock('../market-pulse/phemeService', () => ({
   phemeService: {
     commissionMission: vi.fn(),
     getDossierForTopicOrEntity: vi.fn(),
+    refreshDailyDigest: vi.fn(),
   },
 }));
 
@@ -143,6 +145,35 @@ describe('Atlas Tools Layer (tools.ts)', () => {
       expect(result).toEqual({
         status: 'queued',
         message: expect.stringContaining('I have dispatched Artemis'),
+      });
+    });
+  });
+
+  describe('refreshDailyDigest (T023)', () => {
+    it('resolves candidateId from configurable.userId ?? configurable.thread_id and calls phemeService.refreshDailyDigest', async () => {
+      vi.mocked(phemeService.refreshDailyDigest).mockResolvedValueOnce({
+        status: 'refreshed',
+        editionId: 'dig-2026-11-01-1234',
+        addedCount: 5,
+        focusSummary: 'Tracking GPU FinOps and AI lab TPM roles.',
+        headlines: ['Headline 1', 'Headline 2'],
+      });
+
+      const result = await refreshDailyDigest.invoke(
+        { focusHint: 'Focus on GPU FinOps' },
+        { configurable: { userId: 'uid-real-99', thread_id: 'thread-legacy-1' } }
+      );
+
+      expect(phemeService.refreshDailyDigest).toHaveBeenCalledWith({
+        candidateId: 'uid-real-99',
+        focusHint: 'Focus on GPU FinOps',
+      });
+      expect(result).toEqual({
+        status: 'refreshed',
+        editionId: 'dig-2026-11-01-1234',
+        addedCount: 5,
+        focusSummary: 'Tracking GPU FinOps and AI lab TPM roles.',
+        headlines: ['Headline 1', 'Headline 2'],
       });
     });
   });

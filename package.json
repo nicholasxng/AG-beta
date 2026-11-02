@@ -19,7 +19,7 @@
     "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts",
     "smoke:exa": "tsx scripts/smoke-exa-artemis.ts",
     "smoke:jev": "tsx scripts/smoke-jev.ts",
-    "eval:prompts": "promptfoo eval -c evals/promptfooconfig.yaml -j 1 --no-cache",
+    "eval:prompts": "promptfoo eval -c evals/promptfooconfig.yaml -j 1 --no-cache && promptfoo eval -c evals/daily-digest/promptfooconfig.yaml -j 1 --no-cache",
     "eval:candidate": "promptfoo eval -c evals/candidate_eval.yaml -j 1 --no-cache",
     "eval:view": "promptfoo view -p 15500"
   },

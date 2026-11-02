@@ -502,9 +502,10 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: validJobContext,
+          article_context: null,
         }),
         expect.any(String),
       );
@@ -518,12 +519,60 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: null,
         }),
         expect.any(String),
       );
+    });
+
+    it('should update state with validated articleContext and clear job_context: null (T008)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const validArticleContext = {
+        articleId: 'art-1',
+        editionId: 'dig-1',
+        headline: 'AI Labs Restructure TPM Teams',
+        url: 'https://arstechnica.com/ai/tpm-teams',
+        source: 'arstechnica.com',
+        publishedDate: '2026-10-30T12:00:00.000Z',
+        excerpt: 'AI labs are hiring infrastructure TPMs.',
+        whyPicked: 'Matches your Senior Infrastructure TPM focus.',
+      };
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Let us discuss this article', articleContext: validArticleContext });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1', userId: 't1' } },
+        expect.objectContaining({
+          article_context: validArticleContext,
+          job_context: null,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('should return 400 when both jobContext and articleContext are provided (T008 mutual exclusion)', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'hello',
+          jobContext: { identityHash: 'h1', title: 'Eng', company: 'Co' },
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'H',
+            url: 'https://example.com/a',
+            source: 'example.com',
+            excerpt: 'E',
+            whyPicked: 'W',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('mutually exclusive');
     });
 
     it('should return 400 when jobContext is invalid', async () => {
@@ -699,9 +748,10 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: validJobContext,
+          article_context: null,
         }),
         expect.any(String),
       );
@@ -715,12 +765,60 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: null,
         }),
         expect.any(String),
       );
+    });
+
+    it('should update state with validated articleContext and clear job_context: null (T008)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const validArticleContext = {
+        articleId: 'art-1',
+        editionId: 'dig-1',
+        headline: 'AI Labs Restructure TPM Teams',
+        url: 'https://arstechnica.com/ai/tpm-teams',
+        source: 'arstechnica.com',
+        publishedDate: '2026-10-30T12:00:00.000Z',
+        excerpt: 'AI labs are hiring infrastructure TPMs.',
+        whyPicked: 'Matches your Senior Infrastructure TPM focus.',
+      };
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Let us discuss this article', articleContext: validArticleContext });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1', userId: 't1' } },
+        expect.objectContaining({
+          article_context: validArticleContext,
+          job_context: null,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('should return 400 when both jobContext and articleContext are provided (T008 mutual exclusion)', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'hello',
+          jobContext: { identityHash: 'h1', title: 'Eng', company: 'Co' },
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'H',
+            url: 'https://example.com/a',
+            source: 'example.com',
+            excerpt: 'E',
+            whyPicked: 'W',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('mutually exclusive');
     });
 
     it('should return 400 when jobContext is invalid', async () => {

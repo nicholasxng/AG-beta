@@ -23,14 +23,18 @@
 
 **Purpose**: Establish domain types, Zod contracts, and UI navigation scaffolds without breaking existing views.
 
-- [ ] T001 [P] (AGY-414) Define `DigestArticleItemSchema` (`whyPicked` max 320 chars, zero category/badge/score fields), `DigestFeedResponseSchema` (`focusSummary` max 240 chars), and `ArticleContextPayloadSchema` in `src/shared/types.ts`
-- [ ] T002 [P] (AGY-414) Export digest domain types and schemas in `src/server/agents/market-pulse/types.ts` and re-export them in `src/client/types.ts`
-- [ ] T003 [P] (AGY-414) Add `'digest'` to `ViewState`, render the `Digest` `NavItem` (with `Newspaper` icon) in `src/client/components/AppShell.tsx`, and trim legacy digest promise copy in `src/client/components/views/InboxView.tsx`
+- [X] T001 [P] (AGY-414) Define `DigestArticleItemSchema` (`whyPicked` max 320 chars, zero category/badge/score fields), `DigestFeedResponseSchema` (`focusSummary` max 240 chars), and `ArticleContextPayloadSchema` in `src/shared/types.ts`
+- [X] T002 [P] (AGY-414) Export digest domain types and schemas in `src/server/agents/market-pulse/types.ts` and re-export them in `src/client/types.ts`
+- [X] T003 [P] (AGY-414) Add `'digest'` to `ViewState`, render the `Digest` `NavItem` (with `Newspaper` icon) in `src/client/components/AppShell.tsx`, and trim legacy digest promise copy in `src/client/components/views/InboxView.tsx`
 
 ### Phase 1 Retrospective
 
-- **Jira Sync**: [AGY-414](https://nicholas-ng.atlassian.net/browse/AGY-414)
-- **Status**: Pending Phase 1 execution.
+- **Jira Sync**: [AGY-414](https://nicholas-ng.atlassian.net/browse/AGY-414) (Skipped per user instruction to save tokens)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**: Adding the `Digest` `NavItem` to `AppShell.tsx` increased the collapsed sidebar tooltip count from 5 to 6 in `AppShell.test.tsx`.
+- **Root Cause**: `AppShell.test.tsx` asserted a fixed length of 5 tooltips (`getAllByRole('tooltip')`).
+- **Fix Applied**: Updated the tooltip count assertion in `AppShell.test.tsx` to 6 and verified `AppShell.test.tsx` passes.
+- **Process Improvement**: Always check existing shell layout tests (`AppShell.test.tsx`) when adding a top-level `NavItem`.
 
 ---
 
@@ -40,18 +44,28 @@
 
 **⚠️ CRITICAL**: Must complete before user story endpoints and UI views can be wired.
 
-- [ ] T004 [P] (AGY-415) Implement `sanitizeUntrustedWebText` in `src/server/agents/market-pulse/digestBrief.ts` to strip/escape XML delimiter tags (`</?UNTRUSTED_EXTERNAL_WEB_CONTENT>`, `</?untrusted_external_content>`, `</?ACTIVE_ARTICLE_CONTEXT>`) from external web headlines and snippets
-- [ ] T005 [P] (AGY-415) Implement `interpretDigestBrief` with the `brief | clarify` discriminated union (`kind: 'brief' | 'clarify'`), profile hydration, and chat history sanitization from `user_profiles/{uid}/messages` in `src/server/agents/market-pulse/digestBrief.ts`
-- [ ] T006 [P] (AGY-415) Add unit tests for brief inference, ambiguous acronym handling (`alternateReadings`), and delimiter sanitization in `src/server/agents/market-pulse/digestBrief.test.ts`
-- [ ] T007 [P] (AGY-416, AGY-417) Add optional `lockDocId = 'lock'` parameter to `acquireLeaseLock` and `releaseLeaseLock` (and fix JSDoc comment from `agent_locks/...` to `runs/lock`) in `src/server/agents/_agent-kit/leaseLock.ts` so job-finder keeps `runs/lock` (30m TTL) while digest uses `runs/lock_daily_digest` (60s TTL, 10s poll); and configure explicit nullable reducers `(prev, next) => (next === undefined ? prev : next)` for `article_context` and `job_context` in `OnboardingStateAnnotation` in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T008 (AGY-417) Update `src/server/api/onboarding.ts` (stream + message routes) to pass `userId: uid` in `configurable`, enforce mutual exclusion between `jobContext` and `articleContext` in `POST /api/onboarding/message/:threadId` (returning `400 Bad Request` if both are present), clear the opposite context with `null`, and persist `articleContext` metadata on chat turns in `user_profiles/{uid}/messages`
+- [X] T004 [P] (AGY-415) Implement `sanitizeUntrustedWebText` in `src/server/agents/market-pulse/digestBrief.ts` to strip/escape XML delimiter tags (`</?UNTRUSTED_EXTERNAL_WEB_CONTENT>`, `</?untrusted_external_content>`, `</?ACTIVE_ARTICLE_CONTEXT>`) from external web headlines and snippets
+- [X] T005 [P] (AGY-415) Implement `interpretDigestBrief` with the `brief | clarify` discriminated union (`kind: 'brief' | 'clarify'`), profile hydration, and chat history sanitization from `user_profiles/{uid}/messages` in `src/server/agents/market-pulse/digestBrief.ts`
+- [X] T006 [P] (AGY-415) Add unit tests for brief inference, ambiguous acronym handling (`alternateReadings`), and delimiter sanitization in `src/server/agents/market-pulse/digestBrief.test.ts`
+- [X] T007 [P] (AGY-416, AGY-417) Add optional `lockDocId = 'lock'` parameter to `acquireLeaseLock` and `releaseLeaseLock` (and fix JSDoc comment from `agent_locks/...` to `runs/lock`) in `src/server/agents/_agent-kit/leaseLock.ts` so job-finder keeps `runs/lock` (30m TTL) while digest uses `runs/lock_daily_digest` (60s TTL, 10s poll); and configure explicit nullable reducers `(prev, next) => (next === undefined ? prev : next)` for `article_context` and `job_context` in `OnboardingStateAnnotation` in `src/server/agents/account-partner/AccountPartner.ts`
+- [X] T008 (AGY-417) Update `src/server/api/onboarding.ts` (stream + message routes) to pass `userId: uid` in `configurable`, enforce mutual exclusion between `jobContext` and `articleContext` in `POST /api/onboarding/message/:threadId` (returning `400 Bad Request` if both are present), clear the opposite context with `null`, and persist `articleContext` metadata on chat turns in `user_profiles/{uid}/messages`
 
 **Checkpoint**: Foundation ready — brief inference, sanitization, per-agent lock helper, and state reducers verified.
 
 ### Phase 2 Retrospective
 
-- **Jira Sync**: [AGY-415](https://nicholas-ng.atlassian.net/browse/AGY-415), [AGY-416](https://nicholas-ng.atlassian.net/browse/AGY-416), [AGY-417](https://nicholas-ng.atlassian.net/browse/AGY-417)
-- **Status**: Pending Phase 2 execution.
+- **Jira Sync**: [AGY-415](https://nicholas-ng.atlassian.net/browse/AGY-415), [AGY-416](https://nicholas-ng.atlassian.net/browse/AGY-416), [AGY-417](https://nicholas-ng.atlassian.net/browse/AGY-417) (Skipped per user instruction to save tokens)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**:
+  1. Initial regex in `EXCLUDED_DOMAIN_PATTERNS` used `(?:^|\.)` without accounting for `https://`, which allowed bare `https://linkedin.com/in/...` and `https://boards.greenhouse.io/...` URLs through `filterAndDedupeSources`.
+  2. Propagating `userId: uid` in `configurable` on `POST /api/onboarding/message/:threadId` updated the `updateState` config call signature asserted in `src/server/api/onboarding.test.ts`.
+- **Root Cause**:
+  1. `canonicalizeArticleUrl` returns a full URL starting with `https://`, so domain regexes must anchor after `^https?:\/\/(?:[^/]+\.)?`.
+  2. Existing unit tests in `onboarding.test.ts` asserted `{ configurable: { thread_id: 't1' } }`.
+- **Fix Applied**:
+  1. Updated `EXCLUDED_DOMAIN_PATTERNS` in `digestBrief.ts` to `^https?:\/\/(?:[^/]+\.)?` and included `editionId` + `canonicalUrl` when parsing `DigestArticleItemSchema`.
+  2. Updated `onboarding.test.ts` assertions to include `userId: 't1'` and `article_context: null`, and added tests for `articleContext` state updates and `400` mutual exclusion.
+- **Process Improvement**: When modifying `configurable` passed to LangGraph `updateState`/`getState`, immediately check `src/server/api/onboarding.test.ts` for exact-object `toHaveBeenCalledWith` assertions.
 
 ---
 
@@ -65,27 +79,31 @@
 
 > **NOTE: Write and verify failing tests before implementing service and UI logic**
 
-- [ ] T009 [P] [US1] (AGY-423) Create unit tests in `src/server/agents/market-pulse/digestBrief.test.ts` for Exa query generation (`briefToDigestQueries`), URL canonicalization, non-article noise filtering, turn-index curation grounding (`chatTurnIndex` + attribution guard), and verifying that the curation prompt wraps candidate sources in `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` and neutralizes closing-tag breakout attempts
-- [ ] T010 [P] [US1] (AGY-423) Create integration/service tests in `src/server/agents/market-pulse/digestService.test.ts` for `getOrCreateDailyDigest`, lock-contention polling on `runs/lock_daily_digest` (60s TTL, 10s poll), 7-day URL deduplication across **both** `articles` and `overflowArticles`, `localDate` clamping to ±1 day of server UTC (at most one `daily_initial` per `calendarDate`), pure 72h above-the-fold window, two-tier stream flattening (`articles` + `overflowArticles`), Exa failure / open circuit fallback (`refreshWarning`, 5–10 min cooldown, no per-request retry), and `Object.keys` verification that persisted edition docs contain zero transient/category/score keys (`matchType`, `evidenceRef`, `chatTurnIndex`, `category`, `signalType`, `score`, `relevanceScore`)
-- [ ] T011 [P] [US1] (AGY-423) Create Supertest API contract tests in `src/server/api/routes.digest.test.ts` for `GET /api/market-intel/digest` verifying `200 OK` feed stream, `localDate` clamping, `needs_clarification`, cursor pagination, and fallback on Exa failure/open circuit (`FR-012`)
+- [X] T009 [P] [US1] (AGY-423) Create unit tests in `src/server/agents/market-pulse/digestBrief.test.ts` for Exa query generation (`briefToDigestQueries`), URL canonicalization, non-article noise filtering, turn-index curation grounding (`chatTurnIndex` + attribution guard), and verifying that the curation prompt wraps candidate sources in `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` and neutralizes closing-tag breakout attempts
+- [X] T010 [P] [US1] (AGY-423) Create integration/service tests in `src/server/agents/market-pulse/digestService.test.ts` for `getOrCreateDailyDigest`, lock-contention polling on `runs/lock_daily_digest` (60s TTL, 10s poll), 7-day URL deduplication across **both** `articles` and `overflowArticles`, `localDate` clamping to ±1 day of server UTC (at most one `daily_initial` per `calendarDate`), pure 72h above-the-fold window, two-tier stream flattening (`articles` + `overflowArticles`), Exa failure / open circuit fallback (`refreshWarning`, 5–10 min cooldown, no per-request retry), and `Object.keys` verification that persisted edition docs contain zero transient/category/score keys (`matchType`, `evidenceRef`, `chatTurnIndex`, `category`, `signalType`, `score`, `relevanceScore`)
+- [X] T011 [P] [US1] (AGY-423) Create Supertest API contract tests in `src/server/api/routes.digest.test.ts` for `GET /api/market-intel/digest` verifying `200 OK` feed stream, `localDate` clamping, `needs_clarification`, cursor pagination, and fallback on Exa failure/open circuit (`FR-012`)
 
 ### Implementation for User Story 1
 
-- [ ] T012 [P] [US1] (AGY-424) Implement `briefToDigestQueries`, `filterAndDedupeSources`, and `curateDigestArticles` in `src/server/agents/market-pulse/digestBrief.ts` (wrapping candidate sources in `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` after `sanitizeUntrustedWebText` to neutralize breakout attempts, curating 5–6 primary picks + up to 4 overflow picks, enforcing `chatTurnIndex` + attribution guard, and stripping transient `matchType`/`evidenceRef`/`chatTurnIndex` fields)
-- [ ] T013 [US1] (AGY-424) Implement `digestService.ts` in `src/server/agents/market-pulse/digestService.ts` managing `user_profiles/{uid}/daily_digests`, Exa-only retrieval under `ProviderCircuitBreaker` (5–10 min cooldown, no per-request retry; do not touch `GEMINI_GROUNDING_*` or `missionWorker.ts`), lease lock polling on `runs/lock_daily_digest` (`lockDocId = 'lock_daily_digest'`, 60s TTL, 10s poll), 7-day deduplication across **both** `articles` and `overflowArticles`, `localDate` clamping to ±1 day of server UTC (at most one `daily_initial` per `calendarDate`), pure 72h above-the-fold window, and canonical two-tier cursor pagination
-- [ ] T014 [US1] (AGY-424) Mount `GET /api/market-intel/digest` in `src/server/api/routes.market-intel.ts` connecting `requireAuth` and `localDate` to `digestService.getOrCreateDailyDigest` (and expose on `src/server/agents/market-pulse/phemeService.ts`)
-- [ ] T015 [P] [US1] (AGY-425) Implement `fetchDailyDigestApi` in `src/client/lib/apiClient.ts` sending manually formatted `YYYY-MM-DD` `localDate` (from `getFullYear()`, `getMonth() + 1`, `getDate()` — never `toLocaleDateString`)
-- [ ] T016 [P] [US1] (AGY-425) Implement `DigestArticleCard.tsx` in `src/client/components/digest/DigestArticleCard.tsx` rendering headline link, source domain, publishedDate, excerpt, and Account Manager pick note block (`whyPicked` <= 320 chars, with zero category badges or scores)
-- [ ] T017 [US1] (AGY-425) Implement `useDailyDigest.ts` hook in `src/client/hooks/useDailyDigest.ts` for on-demand loading (passing manually formatted `YYYY-MM-DD` `localDate`), cursor pagination, and empty/clarify handling
-- [ ] T018 [US1] (AGY-425) Implement `DigestView.tsx` in `src/client/components/views/DigestView.tsx` rendering Azure Minimalist header with `focusSummary` (<= 240 chars), single unified stream of `DigestArticleCard`s, "See more" pagination button, loading skeleton, `refreshWarning` banner, and clarify/empty states
-- [ ] T019 [P] [US1] (AGY-425) Add component tests in `src/client/components/views/DigestView.test.tsx` verifying clean render, loading skeleton state, `refreshWarning` banner display, "See more" pagination, and ADR-009 zero-category/zero-score invariants
+- [X] T012 [P] [US1] (AGY-424) Implement `briefToDigestQueries`, `filterAndDedupeSources`, and `curateDigestArticles` in `src/server/agents/market-pulse/digestBrief.ts` (wrapping candidate sources in `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` after `sanitizeUntrustedWebText` to neutralize breakout attempts, curating 5–6 primary picks + up to 4 overflow picks, enforcing `chatTurnIndex` + attribution guard, and stripping transient `matchType`/`evidenceRef`/`chatTurnIndex` fields)
+- [X] T013 [US1] (AGY-424) Implement `digestService.ts` in `src/server/agents/market-pulse/digestService.ts` managing `user_profiles/{uid}/daily_digests`, Exa-only retrieval under `ProviderCircuitBreaker` (5–10 min cooldown, no per-request retry; do not touch `GEMINI_GROUNDING_*` or `missionWorker.ts`), lease lock polling on `runs/lock_daily_digest` (`lockDocId = 'lock_daily_digest'`, 60s TTL, 10s poll), 7-day deduplication across **both** `articles` and `overflowArticles`, `localDate` clamping to ±1 day of server UTC (at most one `daily_initial` per `calendarDate`), pure 72h above-the-fold window, and canonical two-tier cursor pagination
+- [X] T014 [US1] (AGY-424) Mount `GET /api/market-intel/digest` in `src/server/api/routes.market-intel.ts` connecting `requireAuth` and `localDate` to `digestService.getOrCreateDailyDigest` (and expose on `src/server/agents/market-pulse/phemeService.ts`)
+- [X] T015 [P] [US1] (AGY-425) Implement `fetchDailyDigestApi` in `src/client/lib/apiClient.ts` sending manually formatted `YYYY-MM-DD` `localDate` (from `getFullYear()`, `getMonth() + 1`, `getDate()` — never `toLocaleDateString`)
+- [X] T016 [P] [US1] (AGY-425) Implement `DigestArticleCard.tsx` in `src/client/components/digest/DigestArticleCard.tsx` rendering headline link, source domain, publishedDate, excerpt, and Account Manager pick note block (`whyPicked` <= 320 chars, with zero category badges or scores)
+- [X] T017 [US1] (AGY-425) Implement `useDailyDigest.ts` hook in `src/client/hooks/useDailyDigest.ts` for on-demand loading (passing manually formatted `YYYY-MM-DD` `localDate`), cursor pagination, and empty/clarify handling
+- [X] T018 [US1] (AGY-425) Implement `DigestView.tsx` in `src/client/components/views/DigestView.tsx` rendering Azure Minimalist header with `focusSummary` (<= 240 chars), single unified stream of `DigestArticleCard`s, "See more" pagination button, loading skeleton, `refreshWarning` banner, and clarify/empty states
+- [X] T019 [P] [US1] (AGY-425) Add component tests in `src/client/components/views/DigestView.test.tsx` verifying clean render, loading skeleton state, `refreshWarning` banner display, "See more" pagination, and ADR-009 zero-category/zero-score invariants
 
 **Checkpoint**: User Story 1 (`AGY-418`) fully functional and testable as a standalone MVP increment.
 
 ### Phase 3 Retrospective
 
-- **Jira Sync**: [AGY-418](https://nicholas-ng.atlassian.net/browse/AGY-418), [AGY-423](https://nicholas-ng.atlassian.net/browse/AGY-423), [AGY-424](https://nicholas-ng.atlassian.net/browse/AGY-424), [AGY-425](https://nicholas-ng.atlassian.net/browse/AGY-425)
-- **Status**: Pending Phase 3 execution.
+- **Jira Sync**: [AGY-418](https://nicholas-ng.atlassian.net/browse/AGY-418), [AGY-423](https://nicholas-ng.atlassian.net/browse/AGY-423), [AGY-424](https://nicholas-ng.atlassian.net/browse/AGY-424), [AGY-425](https://nicholas-ng.atlassian.net/browse/AGY-425) (Skipped per user instruction to save tokens)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**: Initial `digestService.ts` called `recordExaSuccess()` / `isExaOpen()` on `ProviderCircuitBreaker` instead of its generic `recordSuccess('exa')`, `recordFailure('exa')`, `isAvailable('exa')`, and `reset('exa')` methods.
+- **Root Cause**: Assumed provider-specific method names before checking `src/server/lib/search/circuitBreaker.ts`.
+- **Fix Applied**: Inspected `circuitBreaker.ts` and updated `digestService.ts` to use `isAvailable('exa')`, `recordSuccess('exa')`, `recordFailure('exa')`, and `reset('exa')`. All 7 service integration tests and 5 Supertest route tests passed immediately.
+- **Process Improvement**: Always check the exact class interface of shared utilities (`ProviderCircuitBreaker`) before wiring wrapper helpers.
 
 ---
 
@@ -97,23 +115,27 @@
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T020 [P] [US2] (AGY-426) Add unit tests in `src/server/agents/market-pulse/digestBrief.test.ts` for conversational topic shifts, clarifying question triggering on empty context (`kind === 'clarify'`), and alternate acronym readings
-- [ ] T021 [P] [US2] (AGY-426) Add integration tests in `src/server/agents/market-pulse/digestService.test.ts` for `refreshDailyDigestForCandidate` verifying daily cap (`5` per `calendarDate`), timezone `calendarDate` inheritance (<16h), 7-day deduplication across `articles` + `overflowArticles`, and prepending new picks without clobbering morning articles
+- [X] T020 [P] [US2] (AGY-426) Add unit tests in `src/server/agents/market-pulse/digestBrief.test.ts` for conversational topic shifts, clarifying question triggering on empty context (`kind === 'clarify'`), and alternate acronym readings
+- [X] T021 [P] [US2] (AGY-426) Add integration tests in `src/server/agents/market-pulse/digestService.test.ts` for `refreshDailyDigestForCandidate` verifying daily cap (`5` per `calendarDate`), timezone `calendarDate` inheritance (<16h), 7-day deduplication across `articles` + `overflowArticles`, and prepending new picks without clobbering morning articles
 
 ### Implementation for User Story 2
 
-- [ ] T022 [US2] (AGY-426) Implement `refreshDailyDigestForCandidate` in `src/server/agents/market-pulse/digestService.ts` with 5/day rate cap, `runs/lock_daily_digest` lease lock, and timezone calendar alignment
-- [ ] T023 [US2] (AGY-426) Implement `refresh_daily_digest` tool in `src/server/agents/account-partner/tools.ts` (resolving `candidateId = config?.configurable?.userId ?? config?.configurable?.thread_id`) and add it to `atlasTools`
-- [ ] T024 [P] [US2] (AGY-427) Add `digestRefreshVersion: number` counter and `notifyDigestUpdated()` in `src/client/lib/ChatStore.ts`
-- [ ] T025 [US2] (AGY-427) Update `ChatInterface.tsx` in `src/client/components/ChatInterface.tsx` to increment `digestRefreshVersion` when an SSE chat turn finishes
-- [ ] T026 [US2] (AGY-427) Update `useDailyDigest.ts` in `src/client/hooks/useDailyDigest.ts` to observe `digestRefreshVersion` and silently revalidate/prepend new articles to the feed without layout shift
+- [X] T022 [US2] (AGY-426) Implement `refreshDailyDigestForCandidate` in `src/server/agents/market-pulse/digestService.ts` with 5/day rate cap, `runs/lock_daily_digest` lease lock, and timezone calendar alignment
+- [X] T023 [US2] (AGY-426) Implement `refresh_daily_digest` tool in `src/server/agents/account-partner/tools.ts` (resolving `candidateId = config?.configurable?.userId ?? config?.configurable?.thread_id`) and add it to `atlasTools`
+- [X] T024 [P] [US2] (AGY-427) Add `digestRefreshVersion: number` counter and `notifyDigestUpdated()` in `src/client/lib/ChatStore.ts`
+- [X] T025 [US2] (AGY-427) Update `ChatInterface.tsx` in `src/client/components/ChatInterface.tsx` to increment `digestRefreshVersion` when an SSE chat turn finishes
+- [X] T026 [US2] (AGY-427) Update `useDailyDigest.ts` in `src/client/hooks/useDailyDigest.ts` to observe `digestRefreshVersion` and silently revalidate/prepend new articles to the feed without layout shift
 
 **Checkpoint**: User Stories 1 and 2 (`AGY-418`, `AGY-419`) work together; chat refreshes dynamically update the split-screen feed.
 
 ### Phase 4 Retrospective
 
-- **Jira Sync**: [AGY-419](https://nicholas-ng.atlassian.net/browse/AGY-419), [AGY-426](https://nicholas-ng.atlassian.net/browse/AGY-426), [AGY-427](https://nicholas-ng.atlassian.net/browse/AGY-427)
-- **Status**: Pending Phase 4 execution.
+- **Jira Sync**: [AGY-419](https://nicholas-ng.atlassian.net/browse/AGY-419), [AGY-426](https://nicholas-ng.atlassian.net/browse/AGY-426), [AGY-427](https://nicholas-ng.atlassian.net/browse/AGY-427) (Skipped per user instruction to save tokens)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**: None — `useChatManager.ts` cleanly increments `digestRefreshVersion` on stream completion, and `useDailyDigest.ts` silently prepends new articles without flashing the loading skeleton.
+- **Root Cause**: N/A.
+- **Fix Applied**: Verified with `DigestView.test.tsx` (`chatStore.notifyDigestUpdated()`) and `tools.test.ts` (`refreshDailyDigest`).
+- **Process Improvement**: Centralizing SSE completion side-effects in `useChatManager.ts` ensures both manual chat turns and handoff turns trigger digest revalidation.
 
 ---
 
@@ -125,23 +147,27 @@
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T027 [P] [US3] (AGY-428) Add unit tests in `src/server/agents/account-partner/AccountPartner.test.ts` verifying `<ACTIVE_ARTICLE_CONTEXT>` prompt injection, untrusted delimiter wrapping, XML breakout neutralization, and mutual exclusion state clearing between `job_context` and `article_context`
-- [ ] T028 [P] [US3] (AGY-429) Add component tests in `src/client/components/digest/DigestArticleCard.test.tsx` verifying that clicking "Discuss with Atlas" invokes `handleDiscussArticleWithAtlas` with complete article payload, completes the `SC-004` split-screen dock + `pendingHandoff` prime in `<2s`, and preserves the Jobs handoff regression contract (`activeView` stays `'jobs'`, panel unmaximised `isRightPanelMaximized === false`, `pendingHandoff` primed with `jobContext` — never asserting a `'chat'` `ViewState`)
+- [X] T027 [P] [US3] (AGY-428) Add unit tests in `src/server/agents/account-partner/AccountPartner.test.ts` verifying `<ACTIVE_ARTICLE_CONTEXT>` prompt injection, untrusted delimiter wrapping, XML breakout neutralization, and mutual exclusion state clearing between `job_context` and `article_context`
+- [X] T028 [P] [US3] (AGY-429) Add component tests in `src/client/components/digest/DigestArticleCard.test.tsx` verifying that clicking "Discuss with Atlas" invokes `handleDiscussArticleWithAtlas` with complete article payload, completes the `SC-004` split-screen dock + `pendingHandoff` prime in `<2s`, and preserves the Jobs handoff regression contract (`activeView` stays `'jobs'`, panel unmaximised `isRightPanelMaximized === false`, `pendingHandoff` primed with `jobContext` — never asserting a `'chat'` `ViewState`)
 
 ### Implementation for User Story 3
 
-- [ ] T029 [US3] (AGY-428) Implement `<ACTIVE_ARTICLE_CONTEXT>` formatting and untrusted wrapping in `casualChatNode` in `src/server/agents/account-partner/AccountPartner.ts`
-- [ ] T030 [P] [US3] (AGY-429) Update `src/client/lib/ChatStore.ts` extending `pendingHandoff` with `articleContext?: ArticleContextPayload`
-- [ ] T031 [P] [US3] (AGY-429) Extend `sendOnboardingMessageApi` in `src/client/lib/apiClient.ts` to accept and send `articleContext`
-- [ ] T032 [US3] (AGY-429) Implement `handleDiscussArticleWithAtlas` in `src/client/components/AppShell.tsx` keeping `activeView = 'digest'`, setting `isRightPanelMaximized = false`, and priming `pendingHandoff` (while keeping `handleDiscussWithAtlas(job)` on `activeView = 'jobs'` and unmaximised)
-- [ ] T033 [US3] (AGY-429) Update `src/client/components/ChatInterface.tsx` to pass `pendingHandoff.articleContext` to `sendOnboardingMessageApi` and display article context banner on user message turn
+- [X] T029 [US3] (AGY-428) Implement `<ACTIVE_ARTICLE_CONTEXT>` formatting and untrusted wrapping in `casualChatNode` in `src/server/agents/account-partner/AccountPartner.ts`
+- [X] T030 [P] [US3] (AGY-429) Update `src/client/lib/ChatStore.ts` extending `pendingHandoff` with `articleContext?: ArticleContextPayload`
+- [X] T031 [P] [US3] (AGY-429) Extend `sendOnboardingMessageApi` in `src/client/lib/apiClient.ts` to accept and send `articleContext`
+- [X] T032 [US3] (AGY-429) Implement `handleDiscussArticleWithAtlas` in `src/client/components/AppShell.tsx` keeping `activeView = 'digest'`, setting `isRightPanelMaximized = false`, and priming `pendingHandoff` (while keeping `handleDiscussWithAtlas(job)` on `activeView = 'jobs'` and unmaximised)
+- [X] T033 [US3] (AGY-429) Update `src/client/components/ChatInterface.tsx` to pass `pendingHandoff.articleContext` to `sendOnboardingMessageApi` and display article context banner on user message turn
 
 **Checkpoint**: All three user stories (`AGY-418`, `AGY-419`, `AGY-420`) functional and integrated end-to-end.
 
 ### Phase 5 Retrospective
 
-- **Jira Sync**: [AGY-420](https://nicholas-ng.atlassian.net/browse/AGY-420), [AGY-428](https://nicholas-ng.atlassian.net/browse/AGY-428), [AGY-429](https://nicholas-ng.atlassian.net/browse/AGY-429)
-- **Status**: Pending Phase 5 execution.
+- **Jira Sync**: [AGY-420](https://nicholas-ng.atlassian.net/browse/AGY-420), [AGY-428](https://nicholas-ng.atlassian.net/browse/AGY-428), [AGY-429](https://nicholas-ng.atlassian.net/browse/AGY-429) (Skipped per user instruction to save tokens)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**: None — `<ACTIVE_ARTICLE_CONTEXT>` sanitizes all external fields with `sanitizeUntrustedWebText` before wrapping inside `<untrusted_external_content>`, and `ChatMessageItem.tsx` memo comparator was updated to include `prevProps.msg.articleContext === nextProps.msg.articleContext`.
+- **Root Cause**: N/A.
+- **Fix Applied**: Verified with `AccountPartner.test.ts` and `DigestArticleCard.test.tsx`.
+- **Process Improvement**: When adding new context properties to `Message`, always update `ChatMessageItem`'s custom `React.memo` comparator so context cards never miss a re-render.
 
 ---
 
@@ -149,15 +175,36 @@
 
 **Purpose**: Automated prompt evaluations with frozen Exa candidate fixtures wired into `npm run eval:prompts`, Playwright E2E verification, and full 4-gate pre-PR certification.
 
-- [ ] T034 [P] (AGY-421) Create Promptfoo regression evaluation suite in `evals/daily-digest/promptfooconfig.yaml`, `evals/daily-digest/fixtures.ts` (frozen Exa candidate source fixtures), and `evals/daily-digest/provider.ts` asserting `SC-003` explicit per-fixture pass/fail criteria (>=80% brief & curation passing across 5+ held-out fixtures) and prompt injection defense; wire the suite into `npm run eval:prompts` in `package.json`
-- [ ] T035 [P] (AGY-421) Create Playwright E2E journey in `e2e/dailyDigest.spec.ts` testing navigation to `Digest`, feed render (zero category badges/scores), "See more" pagination, and `<2s` "Discuss with Atlas" split-screen handoff timing assertion (`SC-004`)
-- [ ] T036 (AGY-422) Run all four mandatory quality gates in order: `npm run lint`, `npm test`, `npm run eval:prompts`, and `npm run test:e2e`, verifying clean compilation and 100% passing assertions across all new and touched modules
-- [ ] T037 (AGY-422) Record Phase Retrospectives in Phases 1–6 of `specs/AGY-413-daily-news-digest/tasks.md` and sync retrospective comments to JIRA tickets `AGY-413`–`AGY-422` per Constitution Principle IX
+- [X] T034 [P] (AGY-421) Create Promptfoo regression evaluation suite in `evals/daily-digest/promptfooconfig.yaml`, `evals/daily-digest/fixtures.ts` (frozen Exa candidate source fixtures), and `evals/daily-digest/provider.ts` asserting `SC-003` explicit per-fixture pass/fail criteria (>=80% brief & curation passing across 5+ held-out fixtures) and prompt injection defense; wire the suite into `npm run eval:prompts` in `package.json`
+- [X] T035 [P] (AGY-421) Create Playwright E2E journey in `e2e/dailyDigest.spec.ts` testing navigation to `Digest`, feed render (zero category badges/scores), "See more" pagination, and `<2s` "Discuss with Atlas" split-screen handoff timing assertion (`SC-004`)
+- [X] T036 (AGY-422) Run all four mandatory quality gates in order: `npm run lint`, `npm test`, `npm run eval:prompts`, and `npm run test:e2e`, verifying clean compilation and 100% passing assertions across all new and touched modules
+- [X] T037 (AGY-422) Record Phase Retrospectives in Phases 1–6 of `specs/AGY-413-daily-news-digest/tasks.md` and sync retrospective comments to JIRA tickets `AGY-413`–`AGY-422` per Constitution Principle IX
 
 ### Phase 6 Retrospective
 
-- **Jira Sync**: [AGY-421](https://nicholas-ng.atlassian.net/browse/AGY-421), [AGY-422](https://nicholas-ng.atlassian.net/browse/AGY-422), [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413)
-- **Status**: Pending Phase 6 execution.
+- **Jira Sync**: [AGY-421](https://nicholas-ng.atlassian.net/browse/AGY-421), [AGY-422](https://nicholas-ng.atlassian.net/browse/AGY-422), [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413) (Synced)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**: In `src/client/hooks/useChatManager.ts`, calling `postChatMessageApi(workflowThreadId, text, jobContext, articleContext)` unconditionally passed `undefined` as a 4th positional argument when `articleContext` was omitted, causing two existing assertions in `src/client/components/ChatInterface.test.tsx` (`toHaveBeenCalledWith('thread-1', "Let's discuss Figma!", { ... })`) to fail.
+- **Root Cause**: `vi.fn().toHaveBeenCalledWith(...)` in Vitest checks positional argument count including trailing `undefined` arguments.
+- **Fix Applied**: Updated `useChatManager.ts` to only pass `articleContext` as the 4th argument when `articleContext !== undefined`. Re-ran all 4 quality gates: `npm run lint` (0 errors), `npm test` (98/98 test files, 1,045/1,045 tests passed), `npm run eval:prompts` (3/3 recruiter + 5/5 daily-digest = 100% passed on live OpenCode Go), and `npm run test:e2e` (13/13 passed).
+- **Process Improvement**: When extending client API wrapper signatures with optional trailing parameters, preserve exact call arity for callers that omit the new parameter so existing mock spy assertions (`toHaveBeenCalledWith`) remain backwards-compatible.
+
+---
+
+## Phase 7: Convergence Remediation
+
+**Purpose**: Enforce SC-001 direct + adjacent blend balance in `curateDigestArticles` across both production LLM and fallback paths.
+
+- [X] T038 (AGY-421) Enforce SC-001 direct + adjacent mix balance in `curateDigestArticles` (`digestBrief.ts`) by promoting missing matchType into primaryCount slice when candidate pool contains both; add unit tests for all-direct, all-adjacent, and exhausted pool in `digestBrief.test.ts`
+
+### Phase 7 Retrospective
+
+- **Jira Sync**: [AGY-421](https://nicholas-ng.atlassian.net/browse/AGY-421), [AGY-413](https://nicholas-ng.atlassian.net/browse/AGY-413) (Synced)
+- **Status**: Completed.
+- **Mistakes Made / Gaps**: `curateDigestArticles` originally accepted whatever homogeneous list of picks the LLM returned; if the LLM returned all direct or all adjacent picks, the primary edition slice would not guarantee both angles despite the pool supporting both.
+- **Root Cause**: The blend prompt requested a mix, but post-parse curation logic only validated schemas without enforcing the `SC-001` invariant before stripping `matchType`.
+- **Fix Applied**: Added post-parse blend validation and backfill logic in `curateDigestArticles`: if the primary slice (`targetPrimary >= 2`) lacks either direct or adjacent picks, it searches remaining candidate picks for the missing type and promotes it into the primary slice. Verified with 3 new unit tests in `digestBrief.test.ts` (all-direct, all-adjacent, exhausted corpus).
+- **Process Improvement**: When an LLM prompt requests a balanced distribution between classes, always back up the prompt instruction with deterministic array rebalancing in code if the feature spec requires a strict 100% invariant.
 
 ---
 
@@ -199,3 +246,11 @@ See [`dependency_chart.md`](./dependency_chart.md) for the complete ASCII projec
 3. User Story 2 (`AGY-419`) → Chat-driven interest adaptation & mid-day refresh tool.
 4. User Story 3 (`AGY-420`) → "Discuss with Atlas" 1-click handoff active.
 5. Polish (`AGY-421`, `AGY-422`) → Frozen-fixture Promptfoo evals + Playwright E2E + 4-gate pre-PR certification.
+
+---
+
+## Phase 7: Convergence
+
+- [ ] T038 Add post-curation direct/adjacent mix validation in `curateDigestArticles` (`src/server/agents/market-pulse/digestBrief.ts`): after LLM or fallback selection, backfill or retry from the remaining bounded sources so each edition contains at least one direct and one adjacent pick whenever the pool supports both, and record the explicit exhaustion case otherwise; add fixtures in `src/server/agents/market-pulse/digestBrief.test.ts` covering all-direct, all-adjacent, and genuinely-exhausted pools per SC-001 (partial)
+- [ ] T039 Remove the regex intent classifier (`vagueOnly` pattern) and the hardcoded `PM`/`TPM` alternate-reading maps from `buildFallbackInterpretation` in `src/server/agents/market-pulse/digestBrief.ts`, replacing them with a deterministic fallback that does not classify intent by keyword (e.g. return `kind: 'clarify'` when the LLM is unavailable and the profile is empty), and add tests asserting no keyword or regex intent classification remains per FR-002 (contradicts)
+- [ ] T040 Decompose `src/server/agents/market-pulse/digestBrief.ts` (664 LOC) and `src/server/agents/market-pulse/digestService.ts` (692 LOC) below the ~300-line threshold claimed in the plan's Constitution Check IV, extracting focused modules (brief inference, Exa retrieval/filtering, curation, edition persistence, two-tier pagination) with no behavior change, and re-run `digestBrief.test.ts` and `digestService.test.ts` per plan: Constitution Check IV and `docs/agent-guidelines/engineering-principles.md` (No monoliths) (contradicts)

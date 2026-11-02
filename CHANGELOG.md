@@ -10,6 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Conversational Daily News Digest**:
+  - Dedicated read-only `Digest` sidebar view displaying an append-only feed of curated industry and career news sourced via Exa neural search.
+  - Evolving interest inference engine (`interpretDigestBrief`) combining baseline candidate profiles with sanitized recent multi-turn chat history to infer primary target angles, adjacent angles, and ambiguous acronym readings.
+  - Grounded Account Manager pick notes (`whyPicked` <= 320 chars) providing transparent curation provenance with attribution verification against verified chat turns.
+  - SC-001 direct and adjacent blend balance enforcement with donor promotion.
+  - Pure 72-hour rolling window above the fold with two-tier cursor pagination ("See more") through older archived and overflow articles.
+  - 7-day rolling canonical URL deduplication across both primary and overflow items.
+  - 1-click "Discuss with Atlas" split-screen dock initiating conversation turns with article context in under 2 seconds.
+  - Conversational mid-day digest refresh tool (`refresh_daily_digest`) with a 5/day cap and silent background prepend revalidation.
+  - Delimiter isolation wrapping all untrusted web titles, snippets, and excerpts in `<UNTRUSTED_EXTERNAL_WEB_CONTENT>` and `<untrusted_external_content>`.
+
 - **OpenCode Go Completion Runtime**:
   - All conversational, structured-extraction, job-scoring, tailoring, Application Simulator, and Market Pulse synthesis requests now execute through the subscription-backed OpenCode Go OpenAI-compatible gateway, eliminating Google free-tier daily quota exhaustion during multi-turn interviews and batch sweeps.
   - Two-tier automatic failover (`OPENCODE_PRIMARY_MODEL` → `OPENCODE_FALLBACK_MODEL`) with 200ms reset backoff; when both tiers fail, the user receives a clear completion-runtime error instead of a silent provider switch.

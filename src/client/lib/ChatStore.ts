@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Message, JobContextPayload } from '../types';
+import { Message, JobContextPayload, ArticleContextPayload } from '../types';
 import { PendingOverride } from '@/shared/lib/mergeSearchBrief';
 
 export interface ChatState {
@@ -8,7 +8,12 @@ export interface ChatState {
   streamError: string | null;
   hasAutoGreeted: boolean;
   pendingOverrides: PendingOverride[];
-  pendingHandoff?: { text: string; jobContext?: JobContextPayload } | null;
+  pendingHandoff?: {
+    text: string;
+    jobContext?: JobContextPayload;
+    articleContext?: ArticleContextPayload;
+  } | null;
+  digestRefreshVersion: number;
 }
 
 const defaultState: ChatState = {
@@ -18,6 +23,7 @@ const defaultState: ChatState = {
   hasAutoGreeted: false,
   pendingOverrides: [],
   pendingHandoff: null,
+  digestRefreshVersion: 0,
 };
 
 type Listener = () => void;
@@ -33,6 +39,14 @@ class ChatStore {
   setState = (partial: Partial<ChatState> | ((state: ChatState) => Partial<ChatState>)) => {
     const nextState = typeof partial === 'function' ? partial(this.state) : partial;
     this.state = { ...this.state, ...nextState };
+    this.notify();
+  };
+
+  notifyDigestUpdated = () => {
+    this.state = {
+      ...this.state,
+      digestRefreshVersion: (this.state.digestRefreshVersion || 0) + 1,
+    };
     this.notify();
   };
 

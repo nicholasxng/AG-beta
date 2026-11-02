@@ -233,7 +233,7 @@ describe('AppShell', () => {
 
     // Collapsed: Atlas title hidden, floating tooltips rendered for navigation items
     expect(screen.queryByText('Atlas')).not.toBeInTheDocument();
-    expect(screen.getAllByRole('tooltip')).toHaveLength(5);
+    expect(screen.getAllByRole('tooltip')).toHaveLength(6);
     expect(screen.getByRole('button', { name: /Expand sidebar/i })).toBeInTheDocument();
 
     // Expand sidebar back

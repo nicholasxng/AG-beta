@@ -7,6 +7,7 @@ export interface Message {
   timestamp: string;
   isTyping?: boolean;
   jobContext?: JobContextPayload;
+  articleContext?: ArticleContextPayload;
 }
 
 export const TimelineItemZodSchema = z.object({
@@ -579,4 +580,48 @@ export const TrackedJobApplicationPatchSchema = z.object({
   simulationProgress: SimulationProgressSchema.optional(),
 });
 export type TrackedJobApplicationPatch = z.infer<typeof TrackedJobApplicationPatchSchema>;
+
+// ============================================================================
+// Conversational Daily News Digest Schemas (AGY-413)
+// ============================================================================
+
+export const ArticleContextPayloadSchema = z.object({
+  articleId: z.string().min(1),
+  editionId: z.string().min(1),
+  headline: z.string().min(1),
+  url: z.string().url(),
+  source: z.string().min(1),
+  publishedDate: z.string().nullable().optional(),
+  excerpt: z.string().min(1).max(3000),
+  whyPicked: z.string().min(1).max(320),
+});
+export type ArticleContextPayload = z.infer<typeof ArticleContextPayloadSchema>;
+
+export const DigestArticleItemSchema = z.object({
+  id: z.string().min(1),
+  editionId: z.string().min(1),
+  headline: z.string().min(1),
+  url: z.string().url(),
+  canonicalUrl: z.string().url(),
+  source: z.string().min(1),
+  publishedDate: z.string().nullable(),
+  excerpt: z.string().min(1).max(3000),
+  whyPicked: z.string().min(1).max(320),
+  surfacedAt: z.string().datetime(),
+});
+export type DigestArticleItem = z.infer<typeof DigestArticleItemSchema>;
+
+export const DigestFeedResponseSchema = z.object({
+  status: z.enum(['ready', 'needs_clarification']),
+  focusSummary: z.string().max(240).nullable(),
+  latestGeneratedAt: z.string().datetime().nullable(),
+  clarifyQuestion: z.string().optional(),
+  clarifyReason: z.string().optional(),
+  articles: z.array(DigestArticleItemSchema),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable(),
+  refreshWarning: z.string().nullable().default(null),
+});
+export type DigestFeedResponse = z.infer<typeof DigestFeedResponseSchema>;
+
 

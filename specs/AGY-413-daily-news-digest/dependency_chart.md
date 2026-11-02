@@ -18,101 +18,107 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
 =======================================================================================================================
 
 [ Phase 1: Setup (Shared Schemas & Nav Scaffold) — AGY-414 ]
-   [ ] T001 [AGY-414] [P]: Define DigestArticleItemSchema, DigestFeedResponseSchema, ArticleContextPayloadSchema (src/shared/types.ts)
-   [ ] T002 [AGY-414] [P]: Export domain schemas/types in market-pulse/types.ts and re-export in src/client/types.ts
-   [ ] T003 [AGY-414] [P]: Add 'digest' to ViewState & render Digest NavItem in AppShell.tsx; trim InboxView.tsx copy
+   [X] T001 [AGY-414] [P]: Define DigestArticleItemSchema, DigestFeedResponseSchema, ArticleContextPayloadSchema (src/shared/types.ts)
+   [X] T002 [AGY-414] [P]: Export domain schemas/types in market-pulse/types.ts and re-export in src/client/types.ts
+   [X] T003 [AGY-414] [P]: Add 'digest' to ViewState & render Digest NavItem in AppShell.tsx; trim InboxView.tsx copy
           │
           ├────────────────────────────────────────┬────────────────────────────────────────┐
           ▼                                        ▼                                        ▼
 [ Phase 2: Foundational — AGY-415 ]     [ Bug F2 — AGY-416 ]                     [ Bug C5 / Reducer — AGY-417 ]
-   [ ] T004 [AGY-415] [P]: sanitizeUntrustedWebText   [ ] T007a [AGY-416] [P]: leaseLock.ts    [ ] T007b [AGY-417] [P]: Nullable reducers
+   [X] T004 [AGY-415] [P]: sanitizeUntrustedWebText   [X] T007a [AGY-416] [P]: leaseLock.ts    [X] T007b [AGY-417] [P]: Nullable reducers
        (digestBrief.ts)                            lockDocId = 'lock' default              (prev, next) => (next === undefined ? prev : next)
-   [ ] T005 [AGY-415] [P]: interpretDigestBrief    (runs/lock_daily_digest vs              for article_context & job_context (AccountPartner.ts)
-       brief|clarify union, profile hydration,     runs/lock 30m)                          [ ] T008 [AGY-417]: Pass userId: uid in configurable
+   [X] T005 [AGY-415] [P]: interpretDigestBrief    (runs/lock_daily_digest vs              for article_context & job_context (AccountPartner.ts)
+       brief|clarify union, profile hydration,     runs/lock 30m)                          [X] T008 [AGY-417]: Pass userId: uid in configurable
        chat sanitization (digestBrief.ts)                                                  in onboarding.ts, mutual exclusion (400 if both),
-   [ ] T006 [AGY-415] [P]: Unit tests: inference,                                          & persist articleContext on user_profiles/{uid}/messages
+   [X] T006 [AGY-415] [P]: Unit tests: inference,                                          & persist articleContext on user_profiles/{uid}/messages
        acronym alternateReadings, delimiter safety                                                │
        (digestBrief.test.ts)                                                                      │
           │                                        │                                              │
           ├────────────────────────────────────────┴───────────────────────┐                      │
           ▼                                                                │                      │
 [ Phase 3: User Story 1 — Personalized Daily News Digest (P1 🎯 MVP) — AGY-418 ]                    │
-   [ ] T009 [AGY-423] [P] [US1]: Tests — Exa queries, delimiter wrapping & breakout safety,      │
+   [X] T009 [AGY-423] [P] [US1]: Tests — Exa queries, delimiter wrapping & breakout safety,      │
        7-day dedupe, turn-index curation grounding (digestBrief.test.ts)                           │
-   [ ] T010 [AGY-423] [P] [US1]: Tests — getOrCreateDailyDigest, lock contention polling,        │
+   [X] T010 [AGY-423] [P] [US1]: Tests — getOrCreateDailyDigest, lock contention polling,        │
        7d dedupe (articles + overflowArticles), localDate clamping (±1d server UTC),               │
        pure 72h window, two-tier stream, Object.keys zero category/score keys (digestService.test.ts)│
-   [ ] T011 [AGY-423] [P] [US1]: Supertest contract tests — GET /api/market-intel/digest,         │
+   [X] T011 [AGY-423] [P] [US1]: Supertest contract tests — GET /api/market-intel/digest,         │
        200 ready, needs_clarification, cursor pagination, Exa circuit fallback (routes.digest.test.ts)│
           │                                                                                       │
-          └─► [ ] T012 [AGY-424] [P] [US1]: briefToDigestQueries, filterAndDedupeSources,         │
+          └─► [X] T012 [AGY-424] [P] [US1]: briefToDigestQueries, filterAndDedupeSources,         │
                     curateDigestArticles (5-6 primary + <=4 overflow, turn-index attribution)      │
                     (src/server/agents/market-pulse/digestBrief.ts)                                │
-              [ ] T013 [AGY-424] [US1]: digestService.ts — user_profiles/{uid}/daily_digests,      │
+              [X] T013 [AGY-424] [US1]: digestService.ts — user_profiles/{uid}/daily_digests,      │
                     runs/lock_daily_digest polling, 7d dedupe (both arrays), pure 72h window,      │
                     two-tier cursor pagination (src/server/agents/market-pulse/digestService.ts)   │
-              [ ] T014 [AGY-424] [US1]: Mount GET /api/market-intel/digest with requireAuth &     │
+              [X] T014 [AGY-424] [US1]: Mount GET /api/market-intel/digest with requireAuth &     │
                     localDate clamp (src/server/api/routes.market-intel.ts, phemeService.ts)       │
                     │                                                                             │
-                    └─► [ ] T015 [AGY-425] [P] [US1]: fetchDailyDigestApi with manual YYYY-MM-DD  │
+                    └─► [X] T015 [AGY-425] [P] [US1]: fetchDailyDigestApi with manual YYYY-MM-DD  │
                               localDate (never toLocaleDateString) (src/client/lib/apiClient.ts)  │
-                        [ ] T016 [AGY-425] [P] [US1]: DigestArticleCard.tsx with whyPicked <= 320 │
+                        [X] T016 [AGY-425] [P] [US1]: DigestArticleCard.tsx with whyPicked <= 320 │
                               chars, zero category badges or scores (src/client/components/digest)│
-                        [ ] T017 [AGY-425] [US1]: useDailyDigest.ts hook with manual localDate,   │
+                        [X] T017 [AGY-425] [US1]: useDailyDigest.ts hook with manual localDate,   │
                               "See more" cursor pagination, clarify state (src/client/hooks)      │
-                        [ ] T018 [AGY-425] [US1]: DigestView.tsx Azure Minimalist header, focus   │
+                        [X] T018 [AGY-425] [US1]: DigestView.tsx Azure Minimalist header, focus   │
                               <= 240 chars, unified stream, "See more" button, loading skeleton,  │
                               refreshWarning banner (src/client/components/views/DigestView.tsx)  │
-                        [ ] T019 [AGY-425] [P] [US1]: DigestView.test.tsx component tests:        │
+                        [X] T019 [AGY-425] [P] [US1]: DigestView.test.tsx component tests:        │
                               clean render, loading skeleton, refreshWarning banner, "See more",  │
                               ADR-009 zero-category/zero-score invariants                          │
                                     │                                                             │
           ┌─────────────────────────┴──────────────────────────────┐                              │
           ▼                                                        ▼                              ▼
 [ Phase 4: User Story 2 — Chat Adaptation (P1) — AGY-419 ]  [ Phase 5: User Story 3 — Discuss in Chat (P2) — AGY-420 ]
-   [ ] T020 [AGY-426] [P] [US2]: Tests — conversational topic   [ ] T027 [AGY-428] [P] [US3]: Unit tests —
+   [X] T020 [AGY-426] [P] [US2]: Tests — conversational topic   [X] T027 [AGY-428] [P] [US3]: Unit tests —
        shifts, empty-context clarify, acronyms (digestBrief.test)   <ACTIVE_ARTICLE_CONTEXT> prompt injection, untrusted
-   [ ] T021 [AGY-426] [P] [US2]: Tests — refreshDailyDigest         delimiters, XML breakout neutralization, mutual exclusion
+   [X] T021 [AGY-426] [P] [US2]: Tests — refreshDailyDigest         delimiters, XML breakout neutralization, mutual exclusion
        daily cap (5/day), timezone inheritance, 7d dedupe           state clearing (AccountPartner.test.ts)
-       (digestService.test.ts)                                  [ ] T028 [AGY-429] [P] [US3]: Component tests —
+       (digestService.test.ts)                                  [X] T028 [AGY-429] [P] [US3]: Component tests —
           │                                                         "Discuss with Atlas" invokes handoff, docks split-screen
-          ├─► [ ] T022 [AGY-426] [US2]: refreshDailyDigestForCandidate      in <2s (SC-004), jobs regression guard (activeView
+          ├─► [X] T022 [AGY-426] [US2]: refreshDailyDigestForCandidate      in <2s (SC-004), jobs regression guard (activeView
           │         with 5/day cap, runs/lock_daily_digest, 7d dedupe       stays 'jobs', panel unmaximised, no 'chat' ViewState)
           │         (src/server/agents/market-pulse/digestService.ts)       (src/client/components/digest/DigestArticleCard.test.tsx)
           │                                                        │
-          └─► [ ] T023 [AGY-426] [US2]: refresh_daily_digest tool  ├─► [ ] T029 [AGY-428] [US3]: <ACTIVE_ARTICLE_CONTEXT>
+          └─► [X] T023 [AGY-426] [US2]: refresh_daily_digest tool  ├─► [X] T029 [AGY-428] [US3]: <ACTIVE_ARTICLE_CONTEXT>
                     resolving configurable.userId ?? configurable.thread_id     formatting & untrusted delimiter wrapping in
                     (src/server/agents/account-partner/tools.ts)            casualChatNode (AccountPartner.ts)
-                    │                                              ├─► [ ] T030 [AGY-429] [P] [US3]: Extend pendingHandoff with
+                    │                                              ├─► [X] T030 [AGY-429] [P] [US3]: Extend pendingHandoff with
                     ▼                                              │         articleContext in src/client/lib/ChatStore.ts
-   [ ] T024 [AGY-427] [P] [US2]: digestRefreshVersion counter      ├─► [ ] T031 [AGY-429] [P] [US3]: Extend sendOnboardingMessageApi
+   [X] T024 [AGY-427] [P] [US2]: digestRefreshVersion counter      ├─► [X] T031 [AGY-429] [P] [US3]: Extend sendOnboardingMessageApi
        & notifyDigestUpdated() in src/client/lib/ChatStore.ts      │         with articleContext in src/client/lib/apiClient.ts
-   [ ] T025 [AGY-427] [US2]: Increment digestRefreshVersion        ├─► [ ] T032 [AGY-429] [US3]: handleDiscussArticleWithAtlas
+   [X] T025 [AGY-427] [US2]: Increment digestRefreshVersion        ├─► [X] T032 [AGY-429] [US3]: handleDiscussArticleWithAtlas
        on SSE turn completion in ChatInterface.tsx                  │         in AppShell.tsx (activeView='digest', unmaximised)
-   [ ] T026 [AGY-427] [US2]: useDailyDigest.ts silent background   └─► [ ] T033 [AGY-429] [US3]: ChatInterface.tsx passes
+   [X] T026 [AGY-427] [US2]: useDailyDigest.ts silent background   └─► [X] T033 [AGY-429] [US3]: ChatInterface.tsx passes
        revalidation & prepend without layout shift or losing "See more"      pendingHandoff.articleContext & renders context banner
           │                                                        │
           └─────────────────────────┬──────────────────────────────┘
                                     │
                                     ▼
 [ Phase 6: Polish, Evals, E2E & Gate Certification — AGY-421, AGY-422 ]
-   [ ] T034 [AGY-421] [P]: Promptfoo suite with frozen Exa candidate fixtures in evals/daily-digest/
+   [X] T034 [AGY-421] [P]: Promptfoo suite with frozen Exa candidate fixtures in evals/daily-digest/
        asserting SC-003 rubric (>=80% brief & curation passing across 5+ held-out fixtures) & injection defense;
        wire into npm run eval:prompts in package.json
-   [ ] T035 [AGY-421] [P]: Playwright E2E journey (e2e/dailyDigest.spec.ts) testing Digest nav, feed render
+   [X] T035 [AGY-421] [P]: Playwright E2E journey (e2e/dailyDigest.spec.ts) testing Digest nav, feed render
        (zero categories/scores), "See more" pagination, and <2s "Discuss with Atlas" split-screen dock (SC-004)
           │
-          └─► [ ] T036 [AGY-422]: Execute full 4-gate verification matrix in order:
+          └─► [X] T036 [AGY-422]: Execute full 4-gate verification matrix in order:
                     1. npm run lint        (clean TypeScript compilation)
                     2. npm test            (100% passing unit & integration tests)
                     3. npm run eval:prompts (100% passing Promptfoo assertions with frozen fixtures)
                     4. npm run test:e2e    (100% passing Playwright journeys)
-              [ ] T037 [AGY-422]: Record Phase Retrospectives in tasks.md across Phases 1–6 and sync
+              [X] T037 [AGY-422]: Record Phase Retrospectives in tasks.md across Phases 1–6 and sync
                     retrospective comments to Jira tickets AGY-413–AGY-422 per Constitution Principle IX
           │
           ▼
+[ Phase 7: Convergence Remediation — AGY-421 ]
+   [X] T038 [AGY-421]: Enforce SC-001 direct + adjacent mix balance in curateDigestArticles (digestBrief.ts)
+       by promoting missing matchType into primaryCount slice when candidate pool contains both;
+       add unit tests for all-direct, all-adjacent, and exhausted pool in digestBrief.test.ts
+          │
+          ▼
 =======================================================================================================================
-                            ALL TASKS COMPLETED (T001–T037) & QUALITY GATES CERTIFIED
+                            ALL TASKS COMPLETED (T001–T038) & QUALITY GATES CERTIFIED
 =======================================================================================================================
 ```
 

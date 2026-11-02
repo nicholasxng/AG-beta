@@ -125,8 +125,46 @@ export const triggerJobDiscovery = tool(
   }
 );
 
+export const refreshDailyDigest = tool(
+  async ({ focusHint }, config) => {
+    const candidateId =
+      config?.configurable?.userId ?? config?.configurable?.thread_id ?? 'default-candidate';
+
+    try {
+      return await phemeService.refreshDailyDigest({
+        candidateId,
+        focusHint,
+      });
+    } catch (err: any) {
+      logger.warn('[Tools] Daily digest refresh failed', {
+        candidateId,
+        focusHint,
+        error: err.message,
+      });
+      return {
+        status: 'error',
+        message: `Could not refresh your daily digest right now: ${err.message}`,
+      };
+    }
+  },
+  {
+    name: 'refresh_daily_digest',
+    description:
+      "Refreshes the candidate's Daily News Digest with new unduplicated source articles based on their latest conversation and profile interests.",
+    schema: z.object({
+      focusHint: z
+        .string()
+        .optional()
+        .describe(
+          'Optional summary of the new topic, role, industry, or question the candidate just asked to prioritize in the digest.'
+        ),
+    }),
+  }
+);
+
 export const atlasTools = [
   commissionResearchMission,
   lookupDossier,
   triggerJobDiscovery,
+  refreshDailyDigest,
 ];

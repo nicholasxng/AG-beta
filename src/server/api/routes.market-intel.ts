@@ -2,18 +2,54 @@ import express from 'express';
 import { requireAuth } from './auth';
 import { adminDb } from './lib/firestore-admin';
 import { createAndDispatchMission } from '../agents/market-pulse/missionWorker';
+import {
+  getOrCreateDailyDigest,
+  DigestUpstreamUnavailableError,
+} from '../agents/market-pulse/digestService';
 import logger from '../lib/logger';
 
 const router = express.Router();
 
 // ============================================================================
-// Pheme research-mission routes
+// Pheme research-mission & Daily News Digest routes
 //
 // ADR 009: Atlas is the only front door. The signal-lifecycle surface
 // (/briefing, /dismiss, /save-to-prep, /sweep, /feedback) is deleted with the
 // legacy market-intel dashboard. What remains is the mission/dossier read path
-// that the Atlas-chat delegation and the market radar feed both consume.
+// and the conversational Daily News Digest feed (AGY-413).
 // ============================================================================
+
+// 0. GET /api/market-intel/digest (T014 / AGY-413)
+router.get('/digest', requireAuth, async (req, res) => {
+  const candidateId = (req as any).user.uid;
+  const localDate = typeof req.query.localDate === 'string' ? req.query.localDate : undefined;
+  const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : undefined;
+  const rawLimit = typeof req.query.limit === 'string' ? parseInt(req.query.limit, 10) : undefined;
+  const limit = typeof rawLimit === 'number' && !Number.isNaN(rawLimit) ? rawLimit : undefined;
+
+  try {
+    const feed = await getOrCreateDailyDigest({
+      candidateId,
+      localDate,
+      cursor,
+      limit,
+    });
+    return res.status(200).json(feed);
+  } catch (error: any) {
+    logger.error('[GET /api/market-intel/digest] Error:', {
+      candidateId,
+      error: error?.message,
+    });
+    if (error instanceof DigestUpstreamUnavailableError || error?.statusCode === 503) {
+      return res.status(503).json({
+        error:
+          error.message ||
+          'Unable to prepare your daily digest right now. Please try again or ask Atlas in chat.',
+      });
+    }
+    return res.status(500).json({ error: error?.message || 'Internal Server Error' });
+  }
+});
 
 // 1. POST /api/market-intel/missions (T026 / T033)
 router.post('/missions', requireAuth, async (req, res) => {
