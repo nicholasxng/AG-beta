@@ -37,20 +37,31 @@ const CuratedPicksResponseSchema = z.object({
   // backfilled when it never selected an article of that type.
   // Parse classifications defensively at the container level: null, strings, or invalid individual
   // entries (e.g. matchType: "neutral") are normalized to [] rather than failing safeParse and discarding valid picks.
+  // Ambiguous classifications: if the LLM emits contradictory labels for the same sourceIndex (both direct
+  // and adjacent), that candidate is ambiguous and dropped from backfill eligibility.
   classifications: z
     .unknown()
     .optional()
     .transform((items) => {
       if (!Array.isArray(items)) return [];
-      const seenIndices = new Set<number>();
-      const valid: Array<z.infer<typeof CuratedClassificationSchema>> = [];
+      const labelMap = new Map<number, 'direct' | 'adjacent' | 'conflicted'>();
       for (const item of items) {
         const parsed = CuratedClassificationSchema.safeParse(item);
-        if (parsed.success && !seenIndices.has(parsed.data.sourceIndex)) {
-          seenIndices.add(parsed.data.sourceIndex);
-          valid.push(parsed.data);
+        if (parsed.success) {
+          const existing = labelMap.get(parsed.data.sourceIndex);
+          if (!existing) {
+            labelMap.set(parsed.data.sourceIndex, parsed.data.matchType);
+          } else if (existing !== parsed.data.matchType) {
+            labelMap.set(parsed.data.sourceIndex, 'conflicted');
+          }
         }
       }
+      const valid: Array<z.infer<typeof CuratedClassificationSchema>> = [];
+      labelMap.forEach((matchType, sourceIndex) => {
+        if (matchType !== 'conflicted') {
+          valid.push({ sourceIndex, matchType });
+        }
+      });
       return valid;
     }),
 });

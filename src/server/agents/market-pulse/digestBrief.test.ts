@@ -646,21 +646,24 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
     });
     expect(nullRes.articles[0].whyPicked).toBe('Probe Direct Null');
 
-    // 3. Duplicate sourceIndex entries (assert first valid entry wins for index 1)
+    // 3. Contradictory classifications: when sourceIndex 2 is classified as both direct and adjacent,
+    // it is treated as ambiguous/conflicted and dropped from backfill eligibility.
+    // Picks are both direct; source 2 has contradictory classifications [{2, direct}, {2, adjacent}].
+    // Since source 2 is conflicted, it is NOT eligible as an adjacent backfill.
     mockCallLLMWithResponse.mockResolvedValueOnce({
       text: JSON.stringify({
         picks: [
           { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Probe Direct 1' },
-          { sourceIndex: 1, matchType: 'adjacent', evidenceRef: 'adjacent_angle', whyPicked: 'Probe Adjacent 2' },
+          { sourceIndex: 1, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Probe Direct 2' },
         ],
         classifications: [
           { sourceIndex: 0, matchType: 'direct' },
-          // First entry for index 1 is adjacent
-          { sourceIndex: 1, matchType: 'adjacent' },
-          // Duplicate contradictory entry for index 1
           { sourceIndex: 1, matchType: 'direct' },
+          { sourceIndex: 2, matchType: 'direct' },
+          // Contradictory entry for source 2
+          { sourceIndex: 2, matchType: 'adjacent' },
           // Malformed entry with invalid matchType
-          { sourceIndex: 2, matchType: 'neutral' },
+          { sourceIndex: 3, matchType: 'neutral' },
           // Malformed entry with negative sourceIndex
           { sourceIndex: -1, matchType: 'adjacent' },
           // Malformed non-object item
@@ -680,10 +683,10 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
       maxOverflowCount: 2,
     });
 
-    // Valid LLM picks must be preserved rather than falling back to deterministic generator!
+    // Valid LLM picks are preserved; because source 2 is conflicted, no backfill occurred!
     expect(result.articles).toHaveLength(2);
     expect(result.articles[0].whyPicked).toBe('Probe Direct 1');
-    expect(result.articles[1].whyPicked).toBe('Probe Adjacent 2');
+    expect(result.articles[1].whyPicked).toBe('Probe Direct 2');
   });
 
   it('preserves maxTotal bounds and produces no duplicates when backfilling at capacity', async () => {
