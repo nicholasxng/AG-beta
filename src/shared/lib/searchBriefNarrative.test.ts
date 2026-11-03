@@ -169,5 +169,36 @@ describe('searchBriefNarrative', () => {
         'Ideally targeting roles in Developer Tools.'
       );
     });
+
+    // Tests: Section missing from brief returns null
+    it('returns null when the target section is missing or undefined on the brief', () => {
+      const brief = {
+        schemaVersion: 2,
+      } as unknown as SearchBrief;
+
+      expect(resolveSectionNarrative('targetSectors', brief)).toBeNull();
+    });
+  });
+
+  // Tests: computeSectionHash handling falsy, scalar, and object value properties
+  describe('computeSectionHash edge cases', () => {
+    it('returns empty string for null, undefined, or non-object input', () => {
+      expect(computeSectionHash(null)).toBe('');
+      expect(computeSectionHash(undefined)).toBe('');
+      expect(computeSectionHash('string-input')).toBe('');
+      expect(computeSectionHash(42)).toBe('');
+    });
+
+    it('handles scalar string and object-with-value properties correctly', () => {
+      const sectionWithScalars = {
+        seniorityLevel: 'Staff',
+        workArrangement: { value: 'Remote' },
+        ideal: ['Direct String Item'],
+      };
+
+      const hash = computeSectionHash(sectionWithScalars);
+      expect(typeof hash).toBe('string');
+      expect(hash.startsWith('h_')).toBe(true);
+    });
   });
 });
