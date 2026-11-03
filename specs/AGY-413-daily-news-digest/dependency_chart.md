@@ -120,10 +120,11 @@ Legend: `[ ]` pending · `[P]` parallelizable · `[USn]` user story.
 [ Phase 8: Convergence Follow-up & Architecture Refactoring ]
    [X] T039: Remove keyword/regex intent classifier from deterministic fallback per FR-002
    [X] T040: Decompose digestBrief.ts and digestService.ts into focused modules under 300 LOC (Constitution IV)
+   [X] T041 [AGY-430]: Harden CuratedPicksResponseSchema classifications parsing defensively & bound overflow
           │
           ▼
 =======================================================================================================================
-                            ALL TASKS COMPLETED (T001–T040) & QUALITY GATES CERTIFIED
+                            ALL TASKS COMPLETED (T001–T041) & QUALITY GATES CERTIFIED
 =======================================================================================================================
 ```
 

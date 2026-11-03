@@ -594,6 +594,101 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
     expect(result.articles.some((a) => a.headline === 'Adjacent GPU Capacity Market Shift')).toBe(true);
     // The displaced direct pick moves to overflow rather than being dropped.
     expect(result.overflowArticles).toHaveLength(1);
+    // Assert whyPicked on the backfilled adjacent article uses deterministic fallback
+    const backfilledArticle = result.articles.find((a) => a.headline === 'Adjacent GPU Capacity Market Shift');
+    expect(backfilledArticle?.whyPicked).toContain('Surfaced for its adjacent perspective');
+  });
+
+  it('tolerates malformed classifications entries without discarding valid LLM picks', async () => {
+    mockCallLLMWithResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        picks: [
+          { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Probe Direct 1' },
+          { sourceIndex: 1, matchType: 'adjacent', evidenceRef: 'adjacent_angle', whyPicked: 'Probe Adjacent 2' },
+        ],
+        classifications: [
+          { sourceIndex: 0, matchType: 'direct' },
+          // Malformed entry with invalid matchType
+          { sourceIndex: 1, matchType: 'neutral' },
+          // Malformed entry with negative sourceIndex
+          { sourceIndex: -1, matchType: 'adjacent' },
+          // Malformed string entry
+          'invalid-classification',
+        ],
+      }),
+    });
+
+    const result = await curateDigestArticles({
+      editionId: 'dig-malformed-classifications',
+      surfacedAt: '2026-11-01T16:00:00.000Z',
+      profileContext: baselineProfile,
+      brief,
+      sanitizedTurns: [],
+      sources: candidateSources,
+      primaryCount: 2,
+      maxOverflowCount: 2,
+    });
+
+    // Valid LLM picks must be preserved rather than falling back to deterministic generator!
+    expect(result.articles).toHaveLength(2);
+    expect(result.articles[0].whyPicked).toBe('Probe Direct 1');
+    expect(result.articles[1].whyPicked).toBe('Probe Adjacent 2');
+  });
+
+  it('preserves maxTotal bounds and produces no duplicates when backfilling at capacity', async () => {
+    const pool = [
+      ...candidateSources,
+      {
+        title: 'Extra Direct 1',
+        url: 'https://cloud-ops.com/extra-1',
+        canonicalUrl: 'https://cloud-ops.com/extra-1',
+        source: 'cloud-ops.com',
+        publishedDate: '2026-10-31T09:00:00.000Z',
+        excerpt: 'Extra direct content for testing capacity boundaries.',
+      },
+      {
+        title: 'Unselected Adjacent Candidate',
+        url: 'https://cloud-ops.com/unselected-adj',
+        canonicalUrl: 'https://cloud-ops.com/unselected-adj',
+        source: 'cloud-ops.com',
+        publishedDate: '2026-10-31T09:00:00.000Z',
+        excerpt: 'Unselected adjacent content for testing capacity boundaries.',
+      },
+    ];
+
+    // LLM returns maxTotal (4) picks, all direct.
+    mockCallLLMWithResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        picks: [
+          { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Direct 0' },
+          { sourceIndex: 1, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Direct 1' },
+          { sourceIndex: 2, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Direct 2' },
+        ],
+        classifications: [
+          { sourceIndex: 0, matchType: 'direct' },
+          { sourceIndex: 1, matchType: 'direct' },
+          { sourceIndex: 2, matchType: 'direct' },
+          { sourceIndex: 3, matchType: 'adjacent' },
+        ],
+      }),
+    });
+
+    const result = await curateDigestArticles({
+      editionId: 'dig-capacity-test',
+      surfacedAt: '2026-11-01T16:00:00.000Z',
+      profileContext: baselineProfile,
+      brief,
+      sanitizedTurns: [],
+      sources: pool,
+      primaryCount: 2,
+      maxOverflowCount: 1, // maxTotal = 3
+    });
+
+    expect(result.articles).toHaveLength(2);
+    expect(result.overflowArticles).toHaveLength(1);
+    const allIds = [...result.articles, ...result.overflowArticles].map((a) => a.id);
+    expect(new Set(allIds).size).toBe(3);
+    expect(result.articles.some((a) => a.headline === 'Unselected Adjacent Candidate')).toBe(true);
   });
 });
 
@@ -616,9 +711,10 @@ describe('digestBrief — deterministic fallback without keyword intent classifi
       sparseReason: 'empty',
     };
 
+    // Keyword-rich chat input that a regex intent classifier would have guessed
     const result = await interpretDigestBrief({
       profileContext: emptyProfile,
-      messages: [{ text: 'I want out of my current job.', sender: 'user' }],
+      messages: [{ text: 'I am looking for a Senior Product Manager role in fintech at Plaid or Stripe.', sender: 'user' }],
     });
 
     expect(result.kind).toBe('clarify');

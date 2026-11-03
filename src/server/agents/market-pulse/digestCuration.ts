@@ -35,7 +35,24 @@ const CuratedPicksResponseSchema = z.object({
   picks: z.array(CuratedPickSchema),
   // SC-001: the LLM labels every candidate source so a missing match type can be
   // backfilled when it never selected an article of that type.
-  classifications: z.array(CuratedClassificationSchema).optional(),
+  // Parse classifications defensively: invalid individual entries (e.g. matchType: "neutral")
+  // are filtered out rather than failing safeParse and discarding valid picks.
+  classifications: z
+    .array(z.unknown())
+    .optional()
+    .transform((items) => {
+      if (!Array.isArray(items)) return [];
+      const seenIndices = new Set<number>();
+      const valid: Array<z.infer<typeof CuratedClassificationSchema>> = [];
+      for (const item of items) {
+        const parsed = CuratedClassificationSchema.safeParse(item);
+        if (parsed.success && !seenIndices.has(parsed.data.sourceIndex)) {
+          seenIndices.add(parsed.data.sourceIndex);
+          valid.push(parsed.data);
+        }
+      }
+      return valid;
+    }),
 });
 
 /**
@@ -263,6 +280,11 @@ ${sourcesPayload}
                 const displaced = primaryPicks.pop();
                 if (displaced) overflowPicks.unshift(displaced);
                 primaryPicks.push({ item, matchType: neededType });
+              }
+
+              // Explicitly bound overflowPicks to maxOverflowCount so total <= maxTotal
+              if (overflowPicks.length > maxOverflowCount) {
+                overflowPicks.length = maxOverflowCount;
               }
             }
           }
