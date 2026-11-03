@@ -31,18 +31,18 @@ export const DigestView: React.FC<DigestViewProps> = ({
       className="flex-1 h-full overflow-y-auto bg-slate-50/50 dark:bg-zinc-950 px-6 py-8 md:px-10"
     >
       <div className="max-w-3xl mx-auto">
-        <header data-testid="digest-view-header" className="mb-8">
-          <div className="flex items-center gap-2.5 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider mb-2">
-            <Newspaper size={15} />
+        <header data-testid="digest-view-header" className="mb-6">
+          <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 text-[11px] font-bold uppercase tracking-widest mb-1.5">
+            <Newspaper size={14} />
             <span>Curated by Atlas</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-zinc-100 tracking-tight mb-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-zinc-100 tracking-tight mb-1.5">
             Daily News Digest
           </h1>
           {focusSummary && (
             <p
               data-testid="digest-focus-summary"
-              className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed"
+              className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 max-w-xl leading-relaxed"
             >
               {focusSummary}
             </p>

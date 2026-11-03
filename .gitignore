@@ -23,6 +23,8 @@ promptfoo-output.*
 .vite/
 *.tsbuildinfo
 .turbo/
+recordings/
+*.mp4
 
 # System Metadata
 ._*

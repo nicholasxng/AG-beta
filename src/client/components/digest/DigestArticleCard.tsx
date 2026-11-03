@@ -28,13 +28,13 @@ export const DigestArticleCard: React.FC<DigestArticleCardProps> = ({
     <article
       data-testid="digest-article-card"
       data-article-id={article.id}
-      className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 shadow-sm hover:border-blue-200 dark:hover:border-blue-900/60 transition-colors"
+      className="bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 rounded-xl p-5 shadow-xs hover:border-blue-300 dark:hover:border-blue-800 transition-colors"
     >
-      <div className="flex items-center justify-between gap-3 text-xs font-medium text-slate-500 dark:text-zinc-400 mb-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center justify-between gap-3 text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
           <span
             data-testid="digest-article-source"
-            className="truncate text-slate-700 dark:text-zinc-300 font-semibold"
+            className="truncate text-slate-700 dark:text-zinc-300 font-semibold uppercase tracking-wider text-[10px]"
           >
             {article.source}
           </span>
@@ -52,7 +52,7 @@ export const DigestArticleCard: React.FC<DigestArticleCardProps> = ({
         </div>
       </div>
 
-      <h3 className="text-lg font-bold text-slate-900 dark:text-zinc-100 leading-snug mb-3">
+      <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-100 leading-snug mb-2">
         <a
           href={article.url}
           target="_blank"
@@ -62,7 +62,7 @@ export const DigestArticleCard: React.FC<DigestArticleCardProps> = ({
         >
           <span>{article.headline}</span>
           <ExternalLink
-            size={15}
+            size={14}
             className="shrink-0 mt-1 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
           />
         </a>
@@ -70,32 +70,32 @@ export const DigestArticleCard: React.FC<DigestArticleCardProps> = ({
 
       <p
         data-testid="digest-article-excerpt"
-        className="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed mb-4"
+        className="text-xs sm:text-[13px] text-slate-600 dark:text-zinc-400 leading-relaxed mb-3.5"
       >
         {article.excerpt}
       </p>
 
       <div
         data-testid="digest-article-why-picked"
-        className="bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 rounded-xl p-3.5 mb-4"
+        className="pl-3 py-0.5 border-l-2 border-blue-500/80 my-3 text-xs sm:text-[13px] bg-transparent"
       >
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 mb-1">
-          <Sparkles size={13} className="shrink-0" />
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-400 mb-0.5">
+          <Sparkles size={12} className="shrink-0" />
           <span>Why Atlas picked this</span>
         </div>
-        <p className="text-xs sm:text-sm text-slate-700 dark:text-zinc-200 leading-relaxed">
+        <p className="text-slate-600 dark:text-zinc-300 leading-relaxed italic">
           {article.whyPicked}
         </p>
       </div>
 
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end pt-1">
         <button
           type="button"
           data-testid="digest-discuss-with-atlas-btn"
           onClick={() => onDiscussWithAtlas?.(article)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-2xs transition-colors cursor-pointer"
         >
-          <MessageSquare size={14} />
+          <MessageSquare size={13} />
           <span>Discuss with Atlas</span>
         </button>
       </div>
