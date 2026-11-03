@@ -35,10 +35,10 @@ const CuratedPicksResponseSchema = z.object({
   picks: z.array(CuratedPickSchema),
   // SC-001: the LLM labels every candidate source so a missing match type can be
   // backfilled when it never selected an article of that type.
-  // Parse classifications defensively: invalid individual entries (e.g. matchType: "neutral")
-  // are filtered out rather than failing safeParse and discarding valid picks.
+  // Parse classifications defensively at the container level: null, strings, or invalid individual
+  // entries (e.g. matchType: "neutral") are normalized to [] rather than failing safeParse and discarding valid picks.
   classifications: z
-    .array(z.unknown())
+    .unknown()
     .optional()
     .transform((items) => {
       if (!Array.isArray(items)) return [];

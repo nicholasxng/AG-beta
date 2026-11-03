@@ -599,7 +599,54 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
     expect(backfilledArticle?.whyPicked).toContain('Surfaced for its adjacent perspective');
   });
 
-  it('tolerates malformed classifications entries without discarding valid LLM picks', async () => {
+  it('tolerates malformed classifications containers (null, string, or invalid entries) and dedupes by sourceIndex', async () => {
+    // 1. Container as string "none"
+    mockCallLLMWithResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        picks: [
+          { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Probe Direct String' },
+          { sourceIndex: 1, matchType: 'adjacent', evidenceRef: 'adjacent_angle', whyPicked: 'Probe Adjacent String' },
+        ],
+        classifications: 'none',
+      }),
+    });
+
+    const stringRes = await curateDigestArticles({
+      editionId: 'dig-string-classifications',
+      surfacedAt: '2026-11-01T16:00:00.000Z',
+      profileContext: baselineProfile,
+      brief,
+      sanitizedTurns: [],
+      sources: candidateSources,
+      primaryCount: 2,
+      maxOverflowCount: 2,
+    });
+    expect(stringRes.articles[0].whyPicked).toBe('Probe Direct String');
+
+    // 2. Container as null
+    mockCallLLMWithResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        picks: [
+          { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Probe Direct Null' },
+          { sourceIndex: 1, matchType: 'adjacent', evidenceRef: 'adjacent_angle', whyPicked: 'Probe Adjacent Null' },
+        ],
+        classifications: null,
+      }),
+    });
+
+    const nullRes = await curateDigestArticles({
+      editionId: 'dig-null-classifications',
+      surfacedAt: '2026-11-01T16:00:00.000Z',
+      profileContext: baselineProfile,
+      brief,
+      sanitizedTurns: [],
+      sources: candidateSources,
+      primaryCount: 2,
+      maxOverflowCount: 2,
+    });
+    expect(nullRes.articles[0].whyPicked).toBe('Probe Direct Null');
+
+    // 3. Duplicate sourceIndex entries (assert first valid entry wins for index 1)
     mockCallLLMWithResponse.mockResolvedValueOnce({
       text: JSON.stringify({
         picks: [
@@ -608,11 +655,15 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
         ],
         classifications: [
           { sourceIndex: 0, matchType: 'direct' },
+          // First entry for index 1 is adjacent
+          { sourceIndex: 1, matchType: 'adjacent' },
+          // Duplicate contradictory entry for index 1
+          { sourceIndex: 1, matchType: 'direct' },
           // Malformed entry with invalid matchType
-          { sourceIndex: 1, matchType: 'neutral' },
+          { sourceIndex: 2, matchType: 'neutral' },
           // Malformed entry with negative sourceIndex
           { sourceIndex: -1, matchType: 'adjacent' },
-          // Malformed string entry
+          // Malformed non-object item
           'invalid-classification',
         ],
       }),
@@ -656,7 +707,7 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
       },
     ];
 
-    // LLM returns maxTotal (4) picks, all direct.
+    // LLM returns maxTotal (3) picks, all direct.
     mockCallLLMWithResponse.mockResolvedValueOnce({
       text: JSON.stringify({
         picks: [
