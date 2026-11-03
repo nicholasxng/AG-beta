@@ -189,16 +189,18 @@ describe('searchBriefNarrative', () => {
       expect(computeSectionHash(42)).toBe('');
     });
 
-    it('handles scalar string and object-with-value properties correctly', () => {
-      const sectionWithScalars = {
-        seniorityLevel: 'Staff',
-        workArrangement: { value: 'Remote' },
-        ideal: ['Direct String Item'],
-      };
+    it('handles scalar string and object-with-value properties with meaningful invariants', () => {
+      expect(computeSectionHash({ seniorityLevel: 'Staff' }))
+        .not.toBe(computeSectionHash({ seniorityLevel: 'Senior' }));
+      expect(computeSectionHash({ workArrangement: { value: 'Remote' } }))
+        .toBe(computeSectionHash({ workArrangement: 'Remote' }));
+    });
 
-      const hash = computeSectionHash(sectionWithScalars);
-      expect(typeof hash).toBe('string');
-      expect(hash.startsWith('h_')).toBe(true);
+    it('handles item missing text and val missing value fallback branches', () => {
+      expect(computeSectionHash({ ideal: [{ provenance: 'user' }] }))
+        .toBe(computeSectionHash({ ideal: [] }));
+      expect(computeSectionHash({ workArrangement: { value: '' } }))
+        .toBe(computeSectionHash({ workArrangement: '' }));
     });
   });
 });
