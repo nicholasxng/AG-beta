@@ -9,7 +9,7 @@ import {
 import { generateAndPersistEdition, loadPersistedEditions } from './digestEdition';
 
 export const DIGEST_LOCK_DOC_ID = 'lock_daily_digest';
-export const DIGEST_LOCK_TTL_MS = 60_000;
+export const DIGEST_LOCK_TTL_MS = 180_000;
 export const DEFAULT_POLL_INTERVAL_MS = 500;
 export const DEFAULT_MAX_WAIT_MS = 10_000;
 

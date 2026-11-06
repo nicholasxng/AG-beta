@@ -22,7 +22,7 @@ const CuratedPickSchema = z.object({
   sourceIndex: z.number().int().min(0),
   matchType: z.enum(['direct', 'adjacent']),
   evidenceRef: z.enum(['chat_turn', 'profile', 'adjacent_angle']),
-  chatTurnIndex: z.number().int().min(1).optional(),
+  chatTurnIndex: z.number().int().min(1).nullish(),
   whyPicked: z.string().min(1).max(400),
 });
 
@@ -32,7 +32,20 @@ const CuratedClassificationSchema = z.object({
 });
 
 const CuratedPicksResponseSchema = z.object({
-  picks: z.array(CuratedPickSchema),
+  picks: z
+    .unknown()
+    .optional()
+    .transform((items) => {
+      if (!Array.isArray(items)) return [];
+      const valid: Array<z.infer<typeof CuratedPickSchema>> = [];
+      for (const item of items) {
+        const parsed = CuratedPickSchema.safeParse(item);
+        if (parsed.success) {
+          valid.push(parsed.data);
+        }
+      }
+      return valid;
+    }),
   // SC-001: the LLM labels every candidate source so a missing match type can be
   // backfilled when it never selected an article of that type.
   // Parse classifications defensively at the container level: null, strings, or invalid individual

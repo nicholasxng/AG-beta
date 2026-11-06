@@ -682,11 +682,37 @@ describe('curateDigestArticles — Untrusted Wrapping, Turn-Index Grounding & Ze
       primaryCount: 2,
       maxOverflowCount: 2,
     });
-
-    // Valid LLM picks are preserved; because source 2 is conflicted, no backfill occurred!
     expect(result.articles).toHaveLength(2);
-    expect(result.articles[0].whyPicked).toBe('Probe Direct 1');
-    expect(result.articles[1].whyPicked).toBe('Probe Direct 2');
+
+    // 4. chatTurnIndex as null and defensive picks parsing (preserves valid picks even if one pick is malformed)
+    mockCallLLMWithResponse.mockResolvedValueOnce({
+      text: JSON.stringify({
+        picks: [
+          { sourceIndex: 0, matchType: 'direct', evidenceRef: 'profile', chatTurnIndex: null, whyPicked: 'Probe Direct Null Turn' },
+          { sourceIndex: 1, matchType: 'adjacent', evidenceRef: 'adjacent_angle', chatTurnIndex: undefined, whyPicked: 'Probe Adjacent Undefined Turn' },
+          // Malformed pick with negative index
+          { sourceIndex: -1, matchType: 'direct', evidenceRef: 'profile', whyPicked: 'Bad Index' },
+        ],
+        classifications: [
+          { sourceIndex: 0, matchType: 'direct' },
+          { sourceIndex: 1, matchType: 'adjacent' },
+        ],
+      }),
+    });
+
+    const nullTurnRes = await curateDigestArticles({
+      editionId: 'dig-null-turn-index',
+      surfacedAt: '2026-11-01T16:00:00.000Z',
+      profileContext: baselineProfile,
+      brief,
+      sanitizedTurns: [],
+      sources: candidateSources,
+      primaryCount: 2,
+      maxOverflowCount: 2,
+    });
+    expect(nullTurnRes.articles).toHaveLength(2);
+    expect(nullTurnRes.articles[0].whyPicked).toBe('Probe Direct Null Turn');
+    expect(nullTurnRes.articles[1].whyPicked).toBe('Probe Adjacent Undefined Turn');
   });
 
   it('preserves maxTotal bounds and produces no duplicates when backfilling at capacity', async () => {

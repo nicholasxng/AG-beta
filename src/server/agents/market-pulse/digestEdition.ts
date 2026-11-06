@@ -14,10 +14,13 @@ import { executeExaDigestRetrieval } from './digestRetrieval';
 import { collectSevenDayCanonicalUrls } from './digestPagination';
 import { DailyDigestEditionSchema, type DailyDigestEdition } from './types';
 
-export async function loadPersistedEditions(candidateId: string): Promise<DailyDigestEdition[]> {
+export async function loadPersistedEditions(
+  candidateId: string,
+  limitCount = 30
+): Promise<DailyDigestEdition[]> {
   try {
     const colRef = adminDb.collection(`user_profiles/${candidateId}/daily_digests`);
-    const snap = await colRef.get();
+    const snap = await colRef.orderBy('generatedAt', 'desc').limit(limitCount).get();
     if (!snap || snap.empty || !Array.isArray(snap.docs)) {
       return [];
     }
@@ -73,19 +76,10 @@ export async function generateAndPersistEdition(params: {
     // Keep the already-initialized empty list when history hydration fails.
   }
 
-  if (focusHint && focusHint.trim().length > 0) {
-    rawMessages = [
-      ...rawMessages,
-      {
-        sender: 'user',
-        text: focusHint.trim(),
-      },
-    ];
-  }
-
   const interpretation = await interpretDigestBrief({
     profileContext,
     messages: rawMessages,
+    focusHint,
   });
 
   if (interpretation.kind === 'clarify') {

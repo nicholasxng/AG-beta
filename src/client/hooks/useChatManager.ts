@@ -90,7 +90,9 @@ export function useChatManager(
           isStreaming: false,
           streamError: null,
           pendingOverrides: result?.pendingOverrides || prev.pendingOverrides,
-          digestRefreshVersion: (prev.digestRefreshVersion || 0) + 1,
+          digestRefreshVersion: result?.digestUpdated
+            ? (prev.digestRefreshVersion || 0) + 1
+            : (prev.digestRefreshVersion || 0),
         };
       });
     } catch (err: any) {

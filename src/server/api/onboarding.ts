@@ -438,11 +438,19 @@ router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
 
     emitSessionEnded(threadId, { state: finalState.values });
 
+    // Check if the AI invoked the refresh_daily_digest tool in this turn
+    const refreshedDigest = messages.some(
+      (m: any) =>
+        (m.tool_calls && m.tool_calls.some((tc: any) => tc.name === 'refresh_daily_digest')) ||
+        (m.name === 'refresh_daily_digest' && m._getType?.() === 'tool')
+    );
+
     return {
       status: finalState.values?.profile?.status || 'VERIFYING',
       profile: formatProfileForClient(finalState.values?.profile) || null,
       lastAiMessage: lastAiMessage ? lastAiMessage.content?.toString() : null,
       pendingOverrides: finalState.values?.pendingOverrides || [],
+      digestUpdated: refreshedDigest,
     };
   });
 });
@@ -498,6 +506,46 @@ router.post('/message/:threadId', async (req, res) => {
 
   try {
     const uid = await verifyThreadOwnership(req, threadId);
+
+    // If articleContext was provided, verify and resolve it from the candidate's persisted editions
+    if (validatedArticleContext && process.env.E2E_MOCK_FIRESTORE !== 'true') {
+      const editionDoc = await adminDb
+        .doc(`user_profiles/${uid}/daily_digests/${validatedArticleContext.editionId}`)
+        .get();
+
+      if (!editionDoc.exists) {
+        return res.status(400).json({
+          error: `Article edition not found: ${validatedArticleContext.editionId}`,
+        });
+      }
+
+      const editionData = editionDoc.data();
+      const allArticles = [
+        ...(editionData?.articles || []),
+        ...(editionData?.overflowArticles || []),
+      ];
+      const matchedArticle = allArticles.find(
+        (a: any) => a.id === validatedArticleContext!.articleId
+      );
+
+      if (!matchedArticle) {
+        return res.status(400).json({
+          error: `Article not found in edition: ${validatedArticleContext.articleId}`,
+        });
+      }
+
+      // Overwrite client-supplied text with server-resolved canonical fields
+      validatedArticleContext = {
+        articleId: matchedArticle.id,
+        editionId: validatedArticleContext.editionId,
+        headline: matchedArticle.headline,
+        url: matchedArticle.url,
+        source: matchedArticle.source,
+        publishedDate: matchedArticle.publishedDate ?? null,
+        excerpt: matchedArticle.excerpt,
+        whyPicked: matchedArticle.whyPicked,
+      };
+    }
 
     const workflow = AccountPartnerWorkflow;
     const config = { configurable: { thread_id: threadId, userId: uid } };

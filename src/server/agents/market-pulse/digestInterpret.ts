@@ -103,11 +103,12 @@ export async function interpretDigestBrief(input: {
   profileContext: CandidateMarketContext;
   rawProfile?: Record<string, unknown> | null;
   messages?: RawDigestChatMessage[] | null;
+  focusHint?: string | null;
 }): Promise<DigestInterpretation> {
-  const { profileContext, rawProfile, messages } = input;
+  const { profileContext, rawProfile, messages, focusHint } = input;
   const sanitizedTurns = sanitizeChatTranscriptForDigest(messages);
 
-  if (isProfileCompletelyEmpty(profileContext) && sanitizedTurns.length === 0) {
+  if (isProfileCompletelyEmpty(profileContext) && sanitizedTurns.length === 0 && (!focusHint || focusHint.trim().length === 0)) {
     return {
       kind: 'clarify',
       question:
@@ -132,6 +133,11 @@ export async function interpretDigestBrief(input: {
       ? rawProfile.location.trim()
       : 'Global';
 
+  const focusHintBlock =
+    focusHint && focusHint.trim().length > 0
+      ? `\n<REFRESH_FOCUS_HINT>\n${focusHint.trim()}\n</REFRESH_FOCUS_HINT>\n`
+      : '';
+
   const prompt = `You are Atlas, an insightful AI Career Account Manager curating a personalized Daily News Digest.
 Analyze the candidate's baseline profile and recent conversation turns to infer a structured DigestInterestBrief, OR return a single clarifying question if both sources are too underspecified to run meaningful news queries.
 
@@ -143,7 +149,7 @@ Curated Topics: ${profileContext.curatedTopics.join(', ') || 'None'}
 Current Employer: ${profileContext.currentEmployer || 'Unspecified'}
 Geography: ${rawLocation}
 </CANDIDATE_PROFILE>
-
+${focusHintBlock}
 <RECENT_CHAT_TRANSCRIPT>
 ${transcriptBlock}
 </RECENT_CHAT_TRANSCRIPT>

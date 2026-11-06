@@ -1203,13 +1203,15 @@ ${
       const safeSource = sanitizeUntrustedWebText(ac.source);
       const safeExcerpt = sanitizeUntrustedWebText(ac.excerpt);
       const safeWhyPicked = sanitizeUntrustedWebText(ac.whyPicked);
+      const safeUrl = sanitizeUntrustedWebText(ac.url);
+      const safePublishedDate = ac.publishedDate ? sanitizeUntrustedWebText(ac.publishedDate) : null;
 
       articleContextStr = `\n\n<ACTIVE_ARTICLE_CONTEXT>
 The candidate clicked "Discuss with Atlas" on a Daily News Digest article:
 - Headline: ${safeHeadline}
 - Source: ${safeSource}
-- URL: ${ac.url}
-${ac.publishedDate ? `- Published Date: ${ac.publishedDate}` : ''}
+- URL: ${safeUrl}
+${safePublishedDate ? `- Published Date: ${safePublishedDate}` : ''}
 - Why Atlas Picked This: "${safeWhyPicked}"
 - Article Excerpt:
   "${safeExcerpt}"
@@ -1318,6 +1320,8 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
         synthesisFailed,
         askedTopics: topicToAsk ? [topicToAsk] : [],
         messages: [finalResponse],
+        // Consume article_context after this turn so subsequent turns do not repeatedly re-inject article instructions
+        article_context: null,
       };
     } catch (error: any) {
       logger.error('casualChatNode failed', {
