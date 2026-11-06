@@ -225,6 +225,7 @@ describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
     );
     expect(newBrief.location.mustHave).toHaveLength(1);
     expect(newBrief.location.mustHave[0].text).toBe('Austin, TX');
+    expect((newBrief.location as any).nonExistentSubCategory).toBeUndefined();
   });
 
   // Tests: AI removal of AI-generated array signals removes cleanly without pending override
