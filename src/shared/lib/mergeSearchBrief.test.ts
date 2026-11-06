@@ -178,4 +178,79 @@ describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
     const updatedEmpty = findEmptySections(brief);
     expect(updatedEmpty).not.toContain('compensation');
   });
+
+  // Tests: Dynamic Search Brief subCategory migration and provenance updates
+  it('moves existing signal across subcategories when user re-assigns it', () => {
+    let brief = createEmptySearchBrief();
+    brief.location.wouldLike.push({ text: 'Seattle, WA', provenance: 'ai' });
+    const { newBrief } = mergeSearchBrief(
+      brief,
+      [{ type: 'add', category: 'location', subCategory: 'mustHave', text: 'Seattle, WA', provenance: 'user', evidenceQuote: 'Relocating soon' }],
+      []
+    );
+    expect(newBrief.location.wouldLike).toHaveLength(0);
+    expect(newBrief.location.mustHave).toHaveLength(1);
+    expect(newBrief.location.mustHave[0]).toEqual({
+      text: 'Seattle, WA',
+      provenance: 'user',
+      evidence: 'Relocating soon',
+    });
+  });
+
+  // Tests: Dynamic Search Brief overview updates and user override immunity
+  it('updates top-level overview and prevents AI from overwriting user overview', () => {
+    const { newBrief: userBrief } = mergeSearchBrief(
+      createEmptySearchBrief(),
+      [{ type: 'set', category: 'overview', subCategory: '', text: 'Senior Distributed Systems Architect', provenance: 'user' }],
+      []
+    );
+    expect(userBrief.overview?.text).toBe('Senior Distributed Systems Architect');
+    expect(userBrief.overview?.provenance).toBe('user');
+
+    const { newBrief: unoverwritten } = mergeSearchBrief(
+      userBrief,
+      [{ type: 'set', category: 'overview', subCategory: '', text: 'Junior Developer', provenance: 'ai' }],
+      []
+    );
+    expect(unoverwritten.overview?.text).toBe('Senior Distributed Systems Architect');
+    expect(unoverwritten.overview?.provenance).toBe('user');
+  });
+
+  // Tests: Fallback handling when invalid or missing subcategory is supplied
+  it('falls back to default array subcategory when invalid subcategory is provided', () => {
+    const { newBrief } = mergeSearchBrief(
+      createEmptySearchBrief(),
+      [{ type: 'add', category: 'location', subCategory: 'nonExistentSubCategory', text: 'Austin, TX', provenance: 'user' }],
+      []
+    );
+    expect(newBrief.location.mustHave).toHaveLength(1);
+    expect(newBrief.location.mustHave[0].text).toBe('Austin, TX');
+    expect((newBrief.location as any).nonExistentSubCategory).toBeUndefined();
+  });
+
+  // Tests: AI removal of AI-generated array signals removes cleanly without pending override
+  it('removes AI array signal when requested by AI without creating tombstone or pending override', () => {
+    let brief = createEmptySearchBrief();
+    brief.location.mustHave.push({ text: 'Boston, MA', provenance: 'ai' });
+    const { newBrief, newTombstones, pendingOverrides } = mergeSearchBrief(
+      brief,
+      [{ type: 'remove', category: 'location', subCategory: 'mustHave', text: 'Boston, MA', provenance: 'ai' }],
+      []
+    );
+    expect(newBrief.location.mustHave).toHaveLength(0);
+    expect(newTombstones).toHaveLength(0);
+    expect(pendingOverrides).toHaveLength(0);
+  });
+
+  // Tests: User removal of scalar fields clears value to undefined
+  it('removes scalar field value when user requests removal', () => {
+    let brief = createEmptySearchBrief();
+    brief.compensation.minimum = { value: '$220,000', provenance: 'user', updatedAt: '2026-08-14' };
+    const { newBrief } = mergeSearchBrief(
+      brief,
+      [{ type: 'remove', category: 'compensation', subCategory: 'minimum', text: '$220,000', provenance: 'user' }],
+      []
+    );
+    expect(newBrief.compensation.minimum).toBeUndefined();
+  });
 });
