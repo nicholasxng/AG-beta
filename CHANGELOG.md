@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [1.3.0] - 2026-11-05
+
 ### Added
 - **Conversational Daily News Digest**:
   - Dedicated read-only `Digest` sidebar view displaying an append-only feed of curated industry and career news sourced via Exa neural search.
   - Evolving interest inference engine (`interpretDigestBrief`) combining baseline candidate profiles with sanitized recent multi-turn chat history to infer primary target angles, adjacent angles, and ambiguous acronym readings.
   - Grounded Account Manager pick notes (`whyPicked` <= 320 chars) providing transparent curation provenance with attribution verification against verified chat turns.
-  - SC-001 direct and adjacent blend balance enforcement with donor promotion.
+  - Direct and adjacent blend balance enforcement with donor promotion.
   - Pure 72-hour rolling window above the fold with two-tier cursor pagination ("See more") through older archived and overflow articles.
   - 7-day rolling canonical URL deduplication across both primary and overflow items.
   - 1-click "Discuss with Atlas" split-screen dock initiating conversation turns with article context in under 2 seconds.
@@ -42,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Cloud Build deploys set the completion provider and model defaults via `--update-env-vars`; permanent model changes require updating the deploy manifests.
 - **PDF-Only Resume Uploads**: `.docx` support removed across server validation and client file pickers; plain-text fixtures retained for tests.
 - **Governance Alignment**: `AGENTS.md` now states that OpenCode Go is the sole completion runtime, Gemini is retained exclusively for Google Search Grounding as Exa's fallback, and scanned PDFs resolve to `PENDING`.
+- Bumped project version to `1.3.0` in `package.json` and `package-lock.json`.
 
 ### Removed
 - **Legacy Market Intelligence Dashboard**: removed the dedicated `Market Intel` view and its signals curation surface — briefing card, dismiss / save-to-prep, FTUE banner, custom-investigation composer, pre-interview prompt station, the ambient market-signal sweep and telemetry that fed them, and the Cloud Scheduler job that triggered it. Market research is once again a back-office task behind Atlas chat, with the read-only raw-source feed to follow ([ADR 009](./docs/adr/009-restore-account-manager-model.md)).
@@ -57,11 +62,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repeated Turns Dropped from Long-Term Memory**: the onboarding message id was derived from `md5(message text)`, which doubles as the `extracted_messages` dedupe key. Two separate turns with identical text ("yes", "$180k") collided and the second was silently dropped from Mem0. The id is now per-turn, while `/stream` retries still dedupe because the id is persisted on the message.
 - **Transient LLM Failure Failover**: transient errors (`500`/`502`/`504`) fail over to the next OpenCode tier within 200ms; tool-execution errors still retry the same tier.
 - **Provider-Neutral Quota Errors**: quota exhaustion now names the completion runtime and model instead of reporting a Gemini-specific error on an OpenCode tier.
+- **Defensive Schema Parsing & Null Turn Tolerance**: handled `null` and undefined `chatTurnIndex` safely in digest curation and parsed LLM picks element-by-element so individual malformed items do not discard valid curated articles.
+- **Server-Side Digest Article Verification**: resolved `articleContext` directly from candidate persisted editions on chat turns, rejecting forged or non-existent articles and overwriting client payloads with canonical server fields.
+- **Turn-Scoped Article Context Consumption**: cleared active article context from agent state after discussion to prevent sticky instructions from leaking into subsequent turns.
+- **Distributed Digest Generation Lock**: extended lease lock TTL to 180s to prevent concurrent duplicate generation during multi-tier retrieval.
+- **Realtime Digest Refresh Notification**: gated digest feed refresh on a verified per-turn `digest_refreshed` state flag emitted via SSE when mid-day refresh tool execution finishes.
 
 ### Security
 - **Fail-Loud Grounding Credentials**: grounding resolves only `GEMINI_GROUNDING_API_KEY`; missing keys raise a clear configuration error, and test-mode mocks are the only placeholders.
 - **Telemetry Secret Hygiene**: LLM telemetry and resume-extraction logs record only model names, session identifiers, token counts, and filtered rate-limit headers — never API keys.
 - **Client Override Allowlist**: workflow requests can no longer inject provider, credential, tool, or schema fields through `llmConfig`.
+- **Delimiter Breakout Hardening**: widened untrusted delimiter regex to strip arbitrary whitespace variants, attributes, and sibling fences (`SANITIZED_CHAT_TURNS`, `GROUNDING_RULES`, `DIGEST_BRIEF`).
+- **Calendar Rollover Date Validation**: enforced strict round-trip checks on client-supplied local dates to reject non-existent calendar days (e.g. `2026-02-31`).
+
+---
 
 ## [1.2.0] - 2026-10-23
 
