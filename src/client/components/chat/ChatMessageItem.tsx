@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Briefcase, Sparkles } from 'lucide-react';
+import { Briefcase, Newspaper, Sparkles } from 'lucide-react';
 import { LoadingAnimation } from '../LoadingAnimation';
 import { Message } from '../../types';
 
@@ -100,6 +100,30 @@ export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message,
                 )}
               </div>
             )}
+            {msg.articleContext && (
+              <div
+                data-testid="article-context-handoff-card"
+                className="mb-3 p-3.5 bg-white dark:bg-brand-surface-high border border-brand-outline-variant/70 rounded-xl shadow-xs text-left"
+              >
+                <div className="flex items-center gap-1.5 min-w-0 mb-1.5">
+                  <div className="w-5 h-5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <Newspaper size={12} />
+                  </div>
+                  <span className="text-[11px] font-bold tracking-wider uppercase text-blue-600 dark:text-blue-400">
+                    Active Article Discussion
+                  </span>
+                </div>
+                <div className="font-semibold text-[14px] text-gray-900 dark:text-brand-on-surface">
+                  {msg.articleContext.headline}
+                </div>
+                <div className="text-[12px] text-gray-600 dark:text-brand-on-surface-variant font-medium mt-0.5 truncate">
+                  {msg.articleContext.source}
+                </div>
+                <div className="mt-1.5 text-[11px] text-gray-600 dark:text-brand-on-surface-variant italic">
+                  "{msg.articleContext.whyPicked}"
+                </div>
+              </div>
+            )}
             <div className="markdown-body">
               <ReactMarkdown>{msg.text}</ReactMarkdown>
             </div>
@@ -127,6 +151,7 @@ export const ChatMessageItem = React.memo(({ msg, showLoading }: { msg: Message,
     prevProps.msg.text === nextProps.msg.text &&
     prevProps.msg.sender === nextProps.msg.sender &&
     prevProps.msg.jobContext === nextProps.msg.jobContext &&
+    prevProps.msg.articleContext === nextProps.msg.articleContext &&
     prevProps.showLoading === nextProps.showLoading
   );
 });

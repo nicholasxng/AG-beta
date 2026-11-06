@@ -10,14 +10,15 @@ export interface LockAcquireResult {
 
 /**
  * Acquires a distributed lease lock for a candidate with automatic TTL recovery.
- * Stored at: user_profiles/{candidateId}/runs/lock
+ * Stored at: user_profiles/{candidateId}/runs/lock (or custom runs/{lockDocId})
  */
 export async function acquireLeaseLock(
   candidateId: string,
   agentId: string,
-  ttlMs = 30 * 60 * 1000
+  ttlMs = 30 * 60 * 1000,
+  lockDocId = 'lock'
 ): Promise<LockAcquireResult> {
-  const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
+  const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/${lockDocId}`);
   const lockInstanceId = `run-${randomUUID()}`;
   const now = Date.now();
 
@@ -58,12 +59,14 @@ export async function acquireLeaseLock(
 
 /**
  * Releases a held lease lock if the lockId matches.
+ * Stored at: user_profiles/{candidateId}/runs/lock (or custom runs/{lockDocId})
  */
 export async function releaseLeaseLock(
   candidateId: string,
-  lockId: string
+  lockId: string,
+  lockDocId = 'lock'
 ): Promise<boolean> {
-  const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
+  const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/${lockDocId}`);
 
   try {
     return await adminDb.runTransaction(async (tx: any) => {

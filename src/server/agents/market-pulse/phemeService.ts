@@ -1,7 +1,12 @@
 import { adminDb } from '../../api/lib/firestore-admin';
-import type { IntelligenceDossier } from './types';
+import type { DigestFeedResponse, IntelligenceDossier } from './types';
 import logger from '../../lib/logger';
 import { createAndDispatchMission } from './missionWorker';
+import {
+  getOrCreateDailyDigest,
+  refreshDailyDigestForCandidate,
+  type DigestRefreshResult,
+} from './digestService';
 
 export type MissionWorkerDelegate = (
   candidateId: string,
@@ -11,6 +16,16 @@ export type MissionWorkerDelegate = (
 export interface IPhemeService {
   getDossierForTopicOrEntity(candidateId: string, query: string): Promise<IntelligenceDossier | null>;
   commissionMission(candidateId: string, rawPrompt: string): Promise<{ missionId: string; acknowledgedMessage: string }>;
+  getDailyDigest(params: {
+    candidateId: string;
+    localDate?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<DigestFeedResponse>;
+  refreshDailyDigest(params: {
+    candidateId: string;
+    focusHint?: string;
+  }): Promise<DigestRefreshResult>;
 }
 
 /**
@@ -96,6 +111,28 @@ export class PhemeService implements IPhemeService {
     }
 
     return createAndDispatchMission(candidateId, rawPrompt);
+  }
+
+  /**
+   * Returns the candidate's daily news digest stream, generating today's edition on demand (US1).
+   */
+  async getDailyDigest(params: {
+    candidateId: string;
+    localDate?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<DigestFeedResponse> {
+    return getOrCreateDailyDigest(params);
+  }
+
+  /**
+   * Refreshes the candidate's daily digest via chat tool invocation (US2).
+   */
+  async refreshDailyDigest(params: {
+    candidateId: string;
+    focusHint?: string;
+  }): Promise<DigestRefreshResult> {
+    return refreshDailyDigestForCandidate(params);
   }
 }
 

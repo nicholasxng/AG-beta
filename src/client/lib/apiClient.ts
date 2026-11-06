@@ -4,10 +4,19 @@ import {
   TrackedJobApplicationPatch,
   ArchiveFeedback,
   JobContextPayload,
+  ArticleContextPayload,
+  DigestFeedResponse,
   ApplicationSimulation,
   SimulationProgress,
   SimulationVerdict,
 } from '@/shared/types';
+
+export function formatLocalCalendarDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 async function getAuthHeaders(): Promise<Record<string, string>> {
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.localStorage?.getItem('E2E_MOCK_USER') === 'true') {
     return { Authorization: 'Bearer valid-mock-token' };
@@ -136,18 +145,25 @@ export const postChatMessageApi = async (
   threadId: string | null,
   message: string,
   jobContext?: JobContextPayload,
+  articleContext?: ArticleContextPayload,
 ) => {
   if (!threadId) throw new Error('No threadId provided');
   const res = await fetch(`/api/onboarding/message/${threadId}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify({ message, ...(jobContext ? { jobContext } : {}) }),
+    body: JSON.stringify({
+      message,
+      ...(jobContext ? { jobContext } : {}),
+      ...(articleContext ? { articleContext } : {}),
+    }),
   });
   if (!res.ok) {
     throw new Error('Failed to send message to graph');
   }
   return res; // We don't usually await json() here since ChatInterface didn't
 };
+
+export const sendOnboardingMessageApi = postChatMessageApi;
 
 export const startChatStreamApi = async (
   threadId: string | null,
@@ -295,5 +311,24 @@ export const triggerJobDiscoveryApi = async (params?: {
   });
   const data = await res.json();
   if (!res.ok || data.error) throw new Error(data.error || 'Failed to trigger job discovery');
+  return data;
+};
+
+export const fetchDailyDigestApi = async (params?: {
+  localDate?: string;
+  cursor?: string;
+  limit?: number;
+}): Promise<DigestFeedResponse> => {
+  const query = new URLSearchParams();
+  query.set('localDate', params?.localDate || formatLocalCalendarDate());
+  if (params?.cursor) query.set('cursor', params.cursor);
+  if (params?.limit !== undefined) query.set('limit', String(params.limit));
+  const qs = query.toString() ? `?${query.toString()}` : '';
+
+  const res = await fetch(`/api/market-intel/digest${qs}`, {
+    headers: { ...(await getAuthHeaders()) },
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || 'Failed to fetch daily digest');
   return data;
 };

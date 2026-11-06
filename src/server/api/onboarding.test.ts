@@ -96,6 +96,24 @@ vi.mock('./lib/firestore-admin', () => {
           }),
         }),
       }),
+      doc: vi.fn().mockReturnValue({
+        get: vi.fn().mockResolvedValue({
+          exists: true,
+          data: () => ({
+            articles: [
+              {
+                id: 'art-1',
+                headline: 'AI Labs Restructure TPM Teams',
+                url: 'https://arstechnica.com/ai/tpm-teams',
+                source: 'arstechnica.com',
+                publishedDate: '2026-10-30T12:00:00.000Z',
+                excerpt: 'AI labs are hiring infrastructure TPMs.',
+                whyPicked: 'Matches your Senior Infrastructure TPM focus.',
+              },
+            ],
+          }),
+        }),
+      }),
       recursiveDelete: vi.fn().mockResolvedValue(undefined),
       batch: vi.fn().mockReturnValue(batchMock),
     },
@@ -166,6 +184,27 @@ describe('Onboarding API Routes (AGY-22)', () => {
           empty: false,
           size: 1,
           docs: [{ ref: 'ref1' }],
+        }),
+      }),
+    } as any);
+
+    vi.mocked(adminDb.doc).mockReset();
+    vi.mocked(adminDb.doc).mockReturnValue({
+      get: vi.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({
+          articles: [
+            {
+              id: 'art-1',
+              headline: 'AI Labs Restructure TPM Teams',
+              url: 'https://arstechnica.com/ai/tpm-teams',
+              source: 'arstechnica.com',
+              publishedDate: '2026-10-30T12:00:00.000Z',
+              excerpt: 'AI labs are hiring infrastructure TPMs.',
+              whyPicked: 'Matches your Senior Infrastructure TPM focus.',
+            },
+          ],
+          overflowArticles: [],
         }),
       }),
     } as any);
@@ -459,6 +498,34 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.headers['content-type']).toContain('text/event-stream');
       expect(response.text).toContain('THREAD_NOT_INITIALIZED');
     });
+
+    it('should emit digestUpdated true when digest_refreshed is true in state', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockStream = {
+        async *[Symbol.asyncIterator]() {
+          yield {
+            event: 'on_chat_model_stream',
+            data: { chunk: { content: 'refreshed picks' } },
+            metadata: { langgraph_node: 'casualChat' },
+          };
+        },
+      };
+
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          profile: { status: 'COMPLETE' },
+          messages: [{ role: 'assistant', content: 'refreshed picks' }],
+          digest_refreshed: true,
+        },
+      });
+
+      const response = await request(server).get('/api/onboarding/stream/t1');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('"digestUpdated":true');
+    });
   });
 
   describe('POST /api/onboarding/message/:threadId', () => {
@@ -502,9 +569,10 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: validJobContext,
+          article_context: null,
         }),
         expect.any(String),
       );
@@ -518,12 +586,60 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: null,
         }),
         expect.any(String),
       );
+    });
+
+    it('should update state with validated articleContext and clear job_context: null (T008)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const validArticleContext = {
+        articleId: 'art-1',
+        editionId: 'dig-1',
+        headline: 'AI Labs Restructure TPM Teams',
+        url: 'https://arstechnica.com/ai/tpm-teams',
+        source: 'arstechnica.com',
+        publishedDate: '2026-10-30T12:00:00.000Z',
+        excerpt: 'AI labs are hiring infrastructure TPMs.',
+        whyPicked: 'Matches your Senior Infrastructure TPM focus.',
+      };
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Let us discuss this article', articleContext: validArticleContext });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1', userId: 't1' } },
+        expect.objectContaining({
+          article_context: validArticleContext,
+          job_context: null,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('should return 400 when both jobContext and articleContext are provided (T008 mutual exclusion)', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'hello',
+          jobContext: { identityHash: 'h1', title: 'Eng', company: 'Co' },
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'H',
+            url: 'https://example.com/a',
+            source: 'example.com',
+            excerpt: 'E',
+            whyPicked: 'W',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('mutually exclusive');
     });
 
     it('should return 400 when jobContext is invalid', async () => {
@@ -532,6 +648,117 @@ describe('Onboarding API Routes (AGY-22)', () => {
         .send({ message: 'hello', jobContext: { badKey: 123 } });
       expect(response.status).toBe(400);
       expect(response.body.error).toContain('Invalid jobContext payload');
+    });
+
+    it('should return 400 when article edition is not found in daily_digests', async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      vi.mocked(adminDb.doc).mockReturnValueOnce({
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'Let us discuss this article',
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'missing-edition',
+            headline: 'Forged Headline',
+            url: 'https://example.com/forged',
+            source: 'example.com',
+            excerpt: 'Forged excerpt',
+            whyPicked: 'Injected prompt attack',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Article edition not found: missing-edition');
+    });
+
+    it('should return 400 when article is not found in edition articles or overflowArticles', async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      vi.mocked(adminDb.doc).mockReturnValueOnce({
+        get: vi.fn().mockResolvedValue({
+          exists: true,
+          data: () => ({
+            articles: [{ id: 'different-article' }],
+            overflowArticles: [],
+          }),
+        }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'Let us discuss this article',
+          articleContext: {
+            articleId: 'unmatched-article',
+            editionId: 'dig-1',
+            headline: 'Forged Headline',
+            url: 'https://example.com/forged',
+            source: 'example.com',
+            excerpt: 'Forged excerpt',
+            whyPicked: 'Injected prompt attack',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Article not found in edition: unmatched-article');
+    });
+
+    it('should overwrite client forged article text with canonical Firestore edition fields', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const { adminDb } = await import('./lib/firestore-admin');
+      vi.mocked(adminDb.doc).mockReturnValueOnce({
+        get: vi.fn().mockResolvedValue({
+          exists: true,
+          data: () => ({
+            articles: [
+              {
+                id: 'art-1',
+                headline: 'Canonical Headline',
+                url: 'https://canonical.com/article',
+                source: 'canonical.com',
+                publishedDate: '2026-11-01T00:00:00.000Z',
+                excerpt: 'Canonical excerpt',
+                whyPicked: 'Canonical reason',
+              },
+            ],
+            overflowArticles: [],
+          }),
+        }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'Let us discuss this article',
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'CLIENT FORGED HEADLINE',
+            url: 'https://malicious.com',
+            source: 'malicious.com',
+            excerpt: 'CLIENT FORGED EXCERPT',
+            whyPicked: 'CLIENT FORGED WHY PICKED',
+          },
+        });
+      expect(response.status).toBe(200);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1', userId: 't1' } },
+        expect.objectContaining({
+          article_context: expect.objectContaining({
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'Canonical Headline',
+            url: 'https://canonical.com/article',
+            source: 'canonical.com',
+            publishedDate: '2026-11-01T00:00:00.000Z',
+            excerpt: 'Canonical excerpt',
+            whyPicked: 'Canonical reason',
+          }),
+          job_context: null,
+        }),
+        expect.any(String),
+      );
     });
 
     it('should handle errors', async () => {
@@ -656,6 +883,34 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.headers['content-type']).toContain('text/event-stream');
       expect(response.text).toContain('THREAD_NOT_INITIALIZED');
     });
+
+    it('should emit digestUpdated true when digest_refreshed is true in state', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockStream = {
+        async *[Symbol.asyncIterator]() {
+          yield {
+            event: 'on_chat_model_stream',
+            data: { chunk: { content: 'refreshed picks' } },
+            metadata: { langgraph_node: 'casualChat' },
+          };
+        },
+      };
+
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          profile: { status: 'COMPLETE' },
+          messages: [{ role: 'assistant', content: 'refreshed picks' }],
+          digest_refreshed: true,
+        },
+      });
+
+      const response = await request(server).get('/api/onboarding/stream/t1');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('"digestUpdated":true');
+    });
   });
 
   describe('POST /api/onboarding/message/:threadId', () => {
@@ -699,9 +954,10 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: validJobContext,
+          article_context: null,
         }),
         expect.any(String),
       );
@@ -715,12 +971,60 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
       expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
-        { configurable: { thread_id: 't1' } },
+        { configurable: { thread_id: 't1', userId: 't1' } },
         expect.objectContaining({
           job_context: null,
         }),
         expect.any(String),
       );
+    });
+
+    it('should update state with validated articleContext and clear job_context: null (T008)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const validArticleContext = {
+        articleId: 'art-1',
+        editionId: 'dig-1',
+        headline: 'AI Labs Restructure TPM Teams',
+        url: 'https://arstechnica.com/ai/tpm-teams',
+        source: 'arstechnica.com',
+        publishedDate: '2026-10-30T12:00:00.000Z',
+        excerpt: 'AI labs are hiring infrastructure TPMs.',
+        whyPicked: 'Matches your Senior Infrastructure TPM focus.',
+      };
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({ message: 'Let us discuss this article', articleContext: validArticleContext });
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1', userId: 't1' } },
+        expect.objectContaining({
+          article_context: validArticleContext,
+          job_context: null,
+        }),
+        expect.any(String),
+      );
+    });
+
+    it('should return 400 when both jobContext and articleContext are provided (T008 mutual exclusion)', async () => {
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'hello',
+          jobContext: { identityHash: 'h1', title: 'Eng', company: 'Co' },
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'H',
+            url: 'https://example.com/a',
+            source: 'example.com',
+            excerpt: 'E',
+            whyPicked: 'W',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('mutually exclusive');
     });
 
     it('should return 400 when jobContext is invalid', async () => {
@@ -729,6 +1033,117 @@ describe('Onboarding API Routes (AGY-22)', () => {
         .send({ message: 'hello', jobContext: { badKey: 123 } });
       expect(response.status).toBe(400);
       expect(response.body.error).toContain('Invalid jobContext payload');
+    });
+
+    it('should return 400 when article edition is not found in daily_digests', async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      vi.mocked(adminDb.doc).mockReturnValueOnce({
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'Let us discuss this article',
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'missing-edition',
+            headline: 'Forged Headline',
+            url: 'https://example.com/forged',
+            source: 'example.com',
+            excerpt: 'Forged excerpt',
+            whyPicked: 'Injected prompt attack',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Article edition not found: missing-edition');
+    });
+
+    it('should return 400 when article is not found in edition articles or overflowArticles', async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      vi.mocked(adminDb.doc).mockReturnValueOnce({
+        get: vi.fn().mockResolvedValue({
+          exists: true,
+          data: () => ({
+            articles: [{ id: 'different-article' }],
+            overflowArticles: [],
+          }),
+        }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'Let us discuss this article',
+          articleContext: {
+            articleId: 'unmatched-article',
+            editionId: 'dig-1',
+            headline: 'Forged Headline',
+            url: 'https://example.com/forged',
+            source: 'example.com',
+            excerpt: 'Forged excerpt',
+            whyPicked: 'Injected prompt attack',
+          },
+        });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toContain('Article not found in edition: unmatched-article');
+    });
+
+    it('should overwrite client forged article text with canonical Firestore edition fields', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const { adminDb } = await import('./lib/firestore-admin');
+      vi.mocked(adminDb.doc).mockReturnValueOnce({
+        get: vi.fn().mockResolvedValue({
+          exists: true,
+          data: () => ({
+            articles: [
+              {
+                id: 'art-1',
+                headline: 'Canonical Headline',
+                url: 'https://canonical.com/article',
+                source: 'canonical.com',
+                publishedDate: '2026-11-01T00:00:00.000Z',
+                excerpt: 'Canonical excerpt',
+                whyPicked: 'Canonical reason',
+              },
+            ],
+            overflowArticles: [],
+          }),
+        }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/message/t1')
+        .send({
+          message: 'Let us discuss this article',
+          articleContext: {
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'CLIENT FORGED HEADLINE',
+            url: 'https://malicious.com',
+            source: 'malicious.com',
+            excerpt: 'CLIENT FORGED EXCERPT',
+            whyPicked: 'CLIENT FORGED WHY PICKED',
+          },
+        });
+      expect(response.status).toBe(200);
+      expect(createOnboardingWorkflow().updateState).toHaveBeenCalledWith(
+        { configurable: { thread_id: 't1', userId: 't1' } },
+        expect.objectContaining({
+          article_context: expect.objectContaining({
+            articleId: 'art-1',
+            editionId: 'dig-1',
+            headline: 'Canonical Headline',
+            url: 'https://canonical.com/article',
+            source: 'canonical.com',
+            publishedDate: '2026-11-01T00:00:00.000Z',
+            excerpt: 'Canonical excerpt',
+            whyPicked: 'Canonical reason',
+          }),
+          job_context: null,
+        }),
+        expect.any(String),
+      );
     });
 
     it('should handle errors', async () => {

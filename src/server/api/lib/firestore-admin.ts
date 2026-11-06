@@ -34,11 +34,12 @@ export interface ChatLogMessage {
   sender: 'user' | 'coach';
   timestamp?: any;
   jobContext?: any;
+  articleContext?: any;
 }
 
 export async function saveChatMessageAdmin(
   userId: string,
-  message: { text: string; sender: 'user' | 'coach'; jobContext?: any },
+  message: { text: string; sender: 'user' | 'coach'; jobContext?: any; articleContext?: any },
 ): Promise<void> {
   if (!userId || userId.trim() === '') {
     throw new Error('userId is required to save chat message');
@@ -52,6 +53,9 @@ export async function saveChatMessageAdmin(
   };
   if (message.jobContext) {
     data.jobContext = message.jobContext;
+  }
+  if (message.articleContext) {
+    data.articleContext = message.articleContext;
   }
   await messagesRef.add(data);
 }

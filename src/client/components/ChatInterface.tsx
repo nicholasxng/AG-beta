@@ -46,8 +46,10 @@ export const ChatInterface = React.memo(function ChatInterface({
 
     handoffInFlightRef.current = true;
     chatStore.setState({ pendingHandoff: null, isStreaming: true });
-    // Message was already primed synchronously in chatStore; dispatch network request with jobContext
-    Promise.resolve(handleSendManager(liveHandoff.text, liveHandoff.jobContext, true)).finally(() => {
+    // Message was already primed synchronously in chatStore; dispatch network request with jobContext or articleContext
+    Promise.resolve(
+      handleSendManager(liveHandoff.text, liveHandoff.jobContext, true, liveHandoff.articleContext)
+    ).finally(() => {
       handoffInFlightRef.current = false;
     });
   }, [workflowThreadId, pendingHandoff, isHistoryLoading, handleSendManager]);

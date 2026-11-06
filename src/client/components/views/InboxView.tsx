@@ -1,6 +1,6 @@
 /**
  * InboxView — Right-panel view for the Inbox tab.
- * Coming Soon: Automated recruiter outreach, ATS status syncs, and digest alerts.
+ * Coming Soon: Automated recruiter outreach and ATS status syncs.
  *
  * NOTE: The rich mock content below is preserved for historical reference.
  * Set SHOW_MOCK_CONTENT = true to restore the original mock UI.
@@ -20,8 +20,7 @@ export const InboxView = React.memo(function InboxView() {
         </div>
         <h2 className="text-xl font-semibold text-brand-on-surface mb-2">Inbox</h2>
         <p className="text-[14px] text-gray-500 dark:text-brand-on-surface-variant max-w-[320px] leading-relaxed">
-          Recruiter outreach, ATS status syncs, and intelligent digest alerts will arrive here once the pipeline is
-          connected.
+          Recruiter outreach and ATS status syncs will arrive here once the pipeline is connected.
         </p>
         <div className="mt-8 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-surface-container border border-brand-outline-variant text-[12px] text-brand-on-surface-variant font-medium">
           <Bell size={13} className="text-brand-primary shrink-0" />

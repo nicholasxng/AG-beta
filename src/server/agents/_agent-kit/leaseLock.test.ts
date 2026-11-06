@@ -10,6 +10,8 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
     // Clear lock doc before each test
     const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
     await lockRef.delete();
+    const digestLockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock_daily_digest`);
+    await digestLockRef.delete();
   });
 
   afterEach(() => {
@@ -117,5 +119,21 @@ describe('LeaseLock Manager (T010 / T011 / AGY-141)', () => {
       expect(recoveryAttempt.lockId).toBeDefined();
       expect(recoveryAttempt.lockId).not.toBe(crashedLock.lockId);
     });
+  });
+
+  it('acquires and releases custom lockDocId (lock_daily_digest) without colliding with default runs/lock (T007)', async () => {
+    const missionLock = await acquireLeaseLock(candidateId, 'job-finder', 30 * 60 * 1000);
+    expect(missionLock.acquired).toBe(true);
+
+    const digestLock = await acquireLeaseLock(candidateId, 'daily-digest', 60 * 1000, 'lock_daily_digest');
+    expect(digestLock.acquired).toBe(true);
+    expect(digestLock.lockId).not.toBe(missionLock.lockId);
+
+    const releasedDigest = await releaseLeaseLock(candidateId, digestLock.lockId!, 'lock_daily_digest');
+    expect(releasedDigest).toBe(true);
+
+    // Default runs/lock remains intact
+    const missionSnap = await adminDb.doc(`user_profiles/${candidateId}/runs/lock`).get();
+    expect(missionSnap.exists).toBe(true);
   });
 });

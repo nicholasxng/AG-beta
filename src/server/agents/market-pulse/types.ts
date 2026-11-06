@@ -1,4 +1,21 @@
 import { z } from 'zod';
+import {
+  ArticleContextPayloadSchema,
+  DigestArticleItemSchema,
+  DigestFeedResponseSchema,
+  type ArticleContextPayload,
+  type DigestArticleItem,
+  type DigestFeedResponse,
+} from '@/shared/types';
+
+export {
+  ArticleContextPayloadSchema,
+  DigestArticleItemSchema,
+  DigestFeedResponseSchema,
+  type ArticleContextPayload,
+  type DigestArticleItem,
+  type DigestFeedResponse,
+};
 
 // ============================================================================
 // 1. Enums and Shared Primitives
@@ -88,3 +105,55 @@ export interface CandidateMarketContext {
   isSparse: boolean;
   sparseReason: string | null;
 }
+
+// ============================================================================
+// 4. Conversational Daily News Digest Domain Schemas (AGY-413)
+// ============================================================================
+
+export const DigestInterestBriefSchema = z.object({
+  focusSummary: z
+    .string()
+    .min(1)
+    .max(240)
+    .describe('1-sentence natural-language summary of what the Account Manager is watching in this edition.'),
+  profession: z.string().default(''),
+  industry: z.string().default(''),
+  company: z.array(z.string()).default([]),
+  geography: z.string().default(''),
+  directAngle: z
+    .string()
+    .default('')
+    .describe('Specific direct target, question, or debate from the candidate profile or recent chat.'),
+  adjacentAngle: z
+    .string()
+    .default('')
+    .describe('Adjacent exploration angle (transferable domain, macro shift, or counter-perspective).'),
+  scope: z.enum(['macro', 'micro']).default('macro'),
+  alternateReadings: z
+    .array(z.string().max(60))
+    .max(3)
+    .default([])
+    .describe('Free-text alternative meanings for ambiguous terms or acronyms.'),
+});
+
+export type DigestInterestBrief = z.infer<typeof DigestInterestBriefSchema>;
+
+export type DigestInterpretation =
+  | { kind: 'brief'; brief: DigestInterestBrief }
+  | { kind: 'clarify'; question: string; reason: string };
+
+export const DigestTriggerSchema = z.enum(['daily_initial', 'chat_refresh']);
+export type DigestTrigger = z.infer<typeof DigestTriggerSchema>;
+
+export const DailyDigestEditionSchema = z.object({
+  id: z.string().min(1),
+  candidateId: z.string().min(1),
+  calendarDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  generatedAt: z.string().datetime(),
+  trigger: DigestTriggerSchema,
+  focusSummary: z.string().min(1).max(240),
+  articles: z.array(DigestArticleItemSchema),
+  overflowArticles: z.array(DigestArticleItemSchema).default([]),
+});
+
+export type DailyDigestEdition = z.infer<typeof DailyDigestEditionSchema>;

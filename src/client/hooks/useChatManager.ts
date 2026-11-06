@@ -6,7 +6,7 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { chatStore } from '../lib/ChatStore';
 import { postChatMessageApi, startChatStreamApi } from '../lib/apiClient';
-import { Message, JobContextPayload } from '../types';
+import { Message, JobContextPayload, ArticleContextPayload } from '../types';
 
 export function useChatManager(
   workflowThreadId: string | null,
@@ -90,6 +90,9 @@ export function useChatManager(
           isStreaming: false,
           streamError: null,
           pendingOverrides: result?.pendingOverrides || prev.pendingOverrides,
+          digestRefreshVersion: result?.digestUpdated
+            ? (prev.digestRefreshVersion || 0) + 1
+            : (prev.digestRefreshVersion || 0),
         };
       });
     } catch (err: any) {
@@ -115,7 +118,12 @@ export function useChatManager(
   }, [workflowThreadId, onProfileUpdate, setIsComplete]);
 
   const handleSend = useCallback(
-    async (text: string, jobContext?: JobContextPayload, skipStoreMessage = false) => {
+    async (
+      text: string,
+      jobContext?: JobContextPayload,
+      skipStoreMessage = false,
+      articleContext?: ArticleContextPayload,
+    ) => {
       if (!text.trim() || !workflowThreadId) return;
 
       if (!skipStoreMessage) {
@@ -128,6 +136,7 @@ export function useChatManager(
           text: text,
           timestamp: timeStr,
           jobContext,
+          articleContext,
         };
 
         chatStore.setState((prev) => ({
@@ -141,7 +150,11 @@ export function useChatManager(
 
       try {
         // 1. Post the message to the thread
-        await postChatMessageApi(workflowThreadId, text, jobContext);
+        if (articleContext !== undefined) {
+          await postChatMessageApi(workflowThreadId, text, jobContext, articleContext);
+        } else {
+          await postChatMessageApi(workflowThreadId, text, jobContext);
+        }
 
         // 2. Start SSE stream
         startStream();

@@ -21,6 +21,7 @@ describe('ChatStore', () => {
       hasAutoGreeted: false,
       pendingOverrides: [],
       pendingHandoff: null,
+      digestRefreshVersion: 0,
     });
   });
 
@@ -67,6 +68,7 @@ describe('ChatStore', () => {
       hasAutoGreeted: false,
       pendingOverrides: [],
       pendingHandoff: null,
+      digestRefreshVersion: 0,
     });
   });
 
