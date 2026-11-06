@@ -69,6 +69,24 @@ describe('briefNormalization', () => {
     expect(resume.bullets.join(' ')).not.toContain('Nicholas Ng');
   });
 
+  it('keeps a role line when the resume has no separate name header', () => {
+    const resume = buildResumeDataFromText('Technical Program Manager with 12 years of experience');
+
+    expect(resume.role).toBe('Technical Program Manager with 12 years of experience');
+    expect(resume.bullets).toEqual([]);
+  });
+
+  it('strips scheme-less profile links and keeps dated role lines', () => {
+    const resume = buildResumeDataFromText(
+      'Jane Doe\nwww.janedoe.dev | github.com/janedoe\nAcme Corp | 2020 - 2024\n- Led a cross-team program',
+      'Technical Program Manager',
+    );
+
+    expect(resume.bullets).toContain('Acme Corp | 2020 - 2024');
+    expect(resume.bullets.join(' ')).not.toContain('www.janedoe.dev');
+    expect(resume.bullets.join(' ')).not.toContain('github.com/janedoe');
+  });
+
   it('does not treat a narrative sentence as a role title', () => {
     const brief = createEmptySearchBrief();
     brief.targetJobs = {

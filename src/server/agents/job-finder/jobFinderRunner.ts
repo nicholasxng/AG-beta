@@ -162,12 +162,14 @@ export async function ingestCandidateListings(
   queriesExecuted: number;
   queryTarget: string;
   providerFailures: string[];
+  providerSuccesses: string[];
 }> {
   const candidates: ListingCandidate[] = [];
   const brief = context.searchBrief || {};
   let piiAssertionPassed = true;
   const piiViolations: string[] = [];
   const providerFailures: string[] = [];
+  const providerSuccesses: string[] = [];
   let queriesExecuted = 0;
   const queryBudget = Math.max(0, options?.remainingQueryBudget ?? DEFAULT_MAX_QUERIES);
 
@@ -217,6 +219,7 @@ export async function ingestCandidateListings(
         queriesExecuted++;
         const gh = await fetchGreenhouseJobs(company, company);
         candidates.push(...gh);
+        providerSuccesses.push('greenhouse');
         circuitBreaker?.recordSuccess('greenhouse');
       } catch (err: any) {
         circuitBreaker?.recordFailure('greenhouse', err.status);
@@ -230,6 +233,7 @@ export async function ingestCandidateListings(
         queriesExecuted++;
         const lev = await fetchLeverJobs(company, company);
         candidates.push(...lev);
+        providerSuccesses.push('lever');
         circuitBreaker?.recordSuccess('lever');
       } catch (err: any) {
         circuitBreaker?.recordFailure('lever', err.status);
@@ -243,6 +247,7 @@ export async function ingestCandidateListings(
         queriesExecuted++;
         const ash = await fetchAshbyJobs(company, company);
         candidates.push(...ash);
+        providerSuccesses.push('ashby');
         circuitBreaker?.recordSuccess('ashby');
       } catch (err: any) {
         circuitBreaker?.recordFailure('ashby', err.status);
@@ -306,10 +311,11 @@ export async function ingestCandidateListings(
             [locationClause],
             context
           );
+          providerSuccesses.push('exa');
+          circuitBreaker?.recordSuccess('exa');
           if (exaCandidates.length > 0) {
             candidates.push(...exaCandidates);
             exaDiscoveredCount = exaCandidates.length;
-            circuitBreaker?.recordSuccess('exa');
             logger.info('[JobFinderRunner] Ingested candidate listings from Exa Neural Search', {
               count: exaDiscoveredCount,
             });
@@ -337,9 +343,10 @@ export async function ingestCandidateListings(
             undefined,
             context
           );
+          providerSuccesses.push('googleSearch');
+          circuitBreaker?.recordSuccess('googleSearch');
           if (grounded.length > 0) {
             candidates.push(...grounded);
-            circuitBreaker?.recordSuccess('googleSearch');
           }
         } catch (err: any) {
           circuitBreaker?.recordFailure('googleSearch', err.status);
@@ -361,6 +368,7 @@ export async function ingestCandidateListings(
       queriesExecuted,
       queryTarget: queryTargetDesc || 'Mock Stub Provider',
       providerFailures,
+      providerSuccesses: [...providerSuccesses, 'mock'],
     };
   }
 
@@ -371,6 +379,7 @@ export async function ingestCandidateListings(
     queriesExecuted,
     queryTarget: queryTargetDesc || 'Direct ATS / Search Grounding',
     providerFailures,
+    providerSuccesses,
   };
 }
 
@@ -592,6 +601,7 @@ async function runJobDiscoveryInner(
         queriesExecuted,
         queryTarget,
         providerFailures,
+        providerSuccesses,
       } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker, {
         remainingQueryBudget: Math.max(0, maxQueries - totalQueriesExecuted),
         enableMockFallback: options?.enableMockFallback,
@@ -602,7 +612,10 @@ async function runJobDiscoveryInner(
         overallPiiAssertionPassed = false;
         stageFailureReasons.push(...piiViolations);
       }
-      if (providerFailures.length > 0 && iterationCandidates.length === 0) {
+      // Only treat provider errors as a stage failure when no provider in this
+      // iteration succeeded. A failed primary with a healthy fallback that
+      // returns zero results is a legitimate empty run, not an outage.
+      if (providerFailures.length > 0 && providerSuccesses.length === 0) {
         stageFailureReasons.push(...providerFailures);
       }
 

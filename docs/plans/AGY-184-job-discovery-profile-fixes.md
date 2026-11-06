@@ -134,3 +134,24 @@ findings addressed in the follow-up commit:
 
 The deployment gap is a release step, not a code defect: Cloud Run still serves
 the pre-branch revision until the branch is merged and deployed.
+
+## Review round 2 (2026-11-06)
+
+The second review round found four residual gaps, all addressed:
+
+- The status gate counted mismatch listings as yield and could still record a
+  degraded run as `SUCCESS`. Status now derives from qualifying yield via
+  `deriveRunStatus()`.
+- Checkpoint fallback and self-heal could use an in-progress profile. Both are
+  gated on `profile.status === 'COMPLETE'`.
+- The shape guards did not cover every Search Brief array. All descriptor arrays
+  are coerced before discovery consumes them.
+- The derived resume still copied verbatim lines. It now strips the name header,
+  contact details, scheme-less profile links, and section headers, and keeps a
+  role-only first line instead of dropping it.
+
+A third delta review additionally flagged that a failed primary provider with a
+healthy empty fallback was being recorded as an outage, and that the resume
+sanitizer was lossy. Provider failures now only become stage failures when no
+provider succeeds, and the sanitizer preserves dated role lines and single-line
+resumes while removing contact links.

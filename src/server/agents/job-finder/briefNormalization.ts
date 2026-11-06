@@ -277,6 +277,10 @@ export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profi
 /**
  * Builds a minimal ResumeData object from the checkpoint's `resumeText` so the
  * simulator does not run in MISSING_RESUME mode after onboarding.
+ *
+ * The derived object is a discovery summary, not a copy of the resume: the
+ * name/header line, contact details, links, and section headers are removed
+ * before persistence.
  */
 export function buildResumeDataFromText(text: string, fallbackRole?: string): ResumeData {
   const rawLines = text
@@ -284,24 +288,38 @@ export function buildResumeDataFromText(text: string, fallbackRole?: string): Re
     .map((line) => line.trim())
     .filter(Boolean);
 
+  const roleKeywordPattern =
+    /\b(engineer|manager|director|lead|architect|developer|designer|analyst|consultant|scientist|specialist|program|product|operations|officer|president|founder)\b/i;
+  const nameLinePattern = /^[A-Z][\p{L}.'’-]+(?:\s+[A-Z][\p{L}.'’-]+){1,4}$/u;
   const contactPatterns = [
     /@/,
     /https?:\/\//i,
-    /linkedin/i,
-    /\+?\d[\d\s().-]{7,}\d/,
+    /\bwww\.\S+/i,
+    /\b(?:linkedin|github|gitlab|bitbucket|twitter|x)\.com(?:\/\S*)?/i,
+    /\b[a-z0-9-]+\.(?:com|io|dev|org|net)\/\S+/i,
+    /(?:\+?\d{1,3}[\s.-]?)?\(?\d{2,4}\)?[\s.-]\d{3,4}[\s.-]\d{3,4}/,
   ];
-  const sectionHeaderPattern = /^(experience|education|skills|projects|summary|certifications)$/i;
+  const sectionHeaderPattern =
+    /^(?:professional\s+)?(experience|education|skills|projects|summary|certifications|awards|publications)\b/i;
 
-  // Skip the name/header line and strip contact details/section headers so the
-  // read model carries discovery evidence, not the verbatim resume corpus.
-  const contentLines = rawLines
-    .slice(1)
+  const isLikelyNameLine =
+    rawLines.length > 1 &&
+    rawLines[0].length <= 80 &&
+    !/[0-9@]/.test(rawLines[0]) &&
+    !roleKeywordPattern.test(rawLines[0]) &&
+    nameLinePattern.test(rawLines[0]);
+
+  // Drop the name line only when it actually looks like one. A resume whose
+  // first line is a summary or role must not lose its only usable content.
+  const linesToScan = isLikelyNameLine ? rawLines.slice(1) : rawLines;
+
+  const contentLines = linesToScan
     .filter((line) => !contactPatterns.some((pattern) => pattern.test(line)))
     .filter((line) => !sectionHeaderPattern.test(line));
 
   const role =
     fallbackRole ||
-    contentLines.find((line) => /(?:manager|engineer|director|lead|architect)\b/i.test(line))?.slice(0, 100) ||
+    contentLines.find((line) => roleKeywordPattern.test(line))?.slice(0, 100) ||
     'Candidate';
 
   const bullets = contentLines.filter((line) => line !== role).slice(0, 40);

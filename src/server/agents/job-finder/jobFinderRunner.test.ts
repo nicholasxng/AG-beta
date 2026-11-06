@@ -258,7 +258,11 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     });
 
     const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+    const { fetchLeverJobs } = await import('./adapters/leverAdapter');
+    const { fetchAshbyJobs } = await import('./adapters/ashbyAdapter');
     vi.mocked(fetchGreenhouseJobs).mockRejectedValueOnce(new Error('Greenhouse unavailable'));
+    vi.mocked(fetchLeverJobs).mockRejectedValueOnce(new Error('Lever unavailable'));
+    vi.mocked(fetchAshbyJobs).mockRejectedValueOnce(new Error('Ashby unavailable'));
     vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa unavailable'));
     vi.mocked(executeSearchGroundingDiscovery).mockRejectedValueOnce(new Error('Google unavailable'));
 
@@ -272,6 +276,36 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     expect(result.jobsPersistedCount).toBe(0);
     const execRecord = await getExecutionRecord(providerFailCandidateId, today);
     expect(execRecord?.attempts[0].stageFailureReasons.join(' ')).toContain('GREENHOUSE_FETCH_FAILED');
+  });
+
+  it('does not mark a run PARTIAL when a provider fails but the fallback succeeds empty', async () => {
+    const fallbackCandidateId = 'cand-provider-fallback-205';
+    await adminDb.doc(`user_profiles/${fallbackCandidateId}`).set({
+      uid: fallbackCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { wouldLike: [{ text: 'AcmeTech', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      resume: { role: 'Staff Platform Engineer', company: 'Acme', period: '2020-2024', bullets: ['Built platforms'] },
+      careerMemories: [{ id: 'mem-fallback', memory: 'Values platform work', sentiment: 'positive', confidence: 0.9 }],
+    });
+
+    vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa unavailable'));
+    vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([]);
+
+    const result = await runJobDiscovery(fallbackCandidateId, {
+      forceRun: true,
+      maxIterations: 1,
+      enableMockFallback: false,
+    });
+
+    // The failed primary is not a stage failure because the fallback provider
+    // completed successfully, even though it returned zero listings.
+    expect(result.status).toBe('SUCCESS');
+    expect(result.jobsPersistedCount).toBe(0);
   });
 
   it('drops listings violating candidate dealbreaker exclusions (zero-LLM gate)', async () => {

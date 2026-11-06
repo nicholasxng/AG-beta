@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Onboarding Profile Handoff**: the completed profile (Search Brief and a sanitized, derived resume) is now persisted to `user_profiles` at finalize time and from the SSE/profile-sync paths. A transactional checkpoint fallback repairs missing fields without overwriting newer edits, and checkpoint-only candidates are included in scheduled sweeps, so Artemis no longer starts a scan with a blank brief.
+- **Discovery Query Targets**: role and location prose is normalized into concrete search clauses instead of being sent verbatim, prose-like titles are rejected, and malformed checkpoint brief arrays are coerced before use.
+- **Discovery Run Honesty**: runs with a missing Search Brief, a degraded zero-qualifying-yield result, an all-provider failure, or a caught stage failure now record `PARTIAL` instead of `SUCCESS`, so the 24-hour guard can retry them. A failed primary provider with a healthy fallback is not treated as an outage.
+- **Link Verification States**: a transient link check keeps the listing and persists `needsVerification`; the job drawer now labels it "Link check inconclusive" instead of claiming the link was verified.
+- **Provider and Model Runtime**: resolved the Exa CJS constructor interop failure, restored the Mem0 search endpoint trailing slash, and raised the tailoring output budget to 8,192 tokens.
+
 ---
 
 ## [1.3.0] - 2026-11-05
