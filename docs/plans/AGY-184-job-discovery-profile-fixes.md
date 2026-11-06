@@ -37,13 +37,17 @@ honestly so the 24-hour guard does not suppress retries.
 - Add `readProfileFromCheckpoint()` in
   `src/server/api/lib/profileCheckpoint.ts` and use it:
   - in `JobFinderContextSource.hydrate()` when `user_profiles` is missing the
-    brief/resume, with a best-effort self-heal write;
+    brief/resume, with a narrow transactional self-heal that only fills fields
+    that are still missing;
   - in `GET /api/onboarding/state` when the `user_profiles` doc is stale
     (`status !== COMPLETE` or missing `searchBrief`).
-- Persist `resumeText` and let context hydration derive a minimal
-  `ResumeData` from it so `MISSING_RESUME` stops degrading the run.
+- Persist a derived `resume` object (role/company/period/bullets) instead of
+  the verbatim `resumeText`, minimizing PII in the client-readable read model.
 - Preserve `searchBrief` in the client `handleOnboardingComplete` profile
   payload.
+- Union `user_profiles` with completed checkpoint profiles in
+  `findActiveCandidatesWithBriefs()` so a failed best-effort mirror cannot hide
+  a candidate from scheduled sweeps.
 
 ### P0 — brief normalization
 
@@ -67,9 +71,10 @@ honestly so the 24-hour guard does not suppress retries.
 - In `jobFinderRunner.ts`, retry a `TRANSIENT` link check once; if it is still
   transient, keep the listing with `needsVerification: true` instead of
   discarding it.
-- Set `status: 'PARTIAL'` when the context is degraded or the run ends with
-  zero persisted listings after a degraded hydrate. Keep `'FAILED'` for
-  exceptions. The 24-hour guard already skips only `SUCCESS`.
+- Set `status: 'PARTIAL'` when the Search Brief is missing, when a degraded
+  hydrate ends with zero persisted listings, or when a stage failure occurred.
+  Keep `'FAILED'` for exceptions. The 24-hour guard already skips only
+  `SUCCESS`.
 - Add `maxOutputTokens: 8192` to the System 2 tailoring call (no global
   `llm.ts` retry/timeout change in this branch).
 - Add the trailing slash to both Mem0 search endpoints.
@@ -102,6 +107,30 @@ Add `scripts/backfill-profile.ts <uid>`:
 - `npm run build`
 - `npm run test:e2e` (touches server routes and onboarding UI)
 - Manual: run the backfill for `76GH6lb3mehuE0Tz89GaoqMFwlb2`, verify
-  `user_profiles` has `status: COMPLETE`, `searchBrief`, and `resumeText`, then
-  run a forced scan and confirm the loop trace uses a concrete TPM role and the
-  Bay Area rather than `Program Manager | Remote`.
+  `user_profiles` has `status: COMPLETE`, `searchBrief`, and a derived `resume`,
+  then run a forced scan and confirm the loop trace uses a concrete TPM role
+  and the Bay Area rather than `Program Manager | Remote`.
+
+## Review round 1 (2026-11-06)
+
+Four independent reviewers (`code-reviewer`, `backend-architect`,
+`reality-checker`, `evidence-collector`) returned `REJECTED`. Confirmed
+findings addressed in the follow-up commit:
+
+- The read-path self-heal spread the whole checkpoint profile and could clobber
+  newer UI edits. Fixed with a transactional, missing-fields-only
+  `healProfileSnapshot()`.
+- `findActiveCandidatesWithBriefs()` missed checkpoint-only candidates. Fixed
+  by unioning completed checkpoint profiles.
+- Degraded zero-yield runs with a brief still recorded `SUCCESS`. Fixed by
+  marking `PARTIAL` when a degraded hydrate persists nothing.
+- The `needsVerification` marker was dropped before persistence. Fixed by
+  adding it to the listing schema and simulator mapping.
+- Malformed checkpoint brief arrays could throw. Fixed with array guards and a
+  regression test.
+- Verbatim `resumeText` was being copied into the client-readable read model.
+  Fixed by persisting a derived `resume` object; the backfill script now removes
+  the legacy `resumeText` field.
+
+The deployment gap is a release step, not a code defect: Cloud Run still serves
+the pre-branch revision until the branch is merged and deployed.

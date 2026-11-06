@@ -785,12 +785,13 @@ async function runJobDiscoveryInner(
       new Set(allDiscoveredRawCandidates.map((c) => c.source.sourcePlatform))
     );
 
-    // A run without a Search Brief is not a clean success even if it happened
-    // to persist a listing from a generic fallback. PARTIAL keeps the execution
-    // record honest and lets the 24-hour guard retry the sweep. Missing
-    // resume/memories alone is tolerated; the brief is the critical context.
+    // Missing profile context is not a clean success. A degraded run that
+    // still persisted something can stand as SUCCESS; a degraded zero-yield
+    // run must be PARTIAL so the 24-hour guard does not suppress a retry.
     const runStatus: ExecutionAttempt['status'] =
-      context.statusFlags.searchBrief !== 'present' || stageFailureReasons.length > 0
+      context.statusFlags.searchBrief !== 'present' ||
+      (context.isDegraded && allPersistedListings.length === 0) ||
+      stageFailureReasons.length > 0
         ? 'PARTIAL'
         : 'SUCCESS';
 

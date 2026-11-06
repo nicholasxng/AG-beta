@@ -1,9 +1,16 @@
 import { adminDb } from './firestore-admin';
 import logger from '../../lib/logger';
+import type { ResumeData } from '../../../shared/types';
 
 export interface PersistProfileOptions {
   resumeText?: string;
+  resume?: ResumeData;
   source?: string;
+}
+
+export interface ProfileRepairPatch {
+  searchBrief?: any;
+  resume?: ResumeData;
 }
 
 /**
@@ -21,7 +28,9 @@ export function normalizeProfileSnapshot(profile: any, options?: PersistProfileO
     snapshot.experience = JSON.stringify(snapshot.experience);
   }
 
-  if (options?.resumeText && !snapshot.resumeText) {
+  if (options?.resume) {
+    snapshot.resume = options.resume;
+  } else if (options?.resumeText && !snapshot.resumeText) {
     snapshot.resumeText = options.resumeText;
   }
 
@@ -66,6 +75,53 @@ export async function persistProfileSnapshot(
     logger.warn('[ProfilePersistence] Failed to persist profile snapshot', {
       uid,
       source: options?.source || 'unknown',
+      error: err?.message,
+    });
+    return false;
+  }
+}
+
+/**
+ * Repairs only missing read-model fields from a checkpoint fallback.
+ *
+ * This is deliberately narrower than `persistProfileSnapshot`: it runs inside a
+ * transaction, re-reads the document, and never overwrites a field that another
+ * writer (profile-sync, finalize, stream) has already populated.
+ */
+export async function healProfileSnapshot(uid: string, patch: ProfileRepairPatch): Promise<boolean> {
+  if (!uid || !adminDb) {
+    return false;
+  }
+
+  try {
+    const ref = adminDb.collection('user_profiles').doc(uid);
+    return await adminDb.runTransaction(async (tx: any) => {
+      const snap = await tx.get(ref);
+      const existing = snap?.exists ? snap.data() || {} : {};
+      const updates: Record<string, any> = {};
+
+      if (patch.searchBrief && !existing.searchBrief) {
+        updates.searchBrief = patch.searchBrief;
+      }
+      if (patch.resume && !existing.resume) {
+        updates.resume = patch.resume;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return false;
+      }
+
+      updates.updatedAt = new Date().toISOString();
+      tx.set(ref, updates, { merge: true });
+      logger.info('[ProfilePersistence] Healed missing profile fields', {
+        uid,
+        fields: Object.keys(updates).filter((key) => key !== 'updatedAt'),
+      });
+      return true;
+    });
+  } catch (err: any) {
+    logger.warn('[ProfilePersistence] Failed to heal profile snapshot', {
+      uid,
       error: err?.message,
     });
     return false;

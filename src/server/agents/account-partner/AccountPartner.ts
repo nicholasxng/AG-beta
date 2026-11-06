@@ -7,6 +7,7 @@ import logger from '../../lib/logger';
 import { FirestoreSaver } from '../firestoreSaver';
 import { MemoryService } from '../../api/memoryService';
 import { persistProfileSnapshot } from '../../api/lib/profilePersistence';
+import { buildResumeDataFromText } from '../job-finder/briefNormalization';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, UserProfile } from '../../types';
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
@@ -976,8 +977,14 @@ Please generate the structured overview, section narratives, and fit calibration
     // runs with an empty Search Brief.
     const profileUid = config?.configurable?.userId || config?.configurable?.thread_id;
     if (profileUid) {
+      const resume = state.resumeText
+        ? buildResumeDataFromText(
+            state.resumeText,
+            finalProfile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text,
+          )
+        : undefined;
       await persistProfileSnapshot(profileUid, finalProfile, {
-        resumeText: state.resumeText,
+        resume,
         source: 'finalize-profile-node',
       });
     }

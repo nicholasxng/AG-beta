@@ -8,6 +8,10 @@ function signalText(signal: unknown): string {
   return '';
 }
 
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
 function parseMaybeJson(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   const trimmed = value.trim();
@@ -120,7 +124,7 @@ export function deriveRoleTitles(searchBrief: SearchBrief, profileData: any = {}
     return titles.length > before;
   };
 
-  for (const signal of searchBrief.targetJobs?.exampleRoleTitles || []) {
+  for (const signal of asArray<SearchBriefSignal>(searchBrief.targetJobs?.exampleRoleTitles)) {
     collect(signalText(signal));
   }
 
@@ -172,8 +176,8 @@ export function isLikelyCompanyName(signal: unknown): boolean {
  */
 export function deriveLocationClauses(searchBrief: SearchBrief): string[] {
   const signals = [
-    ...(searchBrief.location?.mustHave || []),
-    ...(searchBrief.location?.wouldLike || []),
+    ...asArray<SearchBriefSignal>(searchBrief.location?.mustHave),
+    ...asArray<SearchBriefSignal>(searchBrief.location?.wouldLike),
   ];
 
   const knownLocations: Array<[RegExp, string]> = [
@@ -227,8 +231,8 @@ export function deriveLocationClauses(searchBrief: SearchBrief): string[] {
 export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profileData: any = {}): SearchBrief {
   const roles = deriveRoleTitles(searchBrief, profileData);
   const existingSignals = new Map<string, SearchBriefSignal>();
-  for (const signal of searchBrief.targetJobs?.exampleRoleTitles || []) {
-    existingSignals.set(signalText(signal).toLowerCase(), signal as SearchBriefSignal);
+  for (const signal of asArray<SearchBriefSignal>(searchBrief.targetJobs?.exampleRoleTitles)) {
+    existingSignals.set(signalText(signal).toLowerCase(), signal);
   }
 
   const exampleRoleTitles: SearchBriefSignal[] = roles.map((text) => {
@@ -239,8 +243,9 @@ export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profi
   const targetCompanies = searchBrief.targetCompanies
     ? {
         ...searchBrief.targetCompanies,
-        wouldLike: (searchBrief.targetCompanies.wouldLike || []).filter(isLikelyCompanyName),
-        similarTo: (searchBrief.targetCompanies.similarTo || []).filter(isLikelyCompanyName),
+        wouldLike: asArray<SearchBriefSignal>(searchBrief.targetCompanies.wouldLike).filter(isLikelyCompanyName),
+        similarTo: asArray<SearchBriefSignal>(searchBrief.targetCompanies.similarTo).filter(isLikelyCompanyName),
+        exclusions: asArray<SearchBriefSignal>(searchBrief.targetCompanies.exclusions),
       }
     : searchBrief.targetCompanies;
 
@@ -249,7 +254,7 @@ export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profi
     targetJobs: {
       ...(searchBrief.targetJobs || { exclusions: [] }),
       exampleRoleTitles,
-      exclusions: searchBrief.targetJobs?.exclusions || [],
+      exclusions: asArray<SearchBriefSignal>(searchBrief.targetJobs?.exclusions),
     },
     targetCompanies,
   };

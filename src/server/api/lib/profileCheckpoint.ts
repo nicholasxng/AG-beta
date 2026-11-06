@@ -7,6 +7,31 @@ export interface CheckpointProfileSnapshot {
 }
 
 /**
+ * Extracts the profile payload from a raw checkpoint document value.
+ * Returns null for malformed or non-profile checkpoints.
+ */
+export function extractProfileFromCheckpointData(raw: any): CheckpointProfileSnapshot | null {
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const values = parsed?.channel_values;
+    if (!values || typeof values !== 'object' || !values.profile || typeof values.profile !== 'object') {
+      return null;
+    }
+
+    return {
+      profile: values.profile,
+      resumeText: typeof values.resumeText === 'string' ? values.resumeText : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Reads the latest profile out of the LangGraph checkpoint document.
  *
  * The checkpoint is the conversational source of truth. It is only used as a
@@ -25,21 +50,7 @@ export async function readProfileFromCheckpoint(uid: string): Promise<Checkpoint
       return null;
     }
 
-    const raw = snap.data()?.checkpointData;
-    if (!raw) {
-      return null;
-    }
-
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    const values = parsed?.channel_values;
-    if (!values || typeof values !== 'object' || !values.profile || typeof values.profile !== 'object') {
-      return null;
-    }
-
-    return {
-      profile: values.profile,
-      resumeText: typeof values.resumeText === 'string' ? values.resumeText : undefined,
-    };
+    return extractProfileFromCheckpointData(snap.data()?.checkpointData);
   } catch (err: any) {
     logger.warn('[ProfileCheckpoint] Failed to read checkpoint profile', {
       uid,

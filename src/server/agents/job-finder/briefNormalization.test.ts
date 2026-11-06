@@ -112,4 +112,24 @@ describe('briefNormalization', () => {
     expect(locations).toContain('New York');
     expect(locations).not.toContain('In-office / hybrid with significant onsite days');
   });
+
+  it('does not throw on malformed checkpoint brief arrays', () => {
+    const brief = createEmptySearchBrief();
+    brief.targetJobs = { exampleRoleTitles: 'not-an-array' as any, exclusions: [] };
+    brief.targetCompanies = {
+      wouldLike: 'not-an-array' as any,
+      similarTo: null as any,
+      exclusions: undefined as any,
+    };
+    brief.location = {
+      mustHave: 'not-an-array' as any,
+      wouldLike: null as any,
+      exclusions: undefined as any,
+    };
+
+    expect(() => normalizeSearchBriefForDiscovery(brief, {})).not.toThrow();
+    expect(deriveLocationClauses(brief)).toEqual([]);
+    const normalized = normalizeSearchBriefForDiscovery(brief, {});
+    expect(normalized.targetCompanies?.wouldLike).toEqual([]);
+  });
 });

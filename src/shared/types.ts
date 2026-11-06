@@ -448,6 +448,7 @@ export const DiscoveredJobListingSchema = z.object({
   sourceModifiedAt: z.string().nullable().optional(),
   retrievedAt: z.string(),
   verifiedAt: z.string(),
+  needsVerification: z.boolean().optional(),
   descriptionText: z.string(),
   companyMarketContext: CompanyMarketContextSchema.optional(),
   advisorTake: z.array(z.string()).optional(),

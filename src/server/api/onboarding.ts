@@ -7,6 +7,7 @@ import { withSSE } from '../lib/sse';
 import { saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
 import { persistProfileSnapshot } from './lib/profilePersistence';
 import { readProfileFromCheckpoint } from './lib/profileCheckpoint';
+import { buildResumeDataFromText } from '../agents/job-finder/briefNormalization';
 import { emitSessionEnded } from './events';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
@@ -430,8 +431,14 @@ router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
     // start its next sweep with an empty Search Brief. This is idempotent and
     // best-effort; finalizeProfileNode also writes it.
     if (finalState.values?.profile?.status === 'COMPLETE') {
+      const resume = finalState.values?.resumeText
+        ? buildResumeDataFromText(
+            finalState.values.resumeText,
+            finalState.values.profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text,
+          )
+        : undefined;
       await persistProfileSnapshot(uid, finalState.values.profile, {
-        resumeText: finalState.values.resumeText,
+        resume,
         source: 'onboarding-stream',
       });
     }

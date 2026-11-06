@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { readProfileFromCheckpoint } from '../src/server/api/lib/profileCheckpoint.js';
 import { persistProfileSnapshot } from '../src/server/api/lib/profilePersistence.js';
+import { buildResumeDataFromText } from '../src/server/agents/job-finder/briefNormalization.js';
 
 /**
  * Backfills a completed onboarding profile from the LangGraph checkpoint into
@@ -37,7 +38,12 @@ async function main(): Promise<void> {
   console.log(`   Resume text:       ${snapshot.resumeText ? `${snapshot.resumeText.length} chars` : 'none'}`);
 
   const persisted = await persistProfileSnapshot(uid, snapshot.profile, {
-    resumeText: snapshot.resumeText,
+    resume: snapshot.resumeText
+      ? buildResumeDataFromText(
+          snapshot.resumeText,
+          snapshot.profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text,
+        )
+      : undefined,
     source: 'backfill-script',
   });
   if (!persisted) {
@@ -47,6 +53,13 @@ async function main(): Promise<void> {
   }
 
   console.log('✅ Profile snapshot persisted to user_profiles/' + uid);
+
+  // The read model now stores a derived resume object, not the verbatim
+  // resume text. Remove the legacy field if an earlier backfill wrote it.
+  const { adminDb } = await import('../src/server/api/lib/firestore-admin.js');
+  const { FieldValue } = await import('firebase-admin/firestore');
+  await adminDb.doc(`user_profiles/${uid}`).update({ resumeText: FieldValue.delete() });
+  console.log('🧹 Removed legacy resumeText from user_profiles/' + uid);
 
   if (shouldScan) {
     console.log('\n🚀 Starting forced discovery scan...');

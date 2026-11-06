@@ -1,6 +1,6 @@
 import { adminDb } from '../../api/lib/firestore-admin';
-import { readProfileFromCheckpoint } from '../../api/lib/profileCheckpoint';
-import { persistProfileSnapshot } from '../../api/lib/profilePersistence';
+import { readProfileFromCheckpoint, extractProfileFromCheckpointData } from '../../api/lib/profileCheckpoint';
+import { healProfileSnapshot } from '../../api/lib/profilePersistence';
 import { ContextSource } from '../_agent-kit/types';
 import { CandidateContextSnapshot } from './types';
 import { createEmptySearchBrief } from '../../../shared/lib/mergeSearchBrief';
@@ -30,7 +30,7 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     let data: any = {};
     let profileDocExists = false;
     let checkpointSnapshot: Awaited<ReturnType<typeof readProfileFromCheckpoint>> = null;
-    let checkpointProfileForHeal: any = null;
+    let checkpointBriefForHeal: any = null;
 
     try {
       const profileRef = adminDb.doc(`user_profiles/${candidateId}`);
@@ -86,8 +86,9 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
         if (!hasResume && checkpointSnapshot.resumeText) data.resumeText = checkpointSnapshot.resumeText;
 
         if (checkpointBrief) {
-          checkpointProfileForHeal = checkpointProfile;
-          data = { ...data, ...checkpointProfile, searchBrief: data.searchBrief || checkpointBrief };
+          // Only remember the raw brief for a narrow, missing-fields-only heal.
+          // Never spread the whole checkpoint profile over newer read-model data.
+          checkpointBriefForHeal = checkpointBrief;
         }
       }
     }
@@ -128,14 +129,13 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     // gets a concrete role title for discovery.
     searchBrief = normalizeSearchBriefForDiscovery(searchBrief, { ...data, resume });
 
-    // Self-heal the read model with the normalized discovery view so the next
-    // sweep and the scheduled candidate enumeration see the concrete roles.
-    if (checkpointProfileForHeal) {
-      await persistProfileSnapshot(
-        candidateId,
-        { ...checkpointProfileForHeal, searchBrief },
-        { resumeText: data.resumeText, source: 'context-source-self-heal' },
-      );
+    // Repair only fields that are still missing. The raw brief is stored; the
+    // normalized title/location view below is for discovery only.
+    if (checkpointBriefForHeal) {
+      await healProfileSnapshot(candidateId, {
+        searchBrief: checkpointBriefForHeal,
+        resume: resume || undefined,
+      });
     }
 
     // 3. Career Memories hydration
@@ -197,24 +197,38 @@ export const jobFinderContextSource = new JobFinderContextSource();
 
 /**
  * Queries Firestore for all candidate user IDs possessing an active Search Brief.
- * Used for automated multi-candidate background discovery sweeps.
+ * Unions the read model with completed checkpoint profiles so a candidate whose
+ * best-effort mirror failed is still discovered by scheduled sweeps.
  */
 export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
   try {
-    const snap = await adminDb.collection('user_profiles').get();
-    if (!snap || snap.empty) {
-      return [];
-    }
+    const candidateIds = new Set<string>();
 
-    const candidateIds: string[] = [];
-    for (const doc of snap.docs) {
-      const data = doc.data() || {};
-      if (data.searchBrief && typeof data.searchBrief === 'object') {
-        candidateIds.push(doc.id);
+    const profileSnap = await adminDb.collection('user_profiles').get();
+    if (profileSnap?.docs) {
+      for (const doc of profileSnap.docs) {
+        const data = doc.data() || {};
+        if (data.searchBrief && typeof data.searchBrief === 'object') {
+          candidateIds.add(doc.id);
+        }
       }
     }
 
-    return candidateIds;
+    const checkpointSnap = await adminDb.collection('checkpoints').get();
+    if (checkpointSnap?.docs) {
+      for (const doc of checkpointSnap.docs) {
+        const snapshot = extractProfileFromCheckpointData(doc.data()?.checkpointData);
+        if (
+          snapshot?.profile?.status === 'COMPLETE' &&
+          snapshot.profile.searchBrief &&
+          typeof snapshot.profile.searchBrief === 'object'
+        ) {
+          candidateIds.add(doc.id);
+        }
+      }
+    }
+
+    return Array.from(candidateIds);
   } catch (err: any) {
     logger.error('[JobFinderContextSource] Error fetching active candidates with briefs', {
       error: err?.message,

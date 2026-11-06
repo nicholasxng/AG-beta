@@ -113,11 +113,14 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
     const candidate1 = 'cand-sweep-1';
     const candidate2 = 'cand-sweep-2';
     const candidateWithoutBrief = 'cand-no-brief';
+    const checkpointOnlyCandidate = 'cand-checkpoint-only';
 
     beforeEach(async () => {
       await adminDb.doc(`user_profiles/${candidate1}`).delete();
       await adminDb.doc(`user_profiles/${candidate2}`).delete();
       await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).delete();
+      await adminDb.doc(`user_profiles/${checkpointOnlyCandidate}`).delete();
+      await adminDb.doc(`checkpoints/${checkpointOnlyCandidate}`).delete();
     });
 
     it('returns candidate IDs only for profiles possessing an active searchBrief', async () => {
@@ -144,6 +147,26 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(activeUids).toContain(candidate1);
       expect(activeUids).toContain(candidate2);
       expect(activeUids).not.toContain(candidateWithoutBrief);
+    });
+
+    it('includes a COMPLETE checkpoint profile even when user_profiles has no brief', async () => {
+      await adminDb.doc(`checkpoints/${checkpointOnlyCandidate}`).set({
+        checkpointData: JSON.stringify({
+          channel_values: {
+            profile: {
+              name: 'Checkpoint Only',
+              status: 'COMPLETE',
+              searchBrief: {
+                schemaVersion: 2,
+                targetJobs: { exampleRoleTitles: [{ text: 'Technical Program Manager' }] },
+              },
+            },
+          },
+        }),
+      });
+
+      const activeUids = await findActiveCandidatesWithBriefs();
+      expect(activeUids).toContain(checkpointOnlyCandidate);
     });
 
     it('returns empty array when no profiles have searchBrief', async () => {
@@ -315,8 +338,10 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
 
       const healed = await adminDb.doc(`user_profiles/${cid}`).get();
       const healedData = healed.data() as any;
-      expect(healedData.searchBrief.targetJobs.exampleRoleTitles[0].text).toBe('Technical Program Manager');
-      expect(healedData.resumeText).toContain('cross-team programs');
+      // The raw checkpoint brief is stored; normalization is a read-time view.
+      expect(healedData.searchBrief.targetJobs.exampleRoleTitles).toEqual([]);
+      expect(healedData.resume.role).toBe('Technical Program Manager');
+      expect(healedData.resume.bullets.join(' ')).toContain('cross-team programs');
     });
 
     it('normalizes a nextRole object and removes company JSON blobs', async () => {

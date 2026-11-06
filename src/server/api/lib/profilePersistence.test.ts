@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { adminDb } from './firestore-admin';
-import { normalizeProfileSnapshot, persistProfileSnapshot } from './profilePersistence';
+import { healProfileSnapshot, normalizeProfileSnapshot, persistProfileSnapshot } from './profilePersistence';
 
 describe('profilePersistence', () => {
   const uid = 'profile-persistence-test';
@@ -9,7 +9,7 @@ describe('profilePersistence', () => {
     await adminDb.doc(`user_profiles/${uid}`).delete();
   });
 
-  it('persists searchBrief and resumeText into the user_profiles read model', async () => {
+  it('persists searchBrief and derived resume into the user_profiles read model', async () => {
     const ok = await persistProfileSnapshot(
       uid,
       {
@@ -21,7 +21,15 @@ describe('profilePersistence', () => {
         },
         experience: [{ role: 'TPM', company: 'Acme' }],
       },
-      { resumeText: 'Nicholas Ng\nTechnical Program Manager', source: 'test' },
+      {
+        resume: {
+          role: 'Technical Program Manager',
+          company: '',
+          period: '',
+          bullets: ['Led cross-team programs'],
+        },
+        source: 'test',
+      },
     );
 
     expect(ok).toBe(true);
@@ -30,7 +38,9 @@ describe('profilePersistence', () => {
     expect(data.status).toBe('COMPLETE');
     expect(data.searchBrief.targetJobs.exampleRoleTitles[0].text).toBe('Technical Program Manager');
     expect(data.experience).toBe(JSON.stringify([{ role: 'TPM', company: 'Acme' }]));
-    expect(data.resumeText).toContain('Technical Program Manager');
+    expect(data.resume.role).toBe('Technical Program Manager');
+    expect(data.resume.bullets).toContain('Led cross-team programs');
+    expect(data.resumeText).toBeUndefined();
     expect(data.updatedAt).toBeDefined();
   });
 
@@ -53,5 +63,41 @@ describe('profilePersistence', () => {
     expect(snapshot).not.toHaveProperty('searchBrief');
     expect(snapshot.resumeText).toBe('R');
     expect(typeof snapshot.updatedAt).toBe('string');
+  });
+
+  it('heals only missing fields without overwriting newer profile data', async () => {
+    await adminDb.doc(`user_profiles/${uid}`).set({
+      name: 'Newer Name',
+      status: 'COMPLETE',
+      searchBrief: { schemaVersion: 2, targetJobs: { exampleRoleTitles: [{ text: 'Newer Role' }] } },
+    });
+
+    const healed = await healProfileSnapshot(uid, {
+      searchBrief: { schemaVersion: 2, targetJobs: { exampleRoleTitles: [{ text: 'Stale Role' }] } },
+      resume: { role: 'Stale Role', company: '', period: '', bullets: [] },
+    });
+
+    expect(healed).toBe(true);
+    const snap = await adminDb.doc(`user_profiles/${uid}`).get();
+    const data = snap.data() as any;
+    expect(data.name).toBe('Newer Name');
+    expect(data.searchBrief.targetJobs.exampleRoleTitles[0].text).toBe('Newer Role');
+    expect(data.resume.role).toBe('Stale Role');
+  });
+
+  it('does not write when the fields are already present', async () => {
+    await adminDb.doc(`user_profiles/${uid}`).set({
+      searchBrief: { schemaVersion: 2 },
+      resume: { role: 'Existing', company: '', period: '', bullets: [] },
+    });
+
+    const healed = await healProfileSnapshot(uid, {
+      searchBrief: { schemaVersion: 2 },
+      resume: { role: 'Stale', company: '', period: '', bullets: [] },
+    });
+
+    expect(healed).toBe(false);
+    const snap = await adminDb.doc(`user_profiles/${uid}`).get();
+    expect((snap.data() as any).resume.role).toBe('Existing');
   });
 });
