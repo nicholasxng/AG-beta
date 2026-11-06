@@ -22,6 +22,7 @@ import { fetchAshbyJobs } from './adapters/ashbyAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 import { executeExaDiscovery } from './adapters/exaAdapter';
 import { filterFreshCandidates } from './freshnessFilter';
+import { deriveLocationClauses } from './briefNormalization';
 import {
   checkLinkDisposition,
   isJobAggregatorUrl,
@@ -158,9 +159,7 @@ export async function ingestCandidateListings(
     .map((s: any) => (typeof s === 'string' ? s : s.text))
     .filter(Boolean);
 
-  const targetLocations = (brief.location?.mustHave || [])
-    .map((s: any) => (typeof s === 'string' ? s : s.text))
-    .filter(Boolean);
+  const targetLocations = deriveLocationClauses(brief);
   const targetSkills = (brief.skillsAndTools?.wantsToWorkWith || [])
     .map((s: any) => (typeof s === 'string' ? s : s.text))
     .filter(Boolean);

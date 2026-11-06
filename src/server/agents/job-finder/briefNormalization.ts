@@ -63,7 +63,14 @@ function cleanTitle(value: unknown): string | null {
 
   // Fall back to the leading phrase before an explanatory dash/semicolon.
   text = text.split(/\s+[—–-]\s+|;|\n/)[0].trim();
-  if (!text || text.length > 80 || text.split(/\s+/).length > 8) {
+  const words = text.split(/\s+/);
+  if (!text || text.length > 80 || words.length > 6) {
+    return null;
+  }
+  if (/^(i|he|she|they|nicholas|the candidate)\b/i.test(text)) {
+    return null;
+  }
+  if (/\b(is|are|was|were|wants|targeting|seeking|looking|prefers?)\b/i.test(text)) {
     return null;
   }
   return text;
@@ -90,8 +97,27 @@ export function deriveRoleTitles(searchBrief: SearchBrief, profileData: any = {}
   const titles: string[] = [];
 
   const collect = (value: unknown) => {
-    const title = cleanTitle(value);
+    const parsed = parseMaybeJson(value);
+    if (Array.isArray(parsed)) {
+      parsed.forEach(collect);
+      return;
+    }
+    const title = cleanTitle(parsed);
     if (title) titles.push(title);
+  };
+
+  const collectSource = (value: unknown): boolean => {
+    const before = titles.length;
+    const parsed = parseMaybeJson(value);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ['floor_title', 'target_title_two_years', 'role_titles', 'titles', 'exampleRoleTitles']) {
+        collect(record[key]);
+      }
+    } else {
+      collect(value);
+    }
+    return titles.length > before;
   };
 
   for (const signal of searchBrief.targetJobs?.exampleRoleTitles || []) {
@@ -99,11 +125,14 @@ export function deriveRoleTitles(searchBrief: SearchBrief, profileData: any = {}
   }
 
   if (titles.length === 0) {
-    collect(profileData.nextRole);
-    collect(searchBrief.targetJobs?.levelFloor?.value);
-    collect(searchBrief.targetJobs?.narrative?.text);
-    collect(profileData.experience);
-    collect(profileData.resume?.role);
+    // Stop at the first source that produces a concrete title. Falling through
+    // to narrative prose is what produced junk titles like
+    // "Nicholas is targeting a deeply owned program".
+    collectSource(profileData.nextRole) ||
+      collectSource(searchBrief.targetJobs?.levelFloor?.value) ||
+      collectSource(searchBrief.targetJobs?.narrative?.text) ||
+      collectSource(profileData.experience) ||
+      collectSource(profileData.resume?.role);
   }
 
   return uniqueTitles(titles);
@@ -131,6 +160,63 @@ export function isLikelyCompanyName(signal: unknown): boolean {
   if (/[.;]$/.test(text)) return false;
 
   return true;
+}
+
+/**
+ * Extracts short, query-safe location clauses from a Search Brief.
+ *
+ * The onboarding extractor puts preferences in `location.wouldLike` as prose
+ * (for example "Bay Area (SF / Peninsula / South Bay) is the primary
+ * geography"). The discovery runner previously read only `mustHave`, so those
+ * preferences were silently ignored and every query fell back to "Remote".
+ */
+export function deriveLocationClauses(searchBrief: SearchBrief): string[] {
+  const signals = [
+    ...(searchBrief.location?.mustHave || []),
+    ...(searchBrief.location?.wouldLike || []),
+  ];
+
+  const knownLocations: Array<[RegExp, string]> = [
+    [/bay area/i, 'Bay Area'],
+    [/\bsan francisco\b|\bSF\b/i, 'San Francisco'],
+    [/\bpeninsula\b/i, 'Peninsula'],
+    [/\bsouth bay\b/i, 'South Bay'],
+    [/\bsacramento\b/i, 'Sacramento'],
+    [/\blos angeles\b|\bLA\b/i, 'Los Angeles'],
+    [/\bseattle\b/i, 'Seattle'],
+    [/\bnew york\b|\bNYC\b|\bNY\b/i, 'New York'],
+    [/\bremote\b/i, 'Remote'],
+  ];
+
+  const results: string[] = [];
+  const add = (value: string) => {
+    const trimmed = value.trim();
+    if (trimmed && !results.some((r) => r.toLowerCase() === trimmed.toLowerCase())) {
+      results.push(trimmed);
+    }
+  };
+
+  for (const signal of signals) {
+    const text = signalText(signal).trim();
+    if (!text) continue;
+
+    const matched = knownLocations.filter(([pattern]) => pattern.test(text)).map(([, label]) => label);
+    if (matched.length > 0) {
+      matched.forEach(add);
+      continue;
+    }
+
+    const short = text.split(/\s+[—–-]\s+|;|\n|\bis\b|\bif\b/i)[0].trim();
+    if (
+      short &&
+      short.split(/\s+/).length <= 5 &&
+      !/\b(open to|willing|relocat|office|hybrid|onsite|in-office)\b/i.test(short)
+    ) {
+      add(short);
+    }
+  }
+
+  return results;
 }
 
 /**

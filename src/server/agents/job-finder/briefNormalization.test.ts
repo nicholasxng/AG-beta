@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildResumeDataFromText,
+  deriveLocationClauses,
   deriveRoleTitles,
   isLikelyCompanyName,
   normalizeSearchBriefForDiscovery,
@@ -62,5 +63,53 @@ describe('briefNormalization', () => {
     expect(resume.role).toBe('Technical Program Manager');
     expect(resume.bullets.length).toBeGreaterThan(0);
     expect(resume.bullets.join(' ')).toContain('cross-team program');
+  });
+
+  it('does not treat a narrative sentence as a role title', () => {
+    const brief = createEmptySearchBrief();
+    brief.targetJobs = {
+      exampleRoleTitles: [],
+      exclusions: [],
+      narrative: {
+        text: 'Nicholas is targeting a deeply owned program — one program held end-to-end across teams',
+        provenance: 'ai',
+      },
+    };
+
+    const titles = deriveRoleTitles(brief, {});
+    expect(titles).toEqual([]);
+  });
+
+  it('extracts query-safe locations from wouldLike prose', () => {
+    const brief = createEmptySearchBrief();
+    brief.location = {
+      mustHave: [],
+      wouldLike: [
+        {
+          text: 'Bay Area (SF / Peninsula / South Bay) is the primary geography',
+          provenance: 'ai',
+        },
+        {
+          text: 'Sacramento area is workable as a secondary location — parents live there',
+          provenance: 'ai',
+        },
+        {
+          text: 'Open to relocating to Los Angeles, Seattle, or New York if needed for the right role',
+          provenance: 'ai',
+        },
+        {
+          text: 'In-office / hybrid with significant onsite days is fine — he likes the office',
+          provenance: 'ai',
+        },
+      ],
+      exclusions: [],
+    };
+
+    const locations = deriveLocationClauses(brief);
+    expect(locations[0]).toBe('Bay Area');
+    expect(locations).toContain('Sacramento');
+    expect(locations).toContain('Seattle');
+    expect(locations).toContain('New York');
+    expect(locations).not.toContain('In-office / hybrid with significant onsite days');
   });
 });
