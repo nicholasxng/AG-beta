@@ -69,7 +69,7 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     // scan never runs with a blank brief after onboarding.
     if (!hasBrief || !hasResume) {
       checkpointSnapshot = await readProfileFromCheckpoint(candidateId);
-      if (checkpointSnapshot?.profile) {
+      if (checkpointSnapshot?.profile?.status === 'COMPLETE') {
         const checkpointProfile = checkpointSnapshot.profile;
         const checkpointBrief =
           checkpointProfile.searchBrief && typeof checkpointProfile.searchBrief === 'object'
@@ -201,9 +201,9 @@ export const jobFinderContextSource = new JobFinderContextSource();
  * best-effort mirror failed is still discovered by scheduled sweeps.
  */
 export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
-  try {
-    const candidateIds = new Set<string>();
+  const candidateIds = new Set<string>();
 
+  try {
     const profileSnap = await adminDb.collection('user_profiles').get();
     if (profileSnap?.docs) {
       for (const doc of profileSnap.docs) {
@@ -213,7 +213,13 @@ export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
         }
       }
     }
+  } catch (err: any) {
+    logger.error('[JobFinderContextSource] Error scanning user_profiles for briefs', {
+      error: err?.message,
+    });
+  }
 
+  try {
     const checkpointSnap = await adminDb.collection('checkpoints').get();
     if (checkpointSnap?.docs) {
       for (const doc of checkpointSnap.docs) {
@@ -227,12 +233,13 @@ export async function findActiveCandidatesWithBriefs(): Promise<string[]> {
         }
       }
     }
-
-    return Array.from(candidateIds);
   } catch (err: any) {
-    logger.error('[JobFinderContextSource] Error fetching active candidates with briefs', {
+    // A checkpoint read failure must not discard candidates already found in
+    // the read model.
+    logger.warn('[JobFinderContextSource] Error scanning checkpoints for briefs', {
       error: err?.message,
     });
-    return [];
   }
+
+  return Array.from(candidateIds);
 }

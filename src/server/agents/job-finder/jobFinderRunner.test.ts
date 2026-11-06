@@ -242,6 +242,38 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     expect(retry.status).toBe('PARTIAL');
   });
 
+  it('marks a run PARTIAL when all providers fail and no candidates are found', async () => {
+    const providerFailCandidateId = 'cand-provider-fail-204';
+    await adminDb.doc(`user_profiles/${providerFailCandidateId}`).set({
+      uid: providerFailCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { wouldLike: [{ text: 'AcmeTech', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      resume: { role: 'Staff Platform Engineer', company: 'Acme', period: '2020-2024', bullets: ['Built platforms'] },
+      careerMemories: [{ id: 'mem-provider', memory: 'Values platform work', sentiment: 'positive', confidence: 0.9 }],
+    });
+
+    const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+    vi.mocked(fetchGreenhouseJobs).mockRejectedValueOnce(new Error('Greenhouse unavailable'));
+    vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa unavailable'));
+    vi.mocked(executeSearchGroundingDiscovery).mockRejectedValueOnce(new Error('Google unavailable'));
+
+    const result = await runJobDiscovery(providerFailCandidateId, {
+      forceRun: true,
+      maxIterations: 1,
+      enableMockFallback: false,
+    });
+
+    expect(result.status).toBe('PARTIAL');
+    expect(result.jobsPersistedCount).toBe(0);
+    const execRecord = await getExecutionRecord(providerFailCandidateId, today);
+    expect(execRecord?.attempts[0].stageFailureReasons.join(' ')).toContain('GREENHOUSE_FETCH_FAILED');
+  });
+
   it('drops listings violating candidate dealbreaker exclusions (zero-LLM gate)', async () => {
     const dealbreakerCandidateId = 'cand-dealbreaker-303';
     await adminDb.doc(`user_profiles/${dealbreakerCandidateId}`).set({

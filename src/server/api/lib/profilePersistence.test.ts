@@ -59,9 +59,13 @@ describe('profilePersistence', () => {
   });
 
   it('normalizes undefined fields and timestamps', () => {
-    const snapshot = normalizeProfileSnapshot({ name: 'N', searchBrief: undefined }, { resumeText: 'R' });
+    const snapshot = normalizeProfileSnapshot(
+      { name: 'N', searchBrief: undefined },
+      { resume: { role: 'Engineer', company: '', period: '', bullets: [] } },
+    );
     expect(snapshot).not.toHaveProperty('searchBrief');
-    expect(snapshot.resumeText).toBe('R');
+    expect(snapshot.resume.role).toBe('Engineer');
+    expect(snapshot).not.toHaveProperty('resumeText');
     expect(typeof snapshot.updatedAt).toBe('string');
   });
 

@@ -53,6 +53,29 @@ export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
 export { ProviderCircuitBreaker };
 
 /**
+ * Derives the execution status from context quality and qualifying yield.
+ *
+ * A degraded run that persisted only mismatches is still a zero-yield run for
+ * retry purposes; the 24-hour guard must not suppress the next attempt.
+ */
+export function deriveRunStatus(
+  context: Pick<CandidateContextSnapshot, 'isDegraded' | 'statusFlags'>,
+  qualifyingCount: number,
+  stageFailureReasons: string[],
+): ExecutionAttempt['status'] {
+  if (context.statusFlags.searchBrief !== 'present') {
+    return 'PARTIAL';
+  }
+  if (context.isDegraded && qualifyingCount === 0) {
+    return 'PARTIAL';
+  }
+  if (stageFailureReasons.length > 0) {
+    return 'PARTIAL';
+  }
+  return 'SUCCESS';
+}
+
+/**
  * Creates candidate mock listings for test/mock execution based on candidate context.
  */
 export function generateStubListingCandidates(
@@ -138,11 +161,13 @@ export async function ingestCandidateListings(
   piiViolations: string[];
   queriesExecuted: number;
   queryTarget: string;
+  providerFailures: string[];
 }> {
   const candidates: ListingCandidate[] = [];
   const brief = context.searchBrief || {};
   let piiAssertionPassed = true;
   const piiViolations: string[] = [];
+  const providerFailures: string[] = [];
   let queriesExecuted = 0;
   const queryBudget = Math.max(0, options?.remainingQueryBudget ?? DEFAULT_MAX_QUERIES);
 
@@ -195,6 +220,7 @@ export async function ingestCandidateListings(
         circuitBreaker?.recordSuccess('greenhouse');
       } catch (err: any) {
         circuitBreaker?.recordFailure('greenhouse', err.status);
+        providerFailures.push(`GREENHOUSE_FETCH_FAILED: ${company}: ${err.message}`);
         logger.warn('[JobFinderRunner] Greenhouse fetch error for company', { company, error: err.message });
       }
     }
@@ -207,6 +233,7 @@ export async function ingestCandidateListings(
         circuitBreaker?.recordSuccess('lever');
       } catch (err: any) {
         circuitBreaker?.recordFailure('lever', err.status);
+        providerFailures.push(`LEVER_FETCH_FAILED: ${company}: ${err.message}`);
         logger.warn('[JobFinderRunner] Lever fetch error for company', { company, error: err.message });
       }
     }
@@ -219,6 +246,7 @@ export async function ingestCandidateListings(
         circuitBreaker?.recordSuccess('ashby');
       } catch (err: any) {
         circuitBreaker?.recordFailure('ashby', err.status);
+        providerFailures.push(`ASHBY_FETCH_FAILED: ${company}: ${err.message}`);
         logger.warn('[JobFinderRunner] Ashby fetch error for company', { company, error: err.message });
       }
     }
@@ -288,6 +316,7 @@ export async function ingestCandidateListings(
           }
         } catch (err: any) {
           circuitBreaker?.recordFailure('exa', err?.status);
+          providerFailures.push(`EXA_SEARCH_FAILED: ${err.message}`);
           logger.warn('[JobFinderRunner] Exa Neural Search failed, falling back to Google Search', {
             error: err.message,
           });
@@ -314,6 +343,7 @@ export async function ingestCandidateListings(
           }
         } catch (err: any) {
           circuitBreaker?.recordFailure('googleSearch', err.status);
+          providerFailures.push(`GOOGLE_SEARCH_FAILED: ${err.message}`);
           logger.warn('[JobFinderRunner] Search Grounding fetch error', { error: err.message });
         }
       }
@@ -330,6 +360,7 @@ export async function ingestCandidateListings(
       piiViolations,
       queriesExecuted,
       queryTarget: queryTargetDesc || 'Mock Stub Provider',
+      providerFailures,
     };
   }
 
@@ -339,6 +370,7 @@ export async function ingestCandidateListings(
     piiViolations,
     queriesExecuted,
     queryTarget: queryTargetDesc || 'Direct ATS / Search Grounding',
+    providerFailures,
   };
 }
 
@@ -559,6 +591,7 @@ async function runJobDiscoveryInner(
         piiViolations,
         queriesExecuted,
         queryTarget,
+        providerFailures,
       } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker, {
         remainingQueryBudget: Math.max(0, maxQueries - totalQueriesExecuted),
         enableMockFallback: options?.enableMockFallback,
@@ -568,6 +601,9 @@ async function runJobDiscoveryInner(
       if (!piiAssertionPassed) {
         overallPiiAssertionPassed = false;
         stageFailureReasons.push(...piiViolations);
+      }
+      if (providerFailures.length > 0 && iterationCandidates.length === 0) {
+        stageFailureReasons.push(...providerFailures);
       }
 
       allDiscoveredRawCandidates.push(...iterationCandidates);
@@ -786,14 +822,13 @@ async function runJobDiscoveryInner(
     );
 
     // Missing profile context is not a clean success. A degraded run that
-    // still persisted something can stand as SUCCESS; a degraded zero-yield
-    // run must be PARTIAL so the 24-hour guard does not suppress a retry.
-    const runStatus: ExecutionAttempt['status'] =
-      context.statusFlags.searchBrief !== 'present' ||
-      (context.isDegraded && allPersistedListings.length === 0) ||
-      stageFailureReasons.length > 0
-        ? 'PARTIAL'
-        : 'SUCCESS';
+    // still qualified at least one role can stand as SUCCESS; a degraded
+    // zero-qualifying-yield run must be PARTIAL so the 24-hour guard retries.
+    const runStatus = deriveRunStatus(
+      context,
+      accumulatedQualifyingListings.length,
+      stageFailureReasons,
+    );
 
     // 11. Record Execution Attempt Telemetry
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {

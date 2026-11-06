@@ -169,6 +169,27 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(activeUids).toContain(checkpointOnlyCandidate);
     });
 
+    it('keeps user_profiles candidates when the checkpoint scan fails', async () => {
+      await adminDb.doc(`user_profiles/${candidate1}`).set({
+        uid: candidate1,
+        searchBrief: {
+          targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] },
+        },
+      });
+
+      const originalCollection = adminDb.collection;
+      const spy = vi.spyOn(adminDb, 'collection').mockImplementation(((path: string) => {
+        if (path === 'checkpoints') {
+          throw new Error('checkpoint read failed');
+        }
+        return originalCollection(path);
+      }) as any);
+
+      const activeUids = await findActiveCandidatesWithBriefs();
+      expect(activeUids).toContain(candidate1);
+      spy.mockRestore();
+    });
+
     it('returns empty array when no profiles have searchBrief', async () => {
       await adminDb.doc(`user_profiles/${candidateWithoutBrief}`).set({
         uid: candidateWithoutBrief,
@@ -342,6 +363,30 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(healedData.searchBrief.targetJobs.exampleRoleTitles).toEqual([]);
       expect(healedData.resume.role).toBe('Technical Program Manager');
       expect(healedData.resume.bullets.join(' ')).toContain('cross-team programs');
+    });
+
+    it('does not heal an in-progress checkpoint profile', async () => {
+      await adminDb.doc(`checkpoints/${cid}`).set({
+        checkpointData: JSON.stringify({
+          channel_values: {
+            profile: {
+              name: 'In Progress',
+              status: 'VERIFYING',
+              searchBrief: {
+                schemaVersion: 2,
+                targetJobs: { exampleRoleTitles: [{ text: 'Technical Program Manager' }] },
+              },
+            },
+            resumeText: 'In-progress resume',
+          },
+        }),
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.statusFlags.searchBrief).toBe('missing');
+
+      const profileDoc = await adminDb.doc(`user_profiles/${cid}`).get();
+      expect(profileDoc.exists).toBe(false);
     });
 
     it('normalizes a nextRole object and removes company JSON blobs', async () => {

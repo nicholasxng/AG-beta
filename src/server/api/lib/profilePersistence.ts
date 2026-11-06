@@ -3,7 +3,6 @@ import logger from '../../lib/logger';
 import type { ResumeData } from '../../../shared/types';
 
 export interface PersistProfileOptions {
-  resumeText?: string;
   resume?: ResumeData;
   source?: string;
 }
@@ -30,8 +29,6 @@ export function normalizeProfileSnapshot(profile: any, options?: PersistProfileO
 
   if (options?.resume) {
     snapshot.resume = options.resume;
-  } else if (options?.resumeText && !snapshot.resumeText) {
-    snapshot.resumeText = options.resumeText;
   }
 
   for (const key of Object.keys(snapshot)) {
@@ -68,7 +65,7 @@ export async function persistProfileSnapshot(
       source: options?.source || 'unknown',
       status: snapshot.status,
       hasSearchBrief: Boolean(snapshot.searchBrief),
-      hasResumeText: Boolean(snapshot.resumeText),
+      hasResume: Boolean(snapshot.resume),
     });
     return true;
   } catch (err: any) {

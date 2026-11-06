@@ -55,14 +55,18 @@ describe('briefNormalization', () => {
     expect(isLikelyCompanyName({ text: 'OpenAI', provenance: 'ai' })).toBe(true);
   });
 
-  it('builds ResumeData from checkpoint resumeText', () => {
+  it('builds a sanitized ResumeData from checkpoint resumeText', () => {
     const resume = buildResumeDataFromText(
-      'Nicholas Ng\nTechnical Program Manager\n- Led a cross-team program\n- Reduced cycle time',
+      'Nicholas Ng\nnick.ng@example.com | +1 415 555 0100 | linkedin.com/in/nicholas\nEXPERIENCE\nTechnical Program Manager\n- Led a cross-team program\n- Reduced cycle time',
       'Technical Program Manager',
     );
     expect(resume.role).toBe('Technical Program Manager');
     expect(resume.bullets.length).toBeGreaterThan(0);
     expect(resume.bullets.join(' ')).toContain('cross-team program');
+    expect(resume.bullets.join(' ')).not.toContain('nick.ng@example.com');
+    expect(resume.bullets.join(' ')).not.toContain('415 555 0100');
+    expect(resume.bullets.join(' ')).not.toContain('linkedin.com');
+    expect(resume.bullets.join(' ')).not.toContain('Nicholas Ng');
   });
 
   it('does not treat a narrative sentence as a role title', () => {
@@ -126,10 +130,15 @@ describe('briefNormalization', () => {
       wouldLike: null as any,
       exclusions: undefined as any,
     };
+    brief.skillsAndTools = {
+      wantsToWorkWith: 'not-an-array' as any,
+      exclusions: undefined as any,
+    };
 
     expect(() => normalizeSearchBriefForDiscovery(brief, {})).not.toThrow();
     expect(deriveLocationClauses(brief)).toEqual([]);
     const normalized = normalizeSearchBriefForDiscovery(brief, {});
     expect(normalized.targetCompanies?.wouldLike).toEqual([]);
+    expect(normalized.skillsAndTools?.wantsToWorkWith).toEqual([]);
   });
 });

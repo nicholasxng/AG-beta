@@ -1,4 +1,4 @@
-import type { ResumeData, SearchBrief, SearchBriefSignal } from '../../../shared/types';
+import { SEARCH_BRIEF_DESCRIPTOR, type ResumeData, type SearchBrief, type SearchBriefSignal } from '../../../shared/types';
 
 function signalText(signal: unknown): string {
   if (typeof signal === 'string') return signal;
@@ -229,9 +229,23 @@ export function deriveLocationClauses(searchBrief: SearchBrief): string[] {
  * free-text fields.
  */
 export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profileData: any = {}): SearchBrief {
-  const roles = deriveRoleTitles(searchBrief, profileData);
+  const base: any = { ...searchBrief };
+
+  // Coerce every array-valued Search Brief field before any consumer calls
+  // .map()/.filter(). A malformed checkpoint can otherwise crash discovery.
+  for (const [section, config] of Object.entries(SEARCH_BRIEF_DESCRIPTOR)) {
+    const sectionValue = base[section];
+    if (!sectionValue || typeof sectionValue !== 'object') continue;
+    for (const key of config.array) {
+      if (!Array.isArray(sectionValue[key])) {
+        sectionValue[key] = [];
+      }
+    }
+  }
+
+  const roles = deriveRoleTitles(base, profileData);
   const existingSignals = new Map<string, SearchBriefSignal>();
-  for (const signal of asArray<SearchBriefSignal>(searchBrief.targetJobs?.exampleRoleTitles)) {
+  for (const signal of asArray<SearchBriefSignal>(base.targetJobs?.exampleRoleTitles)) {
     existingSignals.set(signalText(signal).toLowerCase(), signal);
   }
 
@@ -240,21 +254,21 @@ export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profi
     return existing ? { ...existing, text } : { text, provenance: 'ai' };
   });
 
-  const targetCompanies = searchBrief.targetCompanies
+  const targetCompanies = base.targetCompanies
     ? {
-        ...searchBrief.targetCompanies,
-        wouldLike: asArray<SearchBriefSignal>(searchBrief.targetCompanies.wouldLike).filter(isLikelyCompanyName),
-        similarTo: asArray<SearchBriefSignal>(searchBrief.targetCompanies.similarTo).filter(isLikelyCompanyName),
-        exclusions: asArray<SearchBriefSignal>(searchBrief.targetCompanies.exclusions),
+        ...base.targetCompanies,
+        wouldLike: asArray<SearchBriefSignal>(base.targetCompanies.wouldLike).filter(isLikelyCompanyName),
+        similarTo: asArray<SearchBriefSignal>(base.targetCompanies.similarTo).filter(isLikelyCompanyName),
+        exclusions: asArray<SearchBriefSignal>(base.targetCompanies.exclusions),
       }
-    : searchBrief.targetCompanies;
+    : base.targetCompanies;
 
   return {
-    ...searchBrief,
+    ...base,
     targetJobs: {
-      ...(searchBrief.targetJobs || { exclusions: [] }),
+      ...(base.targetJobs || { exclusions: [] }),
       exampleRoleTitles,
-      exclusions: asArray<SearchBriefSignal>(searchBrief.targetJobs?.exclusions),
+      exclusions: asArray<SearchBriefSignal>(base.targetJobs?.exclusions),
     },
     targetCompanies,
   };
@@ -265,16 +279,31 @@ export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profi
  * simulator does not run in MISSING_RESUME mode after onboarding.
  */
 export function buildResumeDataFromText(text: string, fallbackRole?: string): ResumeData {
-  const lines = text
+  const rawLines = text
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
 
+  const contactPatterns = [
+    /@/,
+    /https?:\/\//i,
+    /linkedin/i,
+    /\+?\d[\d\s().-]{7,}\d/,
+  ];
+  const sectionHeaderPattern = /^(experience|education|skills|projects|summary|certifications)$/i;
+
+  // Skip the name/header line and strip contact details/section headers so the
+  // read model carries discovery evidence, not the verbatim resume corpus.
+  const contentLines = rawLines
+    .slice(1)
+    .filter((line) => !contactPatterns.some((pattern) => pattern.test(line)))
+    .filter((line) => !sectionHeaderPattern.test(line));
+
   const role =
     fallbackRole ||
-    lines.find((line) => /(?:manager|engineer|director|lead|architect)\b/i.test(line))?.slice(0, 100) ||
+    contentLines.find((line) => /(?:manager|engineer|director|lead|architect)\b/i.test(line))?.slice(0, 100) ||
     'Candidate';
 
-  const bullets = lines.filter((line) => line !== role).slice(0, 60);
+  const bullets = contentLines.filter((line) => line !== role).slice(0, 40);
   return { role, company: '', period: '', bullets };
 }
