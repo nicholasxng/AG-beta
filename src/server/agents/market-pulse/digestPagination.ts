@@ -19,15 +19,21 @@ export function clampLocalDateToUtcWindow(localDate?: string, now: Date = new Da
     return utcDateStr;
   }
 
-  const parsedClientMs = Date.parse(`${localDate.trim()}T00:00:00.000Z`);
+  const trimmed = localDate.trim();
+  const parsedDate = new Date(`${trimmed}T00:00:00.000Z`);
+  const parsedClientMs = parsedDate.getTime();
   const parsedServerUtcMs = Date.parse(`${utcDateStr}T00:00:00.000Z`);
-  if (Number.isNaN(parsedClientMs) || Number.isNaN(parsedServerUtcMs)) {
+  if (
+    Number.isNaN(parsedClientMs) ||
+    Number.isNaN(parsedServerUtcMs) ||
+    parsedDate.toISOString().slice(0, 10) !== trimmed
+  ) {
     return utcDateStr;
   }
 
   const diffDays = Math.abs(parsedClientMs - parsedServerUtcMs) / (24 * 60 * 60 * 1000);
   if (diffDays <= 1) {
-    return localDate.trim();
+    return trimmed;
   }
   return utcDateStr;
 }

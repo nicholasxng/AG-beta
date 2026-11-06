@@ -29,7 +29,7 @@ export interface CandidateArticleSource {
 }
 
 const UNTRUSTED_DELIMITER_TAGS_REGEX =
-  /<\/?(?:UNTRUSTED_EXTERNAL_WEB_CONTENT|untrusted_external_content|ACTIVE_ARTICLE_CONTEXT|ACTIVE_JOB_CONTEXT)\s*>/gi;
+  /<\s*\/?\s*(?:UNTRUSTED_EXTERNAL_WEB_CONTENT|untrusted_external_content|ACTIVE_ARTICLE_CONTEXT|ACTIVE_JOB_CONTEXT|SANITIZED_CHAT_TURNS|GROUNDING_RULES|DIGEST_BRIEF)(?:\s+[^>]*)?>/gi;
 
 const TRACKING_QUERY_PARAMS = new Set([
   'fbclid',

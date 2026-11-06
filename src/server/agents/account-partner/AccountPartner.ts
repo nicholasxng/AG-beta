@@ -82,6 +82,10 @@ export const OnboardingStateAnnotation = Annotation.Root({
     reducer: (prev, next) => (next === undefined ? prev : next),
     default: () => null,
   }),
+  digest_refreshed: Annotation<boolean>({
+    reducer: (_, next) => next ?? false,
+    default: () => false,
+  }),
   vectors: Annotation<
     Record<
       string,
@@ -1271,6 +1275,7 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
       }
 
       let finalResponse = initialResponse;
+      let digestRefreshed = false;
 
       // If the model invoked tools, execute them and generate the final answer
       if (initialResponse?.tool_calls && initialResponse.tool_calls.length > 0) {
@@ -1286,6 +1291,17 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
             try {
               const rawRes = await (matchedTool as any).invoke(toolCall.args, config);
               toolResultStr = typeof rawRes === 'string' ? rawRes : JSON.stringify(rawRes);
+              if (toolCall.name === 'refresh_daily_digest') {
+                try {
+                  const parsed = typeof rawRes === 'object' ? rawRes : JSON.parse(toolResultStr);
+                  if (parsed?.status === 'refreshed' || parsed?.status === 'created') {
+                    digestRefreshed = true;
+                  }
+                } catch {
+                  // Fall back to true if raw invocation completed without throwing
+                  digestRefreshed = true;
+                }
+              }
             } catch (err: any) {
               toolResultStr = `Error executing tool ${toolCall.name}: ${err.message}`;
             }
@@ -1322,6 +1338,7 @@ CRITICAL INSTRUCTIONS FOR SEARCH BRIEF:
         messages: [finalResponse],
         // Consume article_context after this turn so subsequent turns do not repeatedly re-inject article instructions
         article_context: null,
+        digest_refreshed: digestRefreshed,
       };
     } catch (error: any) {
       logger.error('casualChatNode failed', {

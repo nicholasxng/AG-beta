@@ -438,12 +438,8 @@ router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
 
     emitSessionEnded(threadId, { state: finalState.values });
 
-    // Check if the AI invoked the refresh_daily_digest tool in this turn
-    const refreshedDigest = messages.some(
-      (m: any) =>
-        (m.tool_calls && m.tool_calls.some((tc: any) => tc.name === 'refresh_daily_digest')) ||
-        (m.name === 'refresh_daily_digest' && m._getType?.() === 'tool')
-    );
+    // Check if the AI executed refresh_daily_digest in this turn
+    const refreshedDigest = Boolean(finalState.values?.digest_refreshed);
 
     return {
       status: finalState.values?.profile?.status || 'VERIFYING',

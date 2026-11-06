@@ -30,6 +30,7 @@ const { mockLlmInvoke, mockStructuredInvoke, mockPhemeService } = vi.hoisted(() 
   mockPhemeService: {
     getDossierForTopicOrEntity: vi.fn().mockResolvedValue(null),
     commissionMission: vi.fn().mockResolvedValue({ missionId: 'mock-msn', acknowledgedMessage: 'Mock queued' }),
+    refreshDailyDigest: vi.fn().mockResolvedValue({ status: 'refreshed', editionId: 'dig-1', addedCount: 3 }),
   },
 }));
 
@@ -507,6 +508,46 @@ describe('casualChatNode deterministic <ACTIVE_JOB_CONTEXT> prompt injection (US
     expect(toolMsg.content).toContain('<ACTIVE_DOSSIER_PLAYBOOK>');
     expect(toolMsg.content).toContain('Fresh Stripe infrastructure analysis.');
     expect(toolMsg.content).not.toContain('<STALE_DOSSIER_WARNING>');
+  });
+
+  it('sets digest_refreshed: true in state when casualChatNode executes refresh_daily_digest tool', async () => {
+    const { AccountPartnerWorkflow } = await import('./AccountPartner');
+
+    mockPhemeService.refreshDailyDigest.mockResolvedValueOnce({
+      status: 'refreshed',
+      editionId: 'dig-refresh-1',
+      addedCount: 3,
+      focusSummary: 'New infra updates',
+      headlines: ['Headline 1'],
+    });
+
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: '',
+      tool_calls: [
+        {
+          id: 'call_refresh_digest_1',
+          name: 'refresh_daily_digest',
+          args: { focusHint: 'Infra engineering' },
+        },
+      ],
+    });
+
+    mockLlmInvoke.mockResolvedValueOnce({
+      content: 'I have refreshed your daily digest with new picks.',
+      _getType: () => 'ai',
+    });
+
+    const state = {
+      mode: 'chat',
+      profile: { name: 'Bob Developer', status: 'COMPLETE' as const },
+      messages: [new HumanMessage('Refresh my daily digest')],
+    };
+
+    await AccountPartnerWorkflow.invoke(state, { configurable: { thread_id: 'cand-digest-refresh-1' } });
+    await AccountPartnerWorkflow.invoke(null, { configurable: { thread_id: 'cand-digest-refresh-1' } });
+
+    const finalState = await AccountPartnerWorkflow.getState({ configurable: { thread_id: 'cand-digest-refresh-1' } });
+    expect(finalState.values.digest_refreshed).toBe(true);
   });
 
   it('omits both <ACTIVE_DOSSIER_PLAYBOOK> and <STALE_DOSSIER_WARNING> when no dossier exists', async () => {

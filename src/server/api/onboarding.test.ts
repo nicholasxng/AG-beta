@@ -498,6 +498,34 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.headers['content-type']).toContain('text/event-stream');
       expect(response.text).toContain('THREAD_NOT_INITIALIZED');
     });
+
+    it('should emit digestUpdated true when digest_refreshed is true in state', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockStream = {
+        async *[Symbol.asyncIterator]() {
+          yield {
+            event: 'on_chat_model_stream',
+            data: { chunk: { content: 'refreshed picks' } },
+            metadata: { langgraph_node: 'casualChat' },
+          };
+        },
+      };
+
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          profile: { status: 'COMPLETE' },
+          messages: [{ role: 'assistant', content: 'refreshed picks' }],
+          digest_refreshed: true,
+        },
+      });
+
+      const response = await request(server).get('/api/onboarding/stream/t1');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('"digestUpdated":true');
+    });
   });
 
   describe('POST /api/onboarding/message/:threadId', () => {
@@ -854,6 +882,34 @@ describe('Onboarding API Routes (AGY-22)', () => {
       expect(response.status).toBe(200);
       expect(response.headers['content-type']).toContain('text/event-stream');
       expect(response.text).toContain('THREAD_NOT_INITIALIZED');
+    });
+
+    it('should emit digestUpdated true when digest_refreshed is true in state', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const mockStream = {
+        async *[Symbol.asyncIterator]() {
+          yield {
+            event: 'on_chat_model_stream',
+            data: { chunk: { content: 'refreshed picks' } },
+            metadata: { langgraph_node: 'casualChat' },
+          };
+        },
+      };
+
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue(mockStream);
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          profile: { status: 'COMPLETE' },
+          messages: [{ role: 'assistant', content: 'refreshed picks' }],
+          digest_refreshed: true,
+        },
+      });
+
+      const response = await request(server).get('/api/onboarding/stream/t1');
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toContain('text/event-stream');
+      expect(response.text).toContain('"digestUpdated":true');
     });
   });
 

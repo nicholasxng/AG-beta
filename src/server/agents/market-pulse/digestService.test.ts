@@ -142,6 +142,7 @@ describe('digestService — US1 & US2 Integration & Concurrency (T010, T021)', (
     expect(clampLocalDateToUtcWindow('2026-11-05', serverNow)).toBe('2026-11-01');
     expect(clampLocalDateToUtcWindow('2026-10-20', serverNow)).toBe('2026-11-01');
     expect(clampLocalDateToUtcWindow('invalid-date', serverNow)).toBe('2026-11-01');
+    expect(clampLocalDateToUtcWindow('2026-02-31', serverNow)).toBe('2026-11-01');
     expect(clampLocalDateToUtcWindow(undefined, serverNow)).toBe('2026-11-01');
   });
 
