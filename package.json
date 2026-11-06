@@ -18,6 +18,8 @@
     "smoke:workflow": "tsx scripts/smoke-workflow.ts",
     "smoke:fallbacks": "tsx scripts/smoke-fallbacks.ts",
     "smoke:exa": "tsx scripts/smoke-exa-artemis.ts",
+    "smoke:exa-cjs": "esbuild scripts/smoke-exa-cjs.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/exa-cjs-smoke.cjs && node dist/exa-cjs-smoke.cjs",
+    "backfill:profile": "tsx scripts/backfill-profile.ts",
     "smoke:jev": "tsx scripts/smoke-jev.ts",
     "eval:prompts": "promptfoo eval -c evals/promptfooconfig.yaml -j 1 --no-cache && promptfoo eval -c evals/daily-digest/promptfooconfig.yaml -j 1 --no-cache",
     "eval:candidate": "promptfoo eval -c evals/candidate_eval.yaml -j 1 --no-cache",

@@ -206,12 +206,19 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     });
 
     const result = await runJobDiscovery(degradedCandidateId);
-    expect(result.status).toBe('SUCCESS');
+    expect(result.status).toBe('PARTIAL');
     expect(result.diagnostics?.isDegraded).toBe(true);
 
     const execRecord = await getExecutionRecord(degradedCandidateId, today);
+    expect(execRecord?.status).toBe('PARTIAL');
     expect(execRecord?.contextSourceFlags.resume).toBe('missing');
     expect(execRecord?.contextSourceFlags.memories).toBe('missing');
+
+    // A PARTIAL run must not trip the 24-hour SUCCESS guard: retry without
+    // forceRun so a repaired profile can recover on the next sweep.
+    const retry = await runJobDiscovery(degradedCandidateId, { forceRun: false });
+    expect(retry.diagnostics?.skippedReason).toBeUndefined();
+    expect(retry.status).toBe('PARTIAL');
   });
 
   it('drops listings violating candidate dealbreaker exclusions (zero-LLM gate)', async () => {

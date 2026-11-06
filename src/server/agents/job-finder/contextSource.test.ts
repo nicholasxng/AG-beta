@@ -261,4 +261,90 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Lead Program Manager');
     });
   });
+
+  describe('Checkpoint fallback and brief normalization', () => {
+    const cid = 'cand-checkpoint-fallback-103';
+
+    beforeEach(async () => {
+      vi.clearAllMocks();
+      vi.stubEnv('MEM0_ATLAS_API_KEY', '');
+      await adminDb.doc(`user_profiles/${cid}`).delete();
+      await adminDb.doc(`checkpoints/${cid}`).delete();
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('hydrates a completed profile from the checkpoint and self-heals user_profiles', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        name: 'Nicholas Ng',
+        status: 'VERIFYING',
+      });
+      await adminDb.doc(`checkpoints/${cid}`).set({
+        checkpointData: JSON.stringify({
+          v: 4,
+          channel_values: {
+            profile: {
+              name: 'Nicholas Ng',
+              status: 'COMPLETE',
+              nextRole: {
+                floor_title: 'Technical Program Manager',
+                target_title_two_years: 'Lead/Group Program Manager',
+              },
+              searchBrief: {
+                schemaVersion: 2,
+                targetJobs: { exampleRoleTitles: [] },
+                targetCompanies: {
+                  wouldLike: [{ text: 'Stripe', provenance: 'user' }],
+                  similarTo: [],
+                  exclusions: [],
+                },
+              },
+            },
+            resumeText: 'Nicholas Ng\nTechnical Program Manager\n- Led cross-team programs',
+          },
+        }),
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.statusFlags.searchBrief).toBe('present');
+      expect(snapshot.statusFlags.resume).toBe('present');
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Technical Program Manager');
+      expect(snapshot.resume?.bullets.join(' ')).toContain('cross-team programs');
+
+      const healed = await adminDb.doc(`user_profiles/${cid}`).get();
+      const healedData = healed.data() as any;
+      expect(healedData.searchBrief.targetJobs.exampleRoleTitles[0].text).toBe('Technical Program Manager');
+      expect(healedData.resumeText).toContain('cross-team programs');
+    });
+
+    it('normalizes a nextRole object and removes company JSON blobs', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        status: 'COMPLETE',
+        nextRole: {
+          floor_title: 'Technical Program Manager',
+          target_title_two_years: 'Lead/Group Program Manager',
+        },
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [] },
+          targetCompanies: {
+            wouldLike: [
+              { text: '{"primary_preference":"growth","least_preferred":"enterprise"}', provenance: 'ai' },
+              { text: 'Stripe', provenance: 'user' },
+            ],
+            similarTo: [],
+            exclusions: [],
+          },
+        },
+        resumeText: 'Technical Program Manager with platform experience',
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.length).toBeGreaterThan(0);
+      expect(snapshot.searchBrief.targetCompanies?.wouldLike).toHaveLength(1);
+      expect(snapshot.searchBrief.targetCompanies?.wouldLike?.[0]?.text).toBe('Stripe');
+    });
+  });
 });

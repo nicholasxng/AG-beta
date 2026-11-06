@@ -6,6 +6,7 @@ import { z } from 'zod';
 import logger from '../../lib/logger';
 import { FirestoreSaver } from '../firestoreSaver';
 import { MemoryService } from '../../api/memoryService';
+import { persistProfileSnapshot } from '../../api/lib/profilePersistence';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, UserProfile } from '../../types';
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
@@ -969,6 +970,18 @@ Please generate the structured overview, section narratives, and fit calibration
         }
       }
     }
+    // Persist the completed profile before the final conversational message.
+    // The job finder reads user_profiles, while the conversational state lives
+    // in the LangGraph checkpoint; without this mirror the next Artemis sweep
+    // runs with an empty Search Brief.
+    const profileUid = config?.configurable?.userId || config?.configurable?.thread_id;
+    if (profileUid) {
+      await persistProfileSnapshot(profileUid, finalProfile, {
+        resumeText: state.resumeText,
+        source: 'finalize-profile-node',
+      });
+    }
+
     const prompt = `You are an expert Account Partner. The user has just finished their profile interview.
 Briefly congratulate them on finishing their profile, and summarize the key selling points you've learned about them based on the conversation.
 Let them know you are saving their profile and that you will start matching them with relevant roles immediately.

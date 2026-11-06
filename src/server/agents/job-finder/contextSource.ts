@@ -1,10 +1,13 @@
 import { adminDb } from '../../api/lib/firestore-admin';
+import { readProfileFromCheckpoint } from '../../api/lib/profileCheckpoint';
+import { persistProfileSnapshot } from '../../api/lib/profilePersistence';
 import { ContextSource } from '../_agent-kit/types';
 import { CandidateContextSnapshot } from './types';
 import { createEmptySearchBrief } from '../../../shared/lib/mergeSearchBrief';
 import { SearchBrief, ResumeData } from '../../../shared/types';
 import logger from '../../lib/logger';
 import { MemoryService } from '../../api/memoryService';
+import { buildResumeDataFromText, normalizeSearchBriefForDiscovery } from './briefNormalization';
 
 export class JobFinderContextSource implements ContextSource<CandidateContextSnapshot> {
   /**
@@ -24,114 +27,17 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
 
     const degradedReasons: string[] = [];
 
+    let data: any = {};
+    let profileDocExists = false;
+    let checkpointSnapshot: Awaited<ReturnType<typeof readProfileFromCheckpoint>> = null;
+    let checkpointProfileForHeal: any = null;
+
     try {
       const profileRef = adminDb.doc(`user_profiles/${candidateId}`);
       const snap = await profileRef.get();
-
       if (snap && snap.exists) {
-        const data = snap.data() || {};
-
-        // 1. SearchBrief Hydration
-        if (data.searchBrief && typeof data.searchBrief === 'object') {
-          searchBrief = { ...data.searchBrief } as SearchBrief;
-          statusFlags.searchBrief = 'present';
-        } else {
-          statusFlags.searchBrief = 'missing';
-          degradedReasons.push('MISSING_SEARCH_BRIEF');
-        }
-
-        // 2. Resume Hydration
-        if (data.resume || data.parsedResume || data.resumeData) {
-          resume = (data.resume || data.parsedResume || data.resumeData) as ResumeData;
-          statusFlags.resume = 'present';
-        } else {
-          statusFlags.resume = 'missing';
-          degradedReasons.push('MISSING_RESUME');
-        }
-
-        // Fallback: If searchBrief target role titles are empty, extract from profile, levelFloor, narrative, or experience
-        const existingRoles = searchBrief.targetJobs?.exampleRoleTitles || [];
-        if (existingRoles.length === 0) {
-          let fallbackRole: string | undefined =
-            (typeof data.nextRole === 'string' && data.nextRole.trim() ? data.nextRole.trim() : undefined) ||
-            (typeof data.profile?.nextRole === 'string' && data.profile.nextRole.trim() ? data.profile.nextRole.trim() : undefined) ||
-            (resume as any)?.role ||
-            (resume as any)?.experience?.[0]?.role ||
-            (resume as any)?.title;
-
-          if (!fallbackRole && searchBrief.targetJobs?.levelFloor?.value) {
-            const floor = searchBrief.targetJobs.levelFloor.value;
-            fallbackRole = floor.includes('TPM')
-              ? floor.replace(/TPM/i, 'Technical Program Manager')
-              : floor;
-          }
-
-          if (!fallbackRole && searchBrief.targetJobs?.narrative?.text) {
-            const match = searchBrief.targetJobs.narrative.text.match(
-              /(?:Senior|Principal|Staff|Lead)?\s*(?:Technical Program Manager|TPM|Program Manager|Engineering Manager)/i
-            );
-            if (match) {
-              fallbackRole = match[0];
-            }
-          }
-
-          if (!fallbackRole && typeof data.experience === 'string') {
-            const match = data.experience.match(
-              /(?:Senior|Principal|Staff|Lead)?\s*(?:Technical Program Manager|TPM|Program Manager|Engineering Manager)/i
-            );
-            if (match) {
-              fallbackRole = match[0];
-            }
-          }
-
-          if (fallbackRole && typeof fallbackRole === 'string') {
-            if (!searchBrief.targetJobs) {
-              searchBrief.targetJobs = { exampleRoleTitles: [], exclusions: [] };
-            }
-            searchBrief.targetJobs.exampleRoleTitles = [
-              { text: fallbackRole.trim(), provenance: 'user' as const },
-            ];
-          }
-        }
-
-        // 3. Career Memories Hydration
-        if (Array.isArray(data.careerMemories) && data.careerMemories.length > 0) {
-          careerMemories = data.careerMemories;
-          statusFlags.memories = 'present';
-        } else if (Array.isArray(data.memories) && data.memories.length > 0) {
-          careerMemories = data.memories.map((m: any, idx: number) => ({
-            id: m.id || `mem-${idx}`,
-            memory: typeof m === 'string' ? m : m.memory || m.text || '',
-            category: m.category,
-            sentiment: m.sentiment || 'neutral',
-            confidence: typeof m.confidence === 'number' ? m.confidence : 1.0,
-          }));
-          statusFlags.memories = 'present';
-        } else if (process.env.MEM0_ATLAS_API_KEY) {
-          // Fallback to real Mem0 SaaS API (Decision A8 / PR #128 Fix H1)
-          try {
-            const mem0Memories = await MemoryService.getCareerMemories(candidateId);
-            if (mem0Memories.length > 0) {
-              careerMemories = mem0Memories;
-              statusFlags.memories = 'present';
-            } else {
-              statusFlags.memories = 'missing';
-              degradedReasons.push('MISSING_MEMORIES');
-            }
-          } catch (memErr: any) {
-            logger.warn('[JobFinderContextSource] Failed to query Mem0 memories, failing open', {
-              candidateId,
-              error: memErr?.message,
-            });
-            statusFlags.memories = 'missing';
-            degradedReasons.push('MISSING_MEMORIES');
-          }
-        } else {
-          statusFlags.memories = 'missing';
-          degradedReasons.push('MISSING_MEMORIES');
-        }
-      } else {
-        degradedReasons.push('MISSING_USER_PROFILE');
+        profileDocExists = true;
+        data = snap.data() || {};
       }
     } catch (err: any) {
       logger.error('[JobFinderContextSource] Error hydrating candidate context', {
@@ -142,6 +48,131 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
       statusFlags.memories = 'failed';
       statusFlags.resume = 'failed';
       degradedReasons.push('HYDRATION_FAILED');
+
+      return {
+        candidateId,
+        snapshotTimestamp: timestamp,
+        searchBrief,
+        careerMemories,
+        resume,
+        statusFlags,
+        isDegraded: true,
+        degradedReasons,
+      };
+    }
+
+    const hasBrief = Boolean(data.searchBrief && typeof data.searchBrief === 'object');
+    const hasResume = Boolean(data.resume || data.parsedResume || data.resumeData || data.resumeText);
+
+    // The completed onboarding profile can live only in the LangGraph
+    // checkpoint until the next persistence write. Recover it read-side so a
+    // scan never runs with a blank brief after onboarding.
+    if (!hasBrief || !hasResume) {
+      checkpointSnapshot = await readProfileFromCheckpoint(candidateId);
+      if (checkpointSnapshot?.profile) {
+        const checkpointProfile = checkpointSnapshot.profile;
+        const checkpointBrief =
+          checkpointProfile.searchBrief && typeof checkpointProfile.searchBrief === 'object'
+            ? checkpointProfile.searchBrief
+            : null;
+
+        if (!hasBrief && checkpointBrief) {
+          data = { ...data, searchBrief: checkpointBrief };
+        }
+
+        if (!data.nextRole && checkpointProfile.nextRole) data.nextRole = checkpointProfile.nextRole;
+        if (!data.experience && checkpointProfile.experience) data.experience = checkpointProfile.experience;
+        if (!data.skills && checkpointProfile.skills) data.skills = checkpointProfile.skills;
+        if (!hasResume && checkpointSnapshot.resumeText) data.resumeText = checkpointSnapshot.resumeText;
+
+        if (checkpointBrief) {
+          checkpointProfileForHeal = checkpointProfile;
+          data = { ...data, ...checkpointProfile, searchBrief: data.searchBrief || checkpointBrief };
+        }
+      }
+    }
+
+    if (!profileDocExists && !checkpointSnapshot) {
+      degradedReasons.push('MISSING_USER_PROFILE');
+    }
+
+    // 1. SearchBrief hydration
+    if (data.searchBrief && typeof data.searchBrief === 'object') {
+      searchBrief = { ...data.searchBrief } as SearchBrief;
+      statusFlags.searchBrief = 'present';
+    } else {
+      statusFlags.searchBrief = 'missing';
+      degradedReasons.push('MISSING_SEARCH_BRIEF');
+    }
+
+    // Normalize once before resume hydration so role titles from nextRole /
+    // levelFloor can seed the resume fallback.
+    searchBrief = normalizeSearchBriefForDiscovery(searchBrief, { ...data, resume });
+
+    // 2. Resume hydration
+    if (data.resume || data.parsedResume || data.resumeData) {
+      resume = (data.resume || data.parsedResume || data.resumeData) as ResumeData;
+      statusFlags.resume = 'present';
+    } else if (typeof data.resumeText === 'string' && data.resumeText.trim().length > 0) {
+      resume = buildResumeDataFromText(
+        data.resumeText,
+        searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text,
+      );
+      statusFlags.resume = 'present';
+    } else {
+      statusFlags.resume = 'missing';
+      degradedReasons.push('MISSING_RESUME');
+    }
+
+    // Re-normalize with the resume in scope so a resume-only profile still
+    // gets a concrete role title for discovery.
+    searchBrief = normalizeSearchBriefForDiscovery(searchBrief, { ...data, resume });
+
+    // Self-heal the read model with the normalized discovery view so the next
+    // sweep and the scheduled candidate enumeration see the concrete roles.
+    if (checkpointProfileForHeal) {
+      await persistProfileSnapshot(
+        candidateId,
+        { ...checkpointProfileForHeal, searchBrief },
+        { resumeText: data.resumeText, source: 'context-source-self-heal' },
+      );
+    }
+
+    // 3. Career Memories hydration
+    if (Array.isArray(data.careerMemories) && data.careerMemories.length > 0) {
+      careerMemories = data.careerMemories;
+      statusFlags.memories = 'present';
+    } else if (Array.isArray(data.memories) && data.memories.length > 0) {
+      careerMemories = data.memories.map((m: any, idx: number) => ({
+        id: m.id || `mem-${idx}`,
+        memory: typeof m === 'string' ? m : m.memory || m.text || '',
+        category: m.category,
+        sentiment: m.sentiment || 'neutral',
+        confidence: typeof m.confidence === 'number' ? m.confidence : 1.0,
+      }));
+      statusFlags.memories = 'present';
+    } else if (process.env.MEM0_ATLAS_API_KEY) {
+      // Fallback to real Mem0 SaaS API (Decision A8 / PR #128 Fix H1)
+      try {
+        const mem0Memories = await MemoryService.getCareerMemories(candidateId);
+        if (mem0Memories.length > 0) {
+          careerMemories = mem0Memories;
+          statusFlags.memories = 'present';
+        } else {
+          statusFlags.memories = 'missing';
+          degradedReasons.push('MISSING_MEMORIES');
+        }
+      } catch (memErr: any) {
+        logger.warn('[JobFinderContextSource] Failed to query Mem0 memories, failing open', {
+          candidateId,
+          error: memErr?.message,
+        });
+        statusFlags.memories = 'missing';
+        degradedReasons.push('MISSING_MEMORIES');
+      }
+    } else {
+      statusFlags.memories = 'missing';
+      degradedReasons.push('MISSING_MEMORIES');
     }
 
     const isDegraded =

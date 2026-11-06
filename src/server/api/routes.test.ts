@@ -434,6 +434,37 @@ describe('Express API Routes', () => {
   describe('POST /api/jobs/discover (T017 / US1 / AGY-145)', () => {
     const candidateId = 'test-discover-cand-123';
 
+    beforeEach(async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      for (const uid of [candidateId, 'admin-user-test']) {
+        await adminDb.doc(`user_profiles/${uid}`).set({
+          uid,
+          status: 'COMPLETE',
+          searchBrief: {
+            schemaVersion: 2,
+            targetJobs: {
+              exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }],
+            },
+            location: { mustHave: [{ text: 'San Francisco, CA', provenance: 'user' }] },
+          },
+          resume: {
+            role: 'Staff Platform Engineer',
+            company: 'TechCorp',
+            period: '2022-2026',
+            bullets: ['Built TypeScript and Node.js systems'],
+          },
+          careerMemories: [
+            {
+              id: 'mem-route-1',
+              memory: 'Values remote-first autonomous culture and modern web stack.',
+              sentiment: 'positive',
+              confidence: 0.9,
+            },
+          ],
+        });
+      }
+    });
+
     it('returns 200 with executionRecord on successful discovery run', async () => {
       const res = await request(server)
         .post('/api/jobs/discover')

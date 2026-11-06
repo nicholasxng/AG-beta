@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { searchWithExa } from './exaClient';
+import { searchWithExa, resolveExaConstructor } from './exaClient';
 
 describe('exaClient', () => {
   const originalEnv = process.env.EXA_API_KEY;
@@ -19,6 +19,21 @@ describe('exaClient', () => {
   it('returns empty array when API key is missing and no customClient provided', async () => {
     const results = await searchWithExa('software engineer remote');
     expect(results).toEqual([]);
+  });
+
+  describe('resolveExaConstructor', () => {
+    class FakeExa {
+      constructor(public apiKey: string) {}
+    }
+
+    it('prefers the named Exa export used by the CJS bundle', () => {
+      expect(resolveExaConstructor({ default: FakeExa }, FakeExa)).toBe(FakeExa);
+    });
+
+    it('falls back to the default or Exa property for alternate module shapes', () => {
+      expect(resolveExaConstructor({ default: FakeExa }, null)).toBe(FakeExa);
+      expect(resolveExaConstructor({ Exa: FakeExa }, null)).toBe(FakeExa);
+    });
   });
 
   it('executes search with custom client and maps results correctly', async () => {

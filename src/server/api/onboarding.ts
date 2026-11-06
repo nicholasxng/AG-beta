@@ -5,6 +5,8 @@ import { HumanMessage } from '@langchain/core/messages';
 import logger from '../lib/logger';
 import { withSSE } from '../lib/sse';
 import { saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
+import { persistProfileSnapshot } from './lib/profilePersistence';
+import { readProfileFromCheckpoint } from './lib/profileCheckpoint';
 import { emitSessionEnded } from './events';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchBriefZodSchema } from '../types';
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
@@ -422,6 +424,18 @@ router.get('/stream/:threadId', llmSessionMiddleware(), async (req, res) => {
 
     // Fetch the final state after the graph pauses again (or finishes)
     const finalState = await workflow.getState(config);
+
+    // The LangGraph checkpoint is the conversational source of truth. Mirror a
+    // completed profile into the user_profiles read model so Artemis does not
+    // start its next sweep with an empty Search Brief. This is idempotent and
+    // best-effort; finalizeProfileNode also writes it.
+    if (finalState.values?.profile?.status === 'COMPLETE') {
+      await persistProfileSnapshot(uid, finalState.values.profile, {
+        resumeText: finalState.values.resumeText,
+        source: 'onboarding-stream',
+      });
+    }
+
     const messages = finalState.values?.messages || [];
     const lastAiMessage = messages.filter((m: any) => m.role === 'assistant' || m._getType?.() === 'ai').pop();
 
@@ -682,6 +696,9 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
 
     await workflow.updateState(config, { mode: 'onboarding', profile: mappedUserProfile });
 
+    // Keep the job-finder read model in sync with UI-driven profile edits.
+    await persistProfileSnapshot(threadId, mappedUserProfile, { source: 'profile-sync' });
+
     logger.info('[ProfileSync] Successfully updated LangGraph state', {
       threadId,
     });
@@ -797,18 +814,38 @@ router.get('/state', async (req, res) => {
     const state = await workflow.getState(config);
     const messages = await getMessages(state.values?.messages || []);
 
+    // The user_profiles doc is the job-finder read model, but it can lag the
+    // conversational checkpoint. If it is stale, return the completed checkpoint
+    // profile so the UI does not keep showing an incomplete onboarding state.
+    let profileForClient = userProfileData;
+    let profileStatus = userProfileData?.status || 'VERIFYING';
+    if (userProfileData && (!userProfileData.searchBrief || userProfileData.status !== 'COMPLETE')) {
+      const checkpointSnapshot = await readProfileFromCheckpoint(uid);
+      if (
+        checkpointSnapshot?.profile?.searchBrief &&
+        checkpointSnapshot.profile.status === 'COMPLETE'
+      ) {
+        profileForClient = {
+          ...userProfileData,
+          ...checkpointSnapshot.profile,
+          searchBrief: checkpointSnapshot.profile.searchBrief,
+        };
+        profileStatus = 'COMPLETE';
+      }
+    }
+
     if (
-      userProfileData &&
-      (userProfileData.name ||
-        (userProfileData.skills && userProfileData.skills.length > 0) ||
-        userProfileData.experience ||
-        userProfileData.status)
+      profileForClient &&
+      (profileForClient.name ||
+        (profileForClient.skills && profileForClient.skills.length > 0) ||
+        profileForClient.experience ||
+        profileForClient.status)
     ) {
       return res.json({
         hasActiveSession: true,
         threadId: uid,
-        profile: formatProfileForClient(userProfileData),
-        status: userProfileData.status || 'VERIFYING',
+        profile: formatProfileForClient(profileForClient),
+        status: profileStatus,
         messages,
       });
     }

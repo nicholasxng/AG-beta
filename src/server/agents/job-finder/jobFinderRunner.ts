@@ -22,7 +22,13 @@ import { fetchAshbyJobs } from './adapters/ashbyAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 import { executeExaDiscovery } from './adapters/exaAdapter';
 import { filterFreshCandidates } from './freshnessFilter';
-import { checkLinkDisposition, isJobAggregatorUrl, isGenericCareersLandingPage } from '../../lib/link_checker';
+import {
+  checkLinkDisposition,
+  isJobAggregatorUrl,
+  isGenericCareersLandingPage,
+  retryTransientLinkCheck,
+  shouldDiscardListingForLinkStatus,
+} from '../../lib/link_checker';
 import { isMockEnv, getJobDiscoveryConfig } from '../../config/env';
 import {
   CandidateContextSnapshot,
@@ -642,12 +648,12 @@ async function runJobDiscoveryInner(
 
           let linkCheck: any;
           try {
-            linkCheck = await linkChecker(candidate.url);
+            linkCheck = await retryTransientLinkCheck(linkChecker, candidate.url);
           } catch (err: any) {
             linkCheck = { active: false, disposition: 'DEAD_ENDPOINT', error: err.message };
           }
 
-          if (!linkCheck.active || linkCheck.disposition === 'REDIRECTED_OR_STALE') {
+          if (shouldDiscardListingForLinkStatus(linkCheck)) {
             logger.info('[JobFinderRunner] Discarding inactive or stale redirect listing', {
               title: candidate.title,
               company: candidate.company,
@@ -655,6 +661,16 @@ async function runJobDiscoveryInner(
               disposition: linkCheck.disposition,
             });
             continue;
+          }
+
+          if (!linkCheck.active && linkCheck.disposition === 'TRANSIENT') {
+            candidate.needsVerification = true;
+            logger.info('[JobFinderRunner] Keeping listing with unverified link after transient failure', {
+              title: candidate.title,
+              company: candidate.company,
+              url: candidate.url,
+              disposition: linkCheck.disposition,
+            });
           }
 
           if (linkCheck.finalUrl) {
@@ -770,11 +786,20 @@ async function runJobDiscoveryInner(
       new Set(allDiscoveredRawCandidates.map((c) => c.source.sourcePlatform))
     );
 
+    // A run without a Search Brief is not a clean success even if it happened
+    // to persist a listing from a generic fallback. PARTIAL keeps the execution
+    // record honest and lets the 24-hour guard retry the sweep. Missing
+    // resume/memories alone is tolerated; the brief is the critical context.
+    const runStatus: ExecutionAttempt['status'] =
+      context.statusFlags.searchBrief !== 'present' || stageFailureReasons.length > 0
+        ? 'PARTIAL'
+        : 'SUCCESS';
+
     // 11. Record Execution Attempt Telemetry
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
       completedAt: endTime,
-      status: 'SUCCESS',
+      status: runStatus,
       jobsDiscoveredCount: allDiscoveredRawCandidates.length,
       jobsQualifyingCount: accumulatedQualifyingListings.length,
       jobsPersistedCount: allPersistedListings.length,
@@ -801,7 +826,7 @@ async function runJobDiscoveryInner(
     return {
       candidateId,
       date,
-      status: 'SUCCESS',
+      status: runStatus,
       jobsDiscoveredCount: allDiscoveredRawCandidates.length,
       jobsQualifyingCount: accumulatedQualifyingListings.length,
       jobsPersistedCount: allPersistedListings.length,

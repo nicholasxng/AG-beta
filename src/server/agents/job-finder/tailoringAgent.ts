@@ -254,6 +254,10 @@ export async function synthesizeJobTailoring(
       fallbackModel,
       temperature: 0.2,
       responseMimeType: 'application/json',
+      // Reasoning tokens count against max_tokens on the OpenCode Go runtime.
+      // 4096 left no room for the JSON body after ~3.7k reasoning tokens and
+      // truncated the response; 8192 gives the structured payload headroom.
+      maxOutputTokens: 8192,
     });
 
     const parsedJson = JSON.parse(rawText);

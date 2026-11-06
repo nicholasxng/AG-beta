@@ -277,6 +277,7 @@ export default function AppShell() {
         const newProfile = {
           ...prev,
           name: userProfile.name || prev.name,
+          searchBrief: userProfile.searchBrief || (prev as any).searchBrief,
           extractedSummary: typeof userProfile.experience === 'string' ? userProfile.experience : (userProfile.intangibles || prev.extractedSummary),
           skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
           experience: Array.isArray(userProfile.experience) && userProfile.experience.length > 0 
