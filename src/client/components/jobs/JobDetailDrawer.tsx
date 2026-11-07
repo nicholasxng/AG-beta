@@ -582,7 +582,10 @@ export function JobDetailDrawer({
                     </div>
                   </div>
                   <div className="text-[12px] text-brand-outline">
-                    Discovered via {job.source.sourcePlatform} • Verified reachable on {new Date(job.verifiedAt).toLocaleDateString()}
+                    Discovered via {job.source.sourcePlatform} •{' '}
+                    {job.needsVerification
+                      ? 'Link check inconclusive'
+                      : `Verified reachable on ${new Date(job.verifiedAt).toLocaleDateString()}`}
                   </div>
                 </div>
               )}

@@ -150,6 +150,21 @@ describe('JobDetailDrawer (User Story 2 / T013)', () => {
     expect(screen.getByText('GREENHOUSE')).toBeInTheDocument();
   });
 
+  it('shows an inconclusive link check when needsVerification is true', () => {
+    render(
+      <JobDetailDrawer
+        job={{ ...mockJob, needsVerification: true }}
+        isOpen={true}
+        onClose={mockOnClose}
+        onUpdateJob={mockOnUpdateJob}
+        onDiscussWithAtlas={mockOnDiscussWithAtlas}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Job Posting/i }));
+    expect(screen.getByText(/Link check inconclusive/)).toBeInTheDocument();
+  });
+
   it('triggers onDiscussWithAtlas when "Discuss with Atlas in Chat" is clicked', () => {
     render(
       <JobDetailDrawer

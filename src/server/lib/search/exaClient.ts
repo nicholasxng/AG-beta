@@ -1,6 +1,22 @@
-import Exa from 'exa-js';
+import type Exa from 'exa-js';
+import ExaPackage, { Exa as ExaNamed } from 'exa-js';
 import logger from '../logger';
 import type { ExaSearchOptions, ExaSearchResult } from './types';
+
+/**
+ * Resolves the Exa constructor across ESM and esbuild's CommonJS interop.
+ *
+ * `esbuild --format=cjs` wraps `require('exa-js')` with `__toESM(..., 1)`,
+ * which sets `.default` to the whole module namespace. The named `Exa` export
+ * is the reliable constructor in that shape; the fallbacks keep this working
+ * if the package changes its export layout.
+ */
+export function resolveExaConstructor(
+  packageExport: any = ExaPackage,
+  namedExport: any = ExaNamed,
+): any {
+  return namedExport || packageExport?.default || packageExport?.Exa || packageExport;
+}
 
 /**
  * Pure Exa neural search client.
@@ -23,7 +39,7 @@ export async function searchWithExa(
     return [];
   }
 
-  const exa = customClient || new Exa(apiKey);
+  const exa = customClient || new (resolveExaConstructor())(apiKey);
 
   // Financial Guardrail (AGY-193): Base tier ($7.00/1k) covers up to 10 results.
   let numResults = options.numResults ?? 10;

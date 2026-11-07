@@ -26,7 +26,7 @@ describe('MemoryService', () => {
       expect(result).toBe('User prefers dark mode');
 
       expect(fetch).toHaveBeenCalledWith(
-        'https://api.mem0.ai/v1/memories/search',
+        'https://api.mem0.ai/v1/memories/search/',
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({
@@ -46,7 +46,7 @@ describe('MemoryService', () => {
       expect(result).toBe('');
 
       expect(fetch).toHaveBeenCalledWith(
-        'https://api.mem0.ai/v1/memories/search',
+        'https://api.mem0.ai/v1/memories/search/',
         expect.objectContaining({
           method: 'POST',
         }),
@@ -229,7 +229,7 @@ describe('MemoryService', () => {
       });
 
       expect(fetch).toHaveBeenCalledWith(
-        'https://api.mem0.ai/v1/memories/search',
+        'https://api.mem0.ai/v1/memories/search/',
         expect.objectContaining({
           method: 'POST',
           headers: expect.objectContaining({

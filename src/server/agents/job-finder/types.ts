@@ -32,6 +32,7 @@ export interface ListingCandidate {
     atsProvider?: 'greenhouse' | 'lever' | 'ashby';
     sourcePlatform: string;
   };
+  needsVerification?: boolean;
 }
 
 export interface CandidateContextSnapshot {

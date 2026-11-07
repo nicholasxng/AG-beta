@@ -393,8 +393,7 @@ export function isGenericCareersLandingPage(urlStr: string): boolean {
 /**
  * Checks the status and disposition of a job link against the closed taxonomy.
  */
-export async function checkLinkDisposition(
-  url: string,
+export async function checkLinkDisposition(  url: string,
   options?: {
     expectedTitle?: string;
     expectedCompany?: string;
@@ -624,3 +623,36 @@ export async function isLinkTrulyActive(
   }
 }
 
+
+/**
+ * Retries a link check once when the first result is a transient network /
+ * upstream 5xx failure. A transient result is not proof that a listing is dead;
+ * retrying avoids silently dropping real roles during provider blips.
+ */
+export async function retryTransientLinkCheck(
+  checker: (url: string) => Promise<DetailedLinkStatus>,
+  url: string,
+  delayMs = 200,
+): Promise<DetailedLinkStatus> {
+  const first = await checker(url);
+  if (first.active || first.disposition !== 'TRANSIENT') {
+    return first;
+  }
+
+  if (delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return checker(url);
+}
+
+/**
+ * Decides whether a listing should be discarded after link verification.
+ * Transient failures are kept (and marked for verification by the caller);
+ * dead, stale, rate-limited, and redirected links are discarded.
+ */
+export function shouldDiscardListingForLinkStatus(
+  status: Pick<DetailedLinkStatus, 'active' | 'disposition'>,
+): boolean {
+  if (status.active) return false;
+  return status.disposition !== 'TRANSIENT';
+}

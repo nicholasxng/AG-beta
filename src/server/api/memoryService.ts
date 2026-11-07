@@ -19,7 +19,7 @@ export class MemoryService {
     const timeout = setTimeout(() => controller.abort(), 1500);
 
     try {
-      const response = await fetch(`${MEM0_API_URL}/search`, {
+      const response = await fetch(`${MEM0_API_URL}/search/`, {
         method: 'POST',
         headers: {
           Authorization: `Token ${token}`,
@@ -81,7 +81,7 @@ export class MemoryService {
     const timeout = setTimeout(() => controller.abort(), 1500);
 
     try {
-      const response = await fetch(`${MEM0_API_URL}/search`, {
+      const response = await fetch(`${MEM0_API_URL}/search/`, {
         method: 'POST',
         headers: {
           Authorization: `Token ${token}`,

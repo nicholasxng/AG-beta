@@ -219,6 +219,7 @@ describe('System 2 Generative Tailoring Agent (T018 / US2 / AGY-256)', () => {
     const [, llmConfig] = llmSpy.mock.calls[0];
     expect(llmConfig.primaryModel).toBe('oc-test-primary');
     expect(llmConfig.fallbackModel).toBe('oc-test-fallback');
+    expect(llmConfig.maxOutputTokens).toBe(8192);
   });
 
   it('bypasses System 2 LLM completely for mismatch verdicts and returns tailoringPunchlist: []', async () => {

@@ -206,12 +206,106 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     });
 
     const result = await runJobDiscovery(degradedCandidateId);
-    expect(result.status).toBe('SUCCESS');
+    expect(result.status).toBe('PARTIAL');
     expect(result.diagnostics?.isDegraded).toBe(true);
 
     const execRecord = await getExecutionRecord(degradedCandidateId, today);
+    expect(execRecord?.status).toBe('PARTIAL');
     expect(execRecord?.contextSourceFlags.resume).toBe('missing');
     expect(execRecord?.contextSourceFlags.memories).toBe('missing');
+
+    // A PARTIAL run must not trip the 24-hour SUCCESS guard: retry without
+    // forceRun so a repaired profile can recover on the next sweep.
+    const retry = await runJobDiscovery(degradedCandidateId, { forceRun: false });
+    expect(retry.diagnostics?.skippedReason).toBeUndefined();
+    expect(retry.status).toBe('PARTIAL');
+  });
+
+  it('marks a degraded zero-yield run PARTIAL so the 24-hour guard retries it', async () => {
+    const degradedCandidateId = 'cand-degraded-zero-yield-203';
+    await adminDb.doc(`user_profiles/${degradedCandidateId}`).set({
+      uid: degradedCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+      },
+    });
+
+    const result = await runJobDiscovery(degradedCandidateId, { forceRun: true, enableMockFallback: false });
+    expect(result.status).toBe('PARTIAL');
+    expect(result.diagnostics?.isDegraded).toBe(true);
+    expect(result.jobsPersistedCount).toBe(0);
+
+    const retry = await runJobDiscovery(degradedCandidateId, { forceRun: false, enableMockFallback: false });
+    expect(retry.diagnostics?.skippedReason).toBeUndefined();
+    expect(retry.status).toBe('PARTIAL');
+  });
+
+  it('marks a run PARTIAL when all providers fail and no candidates are found', async () => {
+    const providerFailCandidateId = 'cand-provider-fail-204';
+    await adminDb.doc(`user_profiles/${providerFailCandidateId}`).set({
+      uid: providerFailCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { wouldLike: [{ text: 'AcmeTech', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      resume: { role: 'Staff Platform Engineer', company: 'Acme', period: '2020-2024', bullets: ['Built platforms'] },
+      careerMemories: [{ id: 'mem-provider', memory: 'Values platform work', sentiment: 'positive', confidence: 0.9 }],
+    });
+
+    const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+    const { fetchLeverJobs } = await import('./adapters/leverAdapter');
+    const { fetchAshbyJobs } = await import('./adapters/ashbyAdapter');
+    vi.mocked(fetchGreenhouseJobs).mockRejectedValueOnce(new Error('Greenhouse unavailable'));
+    vi.mocked(fetchLeverJobs).mockRejectedValueOnce(new Error('Lever unavailable'));
+    vi.mocked(fetchAshbyJobs).mockRejectedValueOnce(new Error('Ashby unavailable'));
+    vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa unavailable'));
+    vi.mocked(executeSearchGroundingDiscovery).mockRejectedValueOnce(new Error('Google unavailable'));
+
+    const result = await runJobDiscovery(providerFailCandidateId, {
+      forceRun: true,
+      maxIterations: 1,
+      enableMockFallback: false,
+    });
+
+    expect(result.status).toBe('PARTIAL');
+    expect(result.jobsPersistedCount).toBe(0);
+    const execRecord = await getExecutionRecord(providerFailCandidateId, today);
+    expect(execRecord?.attempts[0].stageFailureReasons.join(' ')).toContain('GREENHOUSE_FETCH_FAILED');
+  });
+
+  it('does not mark a run PARTIAL when a provider fails but the fallback succeeds empty', async () => {
+    const fallbackCandidateId = 'cand-provider-fallback-205';
+    await adminDb.doc(`user_profiles/${fallbackCandidateId}`).set({
+      uid: fallbackCandidateId,
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { wouldLike: [{ text: 'AcmeTech', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      resume: { role: 'Staff Platform Engineer', company: 'Acme', period: '2020-2024', bullets: ['Built platforms'] },
+      careerMemories: [{ id: 'mem-fallback', memory: 'Values platform work', sentiment: 'positive', confidence: 0.9 }],
+    });
+
+    vi.mocked(executeExaDiscovery).mockRejectedValueOnce(new Error('Exa unavailable'));
+    vi.mocked(executeSearchGroundingDiscovery).mockResolvedValueOnce([]);
+
+    const result = await runJobDiscovery(fallbackCandidateId, {
+      forceRun: true,
+      maxIterations: 1,
+      enableMockFallback: false,
+    });
+
+    // The failed primary is not a stage failure because the fallback provider
+    // completed successfully, even though it returned zero listings.
+    expect(result.status).toBe('SUCCESS');
+    expect(result.jobsPersistedCount).toBe(0);
   });
 
   it('drops listings violating candidate dealbreaker exclusions (zero-LLM gate)', async () => {
@@ -255,6 +349,8 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
           skillsAndTools: { wantsToWorkWith: [{ text: 'TypeScript', provenance: 'user' }] },
           location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
         },
+        resume: { role: 'Staff Platform Engineer', company: 'Acme', period: '2020-2024', bullets: ['Built platforms'] },
+        careerMemories: [{ id: 'mem-dedup', memory: 'Values platform work', sentiment: 'positive', confidence: 0.9 }],
       });
 
       // 1. Initial discovery run persists 5 listings
@@ -291,6 +387,8 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
           targetJobs: { exampleRoleTitles: [{ text: 'Exotic Unobtainium Engineer', provenance: 'user' }] },
           targetCompanies: { exclusions: [{ text: 'Stripe', provenance: 'user' }, { text: 'Linear', provenance: 'user' }, { text: 'Figma', provenance: 'user' }, { text: 'Vercel', provenance: 'user' }, { text: 'Retool', provenance: 'user' }] },
         },
+        resume: { role: 'Engineer', company: 'Acme', period: '2020-2024', bullets: ['Built systems'] },
+        careerMemories: [{ id: 'mem-prod', memory: 'Values systems work', sentiment: 'positive', confidence: 0.9 }],
       });
 
       const result = await runJobDiscovery(prodCandidateId);
@@ -842,6 +940,74 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
       expect(result.status).toBe('SUCCESS');
       expect(result.persistedListings).toHaveLength(1);
       expect(result.persistedListings[0].title).toBe('Senior Backend Engineer (Compliant)');
+    });
+
+    it('keeps a listing when link verification is transient and persists needsVerification', async () => {
+      const now = Date.now();
+      const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+
+      await adminDb.doc(`user_profiles/${us1CandidateId}`).set({
+        uid: us1CandidateId,
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: {
+            exampleRoleTitles: [{ text: 'Senior Backend Engineer', provenance: 'user' }],
+          },
+          targetCompanies: {
+            wouldLike: [{ text: 'AcmeTech', provenance: 'user' }],
+            exclusions: [],
+          },
+          location: {
+            mustHave: [{ text: 'Remote', provenance: 'user' }],
+          },
+          compensation: {
+            minimum: { value: '$180,000', provenance: 'user' },
+          },
+        },
+        resume: {
+          role: 'Senior Backend Engineer',
+          company: 'AcmeTech',
+          period: '2020-2024',
+          bullets: ['Built distributed systems'],
+        },
+        careerMemories: [
+          { id: 'mem-us1', memory: 'Values distributed systems work', sentiment: 'positive', confidence: 0.9 },
+        ],
+      });
+
+      vi.mocked(fetchGreenhouseJobs).mockResolvedValueOnce([
+        {
+          company: 'AcmeTech',
+          title: 'Senior Backend Engineer (Transient Link)',
+          url: 'https://boards.greenhouse.io/acmetech/jobs/1005',
+          canonicalUrl: 'https://boards.greenhouse.io/acmetech/jobs/1005',
+          location: { isRemote: true, arrangement: 'remote' },
+          descriptionText: 'Distributed systems with TypeScript and Node.js.',
+          publishedSalary: {
+            raw: '$190,000 - $220,000',
+            min: 190000,
+            max: 220000,
+            currency: 'USD',
+            period: 'year',
+          },
+          publishedAt: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+          retrievedAt: new Date(now).toISOString(),
+          source: { type: 'DIRECT_ATS', atsProvider: 'greenhouse', sourcePlatform: 'greenhouse' },
+        },
+      ]);
+
+      const linkChecker = vi.fn().mockResolvedValue({ active: false, disposition: 'TRANSIENT' });
+      const result = await runJobDiscovery(us1CandidateId, {
+        forceRun: true,
+        maxIterations: 1,
+        enableMockFallback: false,
+        linkChecker,
+      });
+
+      expect(linkChecker).toHaveBeenCalledTimes(2);
+      expect(result.persistedListings).toHaveLength(1);
+      expect(result.persistedListings[0].needsVerification).toBe(true);
     });
   });
 

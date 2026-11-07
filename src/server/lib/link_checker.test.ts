@@ -7,6 +7,8 @@ import {
   detectChallengePage,
   isJobAggregatorUrl,
   isGenericCareersLandingPage,
+  retryTransientLinkCheck,
+  shouldDiscardListingForLinkStatus,
 } from './link_checker';
 
 describe('Link Checker', () => {
@@ -504,3 +506,33 @@ describe('Link Checker', () => {
   });
 });
 
+
+describe('Transient link handling', () => {
+  it('retries a transient result once and returns the recovered status', async () => {
+    const checker = vi
+      .fn()
+      .mockResolvedValueOnce({ active: false, disposition: 'TRANSIENT' })
+      .mockResolvedValueOnce({ active: true, disposition: 'ALIVE' });
+
+    const result = await retryTransientLinkCheck(checker, 'https://example.com/job/1', 0);
+
+    expect(checker).toHaveBeenCalledTimes(2);
+    expect(result.disposition).toBe('ALIVE');
+    expect(result.active).toBe(true);
+  });
+
+  it('does not retry a non-transient result', async () => {
+    const checker = vi.fn().mockResolvedValueOnce({ active: false, disposition: 'DEAD_ENDPOINT' });
+
+    await retryTransientLinkCheck(checker, 'https://example.com/job/2', 0);
+
+    expect(checker).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps transient listings but discards dead and stale ones', () => {
+    expect(shouldDiscardListingForLinkStatus({ active: false, disposition: 'TRANSIENT' })).toBe(false);
+    expect(shouldDiscardListingForLinkStatus({ active: false, disposition: 'DEAD_ENDPOINT' })).toBe(true);
+    expect(shouldDiscardListingForLinkStatus({ active: false, disposition: 'REDIRECTED_OR_STALE' })).toBe(true);
+    expect(shouldDiscardListingForLinkStatus({ active: true, disposition: 'ALIVE' })).toBe(false);
+  });
+});

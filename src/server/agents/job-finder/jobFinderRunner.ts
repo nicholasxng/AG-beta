@@ -22,7 +22,14 @@ import { fetchAshbyJobs } from './adapters/ashbyAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 import { executeExaDiscovery } from './adapters/exaAdapter';
 import { filterFreshCandidates } from './freshnessFilter';
-import { checkLinkDisposition, isJobAggregatorUrl, isGenericCareersLandingPage } from '../../lib/link_checker';
+import { deriveLocationClauses } from './briefNormalization';
+import {
+  checkLinkDisposition,
+  isJobAggregatorUrl,
+  isGenericCareersLandingPage,
+  retryTransientLinkCheck,
+  shouldDiscardListingForLinkStatus,
+} from '../../lib/link_checker';
 import { isMockEnv, getJobDiscoveryConfig } from '../../config/env';
 import {
   CandidateContextSnapshot,
@@ -44,6 +51,29 @@ export const DEFAULT_MAX_QUERIES = 20;
 export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
 
 export { ProviderCircuitBreaker };
+
+/**
+ * Derives the execution status from context quality and qualifying yield.
+ *
+ * A degraded run that persisted only mismatches is still a zero-yield run for
+ * retry purposes; the 24-hour guard must not suppress the next attempt.
+ */
+export function deriveRunStatus(
+  context: Pick<CandidateContextSnapshot, 'isDegraded' | 'statusFlags'>,
+  qualifyingCount: number,
+  stageFailureReasons: string[],
+): ExecutionAttempt['status'] {
+  if (context.statusFlags.searchBrief !== 'present') {
+    return 'PARTIAL';
+  }
+  if (context.isDegraded && qualifyingCount === 0) {
+    return 'PARTIAL';
+  }
+  if (stageFailureReasons.length > 0) {
+    return 'PARTIAL';
+  }
+  return 'SUCCESS';
+}
 
 /**
  * Creates candidate mock listings for test/mock execution based on candidate context.
@@ -131,11 +161,15 @@ export async function ingestCandidateListings(
   piiViolations: string[];
   queriesExecuted: number;
   queryTarget: string;
+  providerFailures: string[];
+  providerSuccesses: string[];
 }> {
   const candidates: ListingCandidate[] = [];
   const brief = context.searchBrief || {};
   let piiAssertionPassed = true;
   const piiViolations: string[] = [];
+  const providerFailures: string[] = [];
+  const providerSuccesses: string[] = [];
   let queriesExecuted = 0;
   const queryBudget = Math.max(0, options?.remainingQueryBudget ?? DEFAULT_MAX_QUERIES);
 
@@ -152,9 +186,7 @@ export async function ingestCandidateListings(
     .map((s: any) => (typeof s === 'string' ? s : s.text))
     .filter(Boolean);
 
-  const targetLocations = (brief.location?.mustHave || [])
-    .map((s: any) => (typeof s === 'string' ? s : s.text))
-    .filter(Boolean);
+  const targetLocations = deriveLocationClauses(brief);
   const targetSkills = (brief.skillsAndTools?.wantsToWorkWith || [])
     .map((s: any) => (typeof s === 'string' ? s : s.text))
     .filter(Boolean);
@@ -187,9 +219,11 @@ export async function ingestCandidateListings(
         queriesExecuted++;
         const gh = await fetchGreenhouseJobs(company, company);
         candidates.push(...gh);
+        providerSuccesses.push('greenhouse');
         circuitBreaker?.recordSuccess('greenhouse');
       } catch (err: any) {
         circuitBreaker?.recordFailure('greenhouse', err.status);
+        providerFailures.push(`GREENHOUSE_FETCH_FAILED: ${company}: ${err.message}`);
         logger.warn('[JobFinderRunner] Greenhouse fetch error for company', { company, error: err.message });
       }
     }
@@ -199,9 +233,11 @@ export async function ingestCandidateListings(
         queriesExecuted++;
         const lev = await fetchLeverJobs(company, company);
         candidates.push(...lev);
+        providerSuccesses.push('lever');
         circuitBreaker?.recordSuccess('lever');
       } catch (err: any) {
         circuitBreaker?.recordFailure('lever', err.status);
+        providerFailures.push(`LEVER_FETCH_FAILED: ${company}: ${err.message}`);
         logger.warn('[JobFinderRunner] Lever fetch error for company', { company, error: err.message });
       }
     }
@@ -211,9 +247,11 @@ export async function ingestCandidateListings(
         queriesExecuted++;
         const ash = await fetchAshbyJobs(company, company);
         candidates.push(...ash);
+        providerSuccesses.push('ashby');
         circuitBreaker?.recordSuccess('ashby');
       } catch (err: any) {
         circuitBreaker?.recordFailure('ashby', err.status);
+        providerFailures.push(`ASHBY_FETCH_FAILED: ${company}: ${err.message}`);
         logger.warn('[JobFinderRunner] Ashby fetch error for company', { company, error: err.message });
       }
     }
@@ -273,16 +311,18 @@ export async function ingestCandidateListings(
             [locationClause],
             context
           );
+          providerSuccesses.push('exa');
+          circuitBreaker?.recordSuccess('exa');
           if (exaCandidates.length > 0) {
             candidates.push(...exaCandidates);
             exaDiscoveredCount = exaCandidates.length;
-            circuitBreaker?.recordSuccess('exa');
             logger.info('[JobFinderRunner] Ingested candidate listings from Exa Neural Search', {
               count: exaDiscoveredCount,
             });
           }
         } catch (err: any) {
           circuitBreaker?.recordFailure('exa', err?.status);
+          providerFailures.push(`EXA_SEARCH_FAILED: ${err.message}`);
           logger.warn('[JobFinderRunner] Exa Neural Search failed, falling back to Google Search', {
             error: err.message,
           });
@@ -303,12 +343,14 @@ export async function ingestCandidateListings(
             undefined,
             context
           );
+          providerSuccesses.push('googleSearch');
+          circuitBreaker?.recordSuccess('googleSearch');
           if (grounded.length > 0) {
             candidates.push(...grounded);
-            circuitBreaker?.recordSuccess('googleSearch');
           }
         } catch (err: any) {
           circuitBreaker?.recordFailure('googleSearch', err.status);
+          providerFailures.push(`GOOGLE_SEARCH_FAILED: ${err.message}`);
           logger.warn('[JobFinderRunner] Search Grounding fetch error', { error: err.message });
         }
       }
@@ -325,6 +367,8 @@ export async function ingestCandidateListings(
       piiViolations,
       queriesExecuted,
       queryTarget: queryTargetDesc || 'Mock Stub Provider',
+      providerFailures,
+      providerSuccesses: [...providerSuccesses, 'mock'],
     };
   }
 
@@ -334,6 +378,8 @@ export async function ingestCandidateListings(
     piiViolations,
     queriesExecuted,
     queryTarget: queryTargetDesc || 'Direct ATS / Search Grounding',
+    providerFailures,
+    providerSuccesses,
   };
 }
 
@@ -554,6 +600,8 @@ async function runJobDiscoveryInner(
         piiViolations,
         queriesExecuted,
         queryTarget,
+        providerFailures,
+        providerSuccesses,
       } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker, {
         remainingQueryBudget: Math.max(0, maxQueries - totalQueriesExecuted),
         enableMockFallback: options?.enableMockFallback,
@@ -563,6 +611,12 @@ async function runJobDiscoveryInner(
       if (!piiAssertionPassed) {
         overallPiiAssertionPassed = false;
         stageFailureReasons.push(...piiViolations);
+      }
+      // Only treat provider errors as a stage failure when no provider in this
+      // iteration succeeded. A failed primary with a healthy fallback that
+      // returns zero results is a legitimate empty run, not an outage.
+      if (providerFailures.length > 0 && providerSuccesses.length === 0) {
+        stageFailureReasons.push(...providerFailures);
       }
 
       allDiscoveredRawCandidates.push(...iterationCandidates);
@@ -642,12 +696,12 @@ async function runJobDiscoveryInner(
 
           let linkCheck: any;
           try {
-            linkCheck = await linkChecker(candidate.url);
+            linkCheck = await retryTransientLinkCheck(linkChecker, candidate.url);
           } catch (err: any) {
             linkCheck = { active: false, disposition: 'DEAD_ENDPOINT', error: err.message };
           }
 
-          if (!linkCheck.active || linkCheck.disposition === 'REDIRECTED_OR_STALE') {
+          if (shouldDiscardListingForLinkStatus(linkCheck)) {
             logger.info('[JobFinderRunner] Discarding inactive or stale redirect listing', {
               title: candidate.title,
               company: candidate.company,
@@ -655,6 +709,16 @@ async function runJobDiscoveryInner(
               disposition: linkCheck.disposition,
             });
             continue;
+          }
+
+          if (!linkCheck.active && linkCheck.disposition === 'TRANSIENT') {
+            candidate.needsVerification = true;
+            logger.info('[JobFinderRunner] Keeping listing with unverified link after transient failure', {
+              title: candidate.title,
+              company: candidate.company,
+              url: candidate.url,
+              disposition: linkCheck.disposition,
+            });
           }
 
           if (linkCheck.finalUrl) {
@@ -770,11 +834,20 @@ async function runJobDiscoveryInner(
       new Set(allDiscoveredRawCandidates.map((c) => c.source.sourcePlatform))
     );
 
+    // Missing profile context is not a clean success. A degraded run that
+    // still qualified at least one role can stand as SUCCESS; a degraded
+    // zero-qualifying-yield run must be PARTIAL so the 24-hour guard retries.
+    const runStatus = deriveRunStatus(
+      context,
+      accumulatedQualifyingListings.length,
+      stageFailureReasons,
+    );
+
     // 11. Record Execution Attempt Telemetry
     const attemptData: Omit<ExecutionAttempt, 'attemptNumber'> = {
       startedAt: startTime,
       completedAt: endTime,
-      status: 'SUCCESS',
+      status: runStatus,
       jobsDiscoveredCount: allDiscoveredRawCandidates.length,
       jobsQualifyingCount: accumulatedQualifyingListings.length,
       jobsPersistedCount: allPersistedListings.length,
@@ -801,7 +874,7 @@ async function runJobDiscoveryInner(
     return {
       candidateId,
       date,
-      status: 'SUCCESS',
+      status: runStatus,
       jobsDiscoveredCount: allDiscoveredRawCandidates.length,
       jobsQualifyingCount: accumulatedQualifyingListings.length,
       jobsPersistedCount: allPersistedListings.length,

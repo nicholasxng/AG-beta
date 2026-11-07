@@ -274,9 +274,14 @@ export default function AppShell() {
     if (setWorkflowThreadId) setWorkflowThreadId(threadId);
     if (userProfile && setProfile) {
       setProfile((prev: any) => {
+        const resolvedIntangibles = userProfile.intangibles || prev.intangibles;
+        const resolvedMotivations = userProfile.motivations || prev.motivations;
+        const resolvedNextRole = userProfile.nextRole || prev.nextRole;
+        const resolvedStatus = userProfile.status || prev.status;
         const newProfile = {
           ...prev,
           name: userProfile.name || prev.name,
+          searchBrief: userProfile.searchBrief || (prev as any).searchBrief,
           extractedSummary: typeof userProfile.experience === 'string' ? userProfile.experience : (userProfile.intangibles || prev.extractedSummary),
           skills: userProfile.skills && userProfile.skills.length > 0 ? userProfile.skills : prev.skills,
           experience: Array.isArray(userProfile.experience) && userProfile.experience.length > 0 
@@ -292,6 +297,12 @@ export default function AppShell() {
                   completed: true,
                 },
               ],
+          ...(resolvedIntangibles ? { intangibles: resolvedIntangibles } : {}),
+          ...(resolvedMotivations ? { motivations: resolvedMotivations } : {}),
+          ...(resolvedNextRole ? { nextRole: resolvedNextRole } : {}),
+          // Never invent COMPLETE here: this callback fires when the upload
+          // modal finishes, before the conversational onboarding is finalized.
+          ...(resolvedStatus ? { status: resolvedStatus } : {}),
           readinessScore: 85,
         };
         // Persist to Firestore so hot reloads don't drop the user back to the start screen

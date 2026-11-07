@@ -903,6 +903,7 @@ export async function simulateListingsBatch(
       sourceModifiedAt: s1.candidate.sourceModifiedAt,
       retrievedAt: s1.candidate.retrievedAt,
       verifiedAt: nowIso,
+      ...(s1.candidate.needsVerification ? { needsVerification: true } : {}),
       descriptionText: s1.candidate.descriptionText,
       presentationStatus: 'PENDING_PRESENTATION',
       simulation,
