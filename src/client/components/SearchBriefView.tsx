@@ -31,6 +31,7 @@ const getSubFieldBadge = (field: string) => {
       case 'wouldLike':
       case 'expected':
       case 'good':
+      case 'companyStage':
         return 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60';
       case 'borderline':
         return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60';
@@ -52,6 +53,7 @@ const formatSubFieldLabel = (field: string) => {
       case 'exclusions': return 'Exclusions (Hard Stop)';
       case 'similarTo': return 'Similar to';
       case 'wouldLike': return 'Would like';
+      case 'companyStage': return 'Company Stage';
       case 'exampleRoleTitles': return 'Example Role Titles';
       case 'levelFloor': return 'Level Floor (Hard Stop)';
       case 'mustHave': return 'Must have';
@@ -121,11 +123,15 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = React.memo(({
     });
   };
 
-  const handleScalarChange = (section: 'targetJobs' | 'compensation', field: 'levelFloor' | 'minimum', value: string) => {
+  const handleScalarChange = (
+    section: 'targetJobs' | 'compensation' | 'targetCompanies',
+    field: 'levelFloor' | 'minimum' | 'companyStage',
+    value: string,
+  ) => {
     onUpdateSearchBrief({
       ...searchBrief,
       [section]: {
-        ...searchBrief[section],
+        ...(searchBrief as any)[section],
         [field]: {
           value,
           provenance: 'user',
@@ -275,6 +281,22 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = React.memo(({
               </span>
             )}
           </div>
+
+          {/* Company stage scalar */}
+          <div className="space-y-1">
+            <span className={`text-[11px] font-bold px-2 py-0.5 rounded border ${getSubFieldBadge('companyStage')}`}>
+              {formatSubFieldLabel('companyStage')}
+            </span>
+            <input
+              type="text"
+              value={searchBrief?.targetCompanies?.companyStage?.value || ''}
+              onChange={(e) => handleScalarChange('targetCompanies', 'companyStage', e.target.value)}
+              placeholder="e.g. growth-stage preferred; enterprise least preferred"
+              disabled={isReadOnly}
+              className="w-full text-xs p-2 rounded-lg border border-brand-outline-variant bg-brand-surface-low text-brand-on-surface focus:ring-1 focus:ring-brand-primary"
+            />
+          </div>
+
           {(['similarTo', 'wouldLike', 'exclusions'] as const).map((sub) => (
             <div key={sub} className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -303,7 +325,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = React.memo(({
                 ))}
               </div>
               {activeInput?.section === 'targetCompanies' && activeInput?.subField === sub && (
-                <AddSignalInput section="targetCompanies" subField={sub} onSave={handleAddSignal} onCancel={handleCancelInput} placeholder="Enter company or stage..." />
+                <AddSignalInput section="targetCompanies" subField={sub} onSave={handleAddSignal} onCancel={handleCancelInput} placeholder="Enter company name..." />
               )}
             </div>
           ))}

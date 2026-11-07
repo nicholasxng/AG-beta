@@ -1,4 +1,5 @@
 import { SEARCH_BRIEF_DESCRIPTOR, type ResumeData, type SearchBrief, type SearchBriefSignal } from '../../../shared/types';
+import { normalizeSearchBriefShape } from '../../../shared/lib/searchBriefShape';
 
 function signalText(signal: unknown): string {
   if (typeof signal === 'string') return signal;
@@ -229,7 +230,8 @@ export function deriveLocationClauses(searchBrief: SearchBrief): string[] {
  * free-text fields.
  */
 export function normalizeSearchBriefForDiscovery(searchBrief: SearchBrief, profileData: any = {}): SearchBrief {
-  const base: any = { ...searchBrief };
+  const normalizedShape = normalizeSearchBriefShape(searchBrief, profileData.nextRole) || searchBrief;
+  const base: any = { ...normalizedShape };
 
   // Coerce every array-valued Search Brief field before any consumer calls
   // .map()/.filter(). A malformed checkpoint can otherwise crash discovery.

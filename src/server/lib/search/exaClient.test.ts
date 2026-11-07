@@ -93,6 +93,19 @@ describe('exaClient', () => {
     );
   });
 
+  it('passes an explicit lite search type through', async () => {
+    const mockCustomClient = {
+      searchAndContents: vi.fn().mockResolvedValue({ results: [] }),
+    };
+
+    await searchWithExa('engineer', { type: 'lite' }, mockCustomClient as any);
+
+    expect(mockCustomClient.searchAndContents).toHaveBeenCalledWith(
+      'engineer',
+      expect.objectContaining({ type: 'lite' })
+    );
+  });
+
   it('does not send useAutoprompt by default, preserving Exa provider defaults', async () => {
     const mockCustomClient = {
       searchAndContents: vi.fn().mockResolvedValue({ results: [] }),

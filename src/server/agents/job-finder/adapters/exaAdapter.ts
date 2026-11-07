@@ -69,6 +69,7 @@ export async function executeExaDiscovery(
     const searchResults = await searchWithExa(
       query,
       {
+        type: 'lite',
         numResults: options.numResults,
         daysBack: options.daysBack,
         includeDomains: ATS_DOMAINS,

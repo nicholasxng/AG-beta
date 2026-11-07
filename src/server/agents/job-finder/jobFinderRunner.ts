@@ -21,6 +21,7 @@ import { fetchLeverJobs } from './adapters/leverAdapter';
 import { fetchAshbyJobs } from './adapters/ashbyAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
 import { executeExaDiscovery } from './adapters/exaAdapter';
+import { discoverTargetCompanies, type CompanyScoutResult } from './companyScout';
 import { filterFreshCandidates } from './freshnessFilter';
 import { deriveLocationClauses } from './briefNormalization';
 import {
@@ -49,6 +50,7 @@ export const DEFAULT_MAX_YIELD = 10;
 export const DEFAULT_MAX_ITERATIONS = 3;
 export const DEFAULT_MAX_QUERIES = 20;
 export const MAX_CONSECUTIVE_ZERO_YIELD = 2;
+export const MAX_LISTINGS_PER_COMPANY = 2;
 
 export { ProviderCircuitBreaker };
 
@@ -154,6 +156,7 @@ export async function ingestCandidateListings(
   options?: {
     remainingQueryBudget?: number;
     enableMockFallback?: boolean;
+    seedCompanies?: string[];
   }
 ): Promise<{
   candidates: ListingCandidate[];
@@ -180,7 +183,17 @@ export async function ingestCandidateListings(
     ...(brief.targetCompanies?.similarTo || []).map((s: any) =>
       typeof s === 'string' ? s : s.text
     ),
+    ...(options?.seedCompanies || []),
   ].filter(Boolean);
+
+  const uniqueTargetCompanies: string[] = [];
+  const seenTargetCompanies = new Set<string>();
+  for (const company of targetCompanies) {
+    const key = normalizeCompany(company);
+    if (!key || seenTargetCompanies.has(key)) continue;
+    seenTargetCompanies.add(key);
+    uniqueTargetCompanies.push(company);
+  }
 
   const targetRoleTitles = (brief.targetJobs?.exampleRoleTitles || [])
     .map((s: any) => (typeof s === 'string' ? s : s.text))
@@ -198,7 +211,7 @@ export async function ingestCandidateListings(
   // 1. Direct ATS Ingestion Channel (Greenhouse, Lever, Ashby)
   // Partition target companies across iterations (batch of 2 per iteration)
   const batchStart = (iteration - 1) * 2;
-  const iterationCompanies = targetCompanies.slice(batchStart, batchStart + 2);
+  const iterationCompanies = uniqueTargetCompanies.slice(batchStart, batchStart + 2);
 
   for (const company of iterationCompanies) {
     if (queriesExecuted >= atsQueryCap) {
@@ -561,11 +574,23 @@ async function runJobDiscoveryInner(
     const seenNormalizedUrlsInRun = new Set<string>();
     const seenCompanyTitleKeysInRun = new Set<string>();
     const allRunEvaluatedDealbreakers = new Set<string>();
+    const qualifyingCountsByCompany = new Map<string, number>();
 
     let totalQueriesExecuted = 0;
     let consecutiveZeroYieldCount = 0;
     let overallPiiAssertionPassed = true;
     const loopTrace: LoopTraceStep[] = [];
+
+    // Company-first discovery: find a few unfamiliar companies that match the
+    // brief, then let the existing direct ATS adapters query them. Tests and
+    // mock environments skip the outbound call unless exercised directly.
+    const companyScout: CompanyScoutResult = isMockEnv()
+      ? { query: null, companies: [], queriesExecuted: 0, skippedReason: 'MOCK_ENV' }
+      : await discoverTargetCompanies(context.searchBrief, {
+          remainingQueryBudget: maxQueries,
+        });
+    totalQueriesExecuted += companyScout.queriesExecuted;
+    const scoutCompanyNames = companyScout.companies.map((company) => company.name);
 
     // 3. Multi-Step Bounded Agentic Discovery Loop (FR-021)
     for (let iteration = 1; iteration <= maxIterations; iteration++) {
@@ -605,6 +630,7 @@ async function runJobDiscoveryInner(
       } = await ingestCandidateListings(candidateId, context, iteration, circuitBreaker, {
         remainingQueryBudget: Math.max(0, maxQueries - totalQueriesExecuted),
         enableMockFallback: options?.enableMockFallback,
+        seedCompanies: scoutCompanyNames,
       });
 
       totalQueriesExecuted += queriesExecuted;
@@ -759,6 +785,17 @@ async function runJobDiscoveryInner(
             }
 
             if (isQualifying) {
+              const companyKey = normalizeCompany(listing.company);
+              const companyCount = qualifyingCountsByCompany.get(companyKey) || 0;
+              if (companyCount >= MAX_LISTINGS_PER_COMPANY) {
+                logger.info('[JobFinderRunner] Skipping listing over per-company yield cap', {
+                  company: listing.company,
+                  title: listing.title,
+                  limit: MAX_LISTINGS_PER_COMPANY,
+                });
+                continue;
+              }
+              qualifyingCountsByCompany.set(companyKey, companyCount + 1);
               accumulatedQualifyingListings.push(listing);
               newlyQualifiedThisIteration++;
             } else {
@@ -863,6 +900,12 @@ async function runJobDiscoveryInner(
         circuitBreakerStatus: circuitBreaker.getStatus(),
         zeroYield: accumulatedQualifyingListings.length === 0,
         zeroYieldReason: accumulatedQualifyingListings.length === 0 ? 'NO_QUALIFYING_CANDIDATES' : undefined,
+        companyScout: {
+          query: companyScout.query,
+          companies: scoutCompanyNames,
+          queriesExecuted: companyScout.queriesExecuted,
+          skippedReason: companyScout.skippedReason,
+        },
       },
     };
 
@@ -890,6 +933,12 @@ async function runJobDiscoveryInner(
         circuitBreakerStatus: circuitBreaker.getStatus(),
         dealbreakerCountApplied: allRunEvaluatedDealbreakers.size,
         zeroYield: accumulatedQualifyingListings.length === 0,
+        companyScout: {
+          query: companyScout.query,
+          companies: scoutCompanyNames,
+          queriesExecuted: companyScout.queriesExecuted,
+          skippedReason: companyScout.skippedReason,
+        },
       },
     };
   } catch (err: any) {

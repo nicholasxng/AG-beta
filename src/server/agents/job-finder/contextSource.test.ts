@@ -361,8 +361,12 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
 
       const healed = await adminDb.doc(`user_profiles/${cid}`).get();
       const healedData = healed.data() as any;
-      // The raw checkpoint brief is stored; normalization is a read-time view.
-      expect(healedData.searchBrief.targetJobs.exampleRoleTitles).toEqual([]);
+      // The write path materializes legacy shapes (nextRole -> example titles)
+      // while the checkpoint remains the raw source of truth.
+      expect(healedData.searchBrief.targetJobs.exampleRoleTitles.map((s: any) => s.text)).toEqual([
+        'Technical Program Manager',
+        'Lead/Group Program Manager',
+      ]);
       expect(healedData.resume.role).toBe('Technical Program Manager');
       expect(healedData.resume.bullets.join(' ')).toContain('cross-team programs');
       expect(healedData.status).toBe('COMPLETE');

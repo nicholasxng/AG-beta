@@ -30,9 +30,10 @@ export interface ExaSearchOptions {
    */
   category?: string;
   /**
-   * Search type: 'neural' (default), 'auto', or 'keyword'.
+   * Search type: 'lite' (lowest cost), 'neural' (legacy alias), 'auto', or 'keyword'.
+   * New job-discovery calls pin this to 'lite' to avoid legacy-type remapping.
    */
-  type?: 'neural' | 'auto' | 'keyword';
+  type?: 'lite' | 'neural' | 'auto' | 'keyword';
   /**
    * Page content text extraction options.
    */
@@ -61,6 +62,31 @@ export interface ExaSearchResult {
   publishedDate?: string;
   author?: string;
   score?: number;
+  entities?: Array<{
+    id?: string;
+    type?: string;
+    properties?: {
+      name?: string | null;
+      description?: string | null;
+      workforce?: { total?: number | null } | null;
+      headquarters?: {
+        address?: string | null;
+        city?: string | null;
+        postalCode?: string | null;
+        country?: string | null;
+      } | null;
+      financials?: {
+        revenueAnnual?: number | null;
+        fundingTotal?: number | null;
+        fundingLatestRound?: {
+          name?: string | null;
+          date?: string | null;
+          amount?: number | null;
+        } | null;
+      } | null;
+      webTraffic?: { visitsMonthly?: number | null } | null;
+    };
+  }>;
 }
 
 /**

@@ -160,6 +160,49 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
     expect(execRecord?.piiAssertionPassed).toBe(true);
   });
 
+  it('caps qualifying listings at two per company', async () => {
+    const capCandidateId = 'cand-company-cap-101';
+    await adminDb.doc(`user_profiles/${capCandidateId}`).set({
+      status: 'COMPLETE',
+      searchBrief: {
+        schemaVersion: 2,
+        targetJobs: { exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }] },
+        targetCompanies: { wouldLike: [{ text: 'AcmeTech', provenance: 'user' }] },
+        location: { mustHave: [{ text: 'Remote', provenance: 'user' }] },
+      },
+      resume: {
+        role: 'Staff Platform Engineer',
+        company: 'Acme',
+        period: '2020-2024',
+        bullets: ['Built platforms'],
+      },
+      careerMemories: [{ id: 'mem-cap', memory: 'Values platform work', sentiment: 'positive', confidence: 0.9 }],
+    });
+
+    const { fetchGreenhouseJobs } = await import('./adapters/greenhouseAdapter');
+    const listing = (index: number) => ({
+      company: 'AcmeTech',
+      title: `Staff Platform Engineer ${index}`,
+      normalizedTitle: 'staff platform engineer',
+      level: 'staff' as const,
+      url: `https://boards.greenhouse.io/acmetech/jobs/${index}`,
+      canonicalUrl: `https://boards.greenhouse.io/acmetech/jobs/${index}`,
+      reqId: `req-${index}`,
+      location: { city: 'San Francisco', state: 'CA', country: 'US', isRemote: true, arrangement: 'remote' as const },
+      publishedAt: new Date().toISOString(),
+      retrievedAt: new Date().toISOString(),
+      descriptionText: 'Build platform systems.',
+      source: { type: 'DIRECT_ATS' as const, atsProvider: 'greenhouse' as const, sourcePlatform: 'greenhouse' },
+    });
+
+    vi.mocked(fetchGreenhouseJobs).mockResolvedValueOnce([listing(1), listing(2), listing(3)]);
+
+    const result = await runJobDiscovery(capCandidateId, { forceRun: true, maxIterations: 1 });
+
+    expect(result.jobsPersistedCount).toBe(2);
+    expect(result.persistedListings.every((item) => item.company === 'AcmeTech')).toBe(true);
+  });
+
   it('skips execution on subsequent same-day run when forceRun is false (24-hour guard)', async () => {
     // First run
     const firstResult = await runJobDiscovery(candidateId);

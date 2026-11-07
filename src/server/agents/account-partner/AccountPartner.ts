@@ -7,10 +7,11 @@ import logger from '../../lib/logger';
 import { FirestoreSaver } from '../firestoreSaver';
 import { MemoryService } from '../../api/memoryService';
 import { persistProfileSnapshot } from '../../api/lib/profilePersistence';
-import { buildResumeDataFromText } from '../job-finder/briefNormalization';
+import { buildResumeDataFromText, deriveRoleTitles } from '../job-finder/briefNormalization';
 import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, UserProfile } from '../../types';
 import { mergeSearchBrief, SearchBriefDelta, PendingOverride, findEmptySections } from '@/shared/lib/mergeSearchBrief';
 import { computeSectionHash } from '@/shared/lib/searchBriefNarrative';
+import { canonicalizeCompanyStage, normalizeSearchBriefShape } from '@/shared/lib/searchBriefShape';
 import { isMockEnv, getLlmModels } from '../../config/env';
 import { ArticleContextPayload, JobContextPayload } from '@/shared/types';
 import { sanitizeUntrustedWebText } from '../market-pulse/digestBrief';
@@ -26,6 +27,18 @@ export const MODEL_CONFIG = {
 };
 
 export type { UserProfile };
+
+/** Parses vector values that were captured as JSON strings by older prompts. */
+function parseVectorObject(value: unknown): any {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return value;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return value;
+  }
+}
 
 // AGY-30: Explicit empty profile sentinel for fallback cases (FR-003.1)
 export const EMPTY_PROFILE: UserProfile = {
@@ -183,7 +196,7 @@ const profileSchema = z.object({
         subCategory: z
           .string()
           .describe(
-            'Sub-field: ideal, openTo, exclusions, similarTo, wouldLike, exampleRoleTitles, levelFloor, mustHave, minimum, expected, wantsToWorkWith, excellent, good, borderline, notAFit, or overview',
+            'Sub-field: ideal, openTo, exclusions, similarTo, wouldLike, companyStage, exampleRoleTitles, levelFloor, mustHave, minimum, expected, wantsToWorkWith, excellent, good, borderline, notAFit, or overview',
           ),
         text: z.string().describe('The specific criteria text or scalar value'),
         evidenceQuote: z
@@ -302,7 +315,7 @@ Review the conversation history and extract any NEW information the user has pro
 - nextRole (what they are looking for)
 - searchBriefDeltas: Additions, removals, or scalar sets to the 8 Search Brief blocks:
   1. targetSectors: ideal, openTo, exclusions (Hard stop)
-  2. targetCompanies: similarTo, wouldLike, exclusions (Hard stop)
+  2. targetCompanies: similarTo, wouldLike, exclusions (Hard stop), companyStage (scalar, e.g. "growth preferred; startup acceptable; enterprise least preferred")
   3. targetJobs: exampleRoleTitles, levelFloor (Hard stop scalar, e.g. "Senior TPM — Mid-level and below are out"), exclusions (Hard stop)
   4. location: mustHave, wouldLike, exclusions (Hard stop)
   5. compensation: minimum (Hard stop scalar, e.g. "$180,000"), expected (e.g. "$200,000")
@@ -744,15 +757,23 @@ ${profileSummary}`;
         };
 
         if (vectorKey === 'compensation') {
-          const compStr =
-            typeof val === 'object' && val !== null ? val.minimum || val.expected || JSON.stringify(val) : String(val);
-          addDelta('compensation', 'minimum', 'set', compStr, 'Minimum Compensation');
+          const parsedVal = parseVectorObject(val);
+          if (parsedVal && typeof parsedVal === 'object' && !Array.isArray(parsedVal)) {
+            const base = parsedVal.base_floor || parsedVal.minimum || parsedVal.base;
+            const total = parsedVal.total_comp_target || parsedVal.total || parsedVal.expected;
+            if (base) addDelta('compensation', 'minimum', 'set', String(base), 'Minimum Compensation');
+            if (total) addDelta('compensation', 'expected', 'add', String(total), 'Expected Total Compensation');
+            if (!base && !total) {
+              addDelta('compensation', 'minimum', 'set', JSON.stringify(parsedVal), 'Minimum Compensation');
+            }
+          } else {
+            addDelta('compensation', 'minimum', 'set', String(parsedVal), 'Minimum Compensation');
+          }
         } else if (vectorKey === 'environment') {
-          const envStr =
-            typeof val === 'object' && val !== null
-              ? val.environment || val.company_type || JSON.stringify(val)
-              : String(val);
-          addDelta('targetCompanies', 'wouldLike', 'add', envStr, 'Target Companies');
+          const stage = canonicalizeCompanyStage(val);
+          if (stage) {
+            addDelta('targetCompanies', 'companyStage', 'set', stage, 'Company Stage');
+          }
         } else if (vectorKey === 'dealbreakers') {
           if (Array.isArray(val)) {
             val.forEach((item) => addDelta('fitCalibration', 'notAFit', 'add', String(item), 'Dealbreaker'));
@@ -766,44 +787,55 @@ ${profileSummary}`;
             addDelta('fitCalibration', 'notAFit', 'add', String(val), 'Dealbreakers');
           }
         } else if (vectorKey === 'sectors') {
-          if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
-            const ideal = val.preferred_sectors || val.ideal || val.preferred;
+          const parsedVal = parseVectorObject(val);
+          if (parsedVal && typeof parsedVal === 'object' && !Array.isArray(parsedVal)) {
+            const ideal = parsedVal.preferred_sectors || parsedVal.ideal || parsedVal.preferred;
             if (Array.isArray(ideal))
               ideal.forEach((i) => addDelta('targetSectors', 'ideal', 'add', String(i), 'Target Sectors'));
             else if (ideal) addDelta('targetSectors', 'ideal', 'add', String(ideal), 'Target Sectors');
 
-            const openTo = val.open_to || val.openTo;
+            const openTo = parsedVal.open_to || parsedVal.openTo;
             if (Array.isArray(openTo))
               openTo.forEach((o) => addDelta('targetSectors', 'openTo', 'add', String(o), 'Open To Sectors'));
             else if (openTo) addDelta('targetSectors', 'openTo', 'add', String(openTo), 'Open To Sectors');
 
-            const exclusions = val.excluded_sectors || val.exclusions || val.excluded;
+            const exclusions = parsedVal.excluded_sectors || parsedVal.exclusions || parsedVal.excluded;
             if (Array.isArray(exclusions))
               exclusions.forEach((e) => addDelta('targetSectors', 'exclusions', 'add', String(e), 'Excluded Sectors'));
             else if (exclusions) addDelta('targetSectors', 'exclusions', 'add', String(exclusions), 'Excluded Sectors');
-          } else if (Array.isArray(val)) {
-            val.forEach((item) => addDelta('targetSectors', 'ideal', 'add', String(item), 'Target Sectors'));
+          } else if (Array.isArray(parsedVal)) {
+            parsedVal.forEach((item) => addDelta('targetSectors', 'ideal', 'add', String(item), 'Target Sectors'));
           } else {
-            addDelta('targetSectors', 'ideal', 'add', String(val), 'Target Sectors');
+            addDelta('targetSectors', 'ideal', 'add', String(parsedVal), 'Target Sectors');
           }
         } else if (vectorKey === 'nextRole') {
-          if (typeof val === 'object' && val !== null && !Array.isArray(val)) {
-            const titles = val.role_titles || val.titles || val.exampleRoleTitles;
+          const parsedVal = parseVectorObject(val);
+          if (parsedVal && typeof parsedVal === 'object' && !Array.isArray(parsedVal)) {
+            const titles =
+              parsedVal.role_titles ||
+              parsedVal.titles ||
+              parsedVal.exampleRoleTitles ||
+              [parsedVal.floor_title, parsedVal.target_title_two_years].filter(Boolean);
             if (Array.isArray(titles))
               titles.forEach((t) => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(t), 'Target Job Title'));
             else if (titles) addDelta('targetJobs', 'exampleRoleTitles', 'add', String(titles), 'Target Job Title');
 
-            const level = val.levelFloor || val.level_floor || val.level;
+            const existingLevelFloor = finalProfile.searchBrief?.targetJobs?.levelFloor?.value?.trim();
+            const level =
+              parsedVal.levelFloor ||
+              parsedVal.level_floor ||
+              parsedVal.level ||
+              (!existingLevelFloor ? parsedVal.floor_title : undefined);
             if (level) addDelta('targetJobs', 'levelFloor', 'set', String(level), 'Target Job Level');
 
-            const exclusions = val.exclusions || val.excluded;
+            const exclusions = parsedVal.exclusions || parsedVal.excluded;
             if (Array.isArray(exclusions))
               exclusions.forEach((e) => addDelta('targetJobs', 'exclusions', 'add', String(e), 'Excluded Roles'));
             else if (exclusions) addDelta('targetJobs', 'exclusions', 'add', String(exclusions), 'Excluded Roles');
-          } else if (Array.isArray(val)) {
-            val.forEach((item) => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(item), 'Target Job Title'));
+          } else if (Array.isArray(parsedVal)) {
+            parsedVal.forEach((item) => addDelta('targetJobs', 'exampleRoleTitles', 'add', String(item), 'Target Job Title'));
           } else {
-            addDelta('targetJobs', 'exampleRoleTitles', 'add', String(val), 'Target Jobs');
+            addDelta('targetJobs', 'exampleRoleTitles', 'add', String(parsedVal), 'Target Jobs');
           }
         }
       }
@@ -849,7 +881,7 @@ ${profileSummary}`;
             .string()
             .optional()
             .describe(
-              '1-2 rich sentences on preferred technical stack and tooling. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
+              '1-2 rich sentences on the tools, methods, and domain skills relevant to the candidate’s field. HARD STOP PROHIBITION: Do NOT state exclusions in prose.',
             ),
           fitCalibration: z
             .object({
@@ -943,6 +975,29 @@ Please generate the structured overview, section narratives, and fit calibration
       finalProfile.searchBrief = merged.newBrief;
     } else {
       readBackMd = ''; // Nothing to append
+    }
+
+    if (finalProfile.searchBrief) {
+      finalProfile.searchBrief =
+        normalizeSearchBriefShape(finalProfile.searchBrief, finalProfile.nextRole) || finalProfile.searchBrief;
+
+      // Level floor / narrative can still hold the only concrete role title.
+      const derivedTitles = deriveRoleTitles(finalProfile.searchBrief, {
+        nextRole: finalProfile.nextRole || '',
+      });
+      if (
+        derivedTitles.length > 0 &&
+        (!Array.isArray(finalProfile.searchBrief.targetJobs?.exampleRoleTitles) ||
+          finalProfile.searchBrief.targetJobs.exampleRoleTitles.length === 0)
+      ) {
+        finalProfile.searchBrief = {
+          ...finalProfile.searchBrief,
+          targetJobs: {
+            ...(finalProfile.searchBrief.targetJobs || { exclusions: [] }),
+            exampleRoleTitles: derivedTitles.map((text) => ({ text, provenance: 'ai' as const })),
+          },
+        };
+      }
     }
 
     // Direct profile write for section narratives with sourceHash computation

@@ -25,8 +25,9 @@ export function deriveSectionNarrative(sectionKey: string, brief?: SearchBrief):
     case 'targetCompanies': {
       const similarTo = brief.targetCompanies?.similarTo?.map(s => s.text) || [];
       const wouldLike = brief.targetCompanies?.wouldLike?.map(s => s.text) || [];
+      const companyStage = brief.targetCompanies?.companyStage?.value;
       
-      if (!similarTo.length && !wouldLike.length) return null;
+      if (!similarTo.length && !wouldLike.length && !companyStage) return null;
 
       let narrative = '';
       if (wouldLike.length) {
@@ -35,6 +36,9 @@ export function deriveSectionNarrative(sectionKey: string, brief?: SearchBrief):
         else narrative += `.`;
       } else if (similarTo.length) {
         narrative += `Looking for opportunities at companies similar to ${similarTo.join(', ')}.`;
+      }
+      if (companyStage) {
+        narrative += `${narrative ? ' ' : ''}Company stage: ${companyStage}.`;
       }
 
       return narrative.trim() || null;
