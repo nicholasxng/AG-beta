@@ -10,6 +10,49 @@ export interface PersistProfileOptions {
 export interface ProfileRepairPatch {
   searchBrief?: any;
   resume?: ResumeData;
+  nextRole?: unknown;
+  experience?: unknown;
+  skills?: unknown;
+  status?: 'COMPLETE';
+}
+
+/**
+ * Coerces legacy structured profile values into a display string.
+ *
+ * Earlier onboarding versions could persist `nextRole` as an object such as
+ * `{ floor_title, target_title_two_years }`. `ProfileZodSchema` only accepts a
+ * string, so returning the raw object breaks profile-editor saves.
+ */
+export function coerceProfileString(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || undefined;
+  }
+
+  if (Array.isArray(value)) {
+    const parts = value
+      .map(coerceProfileString)
+      .filter((part): part is string => Boolean(part));
+    return parts.length > 0 ? parts.join(', ') : undefined;
+  }
+
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    for (const key of [
+      'floor_title',
+      'target_title_two_years',
+      'role_titles',
+      'titles',
+      'exampleRoleTitles',
+      'value',
+      'text',
+    ]) {
+      const text = coerceProfileString(record[key]);
+      if (text) return text;
+    }
+  }
+
+  return undefined;
 }
 
 /**
@@ -79,11 +122,13 @@ export async function persistProfileSnapshot(
 }
 
 /**
- * Repairs only missing read-model fields from a checkpoint fallback.
+ * Repairs missing or stale read-model fields from a checkpoint fallback.
  *
  * This is deliberately narrower than `persistProfileSnapshot`: it runs inside a
  * transaction, re-reads the document, and never overwrites a field that another
- * writer (profile-sync, finalize, stream) has already populated.
+ * writer (profile-sync, finalize, stream) has already populated. The only field
+ * allowed to change despite being present is `status`, which may be advanced
+ * from `VERIFYING` to `COMPLETE` but never downgraded.
  */
 export async function healProfileSnapshot(uid: string, patch: ProfileRepairPatch): Promise<boolean> {
   if (!uid || !adminDb) {
@@ -102,6 +147,24 @@ export async function healProfileSnapshot(uid: string, patch: ProfileRepairPatch
       }
       if (patch.resume && !existing.resume) {
         updates.resume = patch.resume;
+      }
+
+      const nextRole = coerceProfileString(patch.nextRole);
+      if (nextRole && !existing.nextRole) {
+        updates.nextRole = nextRole;
+      }
+      if (patch.experience && !existing.experience) {
+        updates.experience = Array.isArray(patch.experience) ? JSON.stringify(patch.experience) : patch.experience;
+      }
+      if (
+        Array.isArray(patch.skills) &&
+        patch.skills.length > 0 &&
+        (!Array.isArray(existing.skills) || existing.skills.length === 0)
+      ) {
+        updates.skills = patch.skills;
+      }
+      if (patch.status === 'COMPLETE' && existing.status !== 'COMPLETE') {
+        updates.status = 'COMPLETE';
       }
 
       if (Object.keys(updates).length === 0) {

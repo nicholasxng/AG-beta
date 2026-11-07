@@ -345,6 +345,8 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
                   exclusions: [],
                 },
               },
+              skills: ['Program Management'],
+              experience: [{ role: 'Technical Program Manager', company: 'Acme', period: '2020 - 2024' }],
             },
             resumeText: 'Nicholas Ng\nTechnical Program Manager\n- Led cross-team programs',
           },
@@ -363,6 +365,69 @@ describe('JobFinderContextSource (T015 / Decision A8 / H1 PR #128 Fix)', () => {
       expect(healedData.searchBrief.targetJobs.exampleRoleTitles).toEqual([]);
       expect(healedData.resume.role).toBe('Technical Program Manager');
       expect(healedData.resume.bullets.join(' ')).toContain('cross-team programs');
+      expect(healedData.status).toBe('COMPLETE');
+      expect(healedData.nextRole).toBe('Technical Program Manager');
+      expect(healedData.skills).toEqual(['Program Management']);
+      expect(healedData.experience).toBe(
+        JSON.stringify([{ role: 'Technical Program Manager', company: 'Acme', period: '2020 - 2024' }]),
+      );
+
+      // A second hydrate must not lose the role now that the read model is
+      // complete and the checkpoint fallback is skipped.
+      const secondSnapshot = await jobFinderContextSource.hydrate(cid);
+      expect(secondSnapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Technical Program Manager');
+    });
+
+    it('heals a stale VERIFYING status when the brief and resume already exist', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        name: 'Nicholas Ng',
+        status: 'VERIFYING',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [] },
+        },
+        resume: { role: 'Technical Program Manager', company: '', period: '', bullets: [] },
+      });
+      await adminDb.doc(`checkpoints/${cid}`).set({
+        checkpointData: JSON.stringify({
+          channel_values: {
+            profile: {
+              name: 'Nicholas Ng',
+              status: 'COMPLETE',
+              nextRole: 'Lead/Group Program Manager',
+              searchBrief: {
+                schemaVersion: 2,
+                targetJobs: { exampleRoleTitles: [] },
+              },
+            },
+          },
+        }),
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles?.[0]?.text).toBe('Lead/Group Program Manager');
+
+      const healed = await adminDb.doc(`user_profiles/${cid}`).get();
+      const healedData = healed.data() as any;
+      expect(healedData.status).toBe('COMPLETE');
+      expect(healedData.nextRole).toBe('Lead/Group Program Manager');
+      // Existing fields are preserved.
+      expect(healedData.resume.role).toBe('Technical Program Manager');
+    });
+
+    it('does not promote the Candidate resume fallback into a role title', async () => {
+      await adminDb.doc(`user_profiles/${cid}`).set({
+        status: 'COMPLETE',
+        searchBrief: {
+          schemaVersion: 2,
+          targetJobs: { exampleRoleTitles: [] },
+        },
+        resumeText: 'Accomplished professional with 12 years of experience leading cross-functional initiatives.',
+      });
+
+      const snapshot = await jobFinderContextSource.hydrate(cid);
+      expect(snapshot.resume?.role).toBe('Candidate');
+      expect(snapshot.searchBrief.targetJobs?.exampleRoleTitles).toEqual([]);
     });
 
     it('does not heal an in-progress checkpoint profile', async () => {

@@ -102,6 +102,19 @@ describe('briefNormalization', () => {
     expect(titles).toEqual([]);
   });
 
+  it('does not promote the Candidate resume fallback into a role title', () => {
+    const resume = buildResumeDataFromText(
+      'Accomplished professional with 12 years of experience leading cross-functional initiatives.',
+    );
+    expect(resume.role).toBe('Candidate');
+
+    const brief = createEmptySearchBrief();
+    brief.targetJobs = { exampleRoleTitles: [], exclusions: [] };
+
+    const normalized = normalizeSearchBriefForDiscovery(brief, { resume });
+    expect(normalized.targetJobs?.exampleRoleTitles).toEqual([]);
+  });
+
   it('extracts query-safe locations from wouldLike prose', () => {
     const brief = createEmptySearchBrief();
     brief.location = {

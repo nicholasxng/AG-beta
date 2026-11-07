@@ -1,6 +1,9 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AppShell from './AppShell';
+import { WorkflowStateContext } from '../hooks/useAgentWorkflow';
+import { saveUserProfile } from '../lib/firestore';
+import { syncLangGraphProfileApi } from '../lib/apiClient';
 import { useAuth } from '../hooks/useAuth';
 import { useOnboarding } from '../hooks/useOnboarding';
 import { useProfileSync } from '../hooks/useProfileSync';
@@ -18,6 +21,34 @@ vi.mock('../hooks/useProfileSync', () => ({
 
 vi.mock('../hooks/usePanelResize', () => ({
   usePanelResize: vi.fn().mockReturnValue({ panelWidth: 400, handleDragStart: vi.fn() }),
+}));
+
+vi.mock('./OnboardingModal', () => ({
+  OnboardingModal: ({ onComplete }: any) => (
+    <button
+      data-testid="mock-onboarding-complete"
+      onClick={() =>
+        onComplete?.('thread-1', {
+          name: 'Nicholas Ng',
+          status: 'COMPLETE',
+          nextRole: 'Lead/Group Program Manager',
+          intangibles: 'Calm under pressure',
+          motivations: 'Ownership',
+          searchBrief: { schemaVersion: 2, targetJobs: { exampleRoleTitles: [] } },
+        })
+      }
+    >
+      Complete onboarding
+    </button>
+  ),
+}));
+
+vi.mock('../lib/firestore', () => ({
+  saveUserProfile: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../lib/apiClient', () => ({
+  syncLangGraphProfileApi: vi.fn().mockResolvedValue({ success: true }),
 }));
 
 import { chatStore } from '../lib/ChatStore';
@@ -216,6 +247,50 @@ describe('AppShell', () => {
     expect(lastMsg.text).toContain('Staff Backend Engineer');
     expect(lastMsg.text).not.toContain('Artemis match');
     expect(state.isStreaming).toBe(true);
+  });
+
+  it('forwards the completed status and role fields from onboarding to both persistence paths', async () => {
+    vi.mocked(useOnboarding).mockReturnValue({
+      showOnboarding: true,
+      setShowOnboarding: vi.fn(),
+      isChecking: false,
+      fetchedProfile: null,
+    } as any);
+
+    render(
+      <WorkflowStateContext.Provider
+        value={{
+          workflowThreadId: 'thread-1',
+          setWorkflowThreadId: vi.fn(),
+          clearWorkflowState: vi.fn(),
+        }}
+      >
+        <AppShell />
+      </WorkflowStateContext.Provider>,
+    );
+
+    fireEvent.click(screen.getByTestId('mock-onboarding-complete'));
+
+    await waitFor(() => {
+      expect(saveUserProfile).toHaveBeenCalledWith(
+        'test-user',
+        expect.objectContaining({
+          status: 'COMPLETE',
+          nextRole: 'Lead/Group Program Manager',
+          intangibles: 'Calm under pressure',
+          motivations: 'Ownership',
+        }),
+      );
+      expect(syncLangGraphProfileApi).toHaveBeenCalledWith(
+        'thread-1',
+        expect.objectContaining({
+          status: 'COMPLETE',
+          nextRole: 'Lead/Group Program Manager',
+          intangibles: 'Calm under pressure',
+          motivations: 'Ownership',
+        }),
+      );
+    });
   });
 
   it('toggles sidebar between expanded and collapsed modes (AGY-183)', () => {

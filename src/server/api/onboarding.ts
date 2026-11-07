@@ -5,7 +5,7 @@ import { HumanMessage } from '@langchain/core/messages';
 import logger from '../lib/logger';
 import { withSSE } from '../lib/sse';
 import { saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
-import { persistProfileSnapshot } from './lib/profilePersistence';
+import { persistProfileSnapshot, coerceProfileString } from './lib/profilePersistence';
 import { readProfileFromCheckpoint } from './lib/profileCheckpoint';
 import { buildResumeDataFromText } from '../agents/job-finder/briefNormalization';
 import { emitSessionEnded } from './events';
@@ -59,6 +59,13 @@ export function formatProfileForClient(profile: any) {
     const v2Brief = createEmptySearchBrief();
     clone.searchBrief = v2Brief;
   }
+
+  // Legacy checkpoints may hold an object-shaped nextRole. ProfileZodSchema
+  // only accepts a string, so coerce at the client boundary.
+  if (clone.nextRole !== undefined) {
+    clone.nextRole = coerceProfileString(clone.nextRole);
+  }
+
   return clone;
 }
 
@@ -689,16 +696,31 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
       }
     }
 
+    // Preserve fields omitted from the client payload. A profile editor save
+    // must not downgrade a completed onboarding profile or erase data it did
+    // not send. `COMPLETE` is terminal for this route; re-onboarding uses the
+    // dedicated reset route.
+    const requestedStatus = profile.status;
+    const resolvedStatus =
+      existingProfile.status === 'COMPLETE'
+        ? 'COMPLETE'
+        : requestedStatus || existingProfile.status || 'VERIFYING';
+
     const mappedUserProfile = {
-      name: profile.name || '',
-      experience: Array.isArray(profile.experience) ? JSON.stringify(profile.experience) : profile.experience || '',
-      skills: profile.skills || [],
-      searchBrief: validatedBrief,
+      name: profile.name || existingProfile.name || '',
+      experience:
+        profile.experience !== undefined
+          ? Array.isArray(profile.experience)
+            ? JSON.stringify(profile.experience)
+            : profile.experience || ''
+          : existingProfile.experience || '',
+      skills: Array.isArray(profile.skills) ? profile.skills : existingProfile.skills || [],
+      searchBrief: profile.searchBrief !== undefined ? validatedBrief : existingProfile.searchBrief,
       searchBriefRemoved: searchBriefRemoved,
-      intangibles: profile.intangibles || '',
-      motivations: profile.motivations || '',
-      nextRole: profile.nextRole || '',
-      status: profile.status || 'VERIFYING',
+      intangibles: profile.intangibles ?? existingProfile.intangibles ?? '',
+      motivations: profile.motivations ?? existingProfile.motivations ?? '',
+      nextRole: coerceProfileString(profile.nextRole ?? existingProfile.nextRole) ?? '',
+      status: resolvedStatus,
     };
 
     await workflow.updateState(config, { mode: 'onboarding', profile: mappedUserProfile });

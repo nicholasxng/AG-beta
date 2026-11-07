@@ -89,6 +89,56 @@ describe('profilePersistence', () => {
     expect(data.resume.role).toBe('Stale Role');
   });
 
+  it('heals a stale status and missing role context from the checkpoint', async () => {
+    await adminDb.doc(`user_profiles/${uid}`).set({
+      name: 'Nicholas Ng',
+      status: 'VERIFYING',
+    });
+
+    const healed = await healProfileSnapshot(uid, {
+      status: 'COMPLETE',
+      nextRole: {
+        floor_title: 'Technical Program Manager',
+        target_title_two_years: 'Lead/Group Program Manager',
+      },
+      experience: [{ role: 'Technical Program Manager', company: 'Acme', period: '2020 - 2024' }],
+      skills: ['Program Management'],
+    });
+
+    expect(healed).toBe(true);
+    const snap = await adminDb.doc(`user_profiles/${uid}`).get();
+    const data = snap.data() as any;
+    expect(data.status).toBe('COMPLETE');
+    expect(data.nextRole).toBe('Technical Program Manager');
+    expect(data.experience).toBe(
+      JSON.stringify([{ role: 'Technical Program Manager', company: 'Acme', period: '2020 - 2024' }]),
+    );
+    expect(data.skills).toEqual(['Program Management']);
+  });
+
+  it('does not overwrite an existing newer status or role when healing', async () => {
+    await adminDb.doc(`user_profiles/${uid}`).set({
+      status: 'COMPLETE',
+      nextRole: 'Newer Role',
+      experience: 'Newer experience',
+      skills: ['Newer skill'],
+    });
+
+    const healed = await healProfileSnapshot(uid, {
+      status: 'COMPLETE',
+      nextRole: 'Stale Role',
+      experience: 'Stale experience',
+      skills: ['Stale skill'],
+    });
+
+    expect(healed).toBe(false);
+    const snap = await adminDb.doc(`user_profiles/${uid}`).get();
+    const data = snap.data() as any;
+    expect(data.nextRole).toBe('Newer Role');
+    expect(data.experience).toBe('Newer experience');
+    expect(data.skills).toEqual(['Newer skill']);
+  });
+
   it('does not write when the fields are already present', async () => {
     await adminDb.doc(`user_profiles/${uid}`).set({
       searchBrief: { schemaVersion: 2 },

@@ -155,3 +155,33 @@ healthy empty fallback was being recorded as an outage, and that the resume
 sanitizer was lossy. Provider failures now only become stage failures when no
 provider succeeds, and the sanitizer preserves dated role lines and single-line
 resumes while removing contact links.
+
+## Review round 3 (2026-11-07) — Argon findings
+
+Argon raised three findings on PR #233. All three reproduced against the code
+and were fixed in the follow-up commit:
+
+- `POST /api/onboarding/profile-sync/:threadId` defaulted omitted fields to
+  `VERIFYING` / `''`, which could downgrade a completed profile and erase
+  `nextRole`, `intangibles`, or `motivations` in both the checkpoint and
+  `user_profiles`. The route now preserves omitted fields and treats `COMPLETE`
+  as terminal; `AppShell.handleOnboardingComplete` also forwards the existing
+  status and role fields. The callback fires at upload time, so it does not
+  invent `COMPLETE` before conversational onboarding is finalized.
+- `healProfileSnapshot()` only filled `searchBrief` and `resume`, leaving
+  `status: VERIFYING` and losing `nextRole` / `experience` / `skills` on later
+  hydrates. The heal patch now advances the status and fills missing role
+  context, and hydration triggers the checkpoint fallback when the read-model
+  status is not `COMPLETE`, even if brief and resume already exist.
+- `cleanTitle()` accepted the `Candidate` resume fallback as a role title,
+  causing Exa/Google queries to search for the literal word "Candidate". Bare
+  `Candidate` is now rejected.
+
+Legacy object-shaped `nextRole` values are also coerced to a string in
+`formatProfileForClient()` so `ProfileZodSchema` validation in the profile
+editor cannot fail on older checkpoint data.
+
+Regression coverage: profile-sync preservation and no-downgrade tests,
+transactional heal tests for status/role/experience/skills, a second-hydrate
+test that proves the role survives without the checkpoint fallback, and a
+Candidate-fallback rejection test.

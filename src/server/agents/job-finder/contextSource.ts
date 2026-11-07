@@ -1,6 +1,6 @@
 import { adminDb } from '../../api/lib/firestore-admin';
 import { readProfileFromCheckpoint, extractProfileFromCheckpointData } from '../../api/lib/profileCheckpoint';
-import { healProfileSnapshot } from '../../api/lib/profilePersistence';
+import { healProfileSnapshot, type ProfileRepairPatch } from '../../api/lib/profilePersistence';
 import { ContextSource } from '../_agent-kit/types';
 import { CandidateContextSnapshot } from './types';
 import { createEmptySearchBrief } from '../../../shared/lib/mergeSearchBrief';
@@ -30,7 +30,7 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     let data: any = {};
     let profileDocExists = false;
     let checkpointSnapshot: Awaited<ReturnType<typeof readProfileFromCheckpoint>> = null;
-    let checkpointBriefForHeal: any = null;
+    const repairPatch: ProfileRepairPatch = {};
 
     try {
       const profileRef = adminDb.doc(`user_profiles/${candidateId}`);
@@ -63,11 +63,14 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
 
     const hasBrief = Boolean(data.searchBrief && typeof data.searchBrief === 'object');
     const hasResume = Boolean(data.resume || data.parsedResume || data.resumeData || data.resumeText);
+    const hasCompleteStatus = data.status === 'COMPLETE';
 
     // The completed onboarding profile can live only in the LangGraph
     // checkpoint until the next persistence write. Recover it read-side so a
-    // scan never runs with a blank brief after onboarding.
-    if (!hasBrief || !hasResume) {
+    // scan never runs with a blank brief after onboarding. A stale VERIFYING
+    // status also triggers the fallback so the read model can be healed even
+    // when the brief and resume were already copied by an earlier run.
+    if (!hasBrief || !hasResume || !hasCompleteStatus) {
       checkpointSnapshot = await readProfileFromCheckpoint(candidateId);
       if (checkpointSnapshot?.profile?.status === 'COMPLETE') {
         const checkpointProfile = checkpointSnapshot.profile;
@@ -78,18 +81,30 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
 
         if (!hasBrief && checkpointBrief) {
           data = { ...data, searchBrief: checkpointBrief };
+          repairPatch.searchBrief = checkpointBrief;
         }
 
-        if (!data.nextRole && checkpointProfile.nextRole) data.nextRole = checkpointProfile.nextRole;
-        if (!data.experience && checkpointProfile.experience) data.experience = checkpointProfile.experience;
-        if (!data.skills && checkpointProfile.skills) data.skills = checkpointProfile.skills;
+        if (!data.nextRole && checkpointProfile.nextRole) {
+          data.nextRole = checkpointProfile.nextRole;
+          repairPatch.nextRole = checkpointProfile.nextRole;
+        }
+        if (!data.experience && checkpointProfile.experience) {
+          data.experience = checkpointProfile.experience;
+          repairPatch.experience = checkpointProfile.experience;
+        }
+        if (
+          (!Array.isArray(data.skills) || data.skills.length === 0) &&
+          Array.isArray(checkpointProfile.skills) &&
+          checkpointProfile.skills.length > 0
+        ) {
+          data.skills = checkpointProfile.skills;
+          repairPatch.skills = checkpointProfile.skills;
+        }
         if (!hasResume && checkpointSnapshot.resumeText) data.resumeText = checkpointSnapshot.resumeText;
 
-        if (checkpointBrief) {
-          // Only remember the raw brief for a narrow, missing-fields-only heal.
-          // Never spread the whole checkpoint profile over newer read-model data.
-          checkpointBriefForHeal = checkpointBrief;
-        }
+        // The checkpoint is the completed source of truth. Advance the read
+        // model, but never write a COMPLETE checkpoint backwards.
+        if (!hasCompleteStatus) repairPatch.status = 'COMPLETE';
       }
     }
 
@@ -129,13 +144,13 @@ export class JobFinderContextSource implements ContextSource<CandidateContextSna
     // gets a concrete role title for discovery.
     searchBrief = normalizeSearchBriefForDiscovery(searchBrief, { ...data, resume });
 
-    // Repair only fields that are still missing. The raw brief is stored; the
-    // normalized title/location view below is for discovery only.
-    if (checkpointBriefForHeal) {
-      await healProfileSnapshot(candidateId, {
-        searchBrief: checkpointBriefForHeal,
-        resume: resume || undefined,
-      });
+    // Repair only missing fields plus a stale status. The raw brief is stored;
+    // the normalized title/location view below is for discovery only.
+    if (!hasResume && resume) {
+      repairPatch.resume = resume;
+    }
+    if (Object.keys(repairPatch).length > 0) {
+      await healProfileSnapshot(candidateId, repairPatch);
     }
 
     // 3. Career Memories hydration

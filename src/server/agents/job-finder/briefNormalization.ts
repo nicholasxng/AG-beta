@@ -71,7 +71,7 @@ function cleanTitle(value: unknown): string | null {
   if (!text || text.length > 80 || words.length > 6) {
     return null;
   }
-  if (/^(i|he|she|they|nicholas|the candidate)\b/i.test(text)) {
+  if (/^(i|he|she|they|nicholas|(?:the\s+)?candidate)\b/i.test(text)) {
     return null;
   }
   if (/\b(is|are|was|were|wants|targeting|seeking|looking|prefers?)\b/i.test(text)) {

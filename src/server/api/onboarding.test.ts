@@ -2,7 +2,7 @@ import http from 'http';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import onboardingRoutes from './onboarding';
+import onboardingRoutes, { formatProfileForClient } from './onboarding';
 
 const { mockWorkflow } = vi.hoisted(() => {
   const mock = {
@@ -1218,6 +1218,91 @@ describe('Onboarding API Routes (AGY-22)', () => {
         });
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
+    });
+
+    it('preserves a completed status and role fields omitted from the client payload', async () => {
+      mockWorkflow.getState.mockResolvedValueOnce({
+        values: {
+          profile: {
+            name: 'Existing Name',
+            status: 'COMPLETE',
+            nextRole: 'Lead/Group Program Manager',
+            intangibles: 'Calm under pressure',
+            motivations: 'Ownership',
+            searchBrief: {
+              schemaVersion: 2,
+              targetJobs: { exampleRoleTitles: [{ text: 'Technical Program Manager', provenance: 'user' }] },
+            },
+          },
+        },
+      });
+
+      const response = await request(server)
+        .post('/api/onboarding/profile-sync/t1')
+        .send({
+          profile: {
+            name: 'Edited Name',
+            skills: ['Program Management'],
+          },
+        });
+
+      expect(response.status).toBe(200);
+      expect(mockWorkflow.updateState).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          profile: expect.objectContaining({
+            name: 'Edited Name',
+            status: 'COMPLETE',
+            nextRole: 'Lead/Group Program Manager',
+            intangibles: 'Calm under pressure',
+            motivations: 'Ownership',
+            searchBrief: expect.objectContaining({
+              targetJobs: expect.objectContaining({
+                exampleRoleTitles: expect.arrayContaining([
+                  expect.objectContaining({ text: 'Technical Program Manager' }),
+                ]),
+              }),
+            }),
+          }),
+        }),
+      );
+    });
+
+    it('does not downgrade a completed profile when the client sends VERIFYING', async () => {
+      mockWorkflow.getState.mockResolvedValueOnce({
+        values: {
+          profile: {
+            status: 'COMPLETE',
+            nextRole: 'Lead/Group Program Manager',
+          },
+        },
+      });
+
+      const response = await request(server)
+        .post('/api/onboarding/profile-sync/t1')
+        .send({ profile: { status: 'VERIFYING' } });
+
+      expect(response.status).toBe(200);
+      expect(mockWorkflow.updateState).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          profile: expect.objectContaining({
+            status: 'COMPLETE',
+            nextRole: 'Lead/Group Program Manager',
+          }),
+        }),
+      );
+    });
+
+    it('coerces a legacy object-shaped nextRole for the client', () => {
+      const formatted = formatProfileForClient({
+        nextRole: {
+          floor_title: 'Technical Program Manager',
+          target_title_two_years: 'Lead/Group Program Manager',
+        },
+      });
+
+      expect(formatted.nextRole).toBe('Technical Program Manager');
     });
 
     it('should handle errors', async () => {
