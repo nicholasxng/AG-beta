@@ -42,6 +42,14 @@ const { mockList, mockGenerateContent } = vi.hoisted(() => {
   };
 });
 
+vi.mock('./memoryService', () => ({
+  MemoryService: {
+    search: vi.fn().mockResolvedValue(''),
+    add: vi.fn().mockResolvedValue(undefined),
+    getCareerMemories: vi.fn().mockResolvedValue([]),
+  },
+}));
+
 // Mock dependencies
 vi.mock('../agents/account-partner/AccountPartner', () => ({
   SupervisorWorkflow: {
@@ -557,12 +565,20 @@ describe('Express API Routes', () => {
       });
 
       const runnerMod = await import('../agents/job-finder/jobFinderRunner');
-      const originalRun = runnerMod.runJobDiscovery;
-      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockImplementation(async (uid, opts) => {
+      const runSpy = vi.spyOn(runnerMod, 'runJobDiscovery').mockImplementation(async (uid) => {
         if (uid === candBad) {
           throw new Error('Simulated runner crash for candidate');
         }
-        return originalRun(uid, opts);
+        return {
+          candidateId: uid,
+          date: '2026-09-07',
+          status: 'SUCCESS',
+          jobsDiscoveredCount: 1,
+          jobsQualifyingCount: 1,
+          jobsPersistedCount: 1,
+          persistedListings: [],
+          sourcesQueried: ['mock'],
+        };
       });
 
       const res = await request(server)

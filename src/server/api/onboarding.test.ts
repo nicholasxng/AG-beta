@@ -35,6 +35,14 @@ vi.mock('../agents/onboardingWorkflow', () => ({
   }),
 }));
 
+vi.mock('./memoryService', () => ({
+  MemoryService: {
+    search: vi.fn().mockResolvedValue(''),
+    add: vi.fn().mockResolvedValue(undefined),
+    getCareerMemories: vi.fn().mockResolvedValue([]),
+  },
+}));
+
 const { mockPdfGetText, mockPdfDestroy } = vi.hoisted(() => {
   return {
     mockPdfGetText: vi.fn(),

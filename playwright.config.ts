@@ -26,6 +26,9 @@ export default defineConfig({
     env: {
       NODE_ENV: 'development',
       E2E_MOCK_FIRESTORE: 'true',
+      // E2E must never spend the developer's Exa or Mem0 credit.
+      EXA_API_KEY: '',
+      MEM0_ATLAS_API_KEY: '',
     },
   },
 });

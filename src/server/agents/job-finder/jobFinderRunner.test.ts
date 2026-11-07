@@ -6,6 +6,9 @@ import { acquireLeaseLock } from '../_agent-kit/leaseLock';
 import { jobFinderContextSource } from './contextSource';
 import { executeExaDiscovery } from './adapters/exaAdapter';
 import { executeSearchGroundingDiscovery } from './adapters/googleSearchProvider';
+import { fetchGreenhouseJobs } from './adapters/greenhouseAdapter';
+import { fetchLeverJobs } from './adapters/leverAdapter';
+import { fetchAshbyJobs } from './adapters/ashbyAdapter';
 
 vi.mock('../../lib/llm', () => ({
   withLlmSession: (_id: string, fn: () => Promise<any>) => fn(),
@@ -86,6 +89,19 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
   const today = getTodayDateStringUTC();
 
   beforeEach(async () => {
+    // Keep provider mocks deterministic and never fall through to a real key.
+    vi.stubEnv('EXA_API_KEY', 'test-exa');
+    vi.mocked(executeExaDiscovery).mockReset();
+    vi.mocked(executeExaDiscovery).mockResolvedValue([]);
+    vi.mocked(executeSearchGroundingDiscovery).mockReset();
+    vi.mocked(executeSearchGroundingDiscovery).mockResolvedValue([]);
+    vi.mocked(fetchGreenhouseJobs).mockReset();
+    vi.mocked(fetchGreenhouseJobs).mockResolvedValue([]);
+    vi.mocked(fetchLeverJobs).mockReset();
+    vi.mocked(fetchLeverJobs).mockResolvedValue([]);
+    vi.mocked(fetchAshbyJobs).mockReset();
+    vi.mocked(fetchAshbyJobs).mockResolvedValue([]);
+
     // Clean up execution records, lock, and job listings
     const lockRef = adminDb.doc(`user_profiles/${candidateId}/runs/lock`);
     await lockRef.delete();
@@ -124,6 +140,10 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
         experience: [{ role: 'Senior Engineer', company: 'TechCorp', period: '2022-2026' }],
       },
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('executes full discovery cycle, persists up to 5 listings with PENDING_PRESENTATION, and writes ExecutionRecord', async () => {
@@ -629,12 +649,6 @@ describe('JobFinderRunner Integration Suite (T016 / US1 / AGY-134)', () => {
   });
 
   describe('Phase 10: Exa Neural ATS Integration & Fallback (T075 / AGY-187)', () => {
-    beforeEach(() => {
-      vi.stubEnv('EXA_API_KEY', 'test-exa');
-    });
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
     const exaCandidateId = 'cand-exa-test-303';
     const exaToday = getTodayDateStringUTC();
 
