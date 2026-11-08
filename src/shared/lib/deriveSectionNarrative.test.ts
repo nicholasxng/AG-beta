@@ -344,4 +344,60 @@ describe('deriveSectionNarrative', () => {
     };
     expect(deriveSectionNarrative('unknownSection', brief)).toBeNull();
   });
+
+  // Tests: specs/AGY-1-account-partner-onboarding/counterplan-searchbrief-1to1-refactor.md
+  // targetCompanies companyStage variations (alone and with wouldLike)
+  it('derives targetCompanies narrative with companyStage alone and with wouldLike', () => {
+    const stageOnlyBrief: SearchBrief = {
+      schemaVersion: 2,
+      targetSectors: { ideal: [], openTo: [], exclusions: [] },
+      targetCompanies: {
+        similarTo: [],
+        wouldLike: [],
+        exclusions: [],
+        companyStage: { value: 'Series B or later', provenance: 'user' },
+      },
+      targetJobs: { exampleRoleTitles: [], exclusions: [] },
+      location: { mustHave: [], wouldLike: [], exclusions: [] },
+      compensation: { expected: [] },
+      skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+      fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+    };
+    expect(deriveSectionNarrative('targetCompanies', stageOnlyBrief)).toBe(
+      'Company stage: Series B or later.'
+    );
+
+    const wouldLikeAndStageBrief: SearchBrief = {
+      schemaVersion: 2,
+      targetSectors: { ideal: [], openTo: [], exclusions: [] },
+      targetCompanies: {
+        wouldLike: [{ text: 'Stripe', provenance: 'user' }],
+        similarTo: [],
+        exclusions: [],
+        companyStage: { value: 'Series C+', provenance: 'user' },
+      },
+      targetJobs: { exampleRoleTitles: [], exclusions: [] },
+      location: { mustHave: [], wouldLike: [], exclusions: [] },
+      compensation: { expected: [] },
+      skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+      fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+    };
+    expect(deriveSectionNarrative('targetCompanies', wouldLikeAndStageBrief)).toBe(
+      'Looking for opportunities at companies like Stripe. Company stage: Series C+.'
+    );
+  });
+
+  // Tests: robust handling of undefined/empty nested properties on SearchBrief sections
+  it('handles partially formed SearchBrief sections with undefined fields gracefully', () => {
+    const minimalBrief = {
+      schemaVersion: 2,
+    } as unknown as SearchBrief;
+
+    expect(deriveSectionNarrative('targetSectors', minimalBrief)).toBeNull();
+    expect(deriveSectionNarrative('targetCompanies', minimalBrief)).toBeNull();
+    expect(deriveSectionNarrative('targetJobs', minimalBrief)).toBeNull();
+    expect(deriveSectionNarrative('location', minimalBrief)).toBeNull();
+    expect(deriveSectionNarrative('compensation', minimalBrief)).toBeNull();
+    expect(deriveSectionNarrative('skillsAndTools', minimalBrief)).toBeNull();
+  });
 });
