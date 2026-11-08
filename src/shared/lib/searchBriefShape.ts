@@ -127,17 +127,67 @@ export function isCompanyStageText(value: unknown): boolean {
   return STRONG_STAGE_PATTERN.test(trimmed) || PREFERENCE_PATTERN.test(trimmed) || trimmed.length > 40;
 }
 
+function dedupeEvidenceText(evidence: string | undefined): string | undefined {
+  if (!evidence?.trim()) {
+    return evidence;
+  }
+
+  const sentences = evidence
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+  const normalized = sentences.map((sentence) => ({
+    sentence,
+    key: normalizeSignalText(sentence),
+  }));
+
+  const kept = normalized.filter((entry, index) => {
+    if (!entry.key) return false;
+    return !normalized.some(
+      (other, otherIndex) =>
+        otherIndex !== index &&
+        other.key.length > entry.key.length &&
+        other.key.includes(entry.key),
+    );
+  });
+
+  const unique = kept
+    .map((entry) => entry.sentence)
+    .filter(
+      (sentence, index, all) =>
+        all.findIndex((candidate) => normalizeSignalText(candidate) === normalizeSignalText(sentence)) ===
+        index,
+    );
+
+  return unique.join(' ') || evidence;
+}
+
 /**
  * Moves legacy stage prose out of `targetCompanies.wouldLike` and into the
- * dedicated `companyStage` scalar. Idempotent: a populated companyStage is left
- * untouched.
+ * dedicated `companyStage` scalar. Idempotent: a populated companyStage is only
+ * cleaned for repeated evidence, never overwritten.
  */
 export function migrateCompanyStageFromWouldLike(brief: SearchBrief | undefined): SearchBrief | undefined {
   if (!brief?.targetCompanies) {
     return brief;
   }
 
-  if (brief.targetCompanies.companyStage?.value?.trim()) {
+  const existingStage = brief.targetCompanies.companyStage;
+  if (existingStage?.value?.trim()) {
+    const dedupedEvidence = dedupeEvidenceText(existingStage.evidence);
+    if (dedupedEvidence && dedupedEvidence !== existingStage.evidence) {
+      return {
+        ...brief,
+        targetCompanies: {
+          ...brief.targetCompanies,
+          companyStage: {
+            ...existingStage,
+            evidence: dedupedEvidence,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    }
     return brief;
   }
 
@@ -158,6 +208,14 @@ export function migrateCompanyStageFromWouldLike(brief: SearchBrief | undefined)
     return brief;
   }
 
+  const evidenceParts = stageSignals
+    .map((signal) => signal.evidence)
+    .filter((evidence): evidence is string => Boolean(evidence));
+  const uniqueEvidenceParts = evidenceParts.filter(
+    (part, index, all) =>
+      all.findIndex((candidate) => normalizeSignalText(candidate) === normalizeSignalText(part)) === index,
+  );
+
   return {
     ...brief,
     targetCompanies: {
@@ -166,11 +224,7 @@ export function migrateCompanyStageFromWouldLike(brief: SearchBrief | undefined)
       companyStage: {
         value,
         provenance: stageSignals.some((signal) => signal.provenance === 'user') ? 'user' : 'ai',
-        evidence:
-          stageSignals
-            .map((signal) => signal.evidence)
-            .filter((evidence): evidence is string => Boolean(evidence))
-            .join(' ') || selected.evidence,
+        evidence: dedupeEvidenceText(uniqueEvidenceParts.join('. ')) || selected.evidence,
         updatedAt: new Date().toISOString(),
       },
     },
@@ -265,6 +319,43 @@ export function materializeRoleTitlesFromNextRole(
   };
 }
 
+function normalizeSignalText(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?]+$/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function dedupeSignals(signals: SearchBriefSignal[]): SearchBriefSignal[] {
+  const seen = new Set<string>();
+  return signals.filter((signal) => {
+    const key = normalizeSignalText(signal.text);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Removes a broad prose signal when it is just a summary of several more
+ * specific signals (for example "gambling, alcohol, and drug-related
+ * businesses" alongside individual gambling/alcohol/drugs chips).
+ */
+function dropRedundantSummarySignals(signals: SearchBriefSignal[]): SearchBriefSignal[] {
+  const entries = signals.map((signal) => ({ signal, key: normalizeSignalText(signal.text) }));
+
+  return entries
+    .filter(({ key }) => {
+      if (key.split(/\s+/).length < 4) return true;
+      const covered = entries.filter(
+        (other) => other.key !== key && other.key.length >= 3 && key.includes(other.key),
+      ).length;
+      return covered < 2;
+    })
+    .map((entry) => entry.signal);
+}
+
 function expandSectorSignals(
   signals: SearchBriefSignal[] | undefined,
   fallbackSubCategory: 'ideal' | 'openTo' | 'exclusions',
@@ -325,9 +416,9 @@ function normalizeTargetSectors(brief: SearchBrief): SearchBrief {
     ...brief,
     targetSectors: {
       ...brief.targetSectors,
-      ideal: merge('ideal'),
-      openTo: merge('openTo'),
-      exclusions: merge('exclusions'),
+      ideal: dedupeSignals(merge('ideal')),
+      openTo: dedupeSignals(merge('openTo')),
+      exclusions: dropRedundantSummarySignals(dedupeSignals(merge('exclusions'))),
     },
   };
 }
