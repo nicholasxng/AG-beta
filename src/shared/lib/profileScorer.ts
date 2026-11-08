@@ -104,7 +104,7 @@ export function getProfileScoreBreakdown(profile?: Partial<Profile> | null): Sco
   if (!profile) {
     return [
       { id: 'bio', name: 'Bio & Executive Narrative', score: 0, maxScore: 20, tip: 'Add an executive summary or synthesize your resume narrative.' },
-      { id: 'skills', name: 'Core Skills', score: 0, maxScore: 20, tip: 'Add at least 5 core technical and leadership skills.' },
+      { id: 'skills', name: 'Core Skills', score: 0, maxScore: 20, tip: 'Add at least 5 core skills.' },
       { id: 'roles', name: 'Target Roles & Alignment', score: 0, maxScore: 15, tip: 'Define desired role titles in the Search Brief.' },
       { id: 'experience', name: 'Work Experience Milestones', score: 0, maxScore: 25, tip: 'Add 2 or more verified career milestones in your profile.' },
       { id: 'location', name: 'Location Preferences', score: 0, maxScore: 10, tip: 'Set location must-haves or remote preferences in the Search Brief.' },
@@ -175,7 +175,7 @@ export function getProfileScoreBreakdown(profile?: Partial<Profile> | null): Sco
       name: 'Core Skills',
       score: skillsScore,
       maxScore: 20,
-      tip: skillsScore === 20 ? undefined : 'Add at least 5 core technical and leadership skills.',
+      tip: skillsScore === 20 ? undefined : 'Add at least 5 core skills.',
     },
     {
       id: 'roles',

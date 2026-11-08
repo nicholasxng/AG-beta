@@ -1,6 +1,7 @@
 import { adminDb } from './firestore-admin';
 import logger from '../../lib/logger';
 import type { ResumeData } from '../../../shared/types';
+import { normalizeSearchBriefShape } from '../../../shared/lib/searchBriefShape';
 
 export interface PersistProfileOptions {
   resume?: ResumeData;
@@ -65,6 +66,11 @@ export function coerceProfileString(value: unknown): string | undefined {
  */
 export function normalizeProfileSnapshot(profile: any, options?: PersistProfileOptions): Record<string, any> {
   const snapshot: Record<string, any> = { ...(profile || {}) };
+
+  if (snapshot.searchBrief) {
+    snapshot.searchBrief =
+      normalizeSearchBriefShape(snapshot.searchBrief, snapshot.nextRole) ?? snapshot.searchBrief;
+  }
 
   if (Array.isArray(snapshot.experience)) {
     snapshot.experience = JSON.stringify(snapshot.experience);
@@ -143,7 +149,8 @@ export async function healProfileSnapshot(uid: string, patch: ProfileRepairPatch
       const updates: Record<string, any> = {};
 
       if (patch.searchBrief && !existing.searchBrief) {
-        updates.searchBrief = patch.searchBrief;
+        updates.searchBrief =
+          normalizeSearchBriefShape(patch.searchBrief, existing.nextRole ?? patch.nextRole) ?? patch.searchBrief;
       }
       if (patch.resume && !existing.resume) {
         updates.resume = patch.resume;

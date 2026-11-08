@@ -42,7 +42,7 @@ describe('Exa Neural Search Adapter (T074 / AGY-186)', () => {
       expect(mockCustomClient.searchAndContents).toHaveBeenCalledWith(
         expect.stringContaining('Infrastructure Design Engineer'),
         expect.objectContaining({
-          type: 'neural',
+          type: 'lite',
           includeDomains: expect.arrayContaining([
             'boards.greenhouse.io',
             'jobs.lever.co',

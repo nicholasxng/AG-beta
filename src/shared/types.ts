@@ -103,7 +103,7 @@ export interface SearchBriefNarrative {
 
 export const SEARCH_BRIEF_DESCRIPTOR = {
   targetSectors: { array: ['ideal', 'openTo', 'exclusions'], scalar: [] },
-  targetCompanies: { array: ['similarTo', 'wouldLike', 'exclusions'], scalar: [] },
+  targetCompanies: { array: ['similarTo', 'wouldLike', 'exclusions'], scalar: ['companyStage'] },
   targetJobs: { array: ['exampleRoleTitles', 'exclusions'], scalar: ['levelFloor'] },
   location: { array: ['mustHave', 'wouldLike', 'exclusions'], scalar: [] },
   compensation: { array: ['expected'], scalar: ['minimum'] },
@@ -127,7 +127,13 @@ export const SearchBriefZodSchema = z.object({
     similarTo: z.array(SearchBriefSignalZodSchema).default([]),
     wouldLike: z.array(SearchBriefSignalZodSchema).default([]),
     exclusions: z.array(SearchBriefSignalZodSchema).default([]),
-  }).default({ similarTo: [], wouldLike: [], exclusions: [] }),
+    companyStage: SearchBriefScalarZodSchema.default({ value: '', provenance: 'user' }),
+  }).default({
+    similarTo: [],
+    wouldLike: [],
+    exclusions: [],
+    companyStage: { value: '', provenance: 'user' },
+  }),
   targetJobs: z.object({
     narrative: SearchBriefNarrativeZodSchema.optional(),
     exampleRoleTitles: z.array(SearchBriefSignalZodSchema).default([]),
@@ -162,7 +168,7 @@ export interface SearchBrief {
   schemaVersion: 2;
   overview?: { text: string; provenance: 'ai' | 'user'; evidence?: string; updatedAt?: string };
   targetSectors: { narrative?: SearchBriefNarrative; ideal: SearchBriefSignal[]; openTo: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
-  targetCompanies: { narrative?: SearchBriefNarrative; similarTo: SearchBriefSignal[]; wouldLike: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
+  targetCompanies: { narrative?: SearchBriefNarrative; similarTo: SearchBriefSignal[]; wouldLike: SearchBriefSignal[]; exclusions: SearchBriefSignal[]; companyStage?: SearchBriefScalar };
   targetJobs: { narrative?: SearchBriefNarrative; exampleRoleTitles: SearchBriefSignal[]; levelFloor?: SearchBriefScalar; exclusions: SearchBriefSignal[] };
   location: { narrative?: SearchBriefNarrative; mustHave: SearchBriefSignal[]; wouldLike: SearchBriefSignal[]; exclusions: SearchBriefSignal[] };
   compensation: { narrative?: SearchBriefNarrative; minimum?: SearchBriefScalar; expected: SearchBriefSignal[] };

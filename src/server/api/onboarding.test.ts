@@ -35,6 +35,14 @@ vi.mock('../agents/onboardingWorkflow', () => ({
   }),
 }));
 
+vi.mock('./memoryService', () => ({
+  MemoryService: {
+    search: vi.fn().mockResolvedValue(''),
+    add: vi.fn().mockResolvedValue(undefined),
+    getCareerMemories: vi.fn().mockResolvedValue([]),
+  },
+}));
+
 const { mockPdfGetText, mockPdfDestroy } = vi.hoisted(() => {
   return {
     mockPdfGetText: vi.fn(),
@@ -1303,6 +1311,39 @@ describe('Onboarding API Routes (AGY-22)', () => {
       });
 
       expect(formatted.nextRole).toBe('Technical Program Manager');
+    });
+
+    it('migrates legacy company-stage prose and fills role titles for the client', () => {
+      const formatted = formatProfileForClient({
+        nextRole:
+          '{"floor_title":"Technical Program Manager","target_title_two_years":"Lead/Group Program Manager"}',
+        searchBrief: {
+          schemaVersion: 2,
+          targetCompanies: {
+            similarTo: [],
+            wouldLike: [
+              {
+                text: '{"primary_preference":"growth","preference_ranking":["growth","startup","enterprise"],"least_preferred":"enterprise"}',
+                provenance: 'ai',
+              },
+              { text: 'Stripe', provenance: 'user' },
+            ],
+            exclusions: [],
+          },
+          targetJobs: { exampleRoleTitles: [], exclusions: [] },
+          targetSectors: { ideal: [], openTo: [], exclusions: [] },
+          location: { mustHave: [], wouldLike: [], exclusions: [] },
+          skillsAndTools: { wantsToWorkWith: [], exclusions: [] },
+          fitCalibration: { excellent: [], good: [], borderline: [], notAFit: [] },
+        },
+      });
+
+      expect(formatted.searchBrief.targetCompanies.companyStage.value).toContain('growth');
+      expect(formatted.searchBrief.targetCompanies.wouldLike).toEqual([{ text: 'Stripe', provenance: 'user' }]);
+      expect(formatted.searchBrief.targetJobs.exampleRoleTitles.map((s: any) => s.text)).toEqual([
+        'Technical Program Manager',
+        'Lead/Group Program Manager',
+      ]);
     });
 
     it('should handle errors', async () => {

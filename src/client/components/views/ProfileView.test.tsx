@@ -21,7 +21,12 @@ describe('ProfileView', () => {
         provenance: 'ai',
       },
       targetSectors: { ideal: [], openTo: [], exclusions: [] },
-      targetCompanies: { similarTo: [], wouldLike: [], exclusions: [] },
+      targetCompanies: {
+        similarTo: [],
+        wouldLike: [],
+        exclusions: [],
+        companyStage: { value: 'Growth-stage preferred; enterprise least preferred', provenance: 'ai' },
+      },
       targetJobs: {
         exampleRoleTitles: [{ text: 'Senior TPM', provenance: 'user' }],
         levelFloor: { value: 'Staff', provenance: 'user' },
@@ -70,6 +75,21 @@ describe('ProfileView', () => {
     // Verify 'Where you have worked' section is completely removed
     expect(screen.queryByText(/Where Nicholas Ng worked/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Where you have worked/i)).not.toBeInTheDocument();
+  });
+
+  it('uses a field-agnostic skills section heading', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByText('Skills & Tools')).toBeInTheDocument();
+    expect(screen.queryByText('Technical Leadership & Program Toolkit')).not.toBeInTheDocument();
+    expect(screen.getByText('Company stage: Growth-stage preferred; enterprise least preferred')).toBeInTheDocument();
   });
 
   it('falls back to searchBrief.overview.text when extractedSummary is the default placeholder', () => {

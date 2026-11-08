@@ -348,6 +348,7 @@ export const ProfileView = React.memo(function ProfileView({
           {/* 4. Target Sectors & Companies */}
           {(brief?.targetSectors?.narrative?.text ||
             brief?.targetCompanies?.narrative?.text ||
+            brief?.targetCompanies?.companyStage?.value ||
             (brief?.targetCompanies?.wouldLike && brief.targetCompanies.wouldLike.length > 0) ||
             (brief?.targetSectors?.ideal && brief.targetSectors.ideal.length > 0)) && (
             <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs space-y-4">
@@ -381,14 +382,23 @@ export const ProfileView = React.memo(function ProfileView({
               )}
 
               {/* Companies */}
-              {brief?.targetCompanies?.narrative?.text && (
+              {(brief?.targetCompanies?.narrative?.text || brief?.targetCompanies?.companyStage?.value) && (
                 <div className="pt-2 border-t border-gray-100 dark:border-brand-outline-variant">
                   <h4 className="text-[13px] font-semibold text-brand-on-surface uppercase tracking-wider text-gray-500 dark:text-brand-outline mb-1.5">
                     Target Companies
                   </h4>
-                  <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-2.5 whitespace-pre-wrap">
-                    {brief.targetCompanies.narrative.text}
-                  </p>
+                  {brief?.targetCompanies?.narrative?.text && (
+                    <p className="text-[14px] text-brand-on-surface-variant leading-relaxed mb-2.5 whitespace-pre-wrap">
+                      {brief.targetCompanies.narrative.text}
+                    </p>
+                  )}
+                  {brief?.targetCompanies?.companyStage?.value && (
+                    <div className="mb-2.5">
+                      <span className="px-2.5 py-0.5 bg-brand-surface-container text-brand-on-surface rounded-md text-[12px] border border-brand-outline-variant">
+                        Company stage: {brief.targetCompanies.companyStage.value}
+                      </span>
+                    </div>
+                  )}
                   {brief?.targetCompanies?.wouldLike && brief.targetCompanies.wouldLike.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {brief.targetCompanies.wouldLike.map((c) => (
@@ -451,12 +461,12 @@ export const ProfileView = React.memo(function ProfileView({
             </section>
           )}
 
-          {/* 7. Technical Leadership & Skills Toolkit */}
+          {/* 7. Skills & Tools */}
           <section className="bg-brand-surface-lowest dark:bg-brand-surface border border-gray-200 dark:border-brand-outline-variant rounded-xl p-6 shadow-xs">
             <div className="flex items-center gap-2 mb-3">
               <Wrench size={16} className="text-brand-primary shrink-0" />
               <h3 className="text-[15px] font-semibold text-brand-on-surface">
-                Technical Leadership & Program Toolkit
+                Skills & Tools
               </h3>
             </div>
             {brief?.skillsAndTools?.narrative?.text && (

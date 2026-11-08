@@ -6,6 +6,7 @@ import logger from '../lib/logger';
 import { withSSE } from '../lib/sse';
 import { saveChatMessageAdmin, getChatHistoryAdmin, adminDb, adminStorage } from './lib/firestore-admin';
 import { persistProfileSnapshot, coerceProfileString } from './lib/profilePersistence';
+import { normalizeSearchBriefShape } from '@/shared/lib/searchBriefShape';
 import { readProfileFromCheckpoint } from './lib/profileCheckpoint';
 import { buildResumeDataFromText } from '../agents/job-finder/briefNormalization';
 import { emitSessionEnded } from './events';
@@ -58,6 +59,10 @@ export function formatProfileForClient(profile: any) {
     // If old 4x4 or unversioned, upgrade cleanly to an initialized v2 container
     const v2Brief = createEmptySearchBrief();
     clone.searchBrief = v2Brief;
+  }
+
+  if (clone.searchBrief) {
+    clone.searchBrief = normalizeSearchBriefShape(clone.searchBrief, clone.nextRole) ?? clone.searchBrief;
   }
 
   // Legacy checkpoints may hold an object-shaped nextRole. ProfileZodSchema
@@ -706,6 +711,13 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
         ? 'COMPLETE'
         : requestedStatus || existingProfile.status || 'VERIFYING';
 
+    const nextRole = coerceProfileString(profile.nextRole ?? existingProfile.nextRole);
+    const normalizedBrief =
+      normalizeSearchBriefShape(
+        profile.searchBrief !== undefined ? validatedBrief : existingProfile.searchBrief,
+        nextRole,
+      ) ?? (profile.searchBrief !== undefined ? validatedBrief : existingProfile.searchBrief);
+
     const mappedUserProfile = {
       name: profile.name || existingProfile.name || '',
       experience:
@@ -715,11 +727,11 @@ router.post('/profile-sync/:threadId', express.json(), async (req, res) => {
             : profile.experience || ''
           : existingProfile.experience || '',
       skills: Array.isArray(profile.skills) ? profile.skills : existingProfile.skills || [],
-      searchBrief: profile.searchBrief !== undefined ? validatedBrief : existingProfile.searchBrief,
+      searchBrief: normalizedBrief,
       searchBriefRemoved: searchBriefRemoved,
       intangibles: profile.intangibles ?? existingProfile.intangibles ?? '',
       motivations: profile.motivations ?? existingProfile.motivations ?? '',
-      nextRole: coerceProfileString(profile.nextRole ?? existingProfile.nextRole) ?? '',
+      nextRole: nextRole ?? '',
       status: resolvedStatus,
     };
 

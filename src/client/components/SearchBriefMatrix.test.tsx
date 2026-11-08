@@ -14,8 +14,9 @@ const mockSearchBrief: SearchBrief = {
   },
   targetCompanies: {
     similarTo: [{ text: 'Datadog, Snowflake', provenance: 'user' }],
-    wouldLike: [{ text: 'Post-Series B startups', provenance: 'user' }],
+    wouldLike: [{ text: 'Stripe', provenance: 'user' }],
     exclusions: [{ text: 'Consultancies', provenance: 'user' }],
+    companyStage: { value: 'Post-Series B startups preferred', provenance: 'user' },
   },
   targetJobs: {
     exampleRoleTitles: [{ text: 'Principal Platform Engineer', provenance: 'user' }],

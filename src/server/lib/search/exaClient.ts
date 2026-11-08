@@ -90,15 +90,22 @@ export async function searchWithExa(
 
   try {
     const searchResponse = await exa.searchAndContents(query, searchConfig);
-    const results: ExaSearchResult[] = (searchResponse.results || []).map((r: any) => ({
-      id: r.id || r.url,
-      url: r.url,
-      title: r.title,
-      text: r.text,
-      publishedDate: r.publishedDate,
-      author: r.author,
-      score: r.score,
-    }));
+    const results: ExaSearchResult[] = (searchResponse.results || []).map((r: any) => {
+      const mapped: ExaSearchResult = {
+        id: r.id || r.url,
+        url: r.url,
+        title: r.title,
+        text: r.text,
+        publishedDate: r.publishedDate,
+        author: r.author,
+        score: r.score,
+      };
+      // Company/person category searches return structured entities.
+      if (Array.isArray(r.entities)) {
+        mapped.entities = r.entities;
+      }
+      return mapped;
+    });
 
     logger.info('[ExaClient] Search executed successfully', {
       query,

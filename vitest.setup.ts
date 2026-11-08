@@ -18,6 +18,11 @@ process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID = process.env.VITE_FIREBASE_FIRE
 // OpenCode Go unit tests opt in explicitly via vi.stubEnv.
 process.env.LLM_PROVIDER = 'gemini';
 process.env.OPENCODE_API_KEY = '';
+// Never let the unit/integration suite spend the developer's Exa credit.
+// Tests that need Exa behavior inject a custom client or stub this key.
+delete process.env.EXA_API_KEY;
+// Same for Mem0: tests must inject a mock rather than call the SaaS API.
+delete process.env.MEM0_ATLAS_API_KEY;
 
 import '@testing-library/jest-dom';
 import { beforeAll, afterEach, afterAll, vi } from 'vitest';

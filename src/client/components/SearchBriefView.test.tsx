@@ -13,8 +13,9 @@ const mockBrief: SearchBrief = {
   },
   targetCompanies: {
     similarTo: [{ text: 'Vercel, Supabase', provenance: 'user' }],
-    wouldLike: [{ text: 'Early-stage hypergrowth', provenance: 'user' }],
+    wouldLike: [{ text: 'Stripe', provenance: 'user' }],
     exclusions: [{ text: 'Agencies', provenance: 'user' }],
+    companyStage: { value: 'Growth-stage preferred; enterprise least preferred', provenance: 'user' },
   },
   targetJobs: {
     exampleRoleTitles: [{ text: 'Staff Platform Engineer', provenance: 'user' }],
@@ -71,6 +72,7 @@ describe('SearchBriefView', () => {
     // Scalars
     expect(screen.getByDisplayValue('$200,000')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Staff — Mid-level and below out')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Growth-stage preferred; enterprise least preferred')).toBeInTheDocument();
   });
 
   it('allows updating overview narrative', () => {
@@ -130,7 +132,7 @@ describe('SearchBriefView', () => {
     expect(screen.getByText(/Direct Focus/i)).toBeInTheDocument();
 
     // The add signal input for target companies should be rendered and focused
-    const input = screen.getByPlaceholderText('Enter company or stage...');
+    const input = screen.getByPlaceholderText('Enter company name...');
     expect(input).toBeInTheDocument();
   });
 });
