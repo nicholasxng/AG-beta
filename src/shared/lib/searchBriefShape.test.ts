@@ -61,6 +61,43 @@ describe('searchBriefShape', () => {
     expect(migrated?.targetCompanies.wouldLike).toEqual([{ text: 'Stripe', provenance: 'user' }]);
   });
 
+  it('deduplicates repeated evidence when multiple legacy stage signals agree', () => {
+    const brief = createEmptySearchBrief();
+    const evidence = 'I prefer scaling something already working';
+    brief.targetCompanies.wouldLike = [
+      {
+        text: '{"primary_preference":"growth","preference_ranking":["growth","startup","enterprise"]}',
+        provenance: 'ai',
+        evidence,
+      },
+      {
+        text: 'Scaling something already working is first preference; enterprise is least preferred',
+        provenance: 'ai',
+        evidence,
+      },
+    ];
+
+    const migrated = migrateCompanyStageFromWouldLike(brief);
+
+    expect(migrated?.targetCompanies.companyStage?.evidence).toBe(evidence);
+  });
+
+  it('deduplicates evidence on an already-migrated companyStage', () => {
+    const brief = createEmptySearchBrief();
+    brief.targetCompanies.companyStage = {
+      value: 'growth preferred',
+      provenance: 'ai',
+      evidence:
+        'I think scaling something already working is first preference; enterprise least preferred. scaling something already working is first preference; enterprise least preferred.',
+    };
+
+    const migrated = migrateCompanyStageFromWouldLike(brief);
+
+    expect(migrated?.targetCompanies.companyStage?.evidence).toBe(
+      'I think scaling something already working is first preference; enterprise least preferred.',
+    );
+  });
+
   it('is idempotent once companyStage is populated', () => {
     const brief = createEmptySearchBrief();
     brief.targetCompanies.companyStage = { value: 'growth preferred', provenance: 'user' };
@@ -104,6 +141,30 @@ describe('searchBriefShape', () => {
     expect(normalized?.targetSectors.exclusions.map((signal) => signal.text)).toEqual([
       'gambling',
       'alcohol',
+    ]);
+  });
+
+  it('drops a broad exclusion summary when specific exclusions cover it', () => {
+    const brief = createEmptySearchBrief();
+    brief.targetSectors.ideal = [
+      {
+        text: '{"preferred":["open to any industry with interesting technology"],"excluded":["gambling","alcohol","drugs"]}',
+        provenance: 'ai',
+      },
+    ];
+    brief.targetSectors.exclusions = [
+      {
+        text: 'Vice-driven industries: gambling, alcohol, and drug-related businesses',
+        provenance: 'ai',
+      },
+    ];
+
+    const normalized = normalizeSearchBriefShape(brief);
+
+    expect(normalized?.targetSectors.exclusions.map((signal) => signal.text)).toEqual([
+      'gambling',
+      'alcohol',
+      'drugs',
     ]);
   });
 
