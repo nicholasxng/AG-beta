@@ -95,4 +95,37 @@ describe('30-Day Freshness Filter & Provenance Tracker (T035 / US4 / AGY-151)', 
     expect(fresh).toHaveLength(1);
     expect(fresh[0].title).toBe('Recent Job');
   });
+
+  // Tests: Decision A4 / FR-008 graceful handling of invalid date parsing for undated and dated postings
+  it('permits undated postings when sourceModifiedAt is an invalid or unparseable date string', () => {
+    const invalidModifiedListing: ListingCandidate = {
+      company: 'Acme',
+      title: 'Senior Engineer',
+      url: 'https://example.com/invalid-modified',
+      descriptionText: 'Senior software engineering role',
+      publishedAt: null,
+      sourceModifiedAt: 'invalid-modified-timestamp',
+      retrievedAt: new Date(now).toISOString(),
+      location: { isRemote: true },
+      source: { type: 'DIRECT_ATS', sourcePlatform: 'greenhouse' },
+    };
+
+    expect(isListingFresh(invalidModifiedListing, 30, now)).toBe(true);
+  });
+
+  // Tests: Decision A4 fallback when publishedAt fails Date parsing (isNaN)
+  it('permits postings when publishedAt is an invalid or unparseable date string', () => {
+    const invalidPublishedListing: ListingCandidate = {
+      company: 'Acme',
+      title: 'Senior Engineer',
+      url: 'https://example.com/invalid-published',
+      descriptionText: 'Senior software engineering role',
+      publishedAt: 'not-a-valid-iso-date',
+      retrievedAt: new Date(now).toISOString(),
+      location: { isRemote: true },
+      source: { type: 'DIRECT_ATS', sourcePlatform: 'greenhouse' },
+    };
+
+    expect(isListingFresh(invalidPublishedListing, 30, now)).toBe(true);
+  });
 });
