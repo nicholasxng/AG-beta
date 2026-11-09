@@ -156,7 +156,8 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
       resumeText = '';
     } else if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
       logger.info('[Upload] E2E test detected, skipping extraction');
-      resumeText = 'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
+      resumeText =
+        'Jordan Lee\njordan.lee@example.com | +64 21 555 0199\nSenior Software Engineer\nApril 2021 - Present\nEngineering Manager\n2017 - 2021';
     } else {
       validateStorageUrl(resumeStorageUrl);
       const fileResponse = await fetch(resumeStorageUrl, { redirect: 'manual' });
@@ -178,6 +179,20 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
         profile: { status: 'PENDING' },
         extraction_warning:
           'This PDF appears to be a scan or has no readable text. Please paste or type your resume details so Atlas can continue.',
+      });
+    }
+
+    // Content gate: a readable PDF is not necessarily a resume. Without this,
+    // any text-bearing document becomes the profile Atlas matches against.
+    if (!looksLikeResume(resumeText)) {
+      logger.warn('[Upload] Extracted text does not look like a resume', {
+        charCount: resumeText.length,
+      });
+      return res.status(200).json({
+        thread_id: null,
+        profile: { status: 'PENDING' },
+        extraction_warning:
+          'This file does not look like a resume. Please upload your resume, or paste or type your details so Atlas can continue.',
       });
     }
 

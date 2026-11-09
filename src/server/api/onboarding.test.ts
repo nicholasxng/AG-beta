@@ -337,7 +337,12 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should extract plain-text resumes locally without invoking any OCR path (FR-007)', async () => {
-      const localText = 'Local deterministic resume text extracted without any LLM calls.';
+      const localText = `Jordan Lee
+jordan.lee@example.com | +64 21 555 0199
+Senior Software Engineer
+April 2021 - Present
+Engineering Manager
+2017 - 2021`;
       const textBuffer = Buffer.from(localText);
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
@@ -351,6 +356,31 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       expect(response.status).toBe(200);
       expect(mockWorkflow.invoke).toHaveBeenCalled();
+    });
+
+    it('should keep the onboarding profile PENDING when the document is not a resume', async () => {
+      const minutesText = `The 400 Association
+Tuesday, May 27, 2025 - General Session Meeting Minutes
+BOARD OF DIRECTORS MEETING
+PRESIDENT: Jason Leung Present
+VICE PRESIDENT: Eric Rosenkrantz Present
+Financial Report
+Approval of Minutes`;
+      const textBuffer = Buffer.from(minutesText);
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () =>
+          Promise.resolve(textBuffer.buffer.slice(textBuffer.byteOffset, textBuffer.byteOffset + textBuffer.length)),
+      });
+
+      const response = await request(server)
+        .post('/api/onboarding/upload')
+        .send({ resumeStorageUrl: 'https://firebasestorage.local/minutes.txt', mimeType: 'text/plain' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.profile).toEqual({ status: 'PENDING' });
+      expect(response.body.extraction_warning).toMatch(/does not look like a resume/i);
+      expect(mockWorkflow.invoke).not.toHaveBeenCalled();
     });
 
     it('should handle fetch errors', async () => {
