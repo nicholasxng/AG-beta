@@ -1656,4 +1656,54 @@ describe('Onboarding API Routes (AGY-22)', () => {
       );
     });
   });
+
+  describe('GET /api/onboarding/stream/:threadId — profile mirror write-through', () => {
+    it('mirrors a COMPLETE profile with a resume rebuilt from resumeText (onboarding-stream)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const profilePersistence = await import('./lib/profilePersistence');
+      const persistSpy = vi
+        .spyOn(profilePersistence, 'persistProfileSnapshot')
+        .mockResolvedValue(true);
+
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue({
+        async *[Symbol.asyncIterator]() {
+          // No token events: the turn completes silently.
+        },
+      });
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          profile: {
+            status: 'COMPLETE',
+            experience: 'Existing track record',
+            skills: ['TypeScript'],
+            searchBrief: {
+              targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] },
+            },
+          },
+          resumeText: RESUME_SHAPED_TEXT,
+          messages: [{ role: 'assistant', content: 'Your profile is saved.' }],
+        },
+      });
+
+      // In NODE_ENV=test, verifyThreadOwnership resolves the thread id as the uid.
+      const response = await request(server).get('/api/onboarding/stream/test-user');
+      expect(response.status).toBe(200);
+
+      expect(persistSpy).toHaveBeenCalledTimes(1);
+      expect(persistSpy).toHaveBeenCalledWith(
+        'test-user',
+        expect.objectContaining({ status: 'COMPLETE' }),
+        {
+          resume: expect.objectContaining({
+            role: 'Staff Engineer',
+            bullets: expect.arrayContaining(['- Built distributed systems for payments']),
+          }),
+          source: 'onboarding-stream',
+        },
+      );
+
+      persistSpy.mockRestore();
+    });
+  });
 });

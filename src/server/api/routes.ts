@@ -201,6 +201,14 @@ router.post('/chat', llmSessionMiddleware(), async (req, res) => {
       state = await SupervisorWorkflow.invoke(null, config);
     }
 
+    // Deliberate divergence from the streaming pipeline: this headless route
+    // does not mirror the checkpoint into `user_profiles`. The SSE path
+    // (`/api/onboarding/stream/:threadId`) captures the verified uid and calls
+    // `persistProfileSnapshot(..., { source: 'onboarding-stream' })` with a
+    // resume rebuilt from `resumeText`; here the uid returned by
+    // `verifyThreadOwnership` is discarded and no `userId` reaches the graph
+    // config. CLI/E2E callers must not treat this route as updating the job
+    // finder's read model.
     // Emit session_ended for extraction
     emitSessionEnded(thread_id, { state });
 
