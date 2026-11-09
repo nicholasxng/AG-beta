@@ -39,6 +39,8 @@ const CONNECTOR_WORDS = new Set(['of', 'and', 'the', 'for', 'in', 'at', 'to', '&
 // Metadata labels such as "PRESIDENT: Jason Leung" are meeting-minutes lines,
 // not job titles. Resume role lines never use an ALL-CAPS label + colon.
 const METADATA_LABEL_PATTERN = /^[A-Z][A-Z\s&/.-]{1,40}:\s/;
+// Achievement bullets are never role lines, even when they mention a role or a year.
+const BULLET_PREFIX = /^\s*(?:[-•*·]|\d+[.)])\s+/;
 
 function getLetterWords(line: string): string[] {
   return line
@@ -47,18 +49,27 @@ function getLetterWords(line: string): string[] {
     .filter((word) => /[A-Za-z]/.test(word));
 }
 
+function hasDateRange(line: string): boolean {
+  return MONTH_YEAR_RANGE_PATTERN.test(line) || YEAR_RANGE_PATTERN.test(line);
+}
+
 function isRoleTitleLine(line: string): boolean {
   const candidate = line.trim();
   if (!candidate || candidate.length > 120) return false;
+  // Achievement bullets are not role lines, even when they name a role and a year.
+  if (BULLET_PREFIX.test(candidate)) return false;
   // Emails and URLs belong to the contact block, never to a role line.
   if (/@|https?:\/\//i.test(candidate)) return false;
   if (METADATA_LABEL_PATTERN.test(candidate)) return false;
   if (NON_ROLE_HEADING_PATTERN.test(candidate)) return false;
   if (!ROLE_NOUN_PATTERN.test(candidate)) return false;
 
-  // Real resumes put title, company, location and dates on one line
-  // ("Senior Program Manager | Apple | Cupertino, CA | Sep 2022 – May 2024"),
-  // so digits and separators must not disqualify a role line.
+  // A dated role line is authoritative regardless of casing. Company
+  // descriptors are often lower-case ("Stealth startup", "freelance"), and
+  // presentation should not decide whether a real role counts.
+  if (hasDateRange(candidate)) return true;
+
+  // Undated lines still need to look like a title: 2-12 words, title case.
   const words = getLetterWords(candidate);
   if (words.length < 2 || words.length > 12) return false;
 

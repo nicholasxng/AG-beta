@@ -96,6 +96,27 @@ Staff Technical Program Manager | King Games | Foster City, CA | September 2021 
     expect(looksLikeResume(text)).toBe(true);
   });
 
+  it('accepts a dated role line whose company descriptor is lower-case', () => {
+    // Real extracted shape: "Founder/Product | Stealth startup | April 2025 - Present".
+    // Presentation (casing) must not disqualify a dated role.
+    const text = `Nicholas Ng
+nicholas@nicholasng.me | (510) 333-6355
+Founder/Product | Stealth startup | April 2025 - Present
+Senior Program Manager | Apple | Cupertino, CA | September 2022 – May 2024`;
+
+    expect(looksLikeResume(text)).toBe(true);
+  });
+
+  it('does not count a dated achievement bullet as a role line', () => {
+    const text = `Nicholas Ng
+nicholas@nicholasng.me
+Senior Program Manager | Apple | Cupertino, CA | September 2022 – May 2024
+• Led operations from 2019 - 2022 across five regions`;
+
+    // Only the dated role line counts; the bullet must not supply a second one.
+    expect(looksLikeResume(text)).toBe(false);
+  });
+
   it('rejects association meeting minutes that list officers with title labels', () => {
     const text = `The 400 Association
 Tuesday, May 27, 2025 – General Session Meeting Minutes
