@@ -108,26 +108,22 @@ test.describe('Onboarding Flow (User Story 1)', () => {
     await page.getByText('Profile', { exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
 
-    // 10. Switch to Editor Tab
-    await page.getByRole('button', { name: 'Editor' }).click();
-    await expect(page.getByText('Raw JSON Profile Data')).toBeVisible();
+    // 10. Preferences editor exposes the advanced raw JSON escape hatch
+    await page.getByRole('button', { name: 'Edit preferences' }).click();
+    await expect(page.getByRole('heading', { name: 'Career preferences' })).toBeVisible();
+    await page.getByText('Advanced — raw profile JSON').click();
+    await expect(page.getByTestId('profile-json-editor')).toBeVisible();
 
-    // 11. Upload updated resume
+    // 11. Replace the resume from Documents (its new home)
+    await page.getByText('Documents', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible();
     const newFileChooserPromise = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Upload New Resume' }).click();
+    await page.getByRole('button', { name: /replace resume|upload resume/i }).click();
     const newFileChooser = await newFileChooserPromise;
     await newFileChooser.setFiles(path.resolve('e2e/fixtures/test_resume_update_version.pdf'));
 
-    // Wait for the upload to complete
-    await expect(page.getByRole('button', { name: 'Uploading...' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Upload New Resume' })).toBeVisible({ timeout: 30000 }); // Wait for it to revert from Uploading...
-
-    // 12. Go back to Partner tab to verify system message
-    await page.getByText('Partner', { exact: true }).click();
-    // Verify system message or just any message indicating success
-    await expect(page.locator('.markdown-body, .whitespace-pre-wrap').last()).toContainText(/I've received your updated resume/i, {
-      timeout: 10000,
-    });
+    // Wait for the replacement to complete
+    await expect(page.getByText(/Resume updated/i)).toBeVisible({ timeout: 30000 });
   });
 
   test('User can skip resume upload and proceed to onboarding manually', async ({ page }) => {
