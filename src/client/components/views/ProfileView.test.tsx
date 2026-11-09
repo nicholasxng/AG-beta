@@ -160,7 +160,7 @@ describe('ProfileView', () => {
     expect(screen.getByText('U')).toBeInTheDocument();
   });
 
-  it('renders Editor tab directly when initialTab="editor" is provided', () => {
+  it('renders the preferences editor directly when initialTab="editor" is provided', () => {
     render(
       <ProfileView
         profile={mockProfile}
@@ -168,11 +168,23 @@ describe('ProfileView', () => {
         onSaveProfile={vi.fn()}
         isChatActive={false}
         initialTab="editor"
-        initialTargetSection={{ section: 'targetCompanies', subField: 'wouldLike' }}
       />,
     );
 
-    expect(screen.getByText('Raw JSON Profile Data')).toBeInTheDocument();
+    expect(screen.getByText('Advanced — raw profile JSON')).toBeInTheDocument();
     expect(screen.getByTestId('search-brief-view')).toBeInTheDocument();
+  });
+
+  it('labels the editor tab "Edit preferences"', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Edit preferences' })).toBeInTheDocument();
   });
 });

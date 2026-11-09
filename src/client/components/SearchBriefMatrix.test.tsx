@@ -49,7 +49,7 @@ describe('SearchBriefMatrix (Compatibility Wrapper)', () => {
     const onUpdate = vi.fn();
     render(<SearchBriefMatrix searchBrief={mockSearchBrief} onUpdateSearchBrief={onUpdate} />);
 
-    expect(screen.getByText('Search Brief')).toBeInTheDocument();
+    expect(screen.getByText('Career preferences')).toBeInTheDocument();
     expect(screen.getByText('Target Sectors')).toBeInTheDocument();
     expect(screen.getByText('Compensation')).toBeInTheDocument();
     expect(screen.getByText('Cloud Infrastructure')).toBeInTheDocument();

@@ -188,7 +188,7 @@ describe('JobsView', () => {
     // Notification toast should appear mentioning memory update
     await waitFor(() => {
       expect(
-        screen.getByText(/Atlas updated your Search Brief memory with exclusion/),
+        screen.getByText(/Atlas updated your career preferences with exclusion/),
       ).toBeInTheDocument();
     });
   });
@@ -214,7 +214,7 @@ describe('JobsView', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Archived Anthropic.')).toBeInTheDocument();
-      expect(screen.queryByText(/Atlas updated your Search Brief/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Atlas updated your career preferences/)).not.toBeInTheDocument();
     });
   });
 

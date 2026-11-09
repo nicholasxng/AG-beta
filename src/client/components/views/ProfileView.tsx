@@ -21,10 +21,7 @@ interface ProfileViewProps {
   user: any;
   onSaveProfile: (p: Profile) => Promise<void>;
   isChatActive: boolean;
-  threadId?: string | null;
   initialTab?: 'summary' | 'editor';
-  initialTargetSection?: { section: string; subField?: string } | null;
-  onClearTargetSection?: () => void;
 }
 
 const DEFAULT_BIO_PLACEHOLDER = 'Awaiting resume ingestion to build your strategic narrative.';
@@ -34,10 +31,7 @@ export const ProfileView = React.memo(function ProfileView({
   user,
   onSaveProfile,
   isChatActive,
-  threadId,
   initialTab,
-  initialTargetSection,
-  onClearTargetSection,
 }: ProfileViewProps) {
   const [activeTab, setActiveTab] = useState<'summary' | 'editor'>(initialTab || 'summary');
 
@@ -168,7 +162,7 @@ export const ProfileView = React.memo(function ProfileView({
               onClick={() => setActiveTab('editor')}
               className={`h-8 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
-              Editor
+              Edit preferences
             </button>
           </div>
         </div>
@@ -503,15 +497,7 @@ export const ProfileView = React.memo(function ProfileView({
       )}
 
       {activeTab === 'editor' && (
-        <ProfileEditor
-          profile={profile}
-          onSave={onSaveProfile}
-          isReadOnly={isChatActive}
-          threadId={threadId}
-          userId={user?.uid}
-          initialTargetSection={initialTargetSection}
-          onClearTargetSection={onClearTargetSection}
-        />
+        <ProfileEditor profile={profile} onSave={onSaveProfile} isReadOnly={isChatActive} />
       )}
       </div>
     </div>

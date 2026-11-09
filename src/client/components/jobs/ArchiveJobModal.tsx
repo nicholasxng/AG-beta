@@ -184,7 +184,7 @@ export function ArchiveJobModal({ job, isOpen, onClose, onConfirmArchive }: Arch
                       Update Artemis & Atlas Long-Term Memory
                     </span>
                     <p className="text-blue-700/80 dark:text-blue-300/80 mt-0.5 leading-relaxed">
-                      Encodes these rejection reasons into your Search Brief exclusions so Artemis filters out similar
+                      Encodes these rejection reasons into your career preferences so Artemis filters out similar
                       postings in tomorrow's scan.
                     </p>
                   </div>
