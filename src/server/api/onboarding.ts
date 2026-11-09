@@ -14,6 +14,7 @@ import { SEARCH_BRIEF_DESCRIPTOR, SearchBriefSection, SearchBriefSignal, SearchB
 import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief';
 import crypto from 'crypto';
 import { SUPPORTED_MIME_TYPES, extractResumeText } from './lib/resume';
+import { looksLikeResume } from './lib/resumeGuards';
 import { llmSessionMiddleware } from '../lib/llm';
 import {
   ArticleContextPayload,
@@ -303,7 +304,7 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     } else if (isMockEnv() && resumeStorageUrl.includes('mock-token')) {
       logger.info('[ReplaceResume] E2E test detected, skipping extraction');
       newResumeText =
-        'This is a mock resume text for E2E testing. Senior Software Engineer with 10 years of experience.';
+        'Jordan Lee\njordan.lee@example.com | +64 21 555 0199\nSenior Software Engineer\nApril 2021 - Present\nEngineering Manager\n2017 - 2021';
     } else {
       validateStorageUrl(resumeStorageUrl);
       const fileResponse = await fetch(resumeStorageUrl, { redirect: 'manual' });
@@ -330,6 +331,22 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
       });
     }
 
+    // Content gate: a readable PDF is not necessarily a resume. Reject documents
+    // that lack contact details, dated roles, and job titles before they can
+    // overwrite the user's existing profile and resume.
+    if (!looksLikeResume(newResumeText)) {
+      logger.warn('[ReplaceResume] Extracted text does not look like a resume — preserving existing profile', {
+        threadId,
+        charCount: newResumeText.length,
+      });
+      return res.status(200).json({
+        success: false,
+        extraction_warning:
+          'This file does not look like a resume. Your existing profile and resume have been kept unchanged.',
+        profile: formatProfileForClient(existingProfile),
+      });
+    }
+
     // 4. Perform Smart Merge (import from onboardingWorkflow)
     const { performSmartMerge } = await import('../agents/onboardingWorkflow');
     const mergedProfile = await performSmartMerge(existingProfile, newResumeText);
@@ -349,6 +366,16 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
       profile: mergedProfile,
       resumeText: newResumeText,
       messages: responseMessages,
+    });
+
+    // 6. Write through the rebuilt resume so the job finder's copy is current
+    // immediately, without waiting for a later chat turn to mirror it.
+    await persistProfileSnapshot(threadId, mergedProfile, {
+      resume: buildResumeDataFromText(
+        newResumeText,
+        mergedProfile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text,
+      ),
+      source: 'replace-resume',
     });
 
     await saveChatMessageAdmin(threadId, { text: assistantMsgText, sender: 'coach' });

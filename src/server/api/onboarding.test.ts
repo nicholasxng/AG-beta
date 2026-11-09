@@ -135,6 +135,25 @@ vi.mock('./lib/firestore-admin', () => {
 let app: express.Express;
 let server: http.Server;
 
+const RESUME_SHAPED_TEXT = `Nicholas Ng
+nick.ng@example.com | +64 21 123 4567 | linkedin.com/in/nicholas
+Senior Software Engineer
+April 2025 - Present
+- Built distributed systems for payments
+Engineering Manager
+2019 - 2022
+- Led a team of eight engineers`;
+
+const BOARD_MINUTES_TEXT = `Board Meeting Minutes
+Acme Holdings — Board Meeting
+Attendees: A. Smith, B. Jones
+Contact the board secretary at secretary@acme-holdings.example
+Financial Year 2024 - 2025
+Financial Report
+Approval of Minutes
+Strategic Priorities
+The committee discussed the annual budget at length.`;
+
 describe('Onboarding API Routes (AGY-22)', () => {
   beforeAll(async () => {
     app = express();
@@ -160,7 +179,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
     mockPdfGetText.mockReset();
     mockPdfGetText.mockResolvedValue({
-      text: 'Extracted raw resume text mock. '.repeat(6),
+      text: RESUME_SHAPED_TEXT,
     });
     mockPdfDestroy.mockReset();
 
@@ -1575,6 +1594,66 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       await mirrorUserProfileIfIncomplete('test-uid', { name: 'New Stub', status: 'VERIFYING' });
       expect(setMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /api/onboarding/replace-resume — resume content gate', () => {
+    it('should reject board meeting minutes and preserve the existing profile', async () => {
+      mockPdfGetText.mockResolvedValueOnce({ text: BOARD_MINUTES_TEXT });
+
+      const { performSmartMerge } = await import('../agents/onboardingWorkflow');
+      const { adminDb } = await import('./lib/firestore-admin');
+      const profileSet = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(adminDb.collection).mockReturnValue({
+        doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          set: profileSet,
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
+        where: vi.fn(),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/replace-resume')
+        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(false);
+      expect(response.body.extraction_warning).toContain('does not look like a resume');
+      expect(response.body.profile.experience[0].aiNote).toBe('Old experience');
+      expect(response.body.profile.skills).toEqual(['Old skill']);
+      expect(performSmartMerge).not.toHaveBeenCalled();
+      expect(mockWorkflow.updateState).not.toHaveBeenCalled();
+      expect(profileSet).not.toHaveBeenCalled();
+    });
+
+    it('should accept a resume-shaped document and persist the rebuilt resume', async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      const profileSet = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(adminDb.collection).mockReturnValue({
+        doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          set: profileSet,
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
+        where: vi.fn(),
+      } as any);
+
+      const response = await request(server).post('/api/onboarding/replace-resume').send({
+        threadId: 'thread-123',
+        resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
+        mimeType: 'application/pdf',
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(mockWorkflow.updateState).toHaveBeenCalled();
+      expect(profileSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resume: expect.objectContaining({ role: 'Senior Software Engineer' }),
+        }),
+        { merge: true },
+      );
     });
   });
 });
