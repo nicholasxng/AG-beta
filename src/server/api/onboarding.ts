@@ -86,27 +86,6 @@ import { verifyThreadOwnership } from './auth';
 import { isMockEnv } from '../config/env';
 export { verifyThreadOwnership, isMockEnv };
 
-export function validateStorageUrl(urlStr: string): void {
-  if (isMockEnv()) {
-    return;
-  }
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(urlStr);
-  } catch {
-    throw new Error('INVALID_STORAGE_URL: Invalid URL format');
-  }
-
-  if (parsedUrl.protocol !== 'https:') {
-    throw new Error('INVALID_STORAGE_URL: Storage URL must use HTTPS');
-  }
-
-  const allowedHosts = ['firebasestorage.googleapis.com', 'storage.googleapis.com'];
-  if (!allowedHosts.includes(parsedUrl.hostname)) {
-    throw new Error(`INVALID_STORAGE_URL: Storage URL host ${parsedUrl.hostname} is not permitted`);
-  }
-}
-
 export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
   if (!adminDb || process.env.E2E_MOCK_FIRESTORE === 'true' || !profile) return;
   try {
@@ -269,9 +248,6 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
       error: error.message,
       stack: error.stack,
     });
-    if (error.message?.startsWith('INVALID_STORAGE_URL')) {
-      return res.status(400).json({ error: error.message });
-    }
     if (error.message && error.message.includes('EXTRACTION_FAILED')) {
       return res.status(502).json({ error: 'EXTRACTION_FAILED' });
     }
@@ -457,9 +433,6 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
       error: error.message,
       stack: error.stack,
     });
-    if (error.message?.startsWith('INVALID_STORAGE_URL')) {
-      return res.status(400).json({ error: error.message });
-    }
     if (error.message && error.message.includes('EXTRACTION_FAILED')) {
       return res.status(502).json({ error: 'EXTRACTION_FAILED' });
     }
