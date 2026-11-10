@@ -16,6 +16,7 @@ import {
   getProfileScoreBreakdown,
 } from '@/shared/lib/profileScorer';
 import { coerceProfileString } from '@/shared/lib/coerceProfileString';
+import { formatLocationSummary } from '@/shared/lib/formatLocationSummary';
 
 interface ProfileViewProps {
   profile: Profile;
@@ -88,18 +89,13 @@ export const ProfileView = React.memo(function ProfileView({
     return 'Your summary will appear here after onboarding.';
   }, [profile.extractedSummary, profile.searchBrief?.overview?.text]);
 
-  // Dynamic location mapping with safe array indexing
-  const displayLocation = useMemo(() => {
-    const mustHaves = profile.searchBrief?.location?.mustHave || [];
-    if (mustHaves.length > 0) {
-      return mustHaves.slice(0, 2).map((s) => s.text).join(' • ');
-    }
-    const wouldLikes = profile.searchBrief?.location?.wouldLike || [];
-    if (wouldLikes.length > 0) {
-      return wouldLikes.slice(0, 2).map((s) => s.text).join(' • ');
-    }
-    return profile.searchBrief?.location?.narrative?.text || 'Location Flexible';
-  }, [profile.searchBrief?.location]);
+  // Compact location summary. Kept deliberately small and isolated: delete
+  // this memo and the header span that uses it to drop location from the
+  // profile header entirely.
+  const displayLocation = useMemo(
+    () => formatLocationSummary(profile.searchBrief?.location),
+    [profile.searchBrief?.location],
+  );
 
   // Filter out internal extraction placeholders ('Extracted Experience', 'Analyzed from Resume')
   const rawRole = Array.isArray(profile.experience) ? profile.experience[0]?.role : undefined;
@@ -281,6 +277,7 @@ export const ProfileView = React.memo(function ProfileView({
               </div>
             </div>
             <div className="flex items-center gap-2 text-[13px] text-gray-500 dark:text-brand-on-surface-variant flex-wrap">
+              {/* Location summary — remove this span to drop it from the header. */}
               <span className="inline-flex items-center gap-1">
                 <MapPin size={13} className="text-brand-outline shrink-0" />
                 {displayLocation}

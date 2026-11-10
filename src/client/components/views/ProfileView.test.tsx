@@ -130,7 +130,7 @@ describe('ProfileView', () => {
     expect(bioElement).not.toHaveTextContent('Awaiting resume ingestion');
   });
 
-  it('displays dynamic locations joined from searchBrief.location.mustHave', () => {
+  it('displays a compact location summary from searchBrief.location.mustHave', () => {
     render(
       <ProfileView
         profile={mockProfile}
@@ -140,7 +140,36 @@ describe('ProfileView', () => {
       />,
     );
 
-    expect(screen.getByText('San Francisco, CA • Remote')).toBeInTheDocument();
+    expect(screen.getByText('San Francisco, CA · Remote')).toBeInTheDocument();
+  });
+
+  it('truncates a verbose legacy location signal instead of rendering the sentence', () => {
+    const verboseLocationProfile = {
+      ...mockProfile,
+      searchBrief: {
+        ...mockProfile.searchBrief,
+        location: {
+          ...mockProfile.searchBrief.location,
+          mustHave: [],
+          wouldLike: [
+            { text: 'Bay Area (SF / Peninsula / South Bay) is the primary geography', provenance: 'ai' },
+            { text: 'Sacramento area is workable as a secondary location — parents live there', provenance: 'ai' },
+          ],
+        },
+      },
+    } as unknown as Profile;
+
+    render(
+      <ProfileView
+        profile={verboseLocationProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.queryByText(/parents live there/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/primary geography/i)).not.toBeInTheDocument();
   });
 
   it('computes dynamic profile strength and opens dimensional breakdown popover on click', () => {
