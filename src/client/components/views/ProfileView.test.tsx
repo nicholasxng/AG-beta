@@ -144,12 +144,13 @@ describe('ProfileView', () => {
   });
 
   it('truncates a verbose legacy location signal instead of rendering the sentence', () => {
+    const baseBrief = mockProfile.searchBrief!;
     const verboseLocationProfile = {
       ...mockProfile,
       searchBrief: {
-        ...mockProfile.searchBrief,
+        ...baseBrief,
         location: {
-          ...mockProfile.searchBrief.location,
+          ...baseBrief.location!,
           mustHave: [],
           wouldLike: [
             { text: 'Bay Area (SF / Peninsula / South Bay) is the primary geography', provenance: 'ai' },
