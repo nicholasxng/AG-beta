@@ -128,12 +128,37 @@ vi.mock('./lib/firestore-admin', () => {
     adminStorage: {
       bucket: vi.fn().mockReturnValue({
         getFiles: vi.fn().mockResolvedValue([[{ delete: vi.fn().mockResolvedValue(undefined) }]]),
+        file: vi.fn().mockReturnValue({
+          exists: vi.fn().mockResolvedValue([true]),
+          getMetadata: vi.fn().mockResolvedValue([{ contentType: 'application/pdf' }]),
+          download: vi.fn().mockResolvedValue([Buffer.from('mock resume bytes')]),
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
       }),
     },
   };
 });
 let app: express.Express;
 let server: http.Server;
+
+const RESUME_SHAPED_TEXT = `Nicholas Ng
+nick.ng@example.com | +64 21 123 4567 | linkedin.com/in/nicholas
+Senior Software Engineer
+April 2025 - Present
+- Built distributed systems for payments
+Engineering Manager
+2019 - 2022
+- Led a team of eight engineers`;
+
+const BOARD_MINUTES_TEXT = `Board Meeting Minutes
+Acme Holdings — Board Meeting
+Attendees: A. Smith, B. Jones
+Contact the board secretary at secretary@acme-holdings.example
+Financial Year 2024 - 2025
+Financial Report
+Approval of Minutes
+Strategic Priorities
+The committee discussed the annual budget at length.`;
 
 describe('Onboarding API Routes (AGY-22)', () => {
   beforeAll(async () => {
@@ -160,7 +185,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
     mockPdfGetText.mockReset();
     mockPdfGetText.mockResolvedValue({
-      text: 'Extracted raw resume text mock. '.repeat(6),
+      text: RESUME_SHAPED_TEXT,
     });
     mockPdfDestroy.mockReset();
 
@@ -178,6 +203,12 @@ describe('Onboarding API Routes (AGY-22)', () => {
     vi.mocked(adminStorage!.bucket).mockReset();
     vi.mocked(adminStorage!.bucket).mockReturnValue({
       getFiles: vi.fn().mockResolvedValue([[{ delete: vi.fn().mockResolvedValue(undefined) }]]),
+      file: vi.fn().mockReturnValue({
+        exists: vi.fn().mockResolvedValue([true]),
+        getMetadata: vi.fn().mockResolvedValue([{ contentType: 'application/pdf' }]),
+        download: vi.fn().mockResolvedValue([Buffer.from('mock resume bytes')]),
+        delete: vi.fn().mockResolvedValue(undefined),
+      }),
     } as any);
 
     vi.mocked(adminDb.collection).mockReset();
@@ -259,7 +290,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
   describe('POST /api/onboarding/upload', () => {
     it('should return 400 if no resumeStorageUrl is provided', async () => {
-      const response = await request(server).post('/api/onboarding/upload').send({ mimeType: 'application/pdf' });
+      const response = await request(server).post('/api/onboarding/upload').send({
+        resumeId: 'resume-test-1', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'No resumeStorageUrl provided' });
@@ -273,7 +305,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       const response = await request(server)
         .post('/api/onboarding/upload')
-        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(200);
 
@@ -300,7 +333,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should return 400 for unsupported mime type', async () => {
       const response = await request(server)
         .post('/api/onboarding/upload')
-        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'image/png' });
+        .send({
+        resumeId: 'resume-test-1', resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'image/png' });
 
       expect(response.status).toBe(400);
     });
@@ -309,6 +343,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       const response = await request(server)
         .post('/api/onboarding/upload')
         .send({
+        resumeId: 'resume-test-1',
           resumeStorageUrl: 'https://firebasestorage.local/resume.docx',
           mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         });
@@ -318,8 +353,40 @@ describe('Onboarding API Routes (AGY-22)', () => {
     });
 
     it('should extract plain-text resumes locally without invoking any OCR path (FR-007)', async () => {
-      const localText = 'Local deterministic resume text extracted without any LLM calls.';
-      const textBuffer = Buffer.from(localText);
+      const localText = `Jordan Lee
+jordan.lee@example.com | +64 21 555 0199
+Senior Software Engineer
+April 2021 - Present
+Engineering Manager
+2017 - 2021`;
+      const { adminStorage } = await import('./lib/firestore-admin');
+      vi.mocked(adminStorage!.bucket).mockReturnValue({
+        file: vi.fn().mockReturnValue({
+          exists: vi.fn().mockResolvedValue([true]),
+          getMetadata: vi.fn().mockResolvedValue([{ contentType: 'text/plain' }]),
+          download: vi.fn().mockResolvedValue([Buffer.from(localText)]),
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/upload')
+        .send({
+        resumeId: 'resume-test-1', resumeStorageUrl: 'https://firebasestorage.local/resume.txt', mimeType: 'text/plain' });
+
+      expect(response.status).toBe(200);
+      expect(mockWorkflow.invoke).toHaveBeenCalled();
+    });
+
+    it('should keep the onboarding profile PENDING when the document is not a resume', async () => {
+      const minutesText = `The 400 Association
+Tuesday, May 27, 2025 - General Session Meeting Minutes
+BOARD OF DIRECTORS MEETING
+PRESIDENT: Jason Leung Present
+VICE PRESIDENT: Eric Rosenkrantz Present
+Financial Report
+Approval of Minutes`;
+      const textBuffer = Buffer.from(minutesText);
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         arrayBuffer: () =>
@@ -328,26 +395,37 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       const response = await request(server)
         .post('/api/onboarding/upload')
-        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.txt', mimeType: 'text/plain' });
+        .send({
+        resumeId: 'resume-test-1', resumeStorageUrl: 'https://firebasestorage.local/minutes.txt', mimeType: 'text/plain' });
 
       expect(response.status).toBe(200);
-      expect(mockWorkflow.invoke).toHaveBeenCalled();
+      expect(response.body.profile).toEqual({ status: 'PENDING' });
+      expect(response.body.extraction_warning).toMatch(/does not look like a resume/i);
+      expect(mockWorkflow.invoke).not.toHaveBeenCalled();
     });
 
-    it('should handle fetch errors', async () => {
-      global.fetch = vi.fn().mockResolvedValue({
-        ok: false,
-        statusText: 'Not Found',
-      });
+    it('should return 500 when the stored resume object cannot be read', async () => {
+      const { adminStorage } = await import('./lib/firestore-admin');
+      vi.mocked(adminStorage!.bucket).mockReturnValue({
+        file: vi.fn().mockReturnValue({
+          exists: vi.fn().mockResolvedValue([false]),
+          getMetadata: vi.fn().mockResolvedValue([{}]),
+          download: vi.fn(),
+          delete: vi.fn(),
+        }),
+      } as any);
+
       const response = await request(server)
         .post('/api/onboarding/upload')
-        .send({ resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', resumeStorageUrl: 'https://firebasestorage.local/resume.pdf', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(500);
     });
 
     it('should handle E2E mock token gracefully', async () => {
       const response = await request(server).post('/api/onboarding/upload').send({
+        resumeId: 'resume-test-1',
         resumeStorageUrl: 'https://firebasestorage.local/resume.pdf?mock-token=123',
         mimeType: 'application/pdf',
       });
@@ -365,7 +443,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       const response = await request(server)
         .post('/api/onboarding/upload')
-        .send({ resumeStorageUrl: 'https://firebasestorage.local/empty.pdf', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', resumeStorageUrl: 'https://firebasestorage.local/empty.pdf', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(200);
       expect(response.body.thread_id).toBeNull();
@@ -396,7 +475,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should return 400 if threadId or resumeStorageUrl is missing', async () => {
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 'thread-123', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'threadId and resumeStorageUrl are required' });
@@ -405,7 +485,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should return 400 for unsupported mime type', async () => {
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
 
       expect(response.status).toBe(400);
     });
@@ -413,10 +494,35 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle E2E mock token gracefully', async () => {
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
+    });
+
+    it('deletes the previously active resume blob on replacement', async () => {
+      const { adminDb, adminStorage } = await import('./lib/firestore-admin');
+      const oldPath = 'resumes/test-user/old-resume-01';
+
+      // The prior path lives on the read model, not the checkpoint.
+      const profileCollection: any = vi.mocked(adminDb.collection)('user_profiles');
+      vi.mocked(profileCollection.doc).mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ resumeStoragePath: oldPath }) }),
+        set: vi.fn().mockResolvedValue(undefined),
+        delete: vi.fn(),
+      });
+
+      const response = await request(server).post('/api/onboarding/replace-resume').send({
+        resumeId: 'resume-test-1',
+        threadId: 'thread-123',
+        resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
+        mimeType: 'application/pdf',
+      });
+
+      expect(response.status).toBe(200);
+      const bucket: any = vi.mocked(adminStorage!.bucket)();
+      expect(bucket.file).toHaveBeenCalledWith(oldPath);
     });
 
     it('should successfully replace resume and return merged profile', async () => {
@@ -426,6 +532,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       });
 
       const response = await request(server).post('/api/onboarding/replace-resume').send({
+        resumeId: 'resume-test-1',
         threadId: 'thread-123',
         resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
         mimeType: 'application/pdf',
@@ -456,7 +563,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(false);
@@ -781,7 +889,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should return 400 if threadId or resumeStorageUrl is missing', async () => {
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 'thread-123', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 'thread-123', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({ error: 'threadId and resumeStorageUrl are required' });
@@ -790,7 +899,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should return 400 for unsupported mime type', async () => {
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'image/png' });
 
       expect(response.status).toBe(400);
     });
@@ -798,7 +908,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
     it('should handle E2E mock token gracefully', async () => {
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url?mock-token=123', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
@@ -811,6 +922,7 @@ describe('Onboarding API Routes (AGY-22)', () => {
       });
 
       const response = await request(server).post('/api/onboarding/replace-resume').send({
+        resumeId: 'resume-test-1',
         threadId: 'thread-123',
         resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
         mimeType: 'application/pdf',
@@ -841,7 +953,8 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       const response = await request(server)
         .post('/api/onboarding/replace-resume')
-        .send({ threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(false);
@@ -1575,6 +1688,118 @@ describe('Onboarding API Routes (AGY-22)', () => {
 
       await mirrorUserProfileIfIncomplete('test-uid', { name: 'New Stub', status: 'VERIFYING' });
       expect(setMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('POST /api/onboarding/replace-resume — resume content gate', () => {
+    it('should reject board meeting minutes and preserve the existing profile', async () => {
+      mockPdfGetText.mockResolvedValueOnce({ text: BOARD_MINUTES_TEXT });
+
+      const { performSmartMerge } = await import('../agents/onboardingWorkflow');
+      const { adminDb } = await import('./lib/firestore-admin');
+      const profileSet = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(adminDb.collection).mockReturnValue({
+        doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          set: profileSet,
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
+        where: vi.fn(),
+      } as any);
+
+      const response = await request(server)
+        .post('/api/onboarding/replace-resume')
+        .send({
+        resumeId: 'resume-test-1', threadId: 't1', resumeStorageUrl: 'https://url', mimeType: 'application/pdf' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(false);
+      expect(response.body.extraction_warning).toContain('does not look like a resume');
+      expect(response.body.profile.experience[0].aiNote).toBe('Old experience');
+      expect(response.body.profile.skills).toEqual(['Old skill']);
+      expect(performSmartMerge).not.toHaveBeenCalled();
+      expect(mockWorkflow.updateState).not.toHaveBeenCalled();
+      expect(profileSet).not.toHaveBeenCalled();
+    });
+
+    it('should accept a resume-shaped document and persist the rebuilt resume', async () => {
+      const { adminDb } = await import('./lib/firestore-admin');
+      const profileSet = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(adminDb.collection).mockReturnValue({
+        doc: vi.fn().mockReturnValue({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          set: profileSet,
+          delete: vi.fn().mockResolvedValue(undefined),
+        }),
+        where: vi.fn(),
+      } as any);
+
+      const response = await request(server).post('/api/onboarding/replace-resume').send({
+        resumeId: 'resume-test-1',
+        threadId: 'thread-123',
+        resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
+        mimeType: 'application/pdf',
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(mockWorkflow.updateState).toHaveBeenCalled();
+      expect(profileSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          resume: expect.objectContaining({ role: 'Senior Software Engineer' }),
+        }),
+        { merge: true },
+      );
+    });
+  });
+
+  describe('GET /api/onboarding/stream/:threadId — profile mirror write-through', () => {
+    it('mirrors a COMPLETE profile with a resume rebuilt from resumeText (onboarding-stream)', async () => {
+      const { createOnboardingWorkflow } = await import('../agents/onboardingWorkflow');
+      const profilePersistence = await import('./lib/profilePersistence');
+      const persistSpy = vi
+        .spyOn(profilePersistence, 'persistProfileSnapshot')
+        .mockResolvedValue(true);
+
+      const workflowMock = createOnboardingWorkflow();
+      workflowMock.streamEvents = vi.fn().mockResolvedValue({
+        async *[Symbol.asyncIterator]() {
+          // No token events: the turn completes silently.
+        },
+      });
+      workflowMock.getState = vi.fn().mockResolvedValue({
+        values: {
+          profile: {
+            status: 'COMPLETE',
+            experience: 'Existing track record',
+            skills: ['TypeScript'],
+            searchBrief: {
+              targetJobs: { exampleRoleTitles: [{ text: 'Staff Engineer' }] },
+            },
+          },
+          resumeText: RESUME_SHAPED_TEXT,
+          messages: [{ role: 'assistant', content: 'Your profile is saved.' }],
+        },
+      });
+
+      // In NODE_ENV=test, verifyThreadOwnership resolves the thread id as the uid.
+      const response = await request(server).get('/api/onboarding/stream/test-user');
+      expect(response.status).toBe(200);
+
+      expect(persistSpy).toHaveBeenCalledTimes(1);
+      expect(persistSpy).toHaveBeenCalledWith(
+        'test-user',
+        expect.objectContaining({ status: 'COMPLETE' }),
+        {
+          resume: expect.objectContaining({
+            role: 'Staff Engineer',
+            bullets: expect.arrayContaining(['- Built distributed systems for payments']),
+          }),
+          source: 'onboarding-stream',
+        },
+      );
+
+      persistSpy.mockRestore();
     });
   });
 });

@@ -49,7 +49,7 @@ describe('SearchBriefView', () => {
     render(<SearchBriefView searchBrief={mockBrief} onUpdateSearchBrief={onUpdate} />);
 
     // Heading and description
-    expect(screen.getByText('Search Brief')).toBeInTheDocument();
+    expect(screen.getByText('Career preferences')).toBeInTheDocument();
 
     // Overview
     expect(

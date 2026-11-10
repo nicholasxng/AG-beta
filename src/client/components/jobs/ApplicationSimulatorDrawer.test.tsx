@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { ApplicationSimulatorDrawer } from './ApplicationSimulatorDrawer';
 import { TrackedJobApplication } from '../../types/jobs';
+import { replaceResume } from '../../lib/resumeUpload';
 import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../../../server/agents/job-finder/prompts';
+
+vi.mock('../../lib/resumeUpload', () => ({
+  replaceResume: vi.fn(),
+}));
 
 const mockSimulatedJob: TrackedJobApplication = {
   identityHash: 'hash-sim-1',
@@ -85,7 +90,6 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
     onTogglePunchlistItem: vi.fn(),
     onResimulate: vi.fn().mockResolvedValue(undefined),
     onDiscussWithAtlas: vi.fn(),
-    onUploadCv: vi.fn(),
   };
 
   beforeEach(() => {
@@ -193,7 +197,7 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
     vi.useRealTimers();
   });
 
-  it('displays "Upload CV to Simulate" CTA when in provisional_no_resume mode', () => {
+  it('shows the "Add your resume →" CTA with a PDF picker when in provisional_no_resume mode', () => {
     const provisionalJob: TrackedJobApplication = {
       ...mockSimulatedJob,
       simulation: {
@@ -212,10 +216,72 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
 
     const uploadCta = screen.getByTestId('upload-cv-cta');
     expect(uploadCta).toBeInTheDocument();
-    expect(uploadCta).toHaveTextContent(/Upload CV to Simulate/i);
+    expect(uploadCta).toHaveTextContent(/Add your resume →/i);
+
+    const input = screen.getByTestId('drawer-resume-input') as HTMLInputElement;
+    expect(input).toHaveAttribute('type', 'file');
+    expect(input).toHaveAttribute('accept', 'application/pdf,.pdf');
 
     fireEvent.click(uploadCta);
-    expect(defaultProps.onUploadCv).toHaveBeenCalled();
+  });
+
+  it('surfaces extraction_warning inline and skips re-simulation when the document is rejected', async () => {
+    vi.mocked(replaceResume).mockResolvedValue({
+      ok: false,
+      warning: 'This file does not look like a resume. Your existing profile and resume have been kept unchanged.',
+    });
+
+    const provisionalJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        evaluationMode: 'provisional_no_resume',
+        needsResimulation: true,
+      },
+    };
+
+    render(<ApplicationSimulatorDrawer {...defaultProps} job={provisionalJob} />);
+
+    const input = screen.getByTestId('drawer-resume-input');
+    const file = new File(['meeting minutes'], 'minutes.pdf', { type: 'application/pdf' });
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+    });
+
+    expect(screen.getByTestId('drawer-resume-error')).toHaveTextContent(
+      /This file does not look like a resume/i,
+    );
+    expect(defaultProps.onResimulate).not.toHaveBeenCalled();
+  });
+
+  it('re-simulates after a resume is accepted', async () => {
+    vi.mocked(replaceResume).mockResolvedValue({
+      ok: true,
+      profile: { name: 'Jordan Lee' },
+      messages: [],
+    });
+
+    const provisionalJob: TrackedJobApplication = {
+      ...mockSimulatedJob,
+      simulation: {
+        ...mockSimulatedJob.simulation!,
+        evaluationMode: 'provisional_no_resume',
+        needsResimulation: true,
+      },
+    };
+
+    render(<ApplicationSimulatorDrawer {...defaultProps} job={provisionalJob} />);
+
+    const input = screen.getByTestId('drawer-resume-input');
+    const file = new File(['resume text'], 'resume.pdf', { type: 'application/pdf' });
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+    });
+
+    await waitFor(() => expect(defaultProps.onResimulate).toHaveBeenCalledWith('hash-sim-1'));
+    expect(screen.queryByTestId('drawer-resume-error')).not.toBeInTheDocument();
   });
 
   it('triggers onDiscussWithAtlas when "✨ Discuss with Atlas in Chat" is clicked', () => {
@@ -236,7 +302,7 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
     expect(defaultProps.onClose).toHaveBeenCalled();
   });
 
-  it('renders Stage 1 as "Provisional (Search Brief Only)" and Stage 3 as "Unverified (No CV Uploaded)" when in provisional_no_resume mode', () => {
+  it('renders Stage 1 as "Provisional (Preferences Only)" and Stage 3 as "Unverified (No CV Uploaded)" when in provisional_no_resume mode', () => {
     const provisionalJob: TrackedJobApplication = {
       ...mockSimulatedJob,
       simulation: {
@@ -254,7 +320,7 @@ describe('ApplicationSimulatorDrawer Component (T032 / AGY-270 / T036 / AGY-274)
     );
 
     // Stage 1 hygiene badge should be Provisional, NOT Verified Pass
-    expect(screen.getByTestId('hygiene-badge')).toHaveTextContent(/Provisional \(Search Brief Only\)/i);
+    expect(screen.getByTestId('hygiene-badge')).toHaveTextContent(/Provisional \(Preferences Only\)/i);
     expect(screen.queryByText('Verified Pass')).not.toBeInTheDocument();
 
     // Stage 3 ATS badge should be Unverified, NOT Low Screen Vulnerability

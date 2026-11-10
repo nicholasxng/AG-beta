@@ -163,10 +163,6 @@ export default function AppShell() {
   const [activeView, setActiveView] = useState<ViewState>('jobs');
   const [isRightPanelMaximized, setIsRightPanelMaximized] = useState(false);
   const [profileInitialTab, setProfileInitialTab] = useState<'summary' | 'editor'>('summary');
-  const [profileTargetSection, setProfileTargetSection] = useState<{ section: string; subField?: string } | null>(null);
-  const handleClearTargetSection = useCallback(() => {
-    setProfileTargetSection(null);
-  }, []);
   // AGY-61: Panel drag state isolated into usePanelResize to prevent monolith re-renders
   const { panelWidth: rightPanelWidth, handleDragStart } = usePanelResize(550, 400, 900);
 
@@ -329,7 +325,6 @@ export default function AppShell() {
     setActiveView(view as ViewState);
     if (view === 'profile') {
       setProfileInitialTab('summary');
-      setProfileTargetSection(null);
     }
     if (view !== 'jobs') {
       setIsRightPanelMaximized(false);
@@ -535,10 +530,7 @@ export default function AppShell() {
               user={user}
               onSaveProfile={handleSaveProfile}
               isChatActive={false}
-              threadId={workflowThreadId}
               initialTab={profileInitialTab}
-              initialTargetSection={profileTargetSection}
-              onClearTargetSection={handleClearTargetSection}
             />
           )}
           {activeView === 'jobs' && (

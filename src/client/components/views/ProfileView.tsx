@@ -15,16 +15,15 @@ import {
   getProfileStrengthLabel,
   getProfileScoreBreakdown,
 } from '@/shared/lib/profileScorer';
+import { coerceProfileString } from '@/shared/lib/coerceProfileString';
+import { formatLocationSummary } from '@/shared/lib/formatLocationSummary';
 
 interface ProfileViewProps {
   profile: Profile;
   user: any;
   onSaveProfile: (p: Profile) => Promise<void>;
   isChatActive: boolean;
-  threadId?: string | null;
   initialTab?: 'summary' | 'editor';
-  initialTargetSection?: { section: string; subField?: string } | null;
-  onClearTargetSection?: () => void;
 }
 
 const DEFAULT_BIO_PLACEHOLDER = 'Awaiting resume ingestion to build your strategic narrative.';
@@ -34,10 +33,7 @@ export const ProfileView = React.memo(function ProfileView({
   user,
   onSaveProfile,
   isChatActive,
-  threadId,
   initialTab,
-  initialTargetSection,
-  onClearTargetSection,
 }: ProfileViewProps) {
   const [activeTab, setActiveTab] = useState<'summary' | 'editor'>(initialTab || 'summary');
 
@@ -93,27 +89,21 @@ export const ProfileView = React.memo(function ProfileView({
     return 'Your summary will appear here after onboarding.';
   }, [profile.extractedSummary, profile.searchBrief?.overview?.text]);
 
-  // Dynamic location mapping with safe array indexing
-  const displayLocation = useMemo(() => {
-    const mustHaves = profile.searchBrief?.location?.mustHave || [];
-    if (mustHaves.length > 0) {
-      return mustHaves.slice(0, 2).map((s) => s.text).join(' • ');
-    }
-    const wouldLikes = profile.searchBrief?.location?.wouldLike || [];
-    if (wouldLikes.length > 0) {
-      return wouldLikes.slice(0, 2).map((s) => s.text).join(' • ');
-    }
-    return profile.searchBrief?.location?.narrative?.text || 'Location Flexible';
-  }, [profile.searchBrief?.location]);
+  // Compact location summary. Kept deliberately small and isolated: delete
+  // this memo and the header span that uses it to drop location from the
+  // profile header entirely.
+  const displayLocation = useMemo(
+    () => formatLocationSummary(profile.searchBrief?.location),
+    [profile.searchBrief?.location],
+  );
 
   // Filter out internal extraction placeholders ('Extracted Experience', 'Analyzed from Resume')
   const rawRole = Array.isArray(profile.experience) ? profile.experience[0]?.role : undefined;
   const isValidRole = rawRole && rawRole !== 'Extracted Experience' && rawRole.trim().length > 0;
+  const nextRoleTitle = coerceProfileString(profile.nextRole);
   const displayRole = isValidRole
     ? rawRole
-    : profile.nextRole && profile.nextRole.trim().length > 0
-      ? profile.nextRole
-      : profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text || 'Career Profile';
+    : nextRoleTitle || profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text || 'Career Profile';
 
   const rawCompany = Array.isArray(profile.experience) ? profile.experience[0]?.company : undefined;
   const isValidCompany =
@@ -168,7 +158,7 @@ export const ProfileView = React.memo(function ProfileView({
               onClick={() => setActiveTab('editor')}
               className={`h-8 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${activeTab === 'editor' ? 'bg-white dark:bg-brand-surface text-brand-on-surface shadow-2xs' : 'text-gray-500 dark:text-brand-on-surface-variant hover:text-gray-700 dark:hover:text-brand-on-surface'}`}
             >
-              Editor
+              Edit preferences
             </button>
           </div>
         </div>
@@ -287,6 +277,7 @@ export const ProfileView = React.memo(function ProfileView({
               </div>
             </div>
             <div className="flex items-center gap-2 text-[13px] text-gray-500 dark:text-brand-on-surface-variant flex-wrap">
+              {/* Location summary — remove this span to drop it from the header. */}
               <span className="inline-flex items-center gap-1">
                 <MapPin size={13} className="text-brand-outline shrink-0" />
                 {displayLocation}
@@ -503,15 +494,7 @@ export const ProfileView = React.memo(function ProfileView({
       )}
 
       {activeTab === 'editor' && (
-        <ProfileEditor
-          profile={profile}
-          onSave={onSaveProfile}
-          isReadOnly={isChatActive}
-          threadId={threadId}
-          userId={user?.uid}
-          initialTargetSection={initialTargetSection}
-          onClearTargetSection={onClearTargetSection}
-        />
+        <ProfileEditor profile={profile} onSave={onSaveProfile} isReadOnly={isChatActive} />
       )}
       </div>
     </div>

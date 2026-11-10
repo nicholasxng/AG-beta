@@ -48,12 +48,21 @@ export function useOnboardingUpload({ intent, intentOptions, onComplete }: UseOn
     try {
       // 1. Upload to Firebase Storage (AGY-67 Option A)
       const userId = auth.currentUser?.uid || 'anonymous';
-      const resumeStorageUrl = await uploadResumeToStorage(userId, file);
+      const uploaded = await uploadResumeToStorage(userId, file);
 
-      // 2. Pass the URL to the backend
+      // 2. Pass the object identity to the backend
       const intentLabel = intentOptions.find((o) => o.id === intent)?.label;
       const threadId = auth.currentUser?.uid || 'anonymous';
-      const data = await uploadResumeApi(resumeStorageUrl, file.type, intentLabel, threadId);
+      const data = await uploadResumeApi(
+        {
+          resumeId: uploaded.resumeId,
+          fileName: file.name,
+          resumeStorageUrl: uploaded.downloadURL,
+          mimeType: file.type,
+        },
+        intentLabel,
+        threadId,
+      );
       // Wait an extra second for smooth UX
       await new Promise((r) => setTimeout(r, 1000));
 

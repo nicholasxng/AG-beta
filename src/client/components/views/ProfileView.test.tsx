@@ -77,8 +77,31 @@ describe('ProfileView', () => {
     expect(screen.queryByText(/Where you have worked/i)).not.toBeInTheDocument();
   });
 
-  it('uses a field-agnostic skills section heading', () => {
+  it('renders a readable title when nextRole is a legacy JSON object string', () => {
+    const legacyProfile = {
+      ...mockProfile,
+      experience: [],
+      nextRole: JSON.stringify({
+        floor_title: 'Technical Program Manager',
+        target_title_two_years: 'Lead/Group Program Manager',
+        scope: 'One program owned deeply but reaching across several teams.',
+      }),
+    } as unknown as Profile;
+
     render(
+      <ProfileView
+        profile={legacyProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByText('Technical Program Manager')).toBeInTheDocument();
+    expect(screen.queryByText(/"floor_title"/)).not.toBeInTheDocument();
+  });
+
+  it('uses a field-agnostic skills section heading', () => {    render(
       <ProfileView
         profile={mockProfile}
         user={{ displayName: 'Nicholas Ng' }}
@@ -107,7 +130,7 @@ describe('ProfileView', () => {
     expect(bioElement).not.toHaveTextContent('Awaiting resume ingestion');
   });
 
-  it('displays dynamic locations joined from searchBrief.location.mustHave', () => {
+  it('displays a compact location summary from searchBrief.location.mustHave', () => {
     render(
       <ProfileView
         profile={mockProfile}
@@ -117,7 +140,37 @@ describe('ProfileView', () => {
       />,
     );
 
-    expect(screen.getByText('San Francisco, CA • Remote')).toBeInTheDocument();
+    expect(screen.getByText('San Francisco, CA · Remote')).toBeInTheDocument();
+  });
+
+  it('truncates a verbose legacy location signal instead of rendering the sentence', () => {
+    const baseBrief = mockProfile.searchBrief!;
+    const verboseLocationProfile = {
+      ...mockProfile,
+      searchBrief: {
+        ...baseBrief,
+        location: {
+          ...baseBrief.location!,
+          mustHave: [],
+          wouldLike: [
+            { text: 'Bay Area (SF / Peninsula / South Bay) is the primary geography', provenance: 'ai' },
+            { text: 'Sacramento area is workable as a secondary location — parents live there', provenance: 'ai' },
+          ],
+        },
+      },
+    } as unknown as Profile;
+
+    render(
+      <ProfileView
+        profile={verboseLocationProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.queryByText(/parents live there/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/primary geography/i)).not.toBeInTheDocument();
   });
 
   it('computes dynamic profile strength and opens dimensional breakdown popover on click', () => {
@@ -160,7 +213,7 @@ describe('ProfileView', () => {
     expect(screen.getByText('U')).toBeInTheDocument();
   });
 
-  it('renders Editor tab directly when initialTab="editor" is provided', () => {
+  it('renders the preferences editor directly when initialTab="editor" is provided', () => {
     render(
       <ProfileView
         profile={mockProfile}
@@ -168,11 +221,23 @@ describe('ProfileView', () => {
         onSaveProfile={vi.fn()}
         isChatActive={false}
         initialTab="editor"
-        initialTargetSection={{ section: 'targetCompanies', subField: 'wouldLike' }}
       />,
     );
 
-    expect(screen.getByText('Raw JSON Profile Data')).toBeInTheDocument();
+    expect(screen.getByText('Advanced — raw profile JSON')).toBeInTheDocument();
     expect(screen.getByTestId('search-brief-view')).toBeInTheDocument();
+  });
+
+  it('labels the editor tab "Edit preferences"', () => {
+    render(
+      <ProfileView
+        profile={mockProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Edit preferences' })).toBeInTheDocument();
   });
 });

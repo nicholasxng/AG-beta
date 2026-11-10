@@ -82,15 +82,14 @@ async function readSSEStream(response: Response, onChunk: (chunk: string) => voi
 }
 
 export const uploadResumeApi = async (
-  resumeStorageUrl: string,
-  mimeType: string,
+  params: { resumeId: string; fileName: string; resumeStorageUrl: string; mimeType: string },
   intent?: string,
   threadId?: string,
 ) => {
   const res = await fetch('/api/onboarding/upload', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify({ resumeStorageUrl, mimeType, intent, threadId }),
+    body: JSON.stringify({ ...params, intent, threadId }),
   });
 
   const data = await res.json();
@@ -109,11 +108,14 @@ export const initOnboardingThreadApi = async (intent?: string, threadId?: string
   return data;
 };
 
-export const replaceResumeApi = async (threadId: string, resumeStorageUrl: string, mimeType: string) => {
+export const replaceResumeApi = async (
+  threadId: string,
+  params: { resumeId: string; fileName: string; resumeStorageUrl: string; mimeType: string },
+) => {
   const res = await fetch('/api/onboarding/replace-resume', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-    body: JSON.stringify({ threadId, resumeStorageUrl, mimeType }),
+    body: JSON.stringify({ threadId, ...params }),
   });
   const data = await res.json();
   if (data.error) throw new Error(data.error);

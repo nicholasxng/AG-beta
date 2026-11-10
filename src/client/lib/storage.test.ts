@@ -33,10 +33,15 @@ describe('storage utility functions', () => {
 
       const result = await uploadResumeToStorage(mockUserId, mockFile);
 
-      expect(ref).toHaveBeenCalledWith(expect.anything(), `resumes/${mockUserId}/latest_resume`);
-      expect(uploadBytes).toHaveBeenCalledWith(mockStorageRef, mockFile);
+      expect(ref).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.stringMatching(new RegExp(`^resumes/${mockUserId}/[A-Za-z0-9-]{8,64}$`)),
+      );
+      expect(uploadBytes).toHaveBeenCalledWith(mockStorageRef, mockFile, { contentType: 'application/pdf' });
       expect(getDownloadURL).toHaveBeenCalledWith(mockStorageRef);
-      expect(result).toBe(mockUrl);
+      expect(result.downloadURL).toBe(mockUrl);
+      expect(result.storagePath).toMatch(new RegExp(`^resumes/${mockUserId}/[A-Za-z0-9-]{8,64}$`));
+      expect(result.resumeId).toMatch(/^[A-Za-z0-9-]{8,64}$/);
     });
 
     // Tests: Error handling when uploadBytes fails

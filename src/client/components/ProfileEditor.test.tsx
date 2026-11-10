@@ -19,6 +19,10 @@ describe('ProfileEditor', () => {
     vi.clearAllMocks();
   });
 
+  const openAdvancedJson = () => {
+    fireEvent.click(screen.getByText('Advanced — raw profile JSON'));
+  };
+
   it('renders correctly with initial profile', () => {
     render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
 
@@ -28,9 +32,26 @@ describe('ProfileEditor', () => {
     expect(textarea.value).toContain('Test Experience');
   });
 
+  it('keeps the raw JSON section collapsed by default', () => {
+    render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+
+    const summary = screen.getByText('Advanced — raw profile JSON');
+    const details = summary.closest('details');
+    expect(details).not.toBeNull();
+    expect(details?.open).toBe(false);
+  });
+
+  it('no longer renders the resume upload button', () => {
+    render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+    openAdvancedJson();
+
+    expect(screen.queryByRole('button', { name: /Upload New Resume/i })).not.toBeInTheDocument();
+  });
+
   it('calls onSave with updated JSON when clicking save', async () => {
     const onSaveMock = vi.fn().mockResolvedValue(undefined);
     render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    openAdvancedJson();
 
     const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
 
@@ -49,6 +70,7 @@ describe('ProfileEditor', () => {
 
   it('shows error if invalid JSON is provided', async () => {
     render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+    openAdvancedJson();
 
     const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
     fireEvent.change(textarea, { target: { value: 'invalid json' } });
@@ -61,14 +83,13 @@ describe('ProfileEditor', () => {
 
   it('disables input and save button when isReadOnly is true', () => {
     render(<ProfileEditor profile={mockProfile} onSave={async () => {}} isReadOnly={true} />);
+    openAdvancedJson();
 
     const textarea = screen.getByTestId('profile-json-editor') as HTMLTextAreaElement;
     expect(textarea.disabled).toBe(true);
 
     const saveButton = screen.getByRole('button', { name: /Save Changes/i }) as HTMLButtonElement;
     expect(saveButton.disabled).toBe(true);
-
-    expect(screen.getByRole('heading', { name: /Editor Locked/i })).toBeDefined();
   });
 
   it('shows unsaved changes badge and resets on clicking Reset button', () => {
@@ -78,6 +99,7 @@ describe('ProfileEditor', () => {
     fireEvent.change(textarea, { target: { value: '{"name": "In Progress Edit"}' } });
 
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    openAdvancedJson();
     const resetBtn = screen.getByRole('button', { name: /Reset/i });
     expect(resetBtn).toBeInTheDocument();
 
@@ -110,6 +132,7 @@ describe('ProfileEditor', () => {
 
     // Trigger SearchBriefMatrix interaction (or simulate search brief update)
     // The component should merge the search brief into the dirty profile edits
+    openAdvancedJson();
     const saveButton = screen.getByRole('button', { name: /Save Changes/i });
     await act(async () => {
       fireEvent.click(saveButton);

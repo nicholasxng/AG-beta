@@ -115,7 +115,7 @@ export const JobsView = React.memo(function JobsView({ isMaximized = false, onTo
           setDiscoveryNotification(`Permanently deleted ${job.title} at ${job.company}.`);
         } else if (result?.memoryUpdated && result.exclusionsAppended && result.exclusionsAppended.length > 0) {
           setDiscoveryNotification(
-            `Archived ${job.company}! Atlas updated your Search Brief memory with exclusion: [${result.exclusionsAppended.join(', ')}].`,
+            `Archived ${job.company}! Atlas updated your career preferences with exclusion: [${result.exclusionsAppended.join(', ')}].`,
           );
         } else if (result?.memoryUpdated) {
           setDiscoveryNotification(`Archived ${job.company}! Atlas noted your feedback in long-term memory.`);

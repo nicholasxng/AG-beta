@@ -189,7 +189,7 @@ export const SearchBriefView: React.FC<SearchBriefViewProps> = React.memo(({
       {/* Top Banner & Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-bold text-brand-on-surface">Search Brief</h3>
+          <h3 className="text-lg font-bold text-brand-on-surface">Career preferences</h3>
           <p className="text-xs text-brand-on-surface-variant">
             The durable truth about candidate preferences and hard constraints.
           </p>

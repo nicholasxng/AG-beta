@@ -1,10 +1,13 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 import { formatJobDescriptionMarkdown } from './jobDescriptionFormatter';
-import { X, ExternalLink, Sparkles, CheckCircle2, AlertTriangle, AlertCircle, Copy, Check, RefreshCw, Info, Shield, Upload, Archive, FileText, CalendarPlus, Trash2, Plus } from 'lucide-react';
+import { X, ExternalLink, Sparkles, CheckCircle2, AlertTriangle, AlertCircle, Copy, Check, RefreshCw, Info, Shield, Archive, FileText, CalendarPlus, Trash2, Plus } from 'lucide-react';
 import { TrackedJobApplication, getVerdictBadgeConfig, PIPELINE_STAGES } from '../../types/jobs';
 import { useJobDetailForm } from '../../hooks/useJobDetailForm';
+import { replaceResume } from '../../lib/resumeUpload';
+import { AuthContext } from '../../hooks/useAuth';
+import { WorkflowStateContext } from '../../hooks/useAgentWorkflow';
 import { ATS_TRUTH_GUARDRAIL_NOTICE } from '../../../server/agents/job-finder/prompts';
 
 export interface ApplicationSimulatorDrawerProps {
@@ -20,7 +23,6 @@ export interface ApplicationSimulatorDrawerProps {
   onResimulate?: (identityHash: string) => Promise<unknown> | unknown;
   onDiscussWithAtlas?: (job: TrackedJobApplication) => void;
   onArchiveJob?: (job: TrackedJobApplication) => void;
-  onUploadCv?: () => void;
 }
 
 export function ApplicationSimulatorDrawer({
@@ -32,8 +34,16 @@ export function ApplicationSimulatorDrawer({
   onResimulate,
   onDiscussWithAtlas,
   onArchiveJob,
-  onUploadCv,
 }: ApplicationSimulatorDrawerProps) {
+  // Read the app-level contexts directly rather than through useAuth()/
+  // useWorkflowState() so the drawer still renders in isolation (component
+  // tests, storybook-style previews) without the providers mounted.
+  const auth = useContext(AuthContext);
+  const workflow = useContext(WorkflowStateContext);
+  const resumeFileInputRef = useRef<HTMLInputElement>(null);
+  const [isResumeUploading, setIsResumeUploading] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+
   const [showEmpathyPopover, setShowEmpathyPopover] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isResimulating, setIsResimulating] = useState(false);
@@ -178,6 +188,37 @@ export function ApplicationSimulatorDrawer({
     }
   }, [job, onResimulate, isResimulating]);
 
+  const handleResumeFileChange = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (!file || !job) return;
+
+      const threadId = workflow?.workflowThreadId ?? null;
+      const userId = auth?.user?.uid;
+
+      setIsResumeUploading(true);
+      setResumeError(null);
+      try {
+        const result = await replaceResume(threadId, userId, file);
+        if (!result.ok) {
+          setResumeError(result.warning);
+          return;
+        }
+        // Same refresh path as "Re-simulate with updated CV" so the drawer
+        // picks up the verified evaluation now that a resume exists.
+        await handleResimulateClick();
+      } catch (err: any) {
+        setResumeError(err?.message || 'Could not upload your resume. Please try again.');
+      } finally {
+        setIsResumeUploading(false);
+        if (resumeFileInputRef.current) {
+          resumeFileInputRef.current.value = '';
+        }
+      }
+    },
+    [job, workflow?.workflowThreadId, auth?.user?.uid, handleResimulateClick],
+  );
+
   if (!job) return null;
 
   const verdict = simulation?.verdict || 'mismatch';
@@ -293,20 +334,48 @@ export function ApplicationSimulatorDrawer({
               {isProvisional && (
                 <div
                   data-testid="provisional-banner"
-                  className="mt-3 p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/40 flex items-center justify-between gap-3 text-xs"
+                  className="mt-3 p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/40 text-xs"
                 >
-                  <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200">
-                    <Info size={16} className="shrink-0 text-blue-600" />
-                    <span>Resume Needed — Evaluated using Search Brief and memories.</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-blue-800 dark:text-blue-200">
+                      <Info size={16} className="shrink-0 text-blue-600" />
+                      <span>Resume Needed — Evaluated using your career preferences and memories.</span>
+                    </div>
+                    <button
+                      data-testid="upload-cv-cta"
+                      type="button"
+                      onClick={() => resumeFileInputRef.current?.click()}
+                      disabled={isResumeUploading}
+                      className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold text-[11px] hover:bg-blue-700 transition-colors shrink-0 flex items-center gap-1 disabled:opacity-60"
+                    >
+                      {isResumeUploading ? (
+                        <>
+                          <RefreshCw size={12} className="animate-spin" />
+                          Uploading…
+                        </>
+                      ) : (
+                        'Add your resume →'
+                      )}
+                    </button>
+                    <input
+                      ref={resumeFileInputRef}
+                      data-testid="drawer-resume-input"
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      onChange={handleResumeFileChange}
+                    />
                   </div>
-                  <button
-                    data-testid="upload-cv-cta"
-                    onClick={onUploadCv}
-                    className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold text-[11px] hover:bg-blue-700 transition-colors shrink-0 flex items-center gap-1"
-                  >
-                    <Upload size={12} />
-                    Upload CV to Simulate
-                  </button>
+                  {resumeError && (
+                    <p
+                      data-testid="drawer-resume-error"
+                      role="alert"
+                      className="mt-2 flex items-start gap-1.5 text-[11px] font-medium text-red-700 dark:text-red-300"
+                    >
+                      <AlertCircle size={13} className="shrink-0 mt-0.5" />
+                      <span>{resumeError}</span>
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -433,7 +502,7 @@ export function ApplicationSimulatorDrawer({
                       className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-dashed border-amber-200 dark:border-amber-900/40 flex items-center gap-1"
                     >
                       <AlertCircle size={12} />
-                      Provisional (Search Brief Only)
+                      Provisional (Preferences Only)
                     </span>
                   ) : isHeuristic ? (
                     <span
