@@ -1,5 +1,6 @@
 import { replaceResumeApi } from './apiClient';
 import { uploadResumeToStorage } from './storage';
+import { chatStore } from './ChatStore';
 
 /**
  * Client-side resume replacement.
@@ -60,6 +61,30 @@ function recordResumeFileMeta(userId: string, fileName: string): void {
 }
 
 /**
+ * Surfaces the server's merge confirmation in the chat.
+ *
+ * The route persists the acknowledgement to chat history, but the chat is a
+ * live client store: without this the message only appears after a reload.
+ */
+function appendAcknowledgements(messages: Array<{ role?: string; content?: unknown }> | undefined): void {
+  if (!Array.isArray(messages) || messages.length === 0) return;
+
+  const now = new Date().toISOString();
+  const additions = messages
+    .filter((message) => typeof message?.content === 'string' && message.content.trim().length > 0)
+    .map((message, index) => ({
+      id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
+      text: message.content as string,
+      sender: (message.role === 'assistant' || message.role === 'coach' ? 'coach' : 'user') as 'coach' | 'user',
+      timestamp: now,
+    }));
+
+  if (additions.length === 0) return;
+
+  chatStore.setState((state) => ({ messages: [...state.messages, ...additions] }));
+}
+
+/**
  * Uploads a replacement resume and merges it into the user's profile.
  *
  * Returns a discriminated result so every caller can distinguish "the server
@@ -100,6 +125,7 @@ export async function replaceResume(
   }
 
   recordResumeFileMeta(userId, file.name);
+  appendAcknowledgements(data.messages);
 
   return {
     ok: true,

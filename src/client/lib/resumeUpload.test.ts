@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { replaceResume, readResumeFileMeta } from './resumeUpload';
 import { replaceResumeApi } from './apiClient';
 import { uploadResumeToStorage } from './storage';
+import { chatStore } from './ChatStore';
 
 vi.mock('./apiClient', () => ({ replaceResumeApi: vi.fn() }));
 vi.mock('./storage', () => ({ uploadResumeToStorage: vi.fn() }));
@@ -13,6 +14,7 @@ describe('replaceResume', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    chatStore.reset();
   });
 
   it('returns the merged profile and records the file name on success', async () => {
@@ -38,6 +40,11 @@ describe('replaceResume', () => {
       messages: [{ role: 'assistant', content: 'Merged' }],
     });
     expect(readResumeFileMeta('user-1')?.fileName).toBe('My_Resume.pdf');
+
+    // The merge acknowledgement must appear in the live chat, not only after a reload.
+    const chatMessages = chatStore.getState().messages;
+    expect(chatMessages).toHaveLength(1);
+    expect(chatMessages[0]).toMatchObject({ text: 'Merged', sender: 'coach' });
   });
 
   it('returns ok:false with the server warning when the document is rejected', async () => {
@@ -51,8 +58,9 @@ describe('replaceResume', () => {
     const result = await replaceResume('thread-1', 'user-1', file('minutes.pdf'));
 
     expect(result).toEqual({ ok: false, warning: 'This file does not look like a resume.' });
-    // A rejection must not overwrite the stored file name.
+    // A rejection must not overwrite the stored file name or post a chat ack.
     expect(readResumeFileMeta('user-1')).toBeNull();
+    expect(chatStore.getState().messages).toHaveLength(0);
   });
 
   it('falls back to a default warning when the server omits extraction_warning', async () => {
