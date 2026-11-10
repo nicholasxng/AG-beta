@@ -20,6 +20,20 @@ describe('profilePersistence', () => {
     expect(snapshot.nextRole).toBe('Technical Program Manager');
   });
 
+  it('seeds both role titles from a legacy nextRole before coercing it', () => {
+    const snapshot = normalizeProfileSnapshot({
+      nextRole: {
+        floor_title: 'Technical Program Manager',
+        target_title_two_years: 'Lead/Group Program Manager',
+      },
+      searchBrief: { schemaVersion: 2, targetJobs: { exampleRoleTitles: [] } },
+    });
+
+    expect(snapshot.nextRole).toBe('Technical Program Manager');
+    const titles = (snapshot.searchBrief.targetJobs.exampleRoleTitles || []).map((role: any) => role.text);
+    expect(titles).toEqual(['Technical Program Manager', 'Lead/Group Program Manager']);
+  });
+
   it('persists searchBrief and derived resume into the user_profiles read model', async () => {    const ok = await persistProfileSnapshot(
       uid,
       {
