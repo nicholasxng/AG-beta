@@ -9,8 +9,18 @@ describe('profilePersistence', () => {
     await adminDb.doc(`user_profiles/${uid}`).delete();
   });
 
-  it('persists searchBrief and derived resume into the user_profiles read model', async () => {
-    const ok = await persistProfileSnapshot(
+  it('coerces a JSON-string nextRole to a plain title on write', () => {
+    const snapshot = normalizeProfileSnapshot({
+      nextRole: JSON.stringify({
+        floor_title: 'Technical Program Manager',
+        target_title_two_years: 'Lead/Group Program Manager',
+      }),
+    });
+
+    expect(snapshot.nextRole).toBe('Technical Program Manager');
+  });
+
+  it('persists searchBrief and derived resume into the user_profiles read model', async () => {    const ok = await persistProfileSnapshot(
       uid,
       {
         name: 'Test Candidate',

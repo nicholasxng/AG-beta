@@ -15,6 +15,7 @@ import {
   getProfileStrengthLabel,
   getProfileScoreBreakdown,
 } from '@/shared/lib/profileScorer';
+import { coerceProfileString } from '@/shared/lib/coerceProfileString';
 
 interface ProfileViewProps {
   profile: Profile;
@@ -103,11 +104,10 @@ export const ProfileView = React.memo(function ProfileView({
   // Filter out internal extraction placeholders ('Extracted Experience', 'Analyzed from Resume')
   const rawRole = Array.isArray(profile.experience) ? profile.experience[0]?.role : undefined;
   const isValidRole = rawRole && rawRole !== 'Extracted Experience' && rawRole.trim().length > 0;
+  const nextRoleTitle = coerceProfileString(profile.nextRole);
   const displayRole = isValidRole
     ? rawRole
-    : profile.nextRole && profile.nextRole.trim().length > 0
-      ? profile.nextRole
-      : profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text || 'Career Profile';
+    : nextRoleTitle || profile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text || 'Career Profile';
 
   const rawCompany = Array.isArray(profile.experience) ? profile.experience[0]?.company : undefined;
   const isValidCompany =

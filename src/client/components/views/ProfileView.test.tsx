@@ -77,8 +77,31 @@ describe('ProfileView', () => {
     expect(screen.queryByText(/Where you have worked/i)).not.toBeInTheDocument();
   });
 
-  it('uses a field-agnostic skills section heading', () => {
+  it('renders a readable title when nextRole is a legacy JSON object string', () => {
+    const legacyProfile = {
+      ...mockProfile,
+      experience: [],
+      nextRole: JSON.stringify({
+        floor_title: 'Technical Program Manager',
+        target_title_two_years: 'Lead/Group Program Manager',
+        scope: 'One program owned deeply but reaching across several teams.',
+      }),
+    } as unknown as Profile;
+
     render(
+      <ProfileView
+        profile={legacyProfile}
+        user={{ displayName: 'Nicholas Ng' }}
+        onSaveProfile={vi.fn()}
+        isChatActive={false}
+      />,
+    );
+
+    expect(screen.getByText('Technical Program Manager')).toBeInTheDocument();
+    expect(screen.queryByText(/"floor_title"/)).not.toBeInTheDocument();
+  });
+
+  it('uses a field-agnostic skills section heading', () => {    render(
       <ProfileView
         profile={mockProfile}
         user={{ displayName: 'Nicholas Ng' }}

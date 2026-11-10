@@ -2,6 +2,9 @@ import { adminDb } from './firestore-admin';
 import logger from '../../lib/logger';
 import type { ResumeData } from '../../../shared/types';
 import { normalizeSearchBriefShape } from '../../../shared/lib/searchBriefShape';
+import { coerceProfileString } from '../../../shared/lib/coerceProfileString';
+
+export { coerceProfileString };
 
 export interface PersistProfileOptions {
   resume?: ResumeData;
@@ -20,41 +23,10 @@ export interface ProfileRepairPatch {
 /**
  * Coerces legacy structured profile values into a display string.
  *
- * Earlier onboarding versions could persist `nextRole` as an object such as
- * `{ floor_title, target_title_two_years }`. `ProfileZodSchema` only accepts a
- * string, so returning the raw object breaks profile-editor saves.
+ * The implementation lives in `shared/lib` because the Profile view needs the
+ * same coercion at render time. Re-exported here to keep the existing server
+ * import surface intact.
  */
-export function coerceProfileString(value: unknown): string | undefined {
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed || undefined;
-  }
-
-  if (Array.isArray(value)) {
-    const parts = value
-      .map(coerceProfileString)
-      .filter((part): part is string => Boolean(part));
-    return parts.length > 0 ? parts.join(', ') : undefined;
-  }
-
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    for (const key of [
-      'floor_title',
-      'target_title_two_years',
-      'role_titles',
-      'titles',
-      'exampleRoleTitles',
-      'value',
-      'text',
-    ]) {
-      const text = coerceProfileString(record[key]);
-      if (text) return text;
-    }
-  }
-
-  return undefined;
-}
 
 /**
  * Normalizes a LangGraph profile snapshot for the `user_profiles` read model.
@@ -66,6 +38,12 @@ export function coerceProfileString(value: unknown): string | undefined {
  */
 export function normalizeProfileSnapshot(profile: any, options?: PersistProfileOptions): Record<string, any> {
   const snapshot: Record<string, any> = { ...(profile || {}) };
+
+  // Legacy onboarding could persist nextRole as an object, or as a JSON string
+  // containing one. Coerce on write so the read model never serves raw JSON.
+  if (snapshot.nextRole !== undefined) {
+    snapshot.nextRole = coerceProfileString(snapshot.nextRole);
+  }
 
   if (snapshot.searchBrief) {
     snapshot.searchBrief =
