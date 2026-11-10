@@ -86,6 +86,24 @@ import { verifyThreadOwnership } from './auth';
 import { isMockEnv } from '../config/env';
 export { verifyThreadOwnership, isMockEnv };
 
+/**
+ * Reads the active resume path from the read model.
+ *
+ * `existingProfile` comes from the LangGraph checkpoint, which never receives
+ * file metadata, so the superseded blob must be resolved from `user_profiles`
+ * before this request overwrites it.
+ */
+async function readPreviousResumeStoragePath(uid: string): Promise<string | undefined> {
+  if (!adminDb || process.env.E2E_MOCK_FIRESTORE === 'true') return undefined;
+  try {
+    const snapshot = await adminDb.collection('user_profiles').doc(uid).get();
+    const path = (snapshot.data() as any)?.resumeStoragePath;
+    return typeof path === 'string' && path.trim().length > 0 ? path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function mirrorUserProfileIfIncomplete(uid: string, profile: any) {
   if (!adminDb || process.env.E2E_MOCK_FIRESTORE === 'true' || !profile) return;
   try {
@@ -229,17 +247,24 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
 
     // Denormalise the resume metadata so the Documents view can show the real
     // filename and upload time without a second read.
+    const previousResumePath = await readPreviousResumeStoragePath(threadId);
+    const newStoragePath = resumeObjectPath(uid, newResumeId);
     await persistProfileSnapshot(
       threadId,
       {
         activeResumeId: newResumeId,
         resumeFileName:
           typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 200) : 'resume.pdf',
-        resumeStoragePath: resumeObjectPath(uid, newResumeId),
+        resumeStoragePath: newStoragePath,
         resumeUploadedAt: new Date().toISOString(),
       },
       { source: 'upload-resume-metadata' },
     );
+
+    // One resume at a time: drop the superseded blob and the legacy fixed key.
+    if (previousResumePath && previousResumePath !== newStoragePath) {
+      await deleteResumeObject(previousResumePath);
+    }
     await deleteResumeObject(legacyResumeObjectPath(uid));
 
     res.json({ thread_id: threadId, profile: formatProfileForClient(result.profile) });
@@ -398,6 +423,7 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     // the real filename and upload time without a second read.
     const newStoragePath = resumeObjectPath(uid, newResumeId);
     const resumeUploadedAt = new Date().toISOString();
+    const previousResumePath = await readPreviousResumeStoragePath(threadId);
     await persistProfileSnapshot(
       threadId,
       {
@@ -417,9 +443,8 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     );
 
     // One resume at a time: drop the superseded blob and the legacy fixed key.
-    const previousPath = existingProfile.resumeStoragePath;
-    if (previousPath && previousPath !== newStoragePath) {
-      await deleteResumeObject(previousPath);
+    if (previousResumePath && previousResumePath !== newStoragePath) {
+      await deleteResumeObject(previousResumePath);
     }
     await deleteResumeObject(legacyResumeObjectPath(uid));
 

@@ -501,6 +501,30 @@ Approval of Minutes`;
       expect(response.body.success).toBe(true);
     });
 
+    it('deletes the previously active resume blob on replacement', async () => {
+      const { adminDb, adminStorage } = await import('./lib/firestore-admin');
+      const oldPath = 'resumes/test-user/old-resume-01';
+
+      // The prior path lives on the read model, not the checkpoint.
+      const profileCollection: any = vi.mocked(adminDb.collection)('user_profiles');
+      vi.mocked(profileCollection.doc).mockReturnValue({
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ resumeStoragePath: oldPath }) }),
+        set: vi.fn().mockResolvedValue(undefined),
+        delete: vi.fn(),
+      });
+
+      const response = await request(server).post('/api/onboarding/replace-resume').send({
+        resumeId: 'resume-test-1',
+        threadId: 'thread-123',
+        resumeStorageUrl: 'https://firebasestorage.local/resume2.pdf',
+        mimeType: 'application/pdf',
+      });
+
+      expect(response.status).toBe(200);
+      const bucket: any = vi.mocked(adminStorage!.bucket)();
+      expect(bucket.file).toHaveBeenCalledWith(oldPath);
+    });
+
     it('should successfully replace resume and return merged profile', async () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
