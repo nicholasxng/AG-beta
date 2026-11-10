@@ -84,17 +84,16 @@ describe('DocumentsView', () => {
     mockProfileDoc({
       name: 'Jordan Lee',
       resume: { role: 'Staff Engineer', company: 'Atlas', period: '2021 - Present', bullets: ['Built things'] },
-      updatedAt: '2026-11-09T12:00:00',
+      resumeFileName: 'jordan-lee-cv.pdf',
+      resumeUploadedAt: '2025-03-04T09:15:00',
+      updatedAt: '2025-03-04T09:15:00',
     });
-    vi.mocked(readResumeFileMeta).mockReturnValue({
-      fileName: 'jordan-lee-cv.pdf',
-      updatedAt: '2026-11-09T12:00:00',
-    });
+    vi.mocked(readResumeFileMeta).mockReturnValue(null);
 
     renderDocuments();
 
     expect(await screen.findByTestId('documents-resume-file-name')).toHaveTextContent('jordan-lee-cv.pdf');
-    expect(screen.getByText('Updated 9 Nov 2026')).toBeInTheDocument();
+    expect(screen.getByText(/Updated 4 Mar 2025, \d{1,2}:\d{2}/)).toBeInTheDocument();
     expect(screen.getByTestId('documents-replace-resume')).toHaveTextContent('Replace resume');
     expect(screen.getByTestId('documents-preview-resume')).toHaveTextContent('Preview');
   });

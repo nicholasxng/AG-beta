@@ -94,7 +94,7 @@ describe('useOnboardingUpload hook', () => {
     });
 
     it('should successfully upload resume and advance to voicemail step', async () => {
-      vi.mocked(uploadResumeToStorage).mockResolvedValue('gs://bucket/resume.pdf');
+      vi.mocked(uploadResumeToStorage).mockResolvedValue({ resumeId: 'rid-12345', storagePath: 'resumes/user-1/rid-12345', downloadURL: 'gs://bucket/resume.pdf' });
       vi.mocked(uploadResumeApi).mockResolvedValue({
         thread_id: 'thread-456',
         profile: { name: 'Alice' },
@@ -118,8 +118,12 @@ describe('useOnboardingUpload hook', () => {
 
       expect(uploadResumeToStorage).toHaveBeenCalledWith('user-123', file);
       expect(uploadResumeApi).toHaveBeenCalledWith(
-        'gs://bucket/resume.pdf',
-        'application/pdf',
+        {
+          resumeId: 'rid-12345',
+          fileName: 'resume.pdf',
+          resumeStorageUrl: 'gs://bucket/resume.pdf',
+          mimeType: 'application/pdf',
+        },
         'Job Search',
         'user-123',
       );
@@ -128,7 +132,7 @@ describe('useOnboardingUpload hook', () => {
     });
 
     it('should handle api error and revert to upload step', async () => {
-      vi.mocked(uploadResumeToStorage).mockResolvedValue('gs://bucket/resume.pdf');
+      vi.mocked(uploadResumeToStorage).mockResolvedValue({ resumeId: 'rid-12345', storagePath: 'resumes/user-1/rid-12345', downloadURL: 'gs://bucket/resume.pdf' });
       vi.mocked(uploadResumeApi).mockRejectedValue(new Error('Backend error'));
 
       const { result } = renderHook(() => useOnboardingUpload(defaultProps));
@@ -152,7 +156,7 @@ describe('useOnboardingUpload hook', () => {
 
   describe('handleFinish', () => {
     it('should call onComplete with uploadResult if available', async () => {
-      vi.mocked(uploadResumeToStorage).mockResolvedValue('gs://bucket/resume.pdf');
+      vi.mocked(uploadResumeToStorage).mockResolvedValue({ resumeId: 'rid-12345', storagePath: 'resumes/user-1/rid-12345', downloadURL: 'gs://bucket/resume.pdf' });
       vi.mocked(uploadResumeApi).mockResolvedValue({
         thread_id: 'thread-789',
         profile: { name: 'Bob' },

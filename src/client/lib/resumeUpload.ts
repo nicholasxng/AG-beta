@@ -79,11 +79,16 @@ export async function replaceResume(
     throw new Error('File is too large. Please select a file under 5MB.');
   }
 
-  // 1. Upload to Firebase Storage
-  const downloadURL = await uploadResumeToStorage(userId, file);
+  // 1. Upload to Firebase Storage under a new immutable key
+  const uploaded = await uploadResumeToStorage(userId, file);
 
   // 2. Call our backend endpoint to extract and perform Smart Merge
-  const data = await replaceResumeApi(threadId, downloadURL, file.type);
+  const data = await replaceResumeApi(threadId, {
+    resumeId: uploaded.resumeId,
+    fileName: file.name,
+    resumeStorageUrl: uploaded.downloadURL,
+    mimeType: file.type,
+  });
 
   // A 200 response with success:false means the document was rejected (for
   // example meeting minutes or a scanned PDF) and the existing profile stands.

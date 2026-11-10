@@ -7,17 +7,20 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { getDownloadURL, ref as storageRef } from 'firebase/storage';
 import { AlertCircle, CheckCircle2, Eye, FileText, RefreshCw, Sparkles, Upload } from 'lucide-react';
 import { db } from '../../lib/auth';
-import { storage } from '../../lib/firebase';
 import { useAuth } from '../../hooks/useAuth';
 import { useWorkflowState } from '../../hooks/useAgentWorkflow';
 import { readResumeFileMeta, replaceResume } from '../../lib/resumeUpload';
+import { getResumeDownloadUrl } from '../../lib/storage';
 
 interface DocumentsProfile {
   name?: string;
   updatedAt?: string;
+  activeResumeId?: string;
+  resumeFileName?: string;
+  resumeStoragePath?: string;
+  resumeUploadedAt?: string;
   resume?: {
     role?: string;
     company?: string;
@@ -27,13 +30,19 @@ interface DocumentsProfile {
   experience?: unknown;
 }
 
-const FALLBACK_FILE_NAME = 'latest_resume.pdf';
+const FALLBACK_FILE_NAME = 'resume.pdf';
 
-function formatUpdatedAt(value?: string | null): string | null {
+function formatResumeTimestamp(value?: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const isToday = date.toDateString() === new Date().toDateString();
+  if (isToday) return `today, ${time}`;
+
+  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${day}, ${time}`;
 }
 
 function hasResume(profile: DocumentsProfile | null): boolean {
@@ -86,8 +95,9 @@ export const DocumentsView = React.memo(function DocumentsView() {
 
   const meta = readResumeFileMeta(userId);
   const resumePresent = hasResume(profile);
-  const fileName = meta?.fileName || FALLBACK_FILE_NAME;
-  const updatedAt = formatUpdatedAt(profile?.updatedAt) || formatUpdatedAt(meta?.updatedAt);
+  const fileName = profile?.resumeFileName || meta?.fileName || FALLBACK_FILE_NAME;
+  const updatedAt =
+    formatResumeTimestamp(profile?.resumeUploadedAt) || formatResumeTimestamp(meta?.updatedAt);
 
   const handleReplaceClick = useCallback(() => {
     setError(null);
@@ -126,14 +136,17 @@ export const DocumentsView = React.memo(function DocumentsView() {
     setIsPreviewing(true);
     setError(null);
     try {
-      const url = await getDownloadURL(storageRef(storage, `resumes/${userId}/latest_resume`));
+      // Prefer the path recorded on the profile; fall back to the legacy fixed
+      // key for resumes uploaded before per-upload keys existed.
+      const storagePath = profile?.resumeStoragePath || `resumes/${userId}/latest_resume`;
+      const url = await getResumeDownloadUrl(storagePath);
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch {
       setError('Preview is not available for this resume yet. Replace it to upload a new copy.');
     } finally {
       setIsPreviewing(false);
     }
-  }, [userId]);
+  }, [userId, profile?.resumeStoragePath]);
 
   return (
     <div className="p-8 h-full overflow-y-auto">

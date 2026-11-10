@@ -15,6 +15,13 @@ import { normalize, createEmptySearchBrief } from '@/shared/lib/mergeSearchBrief
 import crypto from 'crypto';
 import { SUPPORTED_MIME_TYPES, extractResumeText } from './lib/resume';
 import { looksLikeResume } from './lib/resumeGuards';
+import {
+  assertResumeId,
+  deleteResumeObject,
+  downloadResume,
+  legacyResumeObjectPath,
+  resumeObjectPath,
+} from './lib/resumeStorage';
 import { llmSessionMiddleware } from '../lib/llm';
 import {
   ArticleContextPayload,
@@ -130,7 +137,7 @@ const router = express.Router();
 
 // AGY-5 / AGY-67: Resume upload — local-first extraction using Firebase Storage URL (Option A)
 router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) => {
-  const { resumeStorageUrl, mimeType, intent, threadId: providedThreadId } = req.body;
+  const { resumeStorageUrl, resumeId, fileName, mimeType, intent, threadId: providedThreadId } = req.body;
 
   if (!resumeStorageUrl) {
     logger.warn('[Upload] Attempted upload with no resumeStorageUrl');
@@ -148,8 +155,21 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
     return res.status(400).json({ error: 'Unsupported file type' });
   }
 
+  let newResumeId: string;
   try {
-    // AGY-67: Fetch the file from Firebase Storage URL
+    newResumeId = assertResumeId(resumeId);
+  } catch {
+    logger.warn('[Upload] Missing or invalid resumeId');
+    return res.status(400).json({ error: 'resumeId is required' });
+  }
+
+  try {
+    // Auth guard (FR-006 / IDOR prevention). Resolve the owner before touching
+    // storage: the blob path is derived from the verified uid.
+    const uid = await verifyThreadOwnership(req, providedThreadId);
+    const threadId = providedThreadId || uid;
+
+    // AGY-67: Fetch the file from Storage by derived path
     let resumeText = '';
     if (isMockEnv() && resumeStorageUrl.includes('mock-unreadable')) {
       logger.info('[Upload] E2E test detected, simulating an unreadable PDF');
@@ -159,13 +179,7 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
       resumeText =
         'Jordan Lee\njordan.lee@example.com | +64 21 555 0199\nSenior Software Engineer\nApril 2021 - Present\nEngineering Manager\n2017 - 2021';
     } else {
-      validateStorageUrl(resumeStorageUrl);
-      const fileResponse = await fetch(resumeStorageUrl, { redirect: 'manual' });
-      if (!fileResponse.ok) {
-        throw new Error(`Failed to fetch file from storage: ${fileResponse.statusText}`);
-      }
-      const arrayBuffer = await fileResponse.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      const { buffer } = await downloadResume(uid, newResumeId, resumeStorageUrl);
 
       // FR-007/FR-008: Local-only PDF text extraction; unreadable documents resolve to PENDING
       resumeText = await extractResumeText(buffer, mimeType);
@@ -173,6 +187,7 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
 
     if (!resumeText || resumeText.trim().length === 0) {
       logger.warn('[Upload] Resume extraction returned no readable text');
+      await deleteResumeObject(resumeObjectPath(uid, newResumeId));
       // Return empty profile canvas per FR-003.1 — frontend handles fallback UX
       return res.status(200).json({
         thread_id: null,
@@ -188,6 +203,7 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
       logger.warn('[Upload] Extracted text does not look like a resume', {
         charCount: resumeText.length,
       });
+      await deleteResumeObject(resumeObjectPath(uid, newResumeId));
       return res.status(200).json({
         thread_id: null,
         profile: { status: 'PENDING' },
@@ -201,10 +217,6 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
     });
 
     const workflow = AccountPartnerWorkflow;
-
-    // Auth guard (FR-006 / IDOR prevention)
-    const uid = await verifyThreadOwnership(req, providedThreadId);
-    const threadId = providedThreadId || uid;
 
     const config = { configurable: { thread_id: threadId } };
 
@@ -235,6 +247,21 @@ router.post('/upload', express.json(), llmSessionMiddleware(), async (req, res) 
     emitSessionEnded(threadId, { state: result });
 
     await mirrorUserProfileIfIncomplete(threadId, result.profile);
+
+    // Denormalise the resume metadata so the Documents view can show the real
+    // filename and upload time without a second read.
+    await persistProfileSnapshot(
+      threadId,
+      {
+        activeResumeId: newResumeId,
+        resumeFileName:
+          typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 200) : 'resume.pdf',
+        resumeStoragePath: resumeObjectPath(uid, newResumeId),
+        resumeUploadedAt: new Date().toISOString(),
+      },
+      { source: 'upload-resume-metadata' },
+    );
+    await deleteResumeObject(legacyResumeObjectPath(uid));
 
     res.json({ thread_id: threadId, profile: formatProfileForClient(result.profile) });
   } catch (error: any) {
@@ -296,7 +323,7 @@ router.post('/init', express.json(), llmSessionMiddleware(), async (req, res) =>
 
 // AGY-69: Resume Replacement Flow (Smart Merge)
 router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (req, res) => {
-  const { threadId, resumeStorageUrl, mimeType } = req.body;
+  const { threadId, resumeId, fileName, resumeStorageUrl, mimeType } = req.body;
 
   if (!threadId || !resumeStorageUrl) {
     logger.warn('[ReplaceResume] Missing required fields', { threadId });
@@ -308,9 +335,19 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     return res.status(400).json({ error: 'Unsupported file type' });
   }
 
+  let newResumeId: string;
   try {
-    // Auth guard
-    await verifyThreadOwnership(req, threadId);
+    newResumeId = assertResumeId(resumeId);
+  } catch {
+    logger.warn('[ReplaceResume] Missing or invalid resumeId', { threadId });
+    return res.status(400).json({ error: 'resumeId is required' });
+  }
+
+  try {
+    // Auth guard. Resolve the owner first: the blob path is derived from the
+    // verified uid, never from a client-supplied URL.
+    const uid = await verifyThreadOwnership(req, threadId);
+
     // 1. Fetch the file & 2. Extract text locally
     let newResumeText = '';
     if (isMockEnv() && resumeStorageUrl.includes('mock-unreadable')) {
@@ -321,13 +358,7 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
       newResumeText =
         'Jordan Lee\njordan.lee@example.com | +64 21 555 0199\nSenior Software Engineer\nApril 2021 - Present\nEngineering Manager\n2017 - 2021';
     } else {
-      validateStorageUrl(resumeStorageUrl);
-      const fileResponse = await fetch(resumeStorageUrl, { redirect: 'manual' });
-      if (!fileResponse.ok) {
-        throw new Error(`Failed to fetch file from storage: ${fileResponse.statusText}`);
-      }
-      const arrayBuffer = await fileResponse.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      const { buffer } = await downloadResume(uid, newResumeId, resumeStorageUrl);
       newResumeText = await extractResumeText(buffer, mimeType);
     }
     // 3. Get existing LangGraph state
@@ -338,6 +369,7 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
 
     if (!newResumeText || newResumeText.trim().length === 0) {
       logger.warn('[ReplaceResume] Replacement document is unreadable — preserving existing profile', { threadId });
+      await deleteResumeObject(resumeObjectPath(uid, newResumeId));
       return res.status(200).json({
         success: false,
         extraction_warning:
@@ -354,6 +386,7 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
         threadId,
         charCount: newResumeText.length,
       });
+      await deleteResumeObject(resumeObjectPath(uid, newResumeId));
       return res.status(200).json({
         success: false,
         extraction_warning:
@@ -384,14 +417,35 @@ router.post('/replace-resume', express.json(), llmSessionMiddleware(), async (re
     });
 
     // 6. Write through the rebuilt resume so the job finder's copy is current
-    // immediately, without waiting for a later chat turn to mirror it.
-    await persistProfileSnapshot(threadId, mergedProfile, {
-      resume: buildResumeDataFromText(
-        newResumeText,
-        mergedProfile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text,
-      ),
-      source: 'replace-resume',
-    });
+    // immediately, without waiting for a later chat turn to mirror it. The
+    // resume metadata is denormalised onto the profile so Documents can show
+    // the real filename and upload time without a second read.
+    const newStoragePath = resumeObjectPath(uid, newResumeId);
+    const resumeUploadedAt = new Date().toISOString();
+    await persistProfileSnapshot(
+      threadId,
+      {
+        ...mergedProfile,
+        activeResumeId: newResumeId,
+        resumeFileName: typeof fileName === 'string' && fileName.trim() ? fileName.trim().slice(0, 200) : 'resume.pdf',
+        resumeStoragePath: newStoragePath,
+        resumeUploadedAt,
+      },
+      {
+        resume: buildResumeDataFromText(
+          newResumeText,
+          mergedProfile.searchBrief?.targetJobs?.exampleRoleTitles?.[0]?.text,
+        ),
+        source: 'replace-resume',
+      },
+    );
+
+    // One resume at a time: drop the superseded blob and the legacy fixed key.
+    const previousPath = existingProfile.resumeStoragePath;
+    if (previousPath && previousPath !== newStoragePath) {
+      await deleteResumeObject(previousPath);
+    }
+    await deleteResumeObject(legacyResumeObjectPath(uid));
 
     await saveChatMessageAdmin(threadId, { text: assistantMsgText, sender: 'coach' });
 
