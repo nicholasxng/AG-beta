@@ -269,4 +269,20 @@ describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
     const empty = findEmptySections(brief);
     expect(empty).toContain('compensation');
   });
+
+  // Tests: findEmptySections recognizes populated array fields as content
+  it('findEmptySections recognizes array items as content', () => {
+    let brief = createEmptySearchBrief();
+    brief.targetSectors.ideal.push({ text: 'Enterprise Software', provenance: 'user' });
+    const empty = findEmptySections(brief);
+    expect(empty).not.toContain('targetSectors');
+  });
+
+  // Tests: findSignal handles unknown categories and missing category objects
+  it('findSignal returns null for invalid category or missing category object', () => {
+    let brief = createEmptySearchBrief();
+    expect(findSignal(brief, 'nonExistentCategory', 'test')).toBeNull();
+    delete (brief as any).targetSectors;
+    expect(findSignal(brief, 'targetSectors', 'test')).toBeNull();
+  });
 });
