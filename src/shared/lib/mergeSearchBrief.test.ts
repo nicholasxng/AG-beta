@@ -253,4 +253,20 @@ describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
     );
     expect(newBrief.compensation.minimum).toBeUndefined();
   });
+
+  // Tests: findEmptySections handles missing section object gracefully and marks it empty
+  it('findEmptySections marks section as empty when section object is undefined', () => {
+    let brief = createEmptySearchBrief();
+    delete (brief as any).compensation;
+    const empty = findEmptySections(brief);
+    expect(empty).toContain('compensation');
+  });
+
+  // Tests: findEmptySections evaluates scalar values and ignores empty/whitespace scalars
+  it('findEmptySections ignores empty/whitespace scalar fields when detecting section content', () => {
+    let brief = createEmptySearchBrief();
+    brief.compensation.minimum = { value: '   ', provenance: 'user', updatedAt: '2026-08-14' };
+    const empty = findEmptySections(brief);
+    expect(empty).toContain('compensation');
+  });
 });
