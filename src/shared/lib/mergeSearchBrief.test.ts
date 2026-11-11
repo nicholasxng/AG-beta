@@ -253,4 +253,52 @@ describe('mergeSearchBrief (1:1 SearchBrief Schema)', () => {
     );
     expect(newBrief.compensation.minimum).toBeUndefined();
   });
+
+  // Tests: findSignal returns null for invalid category or missing section object
+  it('findSignal returns null for invalid category or missing section object', () => {
+    const brief = createEmptySearchBrief();
+    expect(findSignal(brief, 'nonExistentCategory', 'anything')).toBeNull();
+
+    const corruptedBrief = { ...brief, location: undefined } as unknown as typeof brief;
+    expect(findSignal(corruptedBrief, 'location', 'San Francisco')).toBeNull();
+  });
+
+  // Tests: findEmptySections handles undefined brief, missing section objects, and blank scalar values
+  it('findEmptySections handles undefined brief, missing section objects, and blank scalar values', () => {
+    const allSections = findEmptySections(undefined);
+    expect(allSections).toContain('targetSectors');
+    expect(allSections).toContain('location');
+    expect(allSections).toHaveLength(7);
+
+    let brief = createEmptySearchBrief();
+    delete (brief as any).location;
+    const missingSectionEmpty = findEmptySections(brief);
+    expect(missingSectionEmpty).toContain('location');
+
+    // Scalar with empty string or whitespace does not count as content
+    brief = createEmptySearchBrief();
+    brief.compensation.minimum = { value: '   ', provenance: 'user' };
+    const whitespaceScalarEmpty = findEmptySections(brief);
+    expect(whitespaceScalarEmpty).toContain('compensation');
+  });
+
+  // Tests: AI overview delta sets overview when existing text is empty or AI-originated
+  it('allows AI to populate empty overview and update AI-originated overview', () => {
+    const emptyBrief = createEmptySearchBrief();
+    const { newBrief: populatedBrief } = mergeSearchBrief(
+      emptyBrief,
+      [{ type: 'add', category: 'overview', subCategory: '', text: 'Foundational AI Architect', provenance: 'ai' }],
+      []
+    );
+    expect(populatedBrief.overview?.text).toBe('Foundational AI Architect');
+    expect(populatedBrief.overview?.provenance).toBe('ai');
+
+    const { newBrief: updatedBrief } = mergeSearchBrief(
+      populatedBrief,
+      [{ type: 'set', category: 'overview', subCategory: '', text: 'Senior AI Engineer', provenance: 'ai' }],
+      []
+    );
+    expect(updatedBrief.overview?.text).toBe('Senior AI Engineer');
+    expect(updatedBrief.overview?.provenance).toBe('ai');
+  });
 });
