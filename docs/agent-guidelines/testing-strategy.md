@@ -8,8 +8,8 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
 
 ### How the skills connect
 
-- **`test-driven-development`** is the *execution mechanism* for this philosophy. Writing a failing test first forces you to name the contract before writing the implementation — that is what makes the gate meaningful. Every new logic, node, or route activates this skill automatically (see the Skill Activation Map in `AGENTS.md`).
-- **`doubt-driven-development`** is the *verification posture* for high-stakes decisions — routing logic, state schema choices, and anything irreversible. TDD's RED step (a failing test that disproves your assumption) *is* the doubt step for behavioral claims; for architectural claims, the full doubt cycle applies.
+- **`test-driven-development`** is the *execution mechanism* for this philosophy. Writing a failing test first forces you to name the contract before writing the implementation — that is what makes the gate meaningful. Every new logic, node, or route activates this skill automatically (see the Skill Activation Map in `AGENTS.md`). *(OpenCode fallback: write the failing test first — RED→GREEN→REFACTOR — per §Philosophy above).*
+- **`doubt-driven-development`** is the *verification posture* for high-stakes decisions — routing logic, state schema choices, and anything irreversible. TDD's RED step (a failing test that disproves your assumption) *is* the doubt step for behavioral claims; for architectural claims, the full doubt cycle applies. *(OpenCode fallback: run a 5-step adversarial fresh-context review — CLAIM → EXTRACT → DOUBT → RECONCILE → STOP — biased to disprove, stopping after 3 cycles or trivial findings).*
 
 ## Test Type Ownership
 
@@ -32,13 +32,13 @@ Write fewer, stronger tests. A test that simulates a real user journey across an
   1. `npm test` — full Vitest suite, zero failures
   2. `npm run lint` — zero TypeScript errors (`tsc --noEmit`)
   3. `npm run test:e2e` — Playwright E2E suite, all journeys green (for UI/navigation changes)
-  4. `npm run eval:prompts` — full Promptfoo suite, 100% passing assertions (local gate mandatory whenever touching `src/server/agents/prompts.ts`, `evals/`, or `src/server/lib/llm.ts`)
+  4. `npm run eval:prompts` — full Promptfoo suite, 100% passing assertions (local gate mandatory whenever touching `src/server/agents/**/prompts.ts`, `src/server/agents/market-pulse/{digestInterpret,digestCuration,prompts}.ts`, `evals/`, `src/server/lib/llm.ts`, or `src/server/config/models.ts`)
 
 No PR ships with a failing local or remote gate.
 
 ## LLM Prompt Evaluation & Calibration (Promptfoo)
 
-Unit tests in Vitest mock LLM calls to verify state graph routing, tool invocation, and checkpointer persistence without burning tokens. **Promptfoo provides the complementary empirical verification layer against real Gemini APIs**:
+Unit tests in Vitest mock LLM calls to verify state graph routing, tool invocation, and checkpointer persistence without burning tokens. **Promptfoo provides the complementary empirical verification layer against live OpenCode Go models via `callLLM()`**:
 
 ```text
 [ Vitest: Mocked LLM ] ──► Verifies state transitions, interrupts, and tool routing

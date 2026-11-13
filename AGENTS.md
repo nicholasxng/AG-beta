@@ -9,10 +9,11 @@ Atlas is a full-stack web application that automates the job application process
 | Layer | Technology |
 |---|---|
 | Frontend | React 19, Vite 6, Tailwind CSS v4, Framer Motion, Lucide icons |
-| Backend | Express (`server.ts`), Google GenAI SDK, LangChain |
+| Backend | Express (`server.ts`), OpenCode Go (LLM runtime), LangChain, Exa (`exa-js`), Google GenAI SDK (grounding + schema types) |
 | Orchestration | LangGraph — `StateGraph` + `FirestoreSaver` — HITL via `interruptBefore` |
 | Memory | Firestore (thread/short-term state) + Mem0 SaaS (long-term semantic memory) |
 | User Data | Firestore (user profiles & search briefs), Firebase Storage (resume PDFs) |
+| Infrastructure | GCP Cloud Run + Cloud Scheduler (Terraform in `terraform/`), Cloud Build (`cloudbuild.yaml`) |
 | QA | Vitest (unit/integration) + Playwright (E2E) + Promptfoo (LLM prompt evals) |
 
 ## LLM Runtime Models & Prohibited Identifiers
@@ -47,11 +48,7 @@ Epilogue font, high-contrast white surfaces, `#2563eb` primary, Framer Motion fo
 
 Activate the relevant skill **before starting each phase**. This replaces the need to ask which skill applies.
 
-> **Note:** The `agency-*` and `*-driven-development` skills live in **two places**:
-> 1. **Antigravity**: deployed from `~/.gemini/config/skills` and `~/.gemini/config/plugins/agent-skills/skills` — available only to Gemini CLI / Antigravity.
-> 2. **OpenCode (this repo)**: installed project-scoped in [`.opencode/agents/`](./.opencode/agents/) via `agency-agents/scripts/install.sh --tool opencode` (see [agency-agents opencode integration](https://github.com/msitarzewski/agency-agents/tree/main/integrations/opencode)) — invoke on-demand as subagents with `@agent-name` (e.g., `@backend-architect`, `@reality-checker`).
->
-> Keep both installs in sync when upstream regenerates.
+> **Availability:** `agency-*` roles load natively in Antigravity and live in `.opencode/agents/` for OpenCode (invoke without the `agency-` prefix, e.g. `@backend-architect`, `@reality-checker`; synced via upstream `agency-agents/scripts/install.sh --tool opencode`, not a local script). `/speckit-*` workflows live in `.agents/skills/` and `.opencode/commands/`; `*-driven-development` skills load in Antigravity and are not currently installed in this repo (neither `.agents/skills/` nor `.opencode/skills/`).
 > **Fallback:** When a required skill is unavailable to your environment, do not treat the requirement as waived. Read the corresponding guide under [Required Guide Loading](#required-guide-loading) and execute the equivalent procedure manually.
 
 | Phase / Activity | Activate Skill(s) |
@@ -63,11 +60,10 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Realtime/SSE streaming implementation | `agency-realtime-collaboration-engineer` |
 | Frontend layout & component work | `agency-frontend-developer` |
 | Backend API & service layer | `agency-backend-architect` |
-| Implementing any new logic, node, or route | `test-driven-development` |
-| High-stakes routing, state design, or irreversible decisions | `doubt-driven-development` |
+| Implementing any new logic, node, or route | `test-driven-development` *(OpenCode: see `testing-strategy.md` §Philosophy)* |
+| High-stakes routing, state design, or irreversible decisions | `doubt-driven-development` *(OpenCode: see `testing-strategy.md` §Philosophy)* |
 | Writing adversarial or E2E tests | `agency-test-automation-engineer` |
-| Scoped bug fix (minimal diff required) | `agency-minimal-change-engineer` |
-| Bug triage & resolution pipeline | `/speckit-bug-assess` → `/speckit-bug-fix` → `/speckit-bug-test` |
+| Scoped bug fix (minimal diff required) | `agency-minimal-change-engineer` *(+ mandatory test gates in `testing-strategy.md`)* |
 | Pre-PR QA gate (mandatory) | `agency-reality-checker` + `agency-evidence-collector` |
 | Security review | `agency-privacy-engineer` |
 | UX critique during plan phase | `agency-ux-researcher` |
@@ -75,7 +71,7 @@ Activate the relevant skill **before starting each phase**. This replaces the ne
 | Convergence check against spec | `/speckit-converge` |
 | Committing after a SpecKit phase | `/speckit-git-commit` |
 
-> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/prompts.ts`) or foundational LLM model selection config MUST run `npm run eval:prompts` locally with 100% passing assertions before opening a PR. (When external provider rate limits / daily quotas block live evaluation runs or changes touch domain-specific prompts like `src/server/agents/job-finder/prompts.ts`, document the gap and track execution under dedicated follow-up evals like FU-4/FU-5).
+> **Pre-PR QA Gate Rule:** Any feature touching UI views, navigation, or server routes MUST run `npm run test:e2e` in addition to `npm test` before declaring a phase complete or opening a PR. Any feature modifying prompts (`src/server/agents/**/prompts.ts`, `src/server/agents/market-pulse/{digestInterpret,digestCuration,prompts}.ts`), `evals/`, or foundational LLM config (`src/server/lib/llm.ts`, `src/server/config/models.ts`) MUST run `npm run eval:prompts` locally with 100% passing assertions before opening a PR. (When external provider rate limits / daily quotas block live evaluation runs or changes touch domain-specific prompts not yet covered by `eval:prompts`, document the gap and track execution as a follow-up task).
 
 ## Required Guide Loading
 
@@ -103,7 +99,4 @@ Personal tool for a single user, built and continuously deployed to GCP per comm
 <!-- /PROTECTED -->
 
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/AGY-413-daily-news-digest/plan.md
 <!-- SPECKIT END -->
