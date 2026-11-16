@@ -43,4 +43,25 @@ describe('coerceProfileString', () => {
   it('treats malformed JSON-looking text as plain text', () => {
     expect(coerceProfileString('{not valid json')).toBe('{not valid json');
   });
+
+  // Tests: recursion guard terminates when nesting depth exceeds 3
+  it('returns undefined when recursion depth exceeds 3', () => {
+    // 4 levels of wrapping: level 0 -> level 1 -> level 2 -> level 3 -> level 4 (exceeds 3)
+    const deeplyNested = {
+      value: {
+        value: {
+          value: {
+            value: 'Staff Engineer',
+          },
+        },
+      },
+    };
+    expect(coerceProfileString(deeplyNested)).toBeUndefined();
+  });
+
+  // Tests: array filtering yields undefined when all elements evaluate to empty/undefined
+  it('returns undefined for an array containing only empty or whitespace items', () => {
+    expect(coerceProfileString(['', '   ', undefined])).toBeUndefined();
+    expect(coerceProfileString([])).toBeUndefined();
+  });
 });
