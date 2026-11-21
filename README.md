@@ -142,3 +142,4 @@ Atlas maintains strict test-driven quality gates across 115+ test suites:
 - [Application Simulator Specification](./specs/AGY-231-shift-left-application-simulator/spec.md) — ATS simulation engine & acceptance criteria.
 - [Market Intelligence Specification](./specs/AGY-204-pheme-market-intel/spec.md) — Market intelligence agent specification.
 - [Prompt Evaluation Guide](./evals/README.md) — Promptfoo eval architecture and authoring.
+- [Local Developer & Agent Skills Setup](./docs/dev-setup.md) — Installing and syncing external agent skills (`agency-agents`, SpecKit) across macOS and Windows.

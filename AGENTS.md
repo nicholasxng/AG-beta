@@ -48,8 +48,7 @@ Epilogue font, high-contrast white surfaces, `#2563eb` primary, Framer Motion fo
 
 Activate the relevant skill **before starting each phase**. This replaces the need to ask which skill applies.
 
-> **Availability:** `agency-*` roles load natively in Antigravity and live in `.opencode/agents/` for OpenCode (invoke without the `agency-` prefix, e.g. `@backend-architect`, `@reality-checker`; synced via upstream `agency-agents/scripts/install.sh --tool opencode`, not a local script). `/speckit-*` workflows live in `.agents/skills/` and `.opencode/commands/`; `*-driven-development` skills load in Antigravity and are not currently installed in this repo (neither `.agents/skills/` nor `.opencode/skills/`).
-> **Fallback:** When a required skill is unavailable to your environment, do not treat the requirement as waived. Read the corresponding guide under [Required Guide Loading](#required-guide-loading) and execute the equivalent procedure manually.
+> **Fallback:** If a referenced skill is unavailable in the current environment, do not treat the requirement as waived — follow the corresponding guide under [Required Guide Loading](#required-guide-loading).
 
 | Phase / Activity | Activate Skill(s) |
 |---|---|
