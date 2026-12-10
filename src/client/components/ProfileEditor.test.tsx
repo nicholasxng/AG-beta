@@ -140,4 +140,53 @@ describe('ProfileEditor', () => {
 
     expect(onSaveMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dirty In-Progress Name' }));
   });
+
+  // Tests: AGY-1 US4 — syncs raw JSON editor when profile prop changes while clean
+  it('syncs raw JSON editor when profile prop updates while clean', () => {
+    const { rerender } = render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+    rerender(<ProfileEditor profile={{ ...mockProfile, name: 'Synced Profile Name' }} onSave={async () => {}} />);
+    expect((screen.getByTestId('profile-json-editor') as HTMLTextAreaElement).value).toContain('Synced Profile Name');
+  });
+
+  // Tests: AGY-1 US4 — validates JSON against ProfileZodSchema before calling onSave
+  it('displays validation error and skips onSave when JSON fails ProfileZodSchema', async () => {
+    const onSaveMock = vi.fn();
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    openAdvancedJson();
+    const invalidSchemaJson = JSON.stringify({ ...mockProfile, readinessScore: 'invalid-score' });
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: invalidSchemaJson } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save Changes/i })); });
+    expect(screen.getByText(/Validation Error:.*expected number/i)).toBeInTheDocument();
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  // Tests: AGY-1 US4 — merges SearchBriefMatrix updates into valid dirty JSON edits
+  it('merges SearchBriefMatrix updates into valid dirty JSON edits', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    const dirtyJson = JSON.stringify({ ...mockProfile, name: 'Dirty Name' });
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: dirtyJson } });
+    const overviewInput = screen.getByTestId('search-brief-overview-input');
+    await act(async () => { fireEvent.change(overviewInput, { target: { value: 'Target Roles' } }); });
+    expect(onSaveMock.mock.calls[0][0]).toMatchObject({ name: 'Dirty Name', searchBrief: { overview: { text: 'Target Roles' } } });
+  });
+
+  // Tests: AGY-1 US4 — falls back to valid profile prop when dirty JSON has syntax errors
+  it('falls back to profile prop during SearchBriefMatrix update if dirty JSON is invalid', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: '{broken json' } });
+    const overviewInput = screen.getByTestId('search-brief-overview-input');
+    await act(async () => { fireEvent.change(overviewInput, { target: { value: 'Fallback Overview' } }); });
+    expect(onSaveMock.mock.calls[0][0]).toMatchObject({ name: 'Test Name', searchBrief: { overview: { text: 'Fallback Overview' } } });
+  });
+
+  // Tests: AGY-1 US4 — surfaces save error when updating Career preferences rejects
+  it('displays error message when onSave rejects during SearchBriefMatrix update', async () => {
+    const onSaveMock = vi.fn().mockRejectedValue(new Error('Storage unavailable'));
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    const overviewInput = screen.getByTestId('search-brief-overview-input');
+    await act(async () => { fireEvent.change(overviewInput, { target: { value: 'Failing Summary' } }); });
+    expect(screen.getByText('Cannot update career preferences: Storage unavailable')).toBeInTheDocument();
+  });
 });
