@@ -255,4 +255,53 @@ describe('MemoryService', () => {
       expect(memories).toEqual([]);
     });
   });
+
+  // Tests: README "Mem0 SaaS (long-term semantic memory)" — fail-open resilience & retry bounds
+  describe('fail-open guards and error paths', () => {
+    it('fails open without network calls when MEM0_ATLAS_API_KEY is missing in search() and add()', async () => {
+      delete process.env.MEM0_ATLAS_API_KEY;
+      await expect(MemoryService.search('thread-no-key', 'remote')).resolves.toBe('');
+      await expect(MemoryService.add('thread-no-key', [{ role: 'user', content: 'hi' }])).resolves.toBeUndefined();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+    it('fails open on search() and getCareerMemories() network errors and empty payloads', async () => {
+      const emptyRes = { ok: true, json: async () => [] } as unknown as Response;
+      vi.mocked(fetch).mockRejectedValueOnce(new Error('ECONNRESET')).mockRejectedValueOnce(new Error('Socket err')).mockResolvedValueOnce(emptyRes);
+      await expect(MemoryService.search('t-net', 'salary')).resolves.toBe('');
+      await expect(MemoryService.getCareerMemories('u-net')).resolves.toEqual([]);
+      await expect(MemoryService.getCareerMemories('u-net')).resolves.toEqual([]);
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('Search encountered an error'), { threadId: 't-net', error: 'ECONNRESET' });
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('Career memories search encountered an error'), { userId: 'u-net', error: 'Socket err' });
+    });
+    it('times out getCareerMemories() after 1500ms (AbortError) and returns []', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(fetch).mockImplementationOnce((_u, o?: RequestInit) =>
+          new Promise((_r, rej) => o?.signal?.addEventListener('abort', () => rej({ name: 'AbortError' }))));
+        const promise = MemoryService.getCareerMemories('user-timeout');
+        await vi.advanceTimersByTimeAsync(1600);
+        await expect(promise).resolves.toEqual([]);
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('Career memories search timed out'), { userId: 'user-timeout' });
+      } finally { vi.useRealTimers(); }
+    });
+    it('retries add() network rejections with exponential backoff before throwing', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.mocked(fetch).mockRejectedValue(new Error('ETIMEDOUT'));
+        const errP = MemoryService.add('t-retry', [{ role: 'user', content: 'retry' }], undefined, 2).catch((e) => e);
+        await vi.advanceTimersByTimeAsync(1000);
+        await expect(errP).resolves.toMatchObject({ message: 'Failed to add memory after retries' });
+        expect(fetch).toHaveBeenCalledTimes(2);
+      } finally { vi.useRealTimers(); }
+    });
+    it('maps coach role, metadata, customInstructions, and error-body fallback on add()', async () => {
+      const badRes = { ok: false, status: 502, text: async () => { throw new Error('closed'); } } as unknown as Response;
+      vi.mocked(fetch).mockResolvedValueOnce(badRes);
+      await expect(MemoryService.add('t-meta', [{ role: 'coach', content: 'Prefer remote X91' }], { metadata: { src: 'chat' }, customInstructions: 'concise' })).resolves.toBeUndefined();
+      expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))).toEqual({
+        messages: [{ role: 'assistant', content: 'Prefer remote X91' }], user_id: 't-meta', infer: true, metadata: { src: 'chat' }, custom_instructions: 'concise',
+      });
+      expect(logger.error).toHaveBeenCalledWith('[MemoryService] Memory add failed with status 502', { threadId: 't-meta', responseBody: 'No body' });
+    });
+  });
 });
