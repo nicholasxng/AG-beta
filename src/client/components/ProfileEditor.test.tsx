@@ -140,4 +140,53 @@ describe('ProfileEditor', () => {
 
     expect(onSaveMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dirty In-Progress Name' }));
   });
+
+  // Tests: AGY-1 US4 "GUI Profile Editor" & README "Dynamic Search Brief"
+  it('syncs editor JSON when profile prop updates while clean', () => {
+    const { rerender } = render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+    rerender(<ProfileEditor profile={{ ...mockProfile, name: 'Synced Profile Name' }} onSave={async () => {}} />);
+    expect((screen.getByTestId('profile-json-editor') as HTMLTextAreaElement).value).toContain('Synced Profile Name');
+  });
+
+  it('displays schema validation error when valid JSON violates ProfileZodSchema', async () => {
+    const onSaveMock = vi.fn();
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    openAdvancedJson();
+    fireEvent.change(screen.getByTestId('profile-json-editor'), {
+      target: { value: JSON.stringify({ ...mockProfile, readinessScore: 'invalid-score' }) },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Save Changes/i }));
+    });
+    expect(screen.getByText(/Validation Error:/i)).toBeInTheDocument();
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  it('merges SearchBriefMatrix updates into valid dirty JSON edits and persists via onSave', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    fireEvent.change(screen.getByTestId('profile-json-editor'), {
+      target: { value: JSON.stringify({ ...mockProfile, name: 'Dirty Merged Candidate' }) },
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('search-brief-overview-input'), {
+        target: { value: 'Platform Reliability' },
+      });
+    });
+    expect(onSaveMock.mock.calls[0][0].name).toBe('Dirty Merged Candidate');
+    expect(onSaveMock.mock.calls[0][0].searchBrief?.overview?.text).toBe('Platform Reliability');
+    expect((screen.getByTestId('profile-json-editor') as HTMLTextAreaElement).value).toContain('Platform Reliability');
+  });
+
+  it('falls back to profile prop on invalid dirty JSON and surfaces SearchBriefMatrix save failures', async () => {
+    const onSaveMock = vi.fn().mockRejectedValueOnce(new Error('Disk quota exceeded'));
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: '{broken json' } });
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('search-brief-overview-input'), { target: { value: 'Fallback Narrative' } });
+    });
+    expect(onSaveMock.mock.calls[0][0].name).toBe('Test Name');
+    expect(onSaveMock.mock.calls[0][0].searchBrief?.overview?.text).toBe('Fallback Narrative');
+    expect(screen.getByText(/Cannot update career preferences: Disk quota exceeded/i)).toBeInTheDocument();
+  });
 });
