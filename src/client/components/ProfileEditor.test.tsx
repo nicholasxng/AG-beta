@@ -140,4 +140,48 @@ describe('ProfileEditor', () => {
 
     expect(onSaveMock).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dirty In-Progress Name' }));
   });
+
+  // Tests: README "Dynamic Search Brief" & ProfileEditor safe editing practices
+  it('syncs JSON editor when profile prop changes while clean', () => {
+    const { rerender } = render(<ProfileEditor profile={mockProfile} onSave={async () => {}} />);
+    rerender(<ProfileEditor profile={{ ...mockProfile, name: 'Synced Name' }} onSave={async () => {}} />);
+    expect((screen.getByTestId('profile-json-editor') as HTMLTextAreaElement).value).toContain('Synced Name');
+  });
+
+  it('shows schema validation error without saving when ProfileZodSchema fails', async () => {
+    const onSaveMock = vi.fn();
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    openAdvancedJson();
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: JSON.stringify({ ...mockProfile, status: 'INVALID_STATUS' }) } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Save Changes/i })); });
+    expect(screen.getByText(/Validation Error:/i)).toBeInTheDocument();
+    expect(onSaveMock).not.toHaveBeenCalled();
+  });
+
+  it('saves SearchBrief updates directly when editor is clean', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    await act(async () => { fireEvent.change(screen.getByTestId('search-brief-overview-input'), { target: { value: 'Clean Focus' } }); });
+    expect(onSaveMock.mock.calls[0][0].name).toBe('Test Name');
+    expect(onSaveMock.mock.calls[0][0].searchBrief?.overview?.text).toBe('Clean Focus');
+  });
+
+  it('merges SearchBrief updates into valid dirty JSON edits', async () => {
+    const onSaveMock = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: JSON.stringify({ ...mockProfile, name: 'Dirty Merged Name' }) } });
+    await act(async () => { fireEvent.change(screen.getByTestId('search-brief-overview-input'), { target: { value: 'Staff Infra Focus' } }); });
+    expect(onSaveMock.mock.calls[0][0].name).toBe('Dirty Merged Name');
+    expect(onSaveMock.mock.calls[0][0].searchBrief?.overview?.text).toBe('Staff Infra Focus');
+  });
+
+  it('falls back to profile prop on invalid dirty JSON and surfaces SearchBrief save errors', async () => {
+    const onSaveMock = vi.fn().mockRejectedValueOnce(new Error('Sync failed'));
+    render(<ProfileEditor profile={mockProfile} onSave={onSaveMock} />);
+    fireEvent.change(screen.getByTestId('profile-json-editor'), { target: { value: '{broken json' } });
+    await act(async () => { fireEvent.change(screen.getByTestId('search-brief-overview-input'), { target: { value: 'Fallback Overview' } }); });
+    expect(onSaveMock.mock.calls[0][0].name).toBe('Test Name');
+    expect(onSaveMock.mock.calls[0][0].searchBrief?.overview?.text).toBe('Fallback Overview');
+    expect(screen.getByText('Cannot update career preferences: Sync failed')).toBeInTheDocument();
+  });
 });
